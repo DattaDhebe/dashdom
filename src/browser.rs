@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use reqwest::{Client, StatusCode, redirect::Policy};
+use reqwest::{redirect::Policy, Client, StatusCode};
 use scraper::Selector;
 use thiserror::Error;
 use tokio::net::lookup_host;
@@ -148,8 +148,7 @@ impl Browser {
         limit: usize,
     ) -> Result<Vec<ExtractedElement>, BrowserError> {
         let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
-        document::extract(&page.html, selector, limit)
-            .map_err(BrowserError::InvalidSelector)
+        document::extract(&page.html, selector, limit).map_err(BrowserError::InvalidSelector)
     }
 
     pub async fn click_link(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {
@@ -256,9 +255,20 @@ mod tests {
     }
 
     #[test]
-    fn browser_starts_without_a_page_and_clear_invalidates_it() {
-        let browser = Browser::new(NetworkPolicy::new(false));
-        assert!(matches!(browser.snapshot(), Err(BrowserError::NoCurrentPage)));
+    fn clear_discards_the_page_and_invalidates_its_references() {
+        let mut browser = Browser::new(NetworkPolicy::new(false));
+        browser.page = Some(Page {
+            url: Url::parse("https://example.com/").expect("valid URL"),
+            status: 200,
+            html: "<a href='/next'>next</a>".to_owned(),
+            generation: 1,
+        });
+        assert!(browser.snapshot().is_ok());
+        browser.clear();
+        assert!(matches!(
+            browser.snapshot(),
+            Err(BrowserError::NoCurrentPage)
+        ));
     }
 
     #[test]
@@ -268,5 +278,62 @@ mod tests {
             browser.extract("h1", 10),
             Err(BrowserError::NoCurrentPage)
         ));
+    }
+
+    #[tokio::test]
+    async fn navigates_to_a_link_and_rejects_the_previous_page_reference() {
+        use tokio::{
+            io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+            net::TcpListener,
+        };
+
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind fixture");
+        let address = listener.local_addr().expect("fixture address");
+        let fixture = tokio::spawn(async move {
+            for body in ["<a href='/next'>Next page</a>", "<h1>Arrived</h1>"] {
+                let (stream, _) = listener.accept().await.expect("accept request");
+                let mut reader = BufReader::new(stream);
+                loop {
+                    let mut line = Vec::new();
+                    reader
+                        .read_until(b'\n', &mut line)
+                        .await
+                        .expect("read request");
+                    if line == b"\r\n" || line.is_empty() {
+                        break;
+                    }
+                }
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                reader
+                    .get_mut()
+                    .write_all(response.as_bytes())
+                    .await
+                    .expect("write fixture response");
+            }
+        });
+
+        let mut browser = Browser::new(NetworkPolicy::new(true));
+        let first = browser
+            .navigate(&format!("http://{address}/"))
+            .await
+            .expect("navigate to fixture");
+        assert_eq!(first.elements[0].reference, "g1-e0");
+
+        let second = browser
+            .click_link("g1-e0")
+            .await
+            .expect("follow current link");
+        assert!(second.text.contains("Arrived"));
+        assert!(matches!(
+            browser.click_link("g1-e0").await,
+            Err(BrowserError::InvalidElementReference(_))
+        ));
+        fixture.await.expect("fixture task");
     }
 }

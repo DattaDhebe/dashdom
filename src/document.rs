@@ -70,13 +70,9 @@ pub fn snapshot(url: &Url, status: u16, html: &str, generation: u64) -> PageSnap
     }
 }
 
-pub fn extract(
-    html: &str,
-    selector: &str,
-    limit: usize,
-) -> Result<Vec<ExtractedElement>, String> {
-    let selector = Selector::parse(selector)
-        .map_err(|error| format!("invalid CSS selector: {error}"))?;
+pub fn extract(html: &str, selector: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
+    let selector =
+        Selector::parse(selector).map_err(|error| format!("invalid CSS selector: {error}"))?;
     let document = Html::parse_document(html);
     Ok(document
         .select(&selector)
@@ -91,11 +87,7 @@ pub fn extract(
         .collect())
 }
 
-pub fn link_for_reference(
-    html: &str,
-    generation: u64,
-    reference: &str,
-) -> Result<String, String> {
+pub fn link_for_reference(html: &str, generation: u64, reference: &str) -> Result<String, String> {
     let expected_prefix = format!("g{generation}-e");
     let Some(index) = reference
         .strip_prefix(&expected_prefix)
@@ -158,7 +150,10 @@ mod tests {
         assert_eq!(page.title, "Catalog");
         assert!(page.text.contains("商品一覧"));
         assert_eq!(page.elements[0].reference, "g7-e0");
-        assert_eq!(page.elements[0].href.as_deref(), Some("https://example.com/item/1"));
+        assert_eq!(
+            page.elements[0].href.as_deref(),
+            Some("https://example.com/item/1")
+        );
     }
 
     #[test]

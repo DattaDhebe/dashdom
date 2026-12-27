@@ -21,6 +21,8 @@ been benchmarked against Lightpanda; no performance advantage is claimed.
 ## Build and use
 
 Requires a current stable Rust toolchain.
+On Windows, the MSVC Rust target also requires the Visual C++ build tools and
+Windows SDK. GitHub Actions covers Windows, Linux, and macOS builds.
 
 ```sh
 cargo build --release

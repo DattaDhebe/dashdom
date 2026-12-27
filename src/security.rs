@@ -35,9 +35,9 @@ impl NetworkPolicy {
         if !url.username().is_empty() || url.password().is_some() {
             return Err(UrlPolicyError::UserInformation);
         }
-        let host = url.host().ok_or_else(|| {
-            UrlPolicyError::Invalid("URL must contain a host".to_owned())
-        })?;
+        let host = url
+            .host()
+            .ok_or_else(|| UrlPolicyError::Invalid("URL must contain a host".to_owned()))?;
         if !self.allow_private_network && is_blocked_host(host) {
             return Err(UrlPolicyError::BlockedHost);
         }
@@ -56,10 +56,6 @@ impl NetworkPolicy {
             return Err(UrlPolicyError::BlockedHost);
         }
         Ok(())
-    }
-
-    pub(crate) fn allows_private_network(&self) -> bool {
-        self.allow_private_network
     }
 }
 
@@ -82,10 +78,7 @@ pub fn redact_url(url: &Url) -> String {
     let pairs: Vec<(String, String)> = redacted
         .query_pairs()
         .map(|(key, value)| {
-            let value = if sensitive
-                .iter()
-                .any(|name| key.eq_ignore_ascii_case(name))
-            {
+            let value = if sensitive.iter().any(|name| key.eq_ignore_ascii_case(name)) {
                 "[REDACTED]".to_owned()
             } else {
                 value.into_owned()
@@ -150,7 +143,10 @@ fn is_non_public_ipv6(address: Ipv6Addr) -> bool {
         || address.is_unique_local()
         || address.is_unicast_link_local()
         || address.is_multicast()
+        || (segments[0] & 0xe000 != 0x2000)
+        || (segments[0] == 0x2001 && segments[1] <= 0x01ff)
         || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+        || segments[0] == 0x2002
         || address.to_ipv4_mapped().is_some_and(is_non_public_ipv4)
 }
 
@@ -208,6 +204,18 @@ mod tests {
     }
 
     #[test]
+    fn blocks_ipv6_special_purpose_ranges() {
+        let policy = NetworkPolicy::new(false);
+        for address in ["2001:db8::1", "2001:1::1", "2002:a00:1::1"] {
+            let address = format!("[{address}]:443").parse().expect("socket address");
+            assert!(matches!(
+                policy.check_resolved_addresses(&[address]),
+                Err(UrlPolicyError::BlockedHost)
+            ));
+        }
+    }
+
+    #[test]
     fn explicit_private_network_opt_in_allows_local_hosts() {
         let policy = NetworkPolicy::new(true);
         assert!(policy.parse_url("http://127.0.0.1/").is_ok());
@@ -215,10 +223,8 @@ mod tests {
 
     #[test]
     fn redacts_sensitive_query_parameters() {
-        let url = Url::parse(
-            "https://example.com/path?token=secret&view=full&API_KEY=hidden",
-        )
-        .expect("valid URL");
+        let url = Url::parse("https://example.com/path?token=secret&view=full&API_KEY=hidden")
+            .expect("valid URL");
         let safe = redact_url(&url);
         assert!(safe.contains("token=%5BREDACTED%5D"));
         assert!(safe.contains("view=full"));

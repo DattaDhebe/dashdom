@@ -16,6 +16,9 @@ a complete browser and does not execute JavaScript.
   cap.
 - Added title/text snapshots, bounded CSS extraction, generation-scoped
   interactive references, link navigation, and MCP tools.
+- MCP tools return structured content as well as a readable JSON text block.
+- Added an async local-fixture navigation test that follows a link and verifies
+  stale-reference rejection, plus tests for IPv6 special-use ranges.
 - Added unit cases for local/private destinations, secret query redaction,
   multilingual extraction, bounded selectors, and stale references.
 - Added [SPEC.md](SPEC.md), [ROADMAP.md](ROADMAP.md), and
@@ -23,20 +26,27 @@ a complete browser and does not execute JavaScript.
 
 ## Verification
 
-- Repository status was clean except for the pre-existing untracked
-  `DashDOM-Codex-Goal.md`, which was preserved.
-- Rust validation has not run: `cargo`, `rustc`, and `rustup` were not found in
-  the environment. The available WinGet source identifies `Rustlang.Rustup`,
-  but installing a toolchain has not been authorized or performed.
+- Installed the official Rust 1.101.0 stable toolchain from its verified
+  rustup-init download in the user profile.
+- `cargo metadata --no-deps` passed and `cargo fmt --all -- --check` passed
+  after formatting.
+- `Cargo.lock` was generated and is included for repeatable dependency
+  resolution.
+- `cargo test --all-targets` resolved and downloaded dependencies, but stopped
+  before compiling Dashdom because `link.exe` is missing. This environment has
+  no Visual C++ Build Tools, Windows SDK, or alternate native linker.
+- Repository status includes the pre-existing untracked
+  `DashDOM-Codex-Goal.md`; it was preserved and not staged.
 - No integration test, independent MCP client, benchmark, cross-platform
-  build, Clippy run, or package smoke test has run.
+  build, Clippy run, or package smoke test has run. The GitHub CI matrix is
+  configured to cover Windows, Linux, and macOS once pushed.
 
 ## Next actions
 
-1. Install/use a stable Rust toolchain; run `cargo fmt --check`, `cargo test`,
-   `cargo clippy --all-targets --all-features -- -D warnings`, and
-   `cargo build --release`.
-2. Resolve compiler and dependency feature/API issues before proceeding.
+1. Provide the Visual C++ Build Tools and Windows SDK or use a Linux/macOS
+   runner; rerun `cargo test --all-targets`, Clippy, and release build.
+2. Resolve any compiler and dependency feature/API issues reported by native
+   builds before proceeding.
 3. Add a local HTTP fixture integration test and independently launch MCP
    stdio to validate tool discovery/navigation/extraction.
 4. Decide and document the JavaScript engine, mutable DOM, event-loop, and

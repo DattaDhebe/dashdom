@@ -19,7 +19,8 @@ automation runtime.
 - Generation-scoped link references; references from an earlier page are
   rejected. Link activation navigates only to anchor destinations.
 - MCP stdio tools for navigation, snapshots, CSS extraction, following links,
-  and closing the current page.
+  and closing the current page, returning both structured content and a text
+  representation.
 - Default network checks reject local names and non-public IP destinations.
   `--allow-private-network` explicitly disables those destination checks.
 - Sensitive query values in exposed URLs are redacted for common credential
