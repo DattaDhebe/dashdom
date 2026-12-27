@@ -1,4 +1,4 @@
-"""Replay saved benchmark evidence in memory with Python 3.11+.
+"""Replay saved v1 benchmark evidence in memory with Python 3.11+.
 
 Source hashes accept the recorded files with LF or CRLF checkout endings.
 Raw logs, archives and executables must match byte for byte. No browser runs
@@ -8,8 +8,10 @@ and no report is overwritten. Use --dist for the two local packages and
 
 import argparse
 import hashlib
+import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -22,6 +24,7 @@ from report import analyze
 LINUX = "linux-whpx/packaged"
 WINDOWS = "windows-gnu-current"
 CI = "ci-56380eb"
+V1_COMMIT = "88cc799a7edb757e822ae6a9b56f23383bc91d03"
 CI_ARCHIVES = {
     f"{CI}/Linux-X64": "dashdom-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
     f"{CI}/macOS-ARM64": "dashdom-0.1.0-aarch64-apple-darwin.tar.gz",
@@ -43,13 +46,33 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def check_sources(meta):
+def v1_sources():
+    # Read the measured tree without switching branches or modifying the checkout.
+    try:
+        result = subprocess.run(
+            ["git", "archive", "--format=zip", V1_COMMIT, "--", "Cargo.toml", "Cargo.lock", "src"],
+            cwd=ROOT, capture_output=True, check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise ValueError(
+            f"v1 commit {V1_COMMIT} unavailable. Use --v1-source PATH to a v1 export."
+        ) from error
+    return zipfile.Path(zipfile.ZipFile(io.BytesIO(result.stdout)))
+
+
+def check_sources(meta, source=ROOT):
     files = {"Cargo.lock": meta["cargo_lock"], **meta["sources"]}
-    files.update({"benchmarks/" + name: digest for name, digest in meta["harness"].items()})
+    # Check the exact driver used here as well as the original browser sources.
+    for name, expected in meta["harness"].items():
+        check_digest(ROOT / "benchmarks" / name, expected)
     for name, expected in files.items():
-        lf = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
-        if expected not in (sha(lf), sha(lf.replace(b"\n", b"\r\n"))):
-            raise ValueError(f"source hash mismatch for {name}")
+        check_digest(source / name, expected)
+
+
+def check_digest(path, expected):
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    if expected not in (sha(lf), sha(lf.replace(b"\n", b"\r\n"))):
+        raise ValueError(f"source hash mismatch for {path.name}")
 
 
 def comparable(report):
@@ -63,22 +86,22 @@ def comparable(report):
     return json.loads(report, object_hook=normalize)
 
 
-def replay(name, digest):
+def replay(name, digest, source):
     folder = ROOT / "docs/results" / name
     raw = (folder / "raw.jsonl").read_bytes()
     if sha(raw) != digest:
         raise ValueError(f"raw log hash mismatch for {name}")
     events = [json.loads(line) for line in raw.splitlines()]
     meta = events[0]
-    current = name in (LINUX, WINDOWS, "linux-whpx/smoke") or name in CI_ARCHIVES
-    if current:
-        check_sources(meta)
+    packaged = name in (LINUX, WINDOWS, "linux-whpx/smoke") or name in CI_ARCHIVES
+    if packaged:
+        check_sources(meta, source)
     result = analyze(events)
     if not result["clean"] or not result["correct"] or result["accepted"] != (meta["mode"] == "compare"):
         raise ValueError(f"failed benchmark checks for {name}")
     if comparable(json.dumps(result)) != comparable((folder / "report.json").read_bytes()):
         raise ValueError(f"report differs from the replay for {name}")
-    print(f"Verified {name} " + ("and current sources" if current else "(historical)"))
+    print(f"Verified {name} " + ("and v1 sources" if packaged else "(historical)"))
     return meta["binaries"]["dashdom"]["sha256"]
 
 
@@ -104,10 +127,12 @@ def check_archive(path, executable_sha):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--v1-source", type=Path, help="exported v1 source tree for shallow or offline checkouts")
     parser.add_argument("--dist", type=Path, help="directory with the measured Linux musl and Windows GNU packages")
     parser.add_argument("--ci-dist", type=Path, help="directory with all three native CI packages from 56380eb")
     args = parser.parse_args()
-    binaries = {name: replay(name, digest) for name, digest in LOGS.items()}
+    source = args.v1_source or v1_sources()
+    binaries = {name: replay(name, digest, source) for name, digest in LOGS.items()}
     if binaries[LINUX] != binaries["linux-whpx/smoke"]:
         raise ValueError("Linux smoke and paired runs used different executables")
     if args.dist:

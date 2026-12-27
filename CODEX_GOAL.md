@@ -1,81 +1,79 @@
-# Codex goal: build Dashdom
+# DashDOM goal · Complete multilingual tasks with smaller MCP replies
 
-Build Dashdom into a usable, secure, AI-oriented browser runtime in Rust, with
-an MCP server and a demonstrated performance advantage over Lightpanda on
-clearly defined workloads. Treat that performance target as a hypothesis to
-measure, not a result to claim in advance.
+An agent should be able to open an unfamiliar form, identify a field from
+its translated label, submit exactly once and read the correct result even
+if the page replaces its controls. A user should still need only one native
+executable. [Research and baseline measurements](docs/GOAL_RESEARCH.md)
+explain the priorities. [Progress](PROGRESS.md) records what has actually passed.
 
-## Start by establishing facts
+## Ready-to-run goal
 
-1. Inspect the repository, current dependency versions, relevant browser and
-   MCP standards, and the current Lightpanda project and documented behavior.
-   Prefer primary sources and verify that APIs and claims are current.
-2. Record a concise implementation plan and identify which existing components
-   can safely provide standards-compliant HTML parsing, CSS, JavaScript, TLS,
-   networking, and MCP. Do not assume a Rust rewrite of every browser standard
-   is necessary or feasible.
-3. Keep the project buildable and tested after each milestone. Before adding a
-   dependency, explain its role and confirm that its license and maintenance
-   status are acceptable for this MIT-licensed project.
+```text
+/goal Build and verify reliable multilingual control discovery and interaction in DashDOM. Read CODEX_GOAL.md and docs/GOAL_RESEARCH.md. Preserve the existing Rust engine, public APIs, MIT license, safety limits and v1 evidence. Expose bounded semantic controls and exact live role/name targeting. An old reference must never activate its replacement. Let clients opt into compact typed replies. Prove all 48 multilingual cases through an independent MCP process and reduce total reply bytes by at least 50% in each of two matched trials against 88cc799 on the frozen 20-task workload. Count every action, follow-up and failure. Keep default clients compatible. Record test and benchmark evidence, gaps and reproducible commands. Do not publish releases or claim results that have not been measured.
+```
 
-## Product requirements
+## What counts as a pass
 
-- Implement a Rust browser runtime with a documented API and CLI. Clearly
-  distinguish a headless automation runtime from a graphical desktop browser;
-  do not imply GUI support unless it is implemented.
-- Support practical navigation, redirects, cookies, headers, timeouts,
-  cancellation, page lifecycle, and useful error reporting.
-- Provide page inspection and interaction primitives suitable for agents:
-  page metadata, accessible/semantic structure, text extraction, element
-  lookup, and controlled actions. Preserve normal web security boundaries.
-- Implement MCP over the appropriate standard transport(s), with discoverable
-  tools, typed input schemas, structured results, protocol-compliant errors,
-  and a clear local process lifecycle.
-- Make state, permissions, and dangerous actions explicit. Do not expose
-  arbitrary host filesystem access, unrestricted local-network access, or
-  secrets by default. Include safe URL and redirect handling and tests for
-  SSRF-style boundary cases.
-- Design components around clear interfaces so networking, document
-  processing, scripting, page representation, and MCP can evolve independently.
-- Document supported standards, known incompatibilities, setup, examples,
-  security model, and platform constraints.
+| Requirement | Acceptance test |
+| --- | --- |
+| Discover | Read roles, names, state, language, direction and stable references for native controls. Find a control beyond the first 100. Report counts and continuation explicitly. Reject a continuation if its revision changed. |
+| Act | A fresh role and name lookup resolves exactly one live control. Ambiguous, absent, stale, disabled or invalid targets fail before action. A stale reference stays invalid even if a replacement has the same name. Never retry a submission. |
+| Localize | Pass **48/48** independent cases below, including server observations. Retain the existing legacy encoding, cancellation, session isolation, origin policy and redaction tests. |
+| Reduce replies | In **each trial**, `2 × candidate reply bytes ≤ baseline reply bytes`. Require correct actions and answers on both sides, no task retries, timeouts or missing samples, and clean worker shutdown. |
+| Preserve compatibility | The original 12 tools and their default response shapes continue to work. Keep structured and text results consistent. Run the real stdio client and Codex discovery and form check against an extracted native build. |
+| Report | Record versions, sources, commands, raw results, group totals, calls, failures, unsupported behavior and platforms actually tested. Keep functional, byte and elapsed-time results separate. |
 
-## Performance and correctness
+## Prove the workflows first
 
-- First build reproducible baselines against Lightpanda for representative,
-  equivalent workloads (for example: cold startup, navigation to static pages,
-  DOM/content extraction, and memory use). Record versions, hardware, flags,
-  page fixtures, warm-up, sample counts, and raw results.
-- Add benchmark automation and report distributions, not just a single best
-  run. Keep correctness checks identical across implementations.
-- Optimize measured bottlenecks while preserving standards behavior and
-  security. A benchmark win on a narrow workload must not be presented as a
-  universal browser speed advantage.
-- Set explicit acceptance thresholds only after the baseline is measured.
-  If Dashdom does not beat Lightpanda on a workload, report that plainly and
-  keep improving or narrow the claim.
+Run each row in `en-US`, `fr-FR`, `mr-IN`, `ar-EG`, `ja-JP` and `zh-CN`.
+Use two deterministic variants per row and locale. Vary data, IDs or
+ordering so a fixed position or hard-coded answer cannot pass.
 
-## Engineering workflow
+| Journey | Independent observation |
+| --- | --- |
+| A translated form | An associated label identifies a field with an unrelated form key. Check Unicode input at the server, request language, navigator language, inherited content language and direction. |
+| A changing page | Compose a name from referenced labels. Replace a control, reject its old reference and activate the replacement through a fresh lookup. |
+| A repeated name | Introduce ambiguity or an unavailable target. Check that a rejected operation caused no submission, then complete one valid action. |
+| A long page | Find a target past control 100. Check page boundaries and stale revisions. Confirm the chosen destination or action from the request log. |
 
-- Work in small, reviewable milestones: architecture and baselines; minimal
-  navigable runtime; page inspection; MCP; security hardening; compatibility;
-  performance optimization; packaging and documentation.
-- At each milestone, add focused unit, integration, and protocol tests. Include
-  malformed input, cancellation, navigation failures, and permission boundary
-  cases.
-- Run formatting, linting, tests, and relevant benchmarks. Fix regressions
-  caused by the change; do not hide failures or silently substitute behavior.
-- Keep APIs typed and errors actionable. Avoid placeholder success responses,
-  unsupported feature claims, and unnecessary abstractions.
-- Update this repository's documentation as behavior changes. Do not claim the
-  project is a complete browser until the implemented feature set and tests
-  substantiate that claim.
+Use locally served pages and an external client launching the compiled
+browser. Request logs and fixed expected data decide the result. A matching
+piece of text alone cannot prove a successful action. Include negative
+tests for cross-session references, hidden and read-only controls and
+sensitive values. Keep fixtures and assertions independent of the engine.
 
-## Definition of done
+## Measure the whole conversation
 
-Dashdom is ready for a release only when a new user can build and run it from
-the documented instructions, navigate and inspect real pages within its stated
-compatibility scope, connect an MCP client and use documented tools, understand
-the security and permission model, and reproduce published benchmark results.
-All declared release checks must pass in CI.
+1. Start from [`88cc799`](https://github.com/DattaDhebe/dashdom/commit/88cc799a7edb757e822ae6a9b56f23383bc91d03).
+   Verify and preserve its recorded baseline before rebuilding. Never
+   overwrite historical logs to make them match a newer tree.
+2. Use matched release binaries on one host. Preserve the
+   [v1 workload](benchmarks/workload.py), seeds, 20 tasks in five groups,
+   warmup, five-second task deadline, balanced paired order and independent
+   answer and request checks. Use two trials of 40 measured blocks each,
+   or 800 measured tasks per binary per trial.
+3. Compare v1 defaults with the documented compact workflow. Include all
+   MCP response lines from first tool request through usable answer,
+   including envelope, text, structured data, notifications and follow-ups.
+   Report startup, request size if measured, and calls separately. No
+   fixture shortcuts, arbitrary evaluation, answer injection or dropped failures.
+4. Replay raw evidence, run formatting, locked tests, docs and Clippy,
+   then check the standalone package and Codex. Keep skipped platforms
+   visible. Keep changes reviewable and explain new dependencies and licenses.
+
+The [Linux comparison](docs/BENCHMARKS.md) belongs to v1. A new speed claim
+requires fresh paired trials under its original correctness, confidence
+and group latency gates. A smaller reply alone establishes no speed,
+model-token or cost advantage.
+
+## Boundaries
+
+Keep scripting, storage and network policies, deadlines and per-tab limits
+in force. Page labels and text remain untrusted. No new host access, model
+calls or external browser runtime. Keep verification tools optional for
+end users. Record failures and exact resume commands in the progress log.
+
+This milestone covers DOM-based automation. Visual layout, browser-wide
+accessibility conformance, complete framework support and OS process
+isolation remain separate [roadmap](ROADMAP.md) items.
 
