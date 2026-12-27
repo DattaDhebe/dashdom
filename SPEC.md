@@ -18,6 +18,10 @@ automation runtime.
   source URL, and HTTP status.
 - Generation-scoped link references; references from an earlier page are
   rejected. Link activation navigates only to anchor destinations.
+- Named MCP browser contexts (up to 32 per process) with isolated in-memory
+  state and cookie jars; contexts can be explicitly closed.
+- A 32-origin HTTP client cache per context, in addition to the response and
+  redirect bounds.
 - MCP stdio tools for navigation, snapshots, CSS extraction, following links,
   and closing the current page, returning both structured content and a text
   representation.
@@ -32,8 +36,8 @@ automation runtime.
   and XMLHttpRequest.
 - Script-driven routing, interactive form submission, keyboard input,
   browser layout, CSS computed styles, visibility, or rendering.
-- Cookie jars, local/session storage, multiple browser contexts, history
-  navigation, cache controls, and incremental DOM updates.
+- Local/session storage, history navigation, cache controls, and incremental
+  DOM updates.
 - Streamable HTTP MCP transport, MCP authentication, persistent sessions, and
   MCP workflow/prompt support.
 - Browser-grade compatibility claims. `scraper` is an HTML parser and selector
@@ -47,7 +51,11 @@ automation runtime.
   disabled to keep address policy meaningful.
 - Redirect following is manual so every target is re-parsed and checked.
 - Requests have a 30-second timeout, connection timeout, at most 10 redirects,
-  and an 8 MiB response body limit.
+  an 8 MiB response body limit, and at most 32 cached origin clients per
+  context.
+- Cookie jars are isolated by named context. There is no cookie export or
+  persistent disk storage; the current limit does not bound cookie count or
+  total cookie bytes.
 - `--allow-private-network` permits private/local targets and is unsafe for
   untrusted pages or MCP clients. Do not expose the stdio process to untrusted
   callers.

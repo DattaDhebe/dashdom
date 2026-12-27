@@ -11,6 +11,7 @@ JavaScript.
   and an 8 MiB response limit.
 - HTML title/text snapshots, CSS-selector text extraction, and link following.
 - Official Rust MCP SDK tools over stdio.
+- Named isolated browser contexts with in-memory cookies.
 - Local/private network destinations blocked by default.
 
 See [SPEC.md](SPEC.md) for supported behavior and security boundaries,

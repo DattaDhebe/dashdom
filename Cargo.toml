@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["cookies", "rustls-tls", "stream"] }
 rmcp = { version = "3.17", default-features = false, features = ["macros", "schemars", "server", "transport-io"] }
 scraper = { version = "0.27", features = ["atomic"] }
 schemars = "1"

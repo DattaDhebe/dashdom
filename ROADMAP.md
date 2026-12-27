@@ -17,13 +17,15 @@ implemented and verified.
   timeouts, and response size limits.
 - [x] Add HTML snapshots, CSS text extraction, and generation-scoped link refs.
 - [x] Add official Rust MCP SDK stdio tools.
+- [x] Add named per-process MCP contexts with separate cookie jars and a
+  configurable fixed session/origin-client cap.
 - [ ] Compile, run tests, and exercise a real MCP client.
 - [ ] Add navigation integration tests with a safe local fixture server.
 
 ## Milestone 2: browser state and interactions
 
-- [ ] Add isolated contexts, bounded cookie/storage state, navigation history,
-  cancellation, and cleanup.
+- [ ] Add bounded cookie/storage state, navigation history, cancellation, and
+  cleanup. Cookie count and aggregate bytes are not yet capped.
 - [ ] Add meaningful form submission, keyboard, and DOM event behavior only
   after selecting a standards-compatible DOM/runtime architecture.
 - [ ] Add an independent JavaScript engine and browser-compatible task queue;

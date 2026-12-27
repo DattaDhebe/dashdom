@@ -1,11 +1,11 @@
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
+    sync::Arc,
     time::Duration,
 };
 
-use reqwest::{redirect::Policy, Client, StatusCode};
-use scraper::Selector;
+use reqwest::{cookie::Jar, redirect::Policy, Client, StatusCode};
 use thiserror::Error;
 use tokio::net::lookup_host;
 use url::{Host, Url};
@@ -17,6 +17,7 @@ use crate::{
 
 const MAX_REDIRECTS: usize = 10;
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CACHED_ORIGIN_CLIENTS: usize = 32;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Error)]
@@ -29,6 +30,8 @@ pub enum BrowserError {
     Http(String),
     #[error("redirect limit exceeded")]
     TooManyRedirects,
+    #[error("origin client limit exceeded")]
+    TooManyOrigins,
     #[error("response exceeded the {MAX_RESPONSE_BYTES} byte limit")]
     ResponseTooLarge,
     #[error("the current page has no links or content to inspect")]
@@ -55,6 +58,7 @@ struct Page {
 pub struct Browser {
     policy: NetworkPolicy,
     clients: HashMap<String, Client>,
+    cookie_jar: Arc<Jar>,
     page: Option<Page>,
     generation: u64,
 }
@@ -64,6 +68,7 @@ impl Browser {
         Self {
             policy,
             clients: HashMap::new(),
+            cookie_jar: Arc::new(Jar::default()),
             page: None,
             generation: 0,
         }
@@ -176,6 +181,9 @@ impl Browser {
         if let Some(client) = self.clients.get(&key) {
             return Ok(client.clone());
         }
+        if self.clients.len() >= MAX_CACHED_ORIGIN_CLIENTS {
+            return Err(BrowserError::TooManyOrigins);
+        }
 
         let mut resolved = match host {
             Host::Ipv4(address) => vec![SocketAddr::new(IpAddr::V4(address), port)],
@@ -200,6 +208,7 @@ impl Browser {
             .timeout(REQUEST_TIMEOUT)
             .connect_timeout(Duration::from_secs(10))
             .pool_max_idle_per_host(2)
+            .cookie_provider(self.cookie_jar.clone())
             .user_agent(concat!(
                 env!("CARGO_PKG_NAME"),
                 "/",
@@ -278,6 +287,25 @@ mod tests {
             browser.extract("h1", 10),
             Err(BrowserError::NoCurrentPage)
         ));
+    }
+
+    #[test]
+    fn cookie_jars_are_isolated_between_browser_instances() {
+        use reqwest::cookie::CookieStore;
+
+        let url = Url::parse("https://example.com/").expect("valid URL");
+        let first = Browser::new(NetworkPolicy::new(false));
+        let second = Browser::new(NetworkPolicy::new(false));
+        first.cookie_jar.add_cookie_str("session=first", &url);
+        assert_eq!(
+            first
+                .cookie_jar
+                .cookies(&url)
+                .and_then(|value| value.to_str().ok().map(str::to_owned))
+                .as_deref(),
+            Some("session=first")
+        );
+        assert!(second.cookie_jar.cookies(&url).is_none());
     }
 
     #[tokio::test]
