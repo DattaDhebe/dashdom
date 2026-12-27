@@ -193,7 +193,7 @@ With those three archives and their checksum files under `target/dist`, run
 `python -B scripts/verify_results.py --ci-dist target/dist`. Omit the option
 to replay the saved logs without the binaries.
 
-### Earlier run and fix
+### CI cleanup issues
 
 The [first run on `4dfc24f`](https://github.com/DattaDhebe/dashdom/actions/runs/52162239918)
 passed on Windows MSVC x86_64 and macOS ARM64. Both completed the Rust
@@ -205,6 +205,15 @@ Its temporary profile cleanup failed because a plugin marketplace clone
 was still writing files. The probe now disables plugins only in its own
 Codex processes. It still requires discovery of all 12 tools, the correct
 answer, exact requests, session cleanup and a clean app server exit.
+
+On [`8c7e432`](https://github.com/DattaDhebe/dashdom/actions/runs/52164663318/job/161305414254)
+Windows passed the extracted MCP tests and Codex form, then reported
+`WinError 32` while removing the temporary Codex executable. The probe
+now retries only that file sharing error during cleanup for up to five
+seconds. Local tests with a locked file confirmed that a brief hold clears,
+a persistent hold fails, and unrelated errors propagate immediately.
+Browser actions and Codex calls still run once.
+
 The [manual benchmark workflow](.github/workflows/benchmarks.yml) can be
 used for a separate hosted comparison after the workflow is available.
 

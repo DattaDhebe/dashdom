@@ -1,10 +1,11 @@
 """Optional integration probe. Uses an isolated Codex home and no model turn."""
 
+from contextlib import contextmanager
 from itertools import count
 from pathlib import Path
 from queue import Queue
 from threading import Thread
-from time import monotonic
+from time import monotonic, sleep
 import argparse
 import base64
 import hashlib
@@ -117,10 +118,29 @@ def check(process):
         print(f"Codex discovered {len(tools)} tools and verified the local form result and requests.")
 
 
+@contextmanager
+def isolated_home(target):
+    directory = tempfile.TemporaryDirectory(prefix="dashdom-codex-", dir=target)
+    try:
+        yield directory.name
+    finally:
+        # Windows can briefly hold codex.exe open after the app server exits.
+        # Retry only the sharing violation during cleanup, never the probe.
+        deadline = monotonic() + 5
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) != 32 or monotonic() >= deadline:
+                    raise
+                sleep(0.1)
+
+
 def main(binary, archive=None):
     target = Path(__file__).resolve().parents[1] / "target"
     target.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="dashdom-codex-", dir=target) as home:
+    with isolated_home(target) as home:
         env = dict(os.environ, CODEX_HOME=home)
         client = unpack_client(archive, Path(home)) if archive else "codex"
         subprocess.run([client, "--version"], cwd=home, env=env, check=True, timeout=20)
