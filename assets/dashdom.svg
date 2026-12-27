@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="424" viewBox="0 0 1280 424" role="img" aria-labelledby="title desc">
+  <title id="title">DashDOM — A headless browser for AI agents</title>
+  <desc id="desc">An orange paper swift cuts across the rising sun above a mountain range, leaving a winding flight path behind it.</desc>
+  <defs>
+    <linearGradient id="sky" x1=".25" y1="0" x2=".72" y2="1">
+      <stop stop-color="#062531"/><stop offset=".43" stop-color="#0b434e"/>
+      <stop offset=".7" stop-color="#26828a"/><stop offset=".95" stop-color="#ffd08c"/>
+    </linearGradient>
+    <radialGradient id="dawn">
+      <stop stop-color="#ffb56d" stop-opacity=".88"/><stop offset="1" stop-color="#ffb56d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff6ca"/><stop offset=".68" stop-color="#ffd47b"/><stop offset="1" stop-color="#ff9053"/>
+    </linearGradient>
+    <linearGradient id="cloud">
+      <stop stop-color="#fff1c5" stop-opacity="0"/><stop offset="1" stop-color="#fff1c5" stop-opacity=".69"/>
+    </linearGradient>
+    <path id="star" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="#ffe6a6"/>
+    <path id="pine" d="M0 0L-3 16L-1 15L-7 30L-3 28L-11 46L-5 43L-14 63H14L5 43L11 46L3 28L7 30L1 15L3 16Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 18) scale(.8)"/>
+      <use href="#pine" transform="translate(19 6) scale(1.3)"/>
+      <use href="#pine" transform="translate(37 26) scale(.8)"/>
+      <use href="#pine" transform="translate(54 0) scale(1.18)"/>
+      <use href="#pine" transform="translate(73 33) scale(.54)"/>
+      <use href="#pine" transform="translate(84 20) scale(.8)"/>
+    </g>
+    <path id="route" d="M-4 337C126 323 167 369 318 353S464 285 552 301S638 356 704 316S741 236 833 202"/>
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        #glide {animation:glide 6s ease-in-out infinite}
+        #tail {animation:tail 5s linear infinite}
+        @keyframes glide {50%{transform:translateY(-7px)}}
+        @keyframes tail {to{stroke-dashoffset:-60}}
+      }
+    </style>
+  </defs>
+  <rect width="1280" height="424" fill="url(#sky)"/>
+  <ellipse cx="997" cy="223" rx="410" ry="350" fill="url(#dawn)"/>
+  <g fill="#ffe8ba">
+    <circle cx="58" cy="62" r="1.7"/><circle cx="179" cy="33" r="1.6"/><circle cx="237" cy="81" r="1.6"/>
+    <circle cx="406" cy="58" r="2"/><circle cx="469" cy="22" r="1.3"/><circle cx="634" cy="81" r="1.7"/>
+    <circle cx="810" cy="20" r="1.7"/><circle cx="1103" cy="38" r="1.7"/><circle cx="1240" cy="85" r="2"/>
+    <use href="#star" x="130" y="81"/><use href="#star" x="547" y="54"/><use href="#star" x="675" y="64"/>
+    <use href="#star" x="1187" y="56"/><use href="#star" x="343" y="57" transform="scale(.9)"/>
+  </g>
+  <g fill="none" stroke="#ffd999" opacity=".39">
+    <circle cx="987" cy="212" r="188"/><circle cx="987" cy="212" r="211" stroke-dasharray="2 9"/>
+  </g>
+  <circle cx="987" cy="212" r="163" fill="url(#sun)"/>
+  <path fill="url(#cloud)" d="M530 123L792 115L842 120L759 123ZM634 162L881 146L941 151L889 155ZM1072 117L1280 92V103ZM1167 121L1280 110V115ZM1094 214L1222 199L1280 202V207Z"/>
+  <path fill="#f8b667" d="M842 249H1138L1136 254H844ZM854 268H1120L1114 275H862ZM867 287H1106L1097 296H865Z"/>
+  <!-- Successive ridges fade into the morning light. -->
+  <path fill="#427b7e" d="M0 311L73 286L178 343L290 324L395 346L557 279L627 309L721 252L818 310L889 290L939 311L1063 243L1092 251L1205 190L1280 227V424H0Z"/>
+  <path fill="#83aaa0" d="M721 252L681 304L627 309ZM1063 243L998 304L939 311ZM1205 190L1190 219L1154 228L1129 247L1092 251Z"/>
+  <path fill="#225664" d="M0 298L90 315L239 363L348 335L441 299L497 313L538 296L606 323L676 320L774 288L850 317L940 351L1010 320L1088 301L1170 243L1280 182V424H0Z"/>
+  <path fill="#163f4a" d="M0 263L114 303L161 331L261 354L353 360L463 324L519 329L634 370L744 338L818 361L923 372L965 342L1080 333L1192 258L1280 241V424H0Z"/>
+  <g fill="#0b333f">
+    <use href="#grove" transform="translate(8 274) scale(1.2)"/>
+    <use href="#grove" transform="translate(101 290) scale(.8)"/>
+    <use href="#grove" transform="translate(180 338) scale(.52)"/>
+    <use href="#grove" transform="translate(1079 306) scale(.6)"/>
+    <use href="#grove" transform="translate(1125 263) scale(.95)"/>
+    <use href="#grove" transform="translate(1210 221) scale(1.35)"/>
+    <path d="M0 297Q220 385 350 381T660 399Q973 401 1280 261V424H0Z"/>
+  </g>
+  <g fill="#062731">
+    <path d="M0 316L159 375L285 391L468 365L714 418L995 394L1101 375L1280 312V424H0Z"/>
+    <use href="#grove" transform="translate(-65 216) scale(2.1)"/>
+    <use href="#grove" transform="translate(99 306) scale(1.2)"/>
+    <use href="#grove" transform="translate(1130 300) scale(1.42)"/>
+    <use href="#grove" transform="translate(1240 218) scale(1.9)"/>
+  </g>
+  <use id="tail" href="#route" stroke="#ffe6ae" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 10" fill="none"/>
+  <g stroke="#fff1cc" stroke-width="3" fill="#fb763e">
+    <circle cx="318" cy="353" r="6"/><circle cx="552" cy="301" r="6"/><circle cx="704" cy="316" r="6"/>
+  </g>
+  <g font-family="Arial, Liberation Sans, sans-serif" fill="#fff4da">
+    <text transform="translate(56 203) skewX(-9)" font-size="131" font-weight="900" letter-spacing="-8">DashDOM</text>
+    <text x="63" y="261" font-size="36" letter-spacing="-.5">A headless browser for AI agents</text>
+  </g>
+  <g id="glide">
+    <g transform="translate(723 13) rotate(-7 242 172) scale(1.03)">
+      <path stroke="#fff5de" stroke-linejoin="round" stroke-width="7" fill="#ffae37" d="M23 26L224 54L254 90L300 88L344 138L382 112L414 121L445 141L483 146L432 151L394 160L329 199L283 214L268 255L158 317L225 215L181 209L61 252L143 204L27 194L210 163Z"/>
+      <g stroke-linejoin="round">
+        <!-- The second wing and split tail sit behind the body. -->
+        <path fill="#be410f" d="M193 91L300 88L353 148L325 178Z"/>
+        <path fill="#f16125" d="M193 91L300 88L325 133Z"/>
+        <path fill="#fc6828" d="M281 152L27 194L143 204L61 252L286 193Z"/>
+        <path fill="#c33a15" d="M143 204L61 252L286 193L249 170Z"/>
+        <path fill="#ffb642" d="M27 194L249 170L281 152Z"/>
+        <!-- Wing folds -->
+        <path fill="#ff7b26" d="M23 26L224 54L334 162L235 192Z"/>
+        <path fill="#ffae37" d="M23 26L224 54L288 133Z"/>
+        <path fill="#ffe28a" d="M23 26L224 54L250 87Z"/>
+        <path fill="#dc4112" d="M23 26L248 156L235 192Z"/>
+        <path fill="#f34a12" d="M224 54L334 162L288 133Z"/>
+        <!-- Breast, head and bill -->
+        <path fill="#ff812c" d="M142 204L326 148L382 112L414 121L446 149L394 157L329 199L261 219Z"/>
+        <path fill="#ffbb41" d="M142 204L326 148L295 177Z"/>
+        <path fill="#ffe49b" d="M191 198L295 177L394 157L329 199L261 219Z"/>
+        <path fill="#fff5dd" d="M259 202L394 157L329 199L261 219Z"/>
+        <path fill="#ed571c" d="M326 148L382 112L414 121L360 138L389 157L295 177Z"/>
+        <path fill="#18263b" d="M360 138L414 121L445 141L483 146L404 153Z"/>
+        <path fill="#ff8028" d="M382 112L414 121L360 138Z"/>
+        <path fill="#fff5dd" d="M384 149L404 153L432 151L394 160L329 183Z"/>
+        <circle cx="404" cy="136" r="5.6" fill="#fff8ed"/><circle cx="406" cy="135" r="2.6" fill="#102139"/>
+        <path fill="#ff922e" d="M158 317L234 195L325 165L268 255Z"/>
+        <path fill="#ef5019" d="M158 317L325 165L268 255Z"/>
+        <path fill="#b83311" d="M158 317L268 255L303 198Z"/>
+        <path fill="#ffd45a" d="M158 317L234 195L262 185Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

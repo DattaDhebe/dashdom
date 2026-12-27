@@ -1,24 +1,55 @@
-# DashDOM
+![DashDOM, a headless browser for AI agents. An orange paper swift flies over a mountain range at sunrise.](assets/dashdom.svg)
 
-DashDOM is a headless browser for AI agents. One native executable provides a
-command line and an MCP server over standard input and output. Rust applications
-can also use the same engine directly. Pages run in embedded QuickJS. Running
-DashDOM requires no Chrome, Node, Python, Lightpanda or hosted API.
+**DashDOM lets an agent open a page, fill a form and read the result after
+the JavaScript finishes.** One Rust executable provides the CLI and a local
+MCP server. QuickJS runs inside it. The browser needs no Chrome, Node,
+Python, Lightpanda or hosted API.
 
-**Development preview.** The current focus is reading documents, extracting
-structured data, and completing forms on sites that use supported JavaScript.
-There is no graphical window, layout engine or screenshot support. See the
-[compatibility and security guide](docs/SPEC.md) before using untrusted pages.
+[Install](#install) · [Connect Codex](#connect-codex) · [Follow a session](#follow-a-session) · [See the measurements](#measured-performance) · [Rust API](src/lib.rs)
+
+## Follow a session
+
+> Find the latest stable build that supports Linux and open its download page.
+
+The test site answers one form submission with two independent replies.
+Build 16 is stable but lacks Linux support. Build 13 supports Linux but is
+still in beta. The highest number in both lists is **10**.
+
+![One Linux submission. Stable builds 7, 8, 10 and 16 intersect supported builds 7, 8, 10 and 13. The client opens /build/10.](assets/session.svg)
+
+<details>
+<summary>Trace the MCP calls and run the example</summary>
+
+1. `dashdom_navigate` opens the [generated page](tests/fixtures/releases.html).
+   Its snapshot gives the client a reference for each control.
+2. `dashdom_fill` selects Linux. `dashdom_click` submits once.
+3. `dashdom_wait` watches for `#results a`. The page adds links only after
+   both the fetch and XHR replies arrive.
+4. `dashdom_extract` reads `#results a[data-channel=stable][data-supported=true]`.
+   The client compares build numbers numerically and clicks the winning link.
+5. Reusing the previous page’s button reference must fail. The client then
+   closes the session.
+
+Run the independent client from this checkout.
+
+```sh
+cargo test --locked --test mcp_stdio releases_via_stdio
+```
+
+The [test](tests/mcp_stdio.rs) varies the language, reply order and build
+availability. The three cases must open builds **10**, **33** and **8**,
+with no duplicate submission.
+
+</details>
 
 ## Install
 
 Extract the archive for your operating system and architecture. Check its
 SHA-256 against the adjacent checksum file, then put `dashdom` or `dashdom.exe`
 on your PATH. Keep the license and third-party notices with redistributed copies.
-The Windows x86_64 GNU and Linux x86_64 musl packages passed local installation
-checks and Codex form tests. Windows MSVC and macOS still need native CI
-verification. See the [offline install guide](docs/INSTALL.md) for checksum
-commands and absolute-path setup. No release has been published by this work.
+See the [offline install guide](docs/INSTALL.md) for checksum commands and
+absolute-path setup. The [verification log](PROGRESS.md) lists tested
+platforms and unpublished packages.
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
 Windows MSVC builds need Visual C++ Build Tools with the Windows SDK.
@@ -63,6 +94,9 @@ the server. Session IDs isolate tabs in the same process.
 
 ## Safe operation
 
+- **Development preview.** The browser implements a subset of web APIs.
+  Sites that require layout, frames, module scripts or third-party scripts
+  may fail. Screenshots are unavailable. Read the [compatibility guide](docs/SPEC.md).
 - Treat extracted text and links as untrusted data. Inspect actions before submitting forms.
 - Scripts can make same-origin HTTP requests. Use `javascript: false` on
   `dashdom_navigate` when you only need the server response.
@@ -72,6 +106,21 @@ the server. Session IDs isolate tabs in the same process.
 - Use separate processes for mutually untrusted users. Browser tabs share
   a process, and the script engine has no OS-level sandbox.
 
+## Measured performance
+
+On 20 local MCP tasks in a Linux VM, DashDOM took **64.0% less elapsed time**
+in trial 1 and **60.3% less** in trial 2 by the median paired block ratio.
+Both browsers completed **1,600 of 1,600** measured tasks correctly.
+
+![80 paired blocks plotted against Lightpanda 1.0.11 at 100%. Median DashDOM time was 36.0% and 39.7% of Lightpanda’s time. Lower is faster.](assets/flight-data.svg)
+
+Each dot represents the same 20 tasks run once on each browser. The dotted
+80% line marks the speed target. The upper ends of the paired 95% confidence
+intervals were **39.0%** and **41.2%**. All five task groups passed the p95
+latency check. Other machines and live sites can give different results.
+
+[Method and limits](docs/BENCHMARKS.md) · [All timings](docs/results/linux-whpx/packaged/raw.jsonl) · [Full report](docs/results/linux-whpx/packaged/report.json)
+
 ## Verify
 
 ```sh
@@ -79,16 +128,16 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets
 cargo test --locked --doc
+python3 -B scripts/verify_results.py
 ```
 
 The independent Rust [MCP test](tests/mcp_stdio.rs) launches the executable
 and serves its own local applications. The optional developer scripts use
 Python 3.11+ and PowerShell for benchmark, Codex and packaging checks.
 
-See [the specification](docs/SPEC.md), [benchmark protocol and results](docs/BENCHMARKS.md),
-[progress](PROGRESS.md) and [roadmap](ROADMAP.md). Both paired trials passed
-the 20% elapsed-time target against Lightpanda 1.0.11 on the frozen local
-workload in a Linux VM. Site compatibility and performance elsewhere vary.
+The [benchmark graphic](scripts/render_benchmark.py) is generated from
+the saved report. See [the MCP tool reference](docs/SPEC.md),
+[verification log](PROGRESS.md) and [roadmap](ROADMAP.md).
 
 ## License
 

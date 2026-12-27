@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">One Linux submission, two replies, one winning build</title>
+  <desc id="desc">Stable builds are 7, 8, 10 and 16. Supported builds are 7, 8, 10 and 13. Ten is the largest build in both lists, so the client follows /build/10.</desc>
+  <style>
+    text{font-family:Arial,"Liberation Sans",sans-serif;fill:#072c36;text-anchor:middle}
+    .builds text{font-size:28px;font-weight:700}
+    .builds .chosen{fill:#fff9e7}
+    .builds .out{fill:#786d5f;font-weight:400}
+    .label{font-size:28px;font-weight:700}
+    @media (prefers-reduced-motion:no-preference) {
+      .flow{animation:flow 4s linear infinite}
+      @keyframes flow{to{stroke-dashoffset:-100}}
+    }
+  </style>
+  <defs>
+    <g id="contour" stroke="#ad8052" fill="none" stroke-width="2" opacity=".16">
+      <path d="M-10 195C49 203 67 113 95 99S209 111 223 48S310 40 311-10"/>
+      <path d="M-10 177C39 181 55 106 87 88S195 100 210 41S294 33 296-10"/>
+      <path d="M-10 158C31 160 41 100 78 77S186 87 196 34S275 25 281-10"/>
+      <path d="M-10 139C22 139 29 92 69 66S171 74 182 26S257 17 266-10"/>
+      <path d="M-10 120C11 119 22 84 61 55S153 62 168 18S241 10 251-10"/>
+      <path d="M-10 101C18 93 28 48 86 34S140 38 154-10"/>
+      <path d="M-10 82C14 74 31 15 105 17S131 4 144-10"/>
+      <path d="M-10 63C13 55 28 4 79-10"/>
+    </g>
+    <path id="branch" d="M237 180C309 180 293 105 389 105H741C837 105 821 180 904 180"/>
+    <g id="stops" stroke-width="4">
+      <circle cx="389" cy="105" r="29" fill="#fff7e2"/>
+      <circle cx="505" cy="105" r="29" fill="#fff7e2"/>
+      <circle cx="621" cy="105" r="33" fill="#073d43" stroke="#073d43"/>
+      <circle cx="741" cy="105" r="29" fill="#f2e5cd" stroke="#c0af97"/>
+    </g>
+    <g id="station">
+      <circle r="19" fill="#fff7e2" stroke="#072c36" stroke-width="5"/>
+      <circle r="9" fill="#072c36"/>
+    </g>
+  </defs>
+  <rect width="1200" height="360" fill="#fff2d8"/>
+  <use href="#contour"/><use href="#contour" transform="translate(1200 360) rotate(180)"/>
+  <path d="M621 144V216" stroke="#08796d" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/>
+  <g stroke-width="9" fill="none">
+    <use href="#branch" stroke="#db6329"/>
+    <use href="#branch" transform="translate(0 360) scale(1 -1)" stroke="#08796d"/>
+    <g stroke="#fff9ea" stroke-width="3" stroke-dasharray="8 17" opacity=".87" class="flow">
+      <use href="#branch"/><use href="#branch" transform="translate(0 360) scale(1 -1)"/>
+    </g>
+  </g>
+  <use href="#station" x="237" y="180"/>
+  <use href="#stops" stroke="#db6329"/><use href="#stops" stroke="#08796d" transform="translate(0 150)"/>
+  <g class="builds">
+    <text x="389" y="115">7</text><text x="505" y="115">8</text><text class="chosen" x="621" y="115">10</text><text class="out" x="741" y="115">16</text>
+    <text x="389" y="265">7</text><text x="505" y="265">8</text><text class="chosen" x="621" y="265">10</text><text class="out" x="741" y="265">13</text>
+  </g>
+  <path d="M718 127L764 83M718 277L764 233" stroke="#766753" stroke-width="3.5" stroke-linecap="round"/>
+  <text class="label" x="565" y="49">Stable builds</text>
+  <text class="label" x="565" y="330">Supported builds</text>
+  <text x="117" y="176" font-size="49" font-weight="800" letter-spacing="-2">Linux</text>
+  <text x="117" y="212" font-size="25">Submit once</text>
+  <circle cx="905" cy="180" r="26" fill="#073d43"/>
+  <path d="M893 180L902 189L918 171" stroke="#7af5c0" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1055" y="175" font-size="48" font-weight="800" letter-spacing="-2">Build 10</text>
+  <text x="1055" y="212" font-size="26" style="font-family:Consolas,'Liberation Mono',monospace">/build/10</text>
+</svg>
