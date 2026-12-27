@@ -124,10 +124,13 @@ def main(binary, archive=None):
         env = dict(os.environ, CODEX_HOME=home)
         client = unpack_client(archive, Path(home)) if archive else "codex"
         subprocess.run([client, "--version"], cwd=home, env=env, check=True, timeout=20)
-        subprocess.run([client, "mcp", "add", "dashdom", "--", str(binary),
+        # A marketplace clone can keep writing to CODEX_HOME after the app
+        # server exits. The probe only needs the explicitly registered server.
+        command = [client, "--disable", "plugins"]
+        subprocess.run([*command, "mcp", "add", "dashdom", "--", str(binary),
                         "--allow-private-network", "mcp"],
                        cwd=home, env=env, check=True, timeout=20)
-        process = subprocess.Popen([client, "app-server"], cwd=home, env=env,
+        process = subprocess.Popen([*command, "app-server"], cwd=home, env=env,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL)
         try:

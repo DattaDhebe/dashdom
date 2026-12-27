@@ -156,17 +156,21 @@ Push-Location target/tooling/linuxvm
 Pop-Location
 ```
 
-## Outstanding verification
+## Hosted CI
 
-The [native CI matrix](.github/workflows/ci.yml) passed syntax checks.
-Each OS job checks a pinned Codex CLI and the independent client against
-the extracted package before retaining artifacts. The Windows GNU and
-Linux musl probes passed locally. Hosted Linux, macOS and Windows MSVC
-builds and installation smoke tests still need verification.
+The [first run on `4dfc24f`](https://github.com/DattaDhebe/dashdom/actions/runs/52162239918)
+passed on Windows MSVC x86_64 and macOS ARM64. Both completed the Rust
+checks, independent tests on the extracted package, Codex registration,
+form workflow and 20-task smoke. macOS skipped the Python resource
+accounting test because there is no Darwin sampling adapter.
 
-The approved test branch is `codex/dashdom-v1-check`. A push with
-`git push origin HEAD:refs/heads/codex/dashdom-v1-check` triggers the
-native matrix. Keep remote main and releases unchanged. The
+Ubuntu passed its build, Rust checks, extracted MCP tests and Codex form.
+Its temporary profile cleanup failed because a plugin marketplace clone
+was still writing files. The probe now disables plugins only in its own
+Codex processes. It still requires discovery of all 12 tools, the correct
+answer, exact requests, session cleanup and a clean app server exit.
+Follow the [test branch CI](https://github.com/DattaDhebe/dashdom/actions/workflows/ci.yml?query=branch%3Acodex%2Fdashdom-v1-check)
+for the full rerun. The
 [manual benchmark workflow](.github/workflows/benchmarks.yml) can be
 used for a separate hosted comparison after the workflow is available.
 
