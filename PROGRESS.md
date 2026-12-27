@@ -1,8 +1,67 @@
 # DashDOM progress
 
-Updated 2026-12-28. This development preview builds on `0ed1efa` and
-preserves the original MIT license. The local goal document and generated
-packages are excluded from the implementation commit.
+Updated 2026-12-28. This development preview preserves the original MIT
+license. Generated browser packages and the original local v1 brief stay
+outside the source tree tracked by Git.
+
+## Multilingual controls and compact replies
+
+The [goal](CODEX_GOAL.md) builds on `88cc799`. The browser implementation
+is in `62dba71`. The
+[research](docs/GOAL_RESEARCH.md) found that the original snapshot could
+omit the label a person would use to identify a field. It also found that
+forms and extraction accounted for 69.8% of MCP reply bytes.
+
+The Rust API and `dashdom_controls` now expose paginated, named controls.
+Callers can choose between a node reference and a live role/name target.
+The browser checks the action against the current page and guards the
+revision again before dispatch. Hidden or disabled controls cannot be
+activated by reusing a snapshot reference within the supported DOM checks.
+Full snapshots remain the default. See the
+[tool contract](docs/SPEC.md#discover-and-act-by-name).
+
+### Windows verification
+
+| Check | Result |
+| --- | --- |
+| [Locked tests](docs/results/replies-windows-gnu/tests.txt) | 35 library, 1 CLI, 59 independent MCP and 1 documentation test passed |
+| [Multilingual suite](tests/mcp_stdio/multilingual.rs) | 48 of the 59 MCP tests cover six locales, four workflows and two variants each. All passed in development and from the extracted archive |
+| [Installed executable and Codex](docs/results/replies-windows-gnu/package.txt) | All 59 MCP tests passed after extraction. Codex CLI 0.177.4 discovered all 13 tools in a disposable profile and completed the form using compact results and a named button |
+| Developer checks | Formatting, locked Clippy with warnings denied, both workflow syntax checks, 9 workload tests and 5 reply-accounting tests passed |
+| [Compact replies](docs/BENCHMARKS.md#compact-mcp-replies-on-windows) | 53.80% and 53.83% fewer response bytes across the two trials. Both builds answered 1,600 of 1,600 correctly. Discovery overhead increased by 3,039 bytes per worker |
+| v1 evidence | All eight saved runs and five archives verified against their own records |
+
+The Windows GNU release under `target/dist-multilingual` is unpublished.
+The archive SHA-256 is `13b227f279a5d7cb5808dc946005672546b8203cfcfb430d4ddce4b0eea82593`.
+Its executable matches the measured candidate,
+`724eda9126137de5c312e5ba7e6657f09e2892e1c9f09ab6e27b8b3e2592afb1`.
+The original `target/dist` archives are unchanged. Test logs omit the
+absolute checkout prefix.
+
+To rerun in this working tree, first use the GNU environment setup below
+under [Local build and verification](#local-build-and-verification).
+Use a fresh directory for measurements.
+
+```powershell
+$env:Path = "$PWD\target\tooling\python;$env:Path"
+cargo test --locked --all-targets
+cargo test --locked --doc
+cargo build --locked --release
+.\scripts\package.ps1 -SkipBuild -DistDirectory target/dist-multilingual -CodexArchive target/tooling/codex-ci/codex.tgz
+python -B scripts/measure_replies.py --baseline target/replies-baseline-88cc799/dashdom.exe --candidate target/release/dashdom.exe --out target/replies-next
+python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
+```
+
+The new results cover Windows x64 GNU and generated local pages. The
+hosted Linux, macOS and MSVC results below belong to v1. The new build
+has no fresh paired Lightpanda speed result. It cannot determine CSS
+layout or provide a complete accessibility tree. Both browser builds
+report 0.1.0, so use checksums to distinguish the packages.
+
+## v1 baseline
+
+The original browser implementation built on `0ed1efa`. The remainder
+of this log records the scope and results of that milestone.
 
 ## Functionality
 

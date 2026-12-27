@@ -3,6 +3,21 @@
 [PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
 An implemented preview feature can still have [compatibility limits](docs/SPEC.md).
 
+## Multilingual agent workflows
+
+Help an agent find the right control on a changing multilingual page and
+complete the task with smaller MCP replies. See the [acceptance plan](CODEX_GOAL.md)
+and [research behind it](docs/GOAL_RESEARCH.md).
+
+- [x] Resolve native controls by name, reject stale or ambiguous actions
+  and page through results past the snapshot limit.
+- [x] Verify 48 multilingual workflows on Windows and reduce measured MCP
+  reply bytes by at least half in both [matched trials](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
+- [ ] Verify the new controls and replies on hosted Linux, Windows MSVC
+  and macOS runners.
+- [ ] Compare a pinned set of upstream Web Platform Tests with a reference
+  browser and report missing APIs, skipped cases and regressions.
+
 ## Foundation and interaction
 
 - [x] Share HTTP(S), cookie, redirect, document and history state across the

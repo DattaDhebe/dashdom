@@ -45,7 +45,8 @@ with no duplicate submission.
 ## Install
 
 Windows x64, Linux x64 and Apple silicon Macs passed the
-[native installation checks](PROGRESS.md#hosted-ci). To try a preview build,
+[v1 installation checks](PROGRESS.md#hosted-ci). For the new control and
+reply options, build this checkout or use a matching CI revision. To try a preview build,
 open a successful [CI run](https://github.com/DattaDhebe/dashdom/actions/workflows/ci.yml),
 download the `dashdom-*` artifact for your platform and unzip it. GitHub keeps
 these artifacts for seven days. You can also build from source below.
@@ -98,6 +99,21 @@ For other stdio clients, set the command to `dashdom` and arguments to
 `["mcp"]`. Standard output carries only MCP messages. Closing stdin shuts down
 the server. Session IDs isolate tabs in the same process.
 
+### Find a field by its label
+
+Use `dashdom_controls` to inspect the page. A field labeled **都市** can
+be filled using its role and name even if its HTML field key is `q`.
+For example, pass these arguments to `dashdom_fill`.
+
+```json
+{"target":{"role":"textbox","name":"都市"},"value":"東京","view":"summary"}
+```
+
+If two controls match, the action fails before making a change. Use
+the returned reference for a specific node, or look up the name again
+after a page update. See [control discovery and compact replies](docs/SPEC.md#discover-and-act-by-name)
+and the [48 multilingual cases](CODEX_GOAL.md#prove-the-workflows-first).
+
 ## Safe operation
 
 - **Development preview.** The browser implements a subset of web APIs.
@@ -114,7 +130,11 @@ the server. Session IDs isolate tabs in the same process.
 
 ## Measured performance
 
-On 20 local MCP tasks in a Linux VM, DashDOM took **64.0% less elapsed time**
+On 20 local MCP tasks, opt-in compact replies used **53.8% fewer response
+bytes** in each Windows trial than the v1 defaults. The number of calls
+stayed the same. [See the measurements and startup overhead](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
+
+The earlier v1 build ran the same tasks in a Linux VM and took **64.0% less elapsed time**
 in trial 1 and **60.3% less** in trial 2 by the median paired block ratio.
 Both browsers completed **1,600 of 1,600** measured tasks correctly.
 
@@ -135,6 +155,7 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets
 cargo test --locked --doc
 python3 -B scripts/verify_results.py
+python3 -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
 ```
 
 The independent Rust [MCP test](tests/mcp_stdio.rs) launches the executable

@@ -1,6 +1,76 @@
-# DashDOM benchmark v1
+# DashDOM measurements
 
-## Verification status
+## Compact MCP replies on Windows
+
+On 28 December 2026 the Windows GNU release build completed all 1,600
+measured tasks using **53.8% fewer reply bytes** than the v1 defaults.
+Both builds made the same number of calls. This measures the amount of
+data returned through stdio. Request size, model tokens, price and elapsed
+time are outside this comparison. The [separate Linux study](#linux-measurements-on-2026-12-27)
+used an earlier browser build and a different comparator.
+
+| Trial | Correct per build | Calls per build | Default bytes | Compact bytes | Reduction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 800/800 | 1,800 | 1,899,178 | 877,420 | 53.80% |
+| 2 | 800/800 | 1,800 | 1,900,468 | 877,484 | 53.83% |
+
+Each worker's initialization and tool discovery replies grew from 5,440
+to 8,479 bytes. A client doing only a short task may see an overall
+increase. The [report](results/replies-windows-gnu/report.json) separates
+startup and group totals. The largest absolute saving came from extraction.
+
+### Reproduce the reply comparison
+
+The [driver](../scripts/measure_replies.py) uses the original
+[20 tasks and fixed seeds](../benchmarks/workload.py). It starts one
+warm MCP worker per build for each trial, checks an unscored warmup
+and alternates which build starts according to the balanced randomized
+schedule. Each of 40 measured blocks contains all 20 tasks on both builds.
+Both use the same local server, five-second task deadline and independent
+answers and request oracle. There are no retries. Neither build receives
+an expected answer.
+
+The candidate asks for page text for documents, ordered strings for
+extraction, compact references for navigation and forms, and receipts
+for intermediate actions. It waits for ready content when needed. See
+[the view definitions](SPEC.md#choose-how-much-to-return). Discovery by
+translated name has its own [48-case functional suite](../tests/mcp_stdio/multilingual.rs).
+The byte comparison uses the original form tasks with stable references.
+
+The driver counts entire stdout lines including both result representations,
+notifications and follow-up calls. Both trials must pass
+`2 × compact bytes ≤ default bytes` independently with every warmup and
+measured answer and action correct. A missing sample, extra fixture
+request, deadline violation or unclean shutdown fails the comparison.
+
+Replay the [saved MCP streams](results/replies-windows-gnu/) offline with
+Python 3.11 or newer. The replay checks the [file hashes](results/replies-windows-gnu/manifest.json),
+decodes the recorded replies again and compares calls, results and byte
+counts with the [raw observations](results/replies-windows-gnu/raw.jsonl).
+
+```sh
+python -B scripts/test_measure_replies.py -v
+python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
+```
+
+For a new run, build the baseline at `88cc799` in a separate checkout
+and the candidate here with `cargo build --locked --release`. Use the
+same host, target and compiler settings. Supply the SHA-256 of your
+baseline if it differs from the exact recorded Windows GNU executable.
+Use a fresh output directory.
+
+```sh
+python -B scripts/measure_replies.py --baseline PATH_TO_V1 --baseline-sha256 SHA256_OF_V1 --candidate PATH_TO_CANDIDATE --out target/replies-new
+```
+
+The recorded run used Windows 11 x64, GNU Rust 1.101.0, Rust LLD, Zig
+0.14.1 and CPython 3.13.11. Both binaries report version 0.1.0.
+The first raw record contains the exact binary and source hashes. Its
+`checkout_head` is the revision checked out during development. The
+candidate source hashes in `candidate_sources` match the browser code
+committed in `62dba71`.
+
+## v1 verification status
 
 The [20-task workload and independent driver](../benchmarks/) run over
 native MCP stdio on loopback. Both browsers completed the smoke suite on
@@ -68,8 +138,10 @@ The raw JSONL SHA-256 is
 Run `python3 -B scripts/verify_results.py` in the checkout. The
 [verifier](../scripts/verify_results.py) replays all eight logs in memory,
 checks their exact hashes and compares every report with the recomputed
-statistics. It checks the measured source, lockfile and harness of the
-current packaged builds with either LF or CRLF checkout endings. The two
+statistics. It checks the measured browser and lockfile in Git revision
+`88cc799` and the frozen harness in this checkout, allowing LF or CRLF.
+In a shallow checkout, supply `--v1-source PATH` with a local export of
+that revision. No branch switch or network access is required. The two
 historical runs have different source hashes. The verifier accepts only
 the recorded raw bytes and leaves the reports untouched.
 

@@ -1,0 +1,122 @@
+Compiling dashdom v0.1.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.58s
+     Running unittests src\lib.rs (target\debug\build\dashdom/93e1d46ab3614ee8\out\dashdom-93e1d46ab3614ee8.exe)
+
+running 35 tests
+test browser::tests::history_navigation_without_entries_returns_an_error ... ok
+test browser::tests::cookie_jars_are_isolated_between_browser_instances ... ok
+test browser::tests::redirect_statuses_are_explicitly_recognized ... ok
+test browser::tests::clear_discards_the_page_and_invalidates_its_references ... ok
+test browser::tests::selector_validation_is_explicit_without_a_page ... ok
+test document::semantics::tests::names_come_from_labels_and_content_in_document_order ... ok
+test document::semantics::tests::discovery_uses_connected_controls_and_keeps_disabled_duplicates ... ok
+test document::semantics::tests::option_state_tracks_fill_without_returning_form_values ... ok
+test browser::tests::navigates_to_a_link_and_rejects_the_previous_page_reference ... ok
+test document::tests::changing_dom_order_never_retargets_a_reference ... ok
+test document::tests::form_metadata_handles_right_to_left_labels_and_omits_sensitive_values ... ok
+test document::tests::page_changes_invalidate_element_references ... ok
+test document::tests::selector_extraction_is_bounded_and_reports_invalid_selectors ... ok
+test document::tests::snapshot_extracts_multilingual_text_and_stable_element_references ... ok
+test mcp::tests::mcp_sessions_are_isolated_and_reused_by_id ... ok
+test document::semantics::tests::pagination_counts_all_filtered_controls_and_detects_late_ambiguity ... ok
+test mcp::tests::mcp_sessions_reject_invalid_names_and_enforce_capacity ... ok
+test network::tests::bom_precedes_http_and_http_precedes_html ... ok
+test network::tests::form_responses_are_documents_even_with_a_source_origin ... ok
+test network::tests::html_head_declarations_support_legacy_encodings ... ok
+test network::tests::misplaced_or_quoted_declarations_do_not_override_utf8 ... ok
+test network::tests::non_html_documents_are_literal_text ... ok
+test network::tests::scripts_cannot_inspect_or_overwrite_http_only_cookies ... ok
+test script::tests::storage_replacement_counts_only_the_new_entry ... ok
+test security::tests::allows_http_and_https_public_hosts ... ok
+test security::tests::blocks_ipv6_special_purpose_ranges ... ok
+test security::tests::blocks_local_addresses_and_local_names_by_default ... ok
+test security::tests::credentials_and_oauth_fragments_are_never_returned_in_urls ... ok
+test security::tests::explicit_private_network_opt_in_allows_local_hosts ... ok
+test security::tests::redacts_sensitive_query_parameters ... ok
+test security::tests::rejects_non_http_schemes_and_user_information ... ok
+test security::tests::rejects_private_dns_answers ... ok
+test browser::tests::language_and_script_settings_follow_the_tab_until_explicit_navigation ... ok
+test network::tests::expansion_cannot_bypass_the_response_limit ... ok
+test document::semantics::tests::overflows_fail_closed_instead_of_aliasing_a_name ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.33s
+
+     Running unittests src\main.rs (target\debug\build\dashdom/8167e300b1a5357b\out\dashdom-8167e300b1a5357b.exe)
+
+running 1 test
+test tests::navigation_flags_default_to_english_with_scripts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\mcp_stdio.rs (target\debug\build\dashdom/bc46836ad8efb9de\out\mcp_stdio-bc46836ad8efb9de.exe)
+
+running 59 tests
+test compact_views_preserve_the_live_page_and_default_contract ... ok
+test classic_scripts_form_defaults_and_restricted_page_requests ... ok
+test cookies_and_storage_have_separate_lifetimes_and_scopes ... ok
+test cancellation_and_session_close_release_pending_waits ... ok
+test locale_controls_both_the_request_and_dom_and_static_mode_skips_scripts ... ok
+test inline_events_and_duplicate_form_fields_respect_script_settings ... ok
+test multilingual::ar_eg::ambiguous_button ... ok
+test multilingual::ar_eg::associated_label ... ok
+test multilingual::ar_eg::disabled_button ... ok
+test multilingual::ar_eg::pagination_ascending ... ok
+test multilingual::ar_eg::pagination_descending ... ok
+test another_tab_runs_input_handlers_during_a_runaway_script ... ok
+test multilingual::ar_eg::replacement_ordered ... ok
+test multilingual::ar_eg::replacement_reversed ... ok
+test multilingual::ar_eg::wrapping_label ... ok
+test multilingual::en_us::ambiguous_button ... ok
+test multilingual::en_us::associated_label ... ok
+test multilingual::en_us::disabled_button ... ok
+test multilingual::en_us::pagination_ascending ... ok
+test multilingual::en_us::pagination_descending ... ok
+test multilingual::en_us::replacement_ordered ... ok
+test multilingual::en_us::replacement_reversed ... ok
+test multilingual::en_us::wrapping_label ... ok
+test multilingual::fr_fr::ambiguous_button ... ok
+test multilingual::fr_fr::associated_label ... ok
+test multilingual::fr_fr::disabled_button ... ok
+test multilingual::fr_fr::pagination_ascending ... ok
+test multilingual::fr_fr::replacement_ordered ... ok
+test multilingual::fr_fr::pagination_descending ... ok
+test multilingual::fr_fr::replacement_reversed ... ok
+test multilingual::fr_fr::wrapping_label ... ok
+test multilingual::ja_jp::ambiguous_button ... ok
+test multilingual::ja_jp::associated_label ... ok
+test multilingual::ja_jp::disabled_button ... ok
+test multilingual::ja_jp::pagination_ascending ... ok
+test multilingual::ja_jp::pagination_descending ... ok
+test multilingual::ja_jp::replacement_ordered ... ok
+test multilingual::ja_jp::replacement_reversed ... ok
+test multilingual::ja_jp::wrapping_label ... ok
+test multilingual::mr_in::ambiguous_button ... ok
+test multilingual::mr_in::associated_label ... ok
+test multilingual::mr_in::disabled_button ... ok
+test multilingual::mr_in::pagination_ascending ... ok
+test errors_are_explicit_and_the_server_remains_usable ... ok
+test multilingual::mr_in::pagination_descending ... ok
+test multilingual::mr_in::replacement_ordered ... ok
+test multilingual::mr_in::wrapping_label ... ok
+test multilingual::zh_cn::ambiguous_button ... ok
+test multilingual::mr_in::replacement_reversed ... ok
+test multilingual::zh_cn::associated_label ... ok
+test multilingual::zh_cn::disabled_button ... ok
+test multilingual::zh_cn::pagination_ascending ... ok
+test multilingual::zh_cn::pagination_descending ... ok
+test multilingual::zh_cn::replacement_ordered ... ok
+test multilingual::zh_cn::replacement_reversed ... ok
+test multilingual::zh_cn::wrapping_label ... ok
+test script_globals_and_prototypes_are_fresh_on_each_navigation ... ok
+test semantic_actions_reject_invalid_targets_without_side_effects ... ok
+test releases_via_stdio ... ok
+
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.24s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+   Doc-tests dashdom
+
+running 1 test
+test src\lib.rs - (line 3) - compile ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
