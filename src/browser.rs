@@ -11,7 +11,7 @@ use thiserror::Error;
 use url::Url;
 
 use crate::{
-    document::{self, Dom, ExtractedElement, PageSnapshot},
+    document::{self, ControlPage, Dom, ExtractedElement, PageSnapshot},
     network::{Network, Request, MAX_RESPONSE_BYTES},
     script::{Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
@@ -84,6 +84,13 @@ impl Default for NavigationOptions {
             javascript: true,
         }
     }
+}
+
+/// A reference denotes one node. A name is resolved afresh on the current page.
+#[derive(Clone, Copy, Debug)]
+pub enum ControlTarget<'a> {
+    Reference(&'a str),
+    Named { role: &'a str, name: &'a str },
 }
 
 enum Load {
@@ -284,6 +291,29 @@ impl Browser {
         Ok(self.remember(self.state()?.read(Dom::snapshot)?))
     }
 
+    /// Inspect native controls. Continue a page using its revision and next_offset.
+    pub fn controls(
+        &self,
+        role: Option<&str>,
+        name: Option<&str>,
+        offset: usize,
+        limit: usize,
+        revision: Option<u64>,
+    ) -> Result<ControlPage, BrowserError> {
+        if offset != 0 && revision.is_none() {
+            return Err(BrowserError::Document(
+                "continuation requires a revision".into(),
+            ));
+        }
+        self.state()?.read(|dom| {
+            if revision.is_some_and(|v| v != dom.revision) {
+                return Err(BrowserError::UnknownRevision);
+            }
+            dom.controls(role, name, offset, limit)
+                .map_err(BrowserError::Document)
+        })?
+    }
+
     /// Returns new and changed controls, removed references and any changed page text.
     pub fn changes(&self, since: u64) -> Result<Value, BrowserError> {
         let old = self
@@ -324,11 +354,22 @@ impl Browser {
     }
 
     pub async fn click_link(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {
-        self.activate(reference, None, true).await
+        self.activate(ControlTarget::Reference(reference), None, true, None)
+            .await
     }
 
     pub async fn click(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {
-        self.activate(reference, None, false).await
+        self.click_target(ControlTarget::Reference(reference), None)
+            .await
+    }
+
+    /// Activate exactly one control, optionally requiring a specific page revision.
+    pub async fn click_target(
+        &mut self,
+        target: ControlTarget<'_>,
+        revision: Option<u64>,
+    ) -> Result<PageSnapshot, BrowserError> {
+        self.activate(target, None, false, revision).await
     }
 
     pub async fn fill(
@@ -336,32 +377,55 @@ impl Browser {
         reference: &str,
         value: &str,
     ) -> Result<PageSnapshot, BrowserError> {
+        self.fill_target(ControlTarget::Reference(reference), value, None)
+            .await
+    }
+
+    /// Fill exactly one live control. No implicit retries on a changed page.
+    pub async fn fill_target(
+        &mut self,
+        target: ControlTarget<'_>,
+        value: &str,
+        revision: Option<u64>,
+    ) -> Result<PageSnapshot, BrowserError> {
         if value.len() > 65536 {
             return Err(BrowserError::Document("field length limit exceeded".into()));
         }
-        self.activate(reference, Some(value), false).await
+        self.activate(target, Some(value), false, revision).await
     }
 
     async fn activate(
         &mut self,
-        reference: &str,
+        target: ControlTarget<'_>,
         value: Option<&str>,
         link_only: bool,
+        revision: Option<u64>,
     ) -> Result<PageSnapshot, BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
-        let (index, url, href, inline_click) = page
-            .state
-            .read(|d| {
-                d.reference(reference).map(|index| {
-                    let href = d.link(index);
-                    let inline = self.javascript
-                        && page.script.is_none()
-                        && href.is_ok()
-                        && d.has_click_handler(index);
-                    (index, d.url.clone(), href, inline)
-                })
-            })?
-            .map_err(BrowserError::InvalidElementReference)?;
+        let (index, url, href, inline_click, guard) = page.state.read(|d| {
+            if revision.is_some_and(|v| v != d.revision) {
+                return Err(BrowserError::UnknownRevision);
+            }
+            let index = match target {
+                ControlTarget::Reference(reference) => {
+                    let index = d
+                        .reference(reference)
+                        .map_err(BrowserError::InvalidElementReference)?;
+                    d.check_control_state(index, value.is_some())
+                        .map_err(BrowserError::Document)?;
+                    index
+                }
+                ControlTarget::Named { role, name } => d
+                    .resolve_control(role, name, value.is_some())
+                    .map_err(BrowserError::Document)?,
+            };
+            let href = d.link(index);
+            let inline = self.javascript
+                && page.script.is_none()
+                && href.is_ok()
+                && d.has_click_handler(index);
+            Ok((index, d.url.clone(), href, inline, d.revision))
+        })??;
         if link_only && href.is_err() {
             return Err(BrowserError::InvalidElementReference(
                 "expected a link".into(),
@@ -391,7 +455,7 @@ impl Browser {
         }
         let event =
             json!({"type":if value.is_some(){"fill"}else{"click"},"index":index,"value":value});
-        if let Some(mut request) = page.script.as_ref().unwrap().act(event).await? {
+        if let Some(mut request) = page.script.as_ref().unwrap().act(event, guard).await? {
             let target = url
                 .join(&request.url)
                 .map_err(|_| BrowserError::InvalidNavigationTarget)?;

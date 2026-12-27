@@ -22,14 +22,15 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
-| `dashdom_navigate` | `url`, optional `language`, `javascript` | Load HTTP(S), run supported scripts by default and return a snapshot |
+| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view` | Load HTTP(S), run supported scripts by default and return a snapshot |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
+| `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
-| `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20 | Source URL and ordered elements with tag, text, and optional href and reference |
-| `dashdom_fill` | `element_ref`, `value` | Set a field or select an enabled option by value and dispatch input and change |
-| `dashdom_click` | `element_ref` | Dispatch click and run supported default actions including link or form navigation |
+| `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |
+| `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `view` | Set a field or select an enabled option by value and dispatch input and change |
+| `dashdom_click` | `element_ref` or `target`, optional `revision`, `view` | Dispatch click and run supported default actions including link or form navigation |
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
-| `dashdom_wait` | `selector`, optional `text`, `timeout_ms` from 1 to 30000, default 5000 | Snapshot when a matching element exists and contains the requested normalized text |
+| `dashdom_wait` | `selector`, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Snapshot when a matching element exists and contains the requested normalized text |
 | `dashdom_go_back`, `dashdom_go_forward` | None | Reload the corresponding URL using GET |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
@@ -41,6 +42,61 @@ identity survives reordering. Detached nodes, references from other tabs
 and references from earlier documents are rejected. Changes compare up to
 eight distinct recently returned snapshots in the current document. An
 unknown revision requires a new snapshot. There is no full mutation log.
+
+### Discover and act by name
+
+For the [example form](GOAL_RESEARCH.md#two-failures-a-user-can-see), call
+these tools in sequence. Each result has a redacted source URL. The
+input's legacy snapshot name remains `q`.
+
+```json
+[
+  {"name":"dashdom_controls","arguments":{"role":"textbox","name":"都市"}},
+  {"name":"dashdom_fill","arguments":{"target":{"role":"textbox","name":"都市"},"value":"東京","view":"summary"}},
+  {"name":"dashdom_click","arguments":{"target":{"role":"button","name":"Find trains"},"view":"text"}}
+]
+```
+
+The controls result includes `url`, `revision`, `total`, `controls` and
+`next_offset` (null at the end). Request 1–100 controls at a time, default
+20. For each subsequent page, repeat the filters and supply the previous
+`next_offset` as `offset` and the original `revision`. Restart discovery
+on a revision error. The Rust API exposes `Browser::controls`,
+`Browser::fill_target`, `Browser::click_target` and `ControlTarget`.
+
+- Roles cover native buttons, links, textboxes, checkboxes and single-select
+  comboboxes. Each record provides a reference, role, name, disabled and
+  read-only state. Applicable records include checked state, option count,
+  selected index and nearest declared language and direction. A declared
+  `dir="auto"` stays `auto`. The list omits field values.
+- Names prefer ordered `aria-labelledby` text, then `aria-label`, associated
+  or wrapping labels, then button or link content. Matching is exact and
+  case sensitive after whitespace normalization. A query can inspect
+  unnamed controls. Named actions require a nonempty name.
+- Supply exactly one reference or `target` object. Named actions resolve
+  against the current DOM, checking uniqueness across all pages. Ambiguity,
+  absence, disabled controls and read-only fills fail before dispatch.
+  Passing a revision guards the operation against intervening mutations.
+  Recheck the page after a failed action before deciding to submit again.
+- This DOM view skips hidden, inert and aria-hidden subtrees and recognizes
+  simple inline hiding styles. It does not implement the CSS cascade,
+  hit testing, the entire accessible name algorithm or arbitrary ARIA widgets.
+  A limit violation fails the scan. Limits include 1,024 UTF-8 bytes per
+  normalized name, 32 referenced label IDs and a shared traversal budget.
+
+### Choose how much to return
+
+| `view` | Result for navigation, fill, click and wait |
+| --- | --- |
+| `full` or omitted | Existing bounded snapshot |
+| `summary` | URL and revision |
+| `text` | URL, revision, title and bounded body text |
+| `refs` | URL, revision and the snapshot's first 100 controls with tag, reference and text. Text is empty for input, textarea and select |
+
+For CSS extraction, `text_only: true` returns `{url, texts}` in document
+order. The same selector and limit apply. All views retain both MCP
+result representations. Compact replies reduce transfer size. The browser
+still builds its bounded snapshot for change tracking.
 
 ### Example workflow
 
@@ -173,7 +229,7 @@ By default, the probe uses Codex on PATH. Pass `--client-archive FILE.tgz`
 to use a native Codex CLI 0.177.4 npm archive. The probe checks the pinned
 platform SHA-512 and extracts only the executable into the temporary
 directory. CI uses this mode through `scripts/package.ps1 -CodexArchive FILE.tgz`.
-It requires all 12 tools and checks a two-field form workflow, network
+It requires all 13 tools and checks a two-field form workflow, network
 requests, session cleanup and app server exit. The test client is excluded
 from the DashDOM package.
 

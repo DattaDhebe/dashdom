@@ -12,12 +12,52 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    browser::{Browser, BrowserError, NavigationOptions},
+    browser::{Browser, BrowserError, ControlTarget, NavigationOptions},
+    document::PageSnapshot,
     security::NetworkPolicy,
 };
 
 const DEFAULT_SESSION_ID: &str = "default";
 const MAX_SESSIONS: usize = 32;
+
+/// Full snapshot by default. Summary keeps URL and revision, text adds title
+/// and page text, refs adds only the bounded control tags, labels and references.
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum View {
+    #[default]
+    Full,
+    Summary,
+    Text,
+    Refs,
+}
+
+impl View {
+    fn project(self, page: PageSnapshot) -> Value {
+        match self {
+            Self::Full => json!(page),
+            Self::Summary => json!({"url":page.url,"revision":page.revision}),
+            Self::Text => json!({
+                "url":page.url,"revision":page.revision,"title":page.title,"text":page.text
+            }),
+            Self::Refs => {
+                let elements: Vec<_> = page
+                    .elements
+                    .iter()
+                    .map(|el| {
+                        // Avoid copying editable values and long option lists.
+                        let text = match el.tag.as_str() {
+                            "input" | "select" | "textarea" => "",
+                            _ => &el.text,
+                        };
+                        json!({"tag":el.tag,"reference":el.reference,"text":text})
+                    })
+                    .collect();
+                json!({"url":page.url,"revision":page.revision,"elements":elements})
+            }
+        }
+    }
+}
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct NavigateArgs {
@@ -31,6 +71,8 @@ struct NavigateArgs {
         description = "Fetch and run page scripts. Defaults to true. Set false to use static HTML."
     )]
     javascript: Option<bool>,
+    #[serde(default)]
+    view: View,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
     session_id: Option<String>,
 }
@@ -47,12 +89,15 @@ struct ExtractArgs {
     selector: String,
     #[schemars(description = "Maximum number of matching elements to return (1-100)")]
     limit: Option<usize>,
+    /// Return an ordered texts array instead of metadata for each element.
+    #[serde(default)]
+    text_only: bool,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
     session_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
-struct ClickArgs {
+struct LinkArgs {
     #[schemars(description = "A current page element reference from dashdom_snapshot")]
     element_ref: String,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
@@ -60,8 +105,66 @@ struct ClickArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct ControlsArgs {
+    /// Exact native role such as button, link, textbox, checkbox or combobox.
+    role: Option<String>,
+    /// Exact computed name after whitespace normalization. Case sensitive.
+    name: Option<String>,
+    /// Zero-based offset within matching controls. Defaults to 0.
+    offset: Option<usize>,
+    #[schemars(range(min = 1, max = 100))]
+    limit: Option<usize>,
+    /// Required for continuation. Copy from the first response.
+    revision: Option<u64>,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Locator {
+    role: String,
+    name: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct ActionArgs {
+    /// A node reference from the current page. Use either element_ref or target.
+    element_ref: Option<String>,
+    /// Resolve exactly one control in the live DOM by role and computed name.
+    target: Option<Locator>,
+    /// Fail before dispatch if the page revision differs.
+    revision: Option<u64>,
+    #[serde(default)]
+    view: View,
+}
+
+impl ActionArgs {
+    fn resolve(&self) -> Result<ControlTarget<'_>, BrowserError> {
+        match (self.element_ref.as_deref(), self.target.as_ref()) {
+            (Some(reference), None) => Ok(ControlTarget::Reference(reference)),
+            (None, Some(Locator { role, name }))
+                if !role.trim().is_empty() && !name.trim().is_empty() =>
+            {
+                Ok(ControlTarget::Named { role, name })
+            }
+            _ => Err(BrowserError::Document(
+                "provide exactly one element_ref or target with a nonempty role and name".into(),
+            )),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct ClickArgs {
+    #[serde(flatten)]
+    action: ActionArgs,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct FillArgs {
-    element_ref: String,
+    #[serde(flatten)]
+    action: ActionArgs,
     value: String,
     session_id: Option<String>,
 }
@@ -78,6 +181,8 @@ struct WaitArgs {
     text: Option<String>,
     #[schemars(range(min = 1, max = 30000))]
     timeout_ms: Option<u64>,
+    #[serde(default)]
+    view: View,
     session_id: Option<String>,
 }
 
@@ -87,14 +192,15 @@ struct Session {
 }
 
 enum Action {
-    Navigate(String, NavigationOptions),
+    Navigate(String, NavigationOptions, View),
     Snapshot,
+    Controls(ControlsArgs),
     Changes(u64),
-    Extract(String, usize),
-    Fill(String, String),
-    Click(String),
+    Extract(String, usize, bool),
+    Fill(ActionArgs, String),
+    Click(ActionArgs),
     Link(String),
-    Wait(String, Option<String>, u64),
+    Wait(String, Option<String>, u64, View),
     Back,
     Forward,
     Clear,
@@ -102,38 +208,64 @@ enum Action {
 
 impl Action {
     async fn run(self, browser: &mut Browser) -> Result<Value, BrowserError> {
-        let snapshot = match self {
-            Self::Navigate(url, options) => browser.navigate_with_options(&url, options).await?,
-            Self::Snapshot => browser.snapshot()?,
+        let (snapshot, view) = match self {
+            Self::Navigate(url, options, view) => {
+                (browser.navigate_with_options(&url, options).await?, view)
+            }
+            Self::Snapshot => (browser.snapshot()?, View::Full),
+            Self::Controls(args) => {
+                return Ok(json!(browser.controls(
+                    args.role.as_deref(),
+                    args.name.as_deref(),
+                    args.offset.unwrap_or(0),
+                    args.limit.unwrap_or(20),
+                    args.revision,
+                )?))
+            }
             Self::Changes(since) => return browser.changes(since),
-            Self::Extract(selector, limit) => {
+            Self::Extract(selector, limit, text_only) => {
                 if !(1..=100).contains(&limit) {
                     return Err(BrowserError::Document("limit must be 1 to 100".into()));
                 }
                 let elements = browser.extract(&selector, limit)?;
+                if text_only {
+                    let texts: Vec<_> = elements.into_iter().map(|el| el.text).collect();
+                    return Ok(json!({"url":browser.source_url()?,"texts":texts}));
+                }
                 return Ok(json!({"url":browser.source_url()?,"elements":elements}));
             }
-            Self::Fill(reference, value) => browser.fill(&reference, &value).await?,
-            Self::Click(reference) => browser.click(&reference).await?,
-            Self::Link(reference) => browser.click_link(&reference).await?,
-            Self::Wait(selector, text, ms) => {
+            Self::Fill(args, value) => (
+                browser
+                    .fill_target(args.resolve()?, &value, args.revision)
+                    .await?,
+                args.view,
+            ),
+            Self::Click(args) => (
+                browser.click_target(args.resolve()?, args.revision).await?,
+                args.view,
+            ),
+            Self::Link(reference) => (browser.click_link(&reference).await?, View::Full),
+            Self::Wait(selector, text, ms, view) => {
                 if !(1..=30000).contains(&ms) {
                     return Err(BrowserError::Document(
                         "timeout must be 1 to 30000 ms".into(),
                     ));
                 }
-                browser
-                    .wait(&selector, text.as_deref(), Duration::from_millis(ms))
-                    .await?
+                (
+                    browser
+                        .wait(&selector, text.as_deref(), Duration::from_millis(ms))
+                        .await?,
+                    view,
+                )
             }
-            Self::Back => browser.go_back().await?,
-            Self::Forward => browser.go_forward().await?,
+            Self::Back => (browser.go_back().await?, View::Full),
+            Self::Forward => (browser.go_forward().await?, View::Full),
             Self::Clear => {
                 browser.clear();
                 return Ok(json!({"closed":true}));
             }
         };
-        Ok(json!(snapshot))
+        Ok(view.project(snapshot))
     }
 }
 
@@ -223,7 +355,7 @@ impl BrowserServer {
         self.perform(
             args.session_id,
             context,
-            Action::Navigate(args.url, options),
+            Action::Navigate(args.url, options, args.view),
         )
         .await
     }
@@ -237,6 +369,18 @@ impl BrowserServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         self.perform(args.session_id, context, Action::Snapshot)
+            .await
+    }
+
+    #[tool(
+        description = "List native controls with role, computed name, state and reference. Use next_offset with the same filters and revision for more results."
+    )]
+    async fn dashdom_controls(
+        &self,
+        Parameters(mut args): Parameters<ControlsArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Controls(args))
             .await
     }
 
@@ -259,7 +403,7 @@ impl BrowserServer {
         self.perform(
             args.session_id,
             context,
-            Action::Extract(args.selector, args.limit.unwrap_or(20)),
+            Action::Extract(args.selector, args.limit.unwrap_or(20), args.text_only),
         )
         .await
     }
@@ -275,7 +419,7 @@ impl BrowserServer {
         self.perform(
             args.session_id,
             context,
-            Action::Fill(args.element_ref, args.value),
+            Action::Fill(args.action, args.value),
         )
         .await
     }
@@ -288,14 +432,14 @@ impl BrowserServer {
         Parameters(args): Parameters<ClickArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        self.perform(args.session_id, context, Action::Click(args.element_ref))
+        self.perform(args.session_id, context, Action::Click(args.action))
             .await
     }
 
     #[tool(description = "Follow a current page link by reference. Reject stale references.")]
     async fn dashdom_click_link(
         &self,
-        Parameters(args): Parameters<ClickArgs>,
+        Parameters(args): Parameters<LinkArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         self.perform(args.session_id, context, Action::Link(args.element_ref))
@@ -313,7 +457,12 @@ impl BrowserServer {
         self.perform(
             args.session_id,
             context,
-            Action::Wait(args.selector, args.text, args.timeout_ms.unwrap_or(5000)),
+            Action::Wait(
+                args.selector,
+                args.text,
+                args.timeout_ms.unwrap_or(5000),
+                args.view,
+            ),
         )
         .await
     }

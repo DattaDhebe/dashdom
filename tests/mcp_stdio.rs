@@ -1,5 +1,7 @@
 //! Exercise the executable as an external client. No Dashdom or MCP SDK imports.
 mod fixtures;
+#[path = "mcp_stdio/multilingual.rs"]
+mod multilingual;
 
 use std::{
     env,
@@ -134,6 +136,12 @@ impl Client {
         let data = &result["structuredContent"];
         assert!(data.is_object(), "{name}: {reply}");
         assert_eq!(result["content"][0]["type"], "text");
+        let text: Value =
+            serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            &text, data,
+            "{name}: inconsistent text and structured output"
+        );
         data.clone()
     }
 
@@ -194,6 +202,62 @@ fn control(page: &Value, tag: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn compact_views_preserve_the_live_page_and_default_contract() {
+    let site = Site::start(JAPANESE).await;
+    let mut client = Client::start(true);
+    let url = site.url("/search");
+    let refs = client.call("dashdom_navigate", json!({"url":url,"view":"refs"}));
+    let full = client.call("dashdom_snapshot", json!({}));
+    let field = control(&refs, "input");
+    assert_eq!(field, control(&full, "input"));
+    assert_eq!(refs["revision"], full["revision"]);
+    assert_eq!(refs["url"], url);
+    assert!(refs.get("text").is_none());
+    assert_eq!(full["text"], "Find");
+    let receipt = client.call(
+        "dashdom_fill",
+        json!({"element_ref":field,"value":"café & 東京","view":"summary","revision":full["revision"]}),
+    );
+    assert_ne!(receipt["revision"], full["revision"]);
+    assert_eq!(receipt, json!({"url":url,"revision":receipt["revision"]}));
+    assert!(client
+        .error(
+            "dashdom_click",
+            json!({"element_ref":control(&refs,"button"),"revision":full["revision"]})
+        )
+        .contains("revision"));
+    assert!(client
+        .error("dashdom_controls", json!({"offset":1}))
+        .contains("revision"));
+    client.error(
+        "dashdom_click",
+        json!({"element_ref":control(&refs,"button"),"view":"unsupported"}),
+    );
+    assert_eq!(site.requests(), ["GET /search"]);
+    let result = client.call(
+        "dashdom_click",
+        json!({"target":{"role":"button","name":"Find"},"revision":receipt["revision"],"view":"text"}),
+    );
+    assert!(result.get("elements").is_none());
+    assert_eq!(result["text"], "Search complete");
+    let texts = client.call("dashdom_extract", json!({"selector":"h1","text_only":true}));
+    let complete = client.call("dashdom_extract", json!({"selector":"h1"}));
+    assert_eq!(
+        texts,
+        json!({"url":result["url"],"texts":["Search complete"]})
+    );
+    assert_eq!(texts["texts"][0], complete["elements"][0]["text"]);
+    assert_eq!(
+        site.requests(),
+        [
+            "GET /search",
+            "GET /results?q=caf%C3%A9+%26+%E6%9D%B1%E4%BA%AC"
+        ]
+    );
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn locale_controls_both_the_request_and_dom_and_static_mode_skips_scripts() {
     let site = Site::start(JAPANESE).await;
     let mut client = Client::start(true);
@@ -217,6 +281,104 @@ async fn locale_controls_both_the_request_and_dom_and_static_mode_skips_scripts(
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn semantic_actions_reject_invalid_targets_without_side_effects() {
+    const ROUTE: &str = "/controls?token=private-url";
+    let site = Site::start(JAPANESE).await;
+    let mut client = Client::start(true);
+    let mut original = None;
+    for (session, reopen) in [("first", false), ("second", false), ("first", true)] {
+        let args = json!({"session_id":session});
+        if reopen {
+            assert_eq!(
+                client.call("dashdom_close_session", args.clone())["closed"],
+                true
+            );
+        }
+        let page = client.call(
+            "dashdom_navigate",
+            json!({"session_id":session, "url":site.url(ROUTE)}),
+        );
+        let reply = client.request(
+            "tools/call",
+            json!({"name":"dashdom_controls", "arguments":args}),
+        );
+        let result = &reply["result"]["structuredContent"];
+        let controls = result["controls"].as_array().unwrap();
+        // Inspect both the structured response and the companion MCP text.
+        for output in [page.to_string(), reply.to_string()] {
+            for value in ["private-url", "private-password", "private-field"] {
+                assert!(!output.contains(value), "sensitive value in tool result");
+            }
+        }
+        assert_eq!(result["total"], 5);
+        let buttons: Vec<_> = controls.iter().filter(|e| e["role"] == "button").collect();
+        assert_eq!(buttons.len(), 2);
+        assert_eq!(buttons[0]["name"], "Submit");
+        assert_eq!(buttons[1]["name"], "Locked");
+        assert_eq!(buttons[1]["disabled"], true);
+        for args in [
+            json!({"session_id":session, "element_ref":buttons[1]["reference"]}),
+            json!({"session_id":session, "target":{"role":"button","name":"Locked"}}),
+        ] {
+            assert!(client.error("dashdom_click", args).contains("disabled"));
+        }
+        // The legacy snapshot can include hidden controls. Their old IDs must
+        // not bypass the same state checks applied during name resolution.
+        for hidden in page["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|el| el["tag"] == "button")
+            .skip(1)
+            .take(2)
+        {
+            assert!(client
+                .error(
+                    "dashdom_click",
+                    json!({"session_id":session, "element_ref":hidden["reference"]})
+                )
+                .contains("hidden"));
+        }
+        let reference = buttons[0]["reference"].as_str().unwrap();
+        // Exercise the same DOM position in another session and in a reopened session.
+        if let Some(old) = &original {
+            assert_ne!(old, reference);
+            let error = client.error(
+                "dashdom_click",
+                json!({"session_id":session,"element_ref":old}),
+            );
+            assert!(error.contains("stale"), "{error}");
+        } else {
+            original = Some(reference.to_owned());
+        }
+        client.error(
+            "dashdom_click",
+            json!({"session_id":session, "element_ref":reference,
+                   "target":{"role":"button","name":"Submit"}}),
+        );
+        for name in ["Hidden", "Concealed", "Absent"] {
+            let error = client.error(
+                "dashdom_click",
+                json!({"session_id":session, "target":{"role":"button","name":name}}),
+            );
+            assert!(error.contains("no matching control"), "{error}");
+        }
+        let error = client.error(
+            "dashdom_fill",
+            json!({"session_id":session,"target":{"role":"textbox","name":"Account"},"value":"changed"}),
+        );
+        assert!(error.contains("read-only"), "{error}");
+        assert_eq!(client.call("dashdom_snapshot", args), page);
+    }
+    for session in ["first", "second"] {
+        let closed = client.call("dashdom_close_session", json!({"session_id":session}));
+        assert_eq!(closed["closed"], true);
+    }
+    client.finish();
+    assert_eq!(site.requests(), vec![format!("GET {ROUTE}"); 3]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn releases_via_stdio() {
     let mut client = Client::start(true);
     let list = client.request("tools/list", json!({}));
@@ -224,6 +386,7 @@ async fn releases_via_stdio() {
     for name in [
         "navigate",
         "snapshot",
+        "controls",
         "fill",
         "click",
         "wait",

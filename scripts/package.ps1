@@ -4,6 +4,7 @@
 param(
     [string]$Target = $env:CARGO_BUILD_TARGET,
     [string]$CodexArchive,
+    [string]$DistDirectory,
     [switch]$SkipBuild
 )
 
@@ -90,7 +91,10 @@ try {
 
     $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText("$archive.sha256", "$digest  $filename`n", [Text.Encoding]::ASCII)
-    $dist = New-Item -ItemType Directory -Force -Path (Join-Path $metadata.target_directory 'dist')
+    if (!$DistDirectory) {
+        $DistDirectory = Join-Path $metadata.target_directory 'dist'
+    }
+    $dist = New-Item -ItemType Directory -Force -Path $DistDirectory
     Copy-Item -LiteralPath $archive, "$archive.sha256" -Destination $dist.FullName -Force
     Write-Output "Verified $(Join-Path $dist.FullName $filename) (SHA256 $digest)"
 } finally {

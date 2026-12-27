@@ -118,8 +118,14 @@ struct Task {
 
 type Reply = oneshot::Sender<Result<Option<Request>, String>>;
 
+struct QueuedAction {
+    event: Value,
+    revision: u64,
+    reply: Reply,
+}
+
 pub(crate) struct Script {
-    send: mpsc::Sender<(Value, Reply)>,
+    send: mpsc::Sender<QueuedAction>,
     cancel: CancellationToken,
     worker: Option<std::thread::JoinHandle<()>>,
 }
@@ -175,10 +181,14 @@ impl Script {
         Ok(engine)
     }
 
-    pub async fn act(&self, action: Value) -> Result<Option<Request>, BrowserError> {
+    pub async fn act(&self, event: Value, revision: u64) -> Result<Option<Request>, BrowserError> {
         let (reply, result) = oneshot::channel();
         self.send
-            .send((action, reply))
+            .send(QueuedAction {
+                event,
+                revision,
+                reply,
+            })
             .await
             .map_err(|_| BrowserError::Script("page stopped".into()))?;
         result
@@ -193,7 +203,7 @@ struct PageLoop {
     network: Arc<Network>,
     stores: Arc<Mutex<Stores>>,
     javascript: bool,
-    receive: mpsc::Receiver<(Value, Reply)>,
+    receive: mpsc::Receiver<QueuedAction>,
     token: CancellationToken,
 }
 
@@ -218,8 +228,13 @@ impl PageLoop {
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
-            let mut turn = |event: Value, initial: Vec<String>, tasks: &mut JoinSet<Value>| {
+            let mut turn = |event: Value, initial: Vec<String>, tasks: &mut JoinSet<Value>, revision: Option<u64>| {
                 let _turn = self.state.turn.lock().unwrap();
+                // A timer may have changed the name, state or uniqueness of a
+                // previously resolved control while the action was queued.
+                if revision.is_some_and(|v| v != self.state.dom.lock().unwrap().revision) {
+                    return Err(BrowserError::UnknownRevision.to_string());
+                }
                 deadline.set(Instant::now() + TURN_BUDGET);
                 let action = matches!(event["type"].as_str(), Some("click" | "fill"));
                 let result = dispatch_turn(&ctx, &dispatch, initial, event, &deadline)?;
@@ -238,7 +253,7 @@ impl PageLoop {
                 self.state.changed.notify_one();
                 Ok(result.navigation)
             };
-            let first = turn(json!({"type":"ready"}), sources, &mut work);
+            let first = turn(json!({"type":"ready"}), sources, &mut work, None);
             let failed = first.is_err();
             let _ = ready.send(first);
             if failed {
@@ -250,15 +265,15 @@ impl PageLoop {
                         biased;
                         _ = self.token.cancelled() => return Ok(()),
                         action = self.receive.recv() => {
-                            let Some((event, reply)) = action else { return Ok(()) };
+                            let Some(QueuedAction { event, revision, reply }) = action else { return Ok(()) };
                             if !reply.is_closed() {
-                                let result = turn(event, Vec::new(), &mut work);
+                                let result = turn(event, Vec::new(), &mut work, Some(revision));
                                 let _ = reply.send(result);
                             }
                         }
                         Some(task) = work.join_next(), if !work.is_empty() => {
                             let message = task.map_err(|_| "page task failed")?;
-                            turn(message, Vec::new(), &mut work)?;
+                            turn(message, Vec::new(), &mut work, None)?;
                         }
                     }
                 }

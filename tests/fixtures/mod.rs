@@ -171,6 +171,16 @@ async fn respond(
         "GET /sensitive?token=private-value" => {
             "<a href='/missing?api_key=hidden-value'>Next</a>".into()
         }
+        "GET /controls?token=private-url" => r#"
+            <input type="password" aria-label="Password" value="private-password">
+            <input name="api_key" value="private-field">
+            <input aria-label="Account" readonly value="unchanged">
+            <form action="/unexpected">
+                <button>Submit</button>
+                <section hidden><button>Hidden</button></section>
+                <button aria-hidden="true">Concealed</button>
+                  <fieldset disabled><button>Locked</button></fieldset>
+            </form>"#.into(),
         "GET /set" => {
             headers = "Set-Cookie: sid=member; Path=/; HttpOnly\r\n";
             r#"<script>

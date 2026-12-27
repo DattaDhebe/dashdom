@@ -62,6 +62,15 @@ Open a fresh Codex session and try this request.
 Other MCP clients can launch the executable with the single argument `mcp`
 and communicate over standard input and output.
 
+Use `dashdom_controls` for translated field labels and button names.
+When several controls match, inspect their references before choosing.
+Use the original reference to act on a specific node, or a fresh
+`target` with a role and name to resolve a unique live control. For example,
+`{"target":{"role":"textbox","name":"都市"},"value":"東京","view":"summary"}`
+fills a field through `dashdom_fill` and returns the source URL and revision.
+Check the result before submitting a form. Hidden or disabled targets
+can fail even when they appear in an earlier snapshot.
+
 ## Compatibility and safety
 
 - DashDOM supports HTML, CSS selectors and a subset of JavaScript browser

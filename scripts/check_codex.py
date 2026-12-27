@@ -30,7 +30,7 @@ CLIENTS = {
     ("darwin", "x86_64"): "bOV0V5q7fUYrZngA2WTbhifGigA1OR4ihub5oBkiokG8uBtoeBoZm7cg4icYQPhqpcB/tuR2doKMa9xZKSFpuQ==",
 }
 EXPECTED = {"dashdom_" + name for name in (
-    "navigate", "snapshot", "changes", "extract", "fill", "click", "click_link",
+    "navigate", "snapshot", "controls", "changes", "extract", "fill", "click", "click_link",
     "wait", "go_back", "go_forward", "close_page", "close_session",
 )}
 
@@ -94,8 +94,8 @@ def check(process):
         raise RuntimeError(f"Codex could not discover {sorted(EXPECTED.difference(tools))}")
     thread = rpc("thread/start", {"ephemeral": True})["thread"]["id"]
 
-    def call(name, **arguments):
-        tool = "dashdom_" + name
+    def call(tool_name, **arguments):
+        tool = "dashdom_" + tool_name
         result = rpc("mcpServer/tool/call", dict(server="dashdom", threadId=thread,
                                                  tool=tool, arguments=arguments))
         if result.get("isError"):
@@ -107,10 +107,16 @@ def check(process):
         page = call("navigate", url=site.install(task))
         refs = {el["tag"]: el["reference"] for el in page["elements"]}
         for tag, value in task.fields:
-            call("fill", element_ref=refs[tag], value=value)
-        call("click", element_ref=refs["button"])
-        call("wait", selector="#ready", timeout_ms=5000)
-        answer = call("extract", selector="#ready")["elements"][0]["text"]
+            receipt = call("fill", element_ref=refs[tag], value=value, view="summary")
+            if set(receipt) != {"url", "revision"} or receipt["url"] != page["url"]:
+                raise RuntimeError("Unexpected compact fill result")
+        target = {"role": "button", "name": "Send"}
+        matches = call("controls", **target)
+        if matches["total"] != 1 or matches["controls"][0]["reference"] != refs["button"]:
+            raise RuntimeError("Wrong semantic target")
+        call("click", target=target, revision=matches["revision"], view="summary")
+        call("wait", selector="#ready", timeout_ms=5000, view="summary")
+        answer, = call("extract", selector="#ready", text_only=True)["texts"]
         if not call("close_session")["closed"]:
             raise RuntimeError("Session cleanup failed")
         if not task.correct(answer, site.requests):
