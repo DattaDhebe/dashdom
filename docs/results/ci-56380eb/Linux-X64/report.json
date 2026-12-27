@@ -1,0 +1,55 @@
+{
+  "accepted": false,
+  "correct": true,
+  "failures": [],
+  "clean": true,
+  "cold": [
+    {
+      "kind": "start",
+      "trial": 1,
+      "engine": "dashdom",
+      "slot": 0,
+      "command": [
+        "/home/runner/work/dashdom/dashdom/target/release/dashdom",
+        "--allow-private-network",
+        "mcp"
+      ],
+      "server": {
+        "name": "dashdom",
+        "version": "0.1.0"
+      },
+      "tools": [
+        "dashdom_changes",
+        "dashdom_click",
+        "dashdom_click_link",
+        "dashdom_close_page",
+        "dashdom_close_session",
+        "dashdom_extract",
+        "dashdom_fill",
+        "dashdom_go_back",
+        "dashdom_go_forward",
+        "dashdom_navigate",
+        "dashdom_snapshot",
+        "dashdom_wait"
+      ],
+      "protocol": "2025-06-18",
+      "cold_ns": 1982250
+    }
+  ],
+  "smoke": {
+    "dashdom": {
+      "samples": 20,
+      "successes": 20,
+      "success_rate": 1.0,
+      "timeouts": 0,
+      "retries": 0,
+      "median_ms": 0.821729,
+      "p95_ms": 4.234569,
+      "success_per_second": 633.7567758105686,
+      "response_bytes": 47293,
+      "estimated_tokens": 11824,
+      "cpu_s": 0.01,
+      "peak_kib": 12436
+    }
+  }
+}

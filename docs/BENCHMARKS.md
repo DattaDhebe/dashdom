@@ -7,6 +7,10 @@ native MCP stdio on loopback. Both browsers completed the smoke suite on
 an x86_64 Debian Linux virtual machine. The harness tests passed on Linux
 with CPython 3.13.5 and on Windows with CPython 3.13.11.
 
+The [native CI runs](../PROGRESS.md#hosted-ci) checked all 20 tasks with
+DashDOM alone on Linux x64, Windows x64 and macOS ARM64. The paired speed
+results below come exclusively from the Debian VM.
+
 The comparison uses the
 [Lightpanda 1.0.11 release](https://github.com/lightpanda-io/browser/releases/tag/1.0.11)
 and the SHA-256 digest of its x86_64 Linux asset from the
@@ -62,7 +66,7 @@ The raw JSONL SHA-256 is
 ### Verify retained evidence
 
 Run `python3 -B scripts/verify_results.py` in the checkout. The
-[verifier](../scripts/verify_results.py) replays all five logs in memory,
+[verifier](../scripts/verify_results.py) replays all eight logs in memory,
 checks their exact hashes and compares every report with the recomputed
 statistics. It checks the measured source, lockfile and harness of the
 current packaged builds with either LF or CRLF checkout endings. The two
@@ -73,6 +77,12 @@ With both measured archives and their checksum files available, run
 `python3 -B scripts/verify_results.py --dist target/dist` to additionally
 match both executables to the measured builds. A new compilation can
 produce a different executable and should get its own measurements.
+
+To check the three native packages from [run 52163718992](https://github.com/DattaDhebe/dashdom/actions/runs/52163718992),
+unzip the three `dashdom-*` artifacts into one directory and pass that
+directory to `--ci-dist`. The verifier compares each executable with the
+hash in its [recorded smoke run](results/ci-56380eb/). The default replay
+needs no downloads.
 
 The measurements cover local generated sites and these specific workflows.
 They do not predict latency on remote websites, rendering performance or

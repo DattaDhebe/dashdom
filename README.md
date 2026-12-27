@@ -44,9 +44,15 @@ with no duplicate submission.
 
 ## Install
 
-Extract the archive for your operating system and architecture. Check its
-SHA-256 against the adjacent checksum file, then put `dashdom` or `dashdom.exe`
-on your PATH. Keep the license and third-party notices with redistributed copies.
+Windows x64, Linux x64 and Apple silicon Macs passed the
+[native installation checks](PROGRESS.md#hosted-ci). To try a preview build,
+open a successful [CI run](https://github.com/DattaDhebe/dashdom/actions/workflows/ci.yml),
+download the `dashdom-*` artifact for your platform and unzip it. GitHub keeps
+these artifacts for seven days. You can also build from source below.
+
+Check the enclosed archive's SHA-256 against the adjacent checksum file.
+Extract the archive and put `dashdom` or `dashdom.exe` on your PATH.
+Keep the license and third-party notices with redistributed copies.
 See the [offline install guide](docs/INSTALL.md) for checksum commands and
 absolute-path setup. The [verification log](PROGRESS.md) lists tested
 platforms and unpublished packages.

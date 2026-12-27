@@ -23,9 +23,11 @@ An implemented preview feature can still have [compatibility limits](docs/SPEC.m
 - [x] Exercise Codex discovery and a multi-call form workflow in an isolated profile.
 - [x] Add locked CI, standalone archive generation, license notices, checksums
   and tests against an unpacked executable.
-- [ ] Verify native CI on Windows MSVC, Linux and macOS on the changed revision.
-- [ ] Check more independent MCP clients and architectures, including ARM64.
-- [ ] Keep release publication separate from local builds and verification.
+- [x] Verify [native CI](PROGRESS.md#hosted-ci) on Windows x64 MSVC, Linux x64 GNU
+  and macOS ARM64, including the extracted executables.
+- [x] Prepare checksummed packages and keep them unpublished.
+- [ ] Check more independent MCP clients, Windows on ARM and Linux ARM64.
+- [ ] Measure child process CPU time and peak memory on macOS.
 
 ## Measurements
 

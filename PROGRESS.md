@@ -7,7 +7,7 @@ packages are excluded from the implementation commit.
 ## Functionality
 
 - The previous static prototype passed its 18 baseline tests on native Windows
-  after resolving the missing MSVC linker locally. The new Rust engine shares
+  using the GNU toolchain and Rust LLD. The new Rust engine shares
   a live HTML tree, CSS queries, HTTP(S), cookies, history, per-origin storage,
   script workers and actions across the library, CLI and stdio MCP server.
 - The independent [Rust client](tests/mcp_stdio.rs) starts the binary,
@@ -60,7 +60,7 @@ Rust toolchain was left unchanged.
 | Harness | 9 tests and the release 20-task smoke passed |
 | Workflow syntax | Both workflow files passed actionlint 1.7.12 |
 
-Both archives are unpublished. Each has a matching `.sha256` sidecar and
+Both locally built archives are unpublished. Each has a matching `.sha256` sidecar and
 includes the executable, MIT license, third-party notices and an offline
 [installation guide](docs/INSTALL.md).
 
@@ -71,8 +71,8 @@ includes the executable, MIT license, third-party notices and an offline
 
 The Windows ZIP was repackaged to check the pinned Codex client during
 packaging. Its executable matches the [Windows smoke](docs/results/windows-gnu-current/raw.jsonl)
-byte for byte. Its PE imports showed system libraries only. An
-independent clean Windows machine and the MSVC release remain unverified.
+byte for byte. Its PE imports showed system libraries only. The
+[hosted Windows runner](#hosted-ci) separately tested the MSVC build.
 
 A hardware-accelerated Debian Linux VM ran the cross-compiled static musl
 release after checking the checksum and extracting the tarball. All
@@ -158,19 +158,53 @@ Pop-Location
 
 ## Hosted CI
 
+**All three native jobs passed on [`56380eb`](https://github.com/DattaDhebe/dashdom/actions/runs/52163718992).**
+Each runner used Rust 1.101.0 and passed formatting, Clippy, 40 locked
+tests, one documentation test and a release build. Each extracted package
+passed the nine independent MCP tests again. Codex 0.177.4 discovered
+all 12 tools and verified the form result and request log on every platform.
+The Windows job also checked for dependencies on the Visual C++ redistributable.
+
+| Native job | Correct | Timeouts / retries | Saved evidence |
+| --- | ---: | ---: | --- |
+| [Linux x64 GNU](https://github.com/DattaDhebe/dashdom/actions/runs/52163718992/job/161302367153) | 20/20 | 0 / 0 | [Raw log](docs/results/ci-56380eb/Linux-X64/raw.jsonl) · [Report](docs/results/ci-56380eb/Linux-X64/report.json) |
+| [Windows x64 MSVC](https://github.com/DattaDhebe/dashdom/actions/runs/52163718992/job/161302367126) | 20/20 | 0 / 0 | [Raw log](docs/results/ci-56380eb/Windows-X64/raw.jsonl) · [Report](docs/results/ci-56380eb/Windows-X64/report.json) |
+| [macOS ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52163718992/job/161302366858) | 20/20 | 0 / 0 | [Raw log](docs/results/ci-56380eb/macOS-ARM64/raw.jsonl) · [Report](docs/results/ci-56380eb/macOS-ARM64/report.json) |
+
+macOS skipped the Python resource accounting test because the harness
+lacks a Darwin sampler. Its CPU and peak memory values are unavailable.
+These DashDOM-only smoke runs check correctness. The paired measurements
+are recorded under [Performance](#performance).
+
+### Unpublished packages from `56380eb`
+
+The six downloaded GitHub artifacts matched their SHA-256 digests. The
+three archive checksums below matched the enclosed sidecars, and each
+packaged executable matched its smoke log. GitHub retains the artifacts
+for seven days. Later runs may produce different archives.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `dashdom-0.1.0-x86_64-unknown-linux-gnu.tar.gz` | `46ba5701d1214de60e2b47d27cfd44d8f3192b1e9b420c3d7f561c83b3b74f75` |
+| `dashdom-0.1.0-x86_64-pc-windows-msvc.zip` | `e35ae886cfb1c7c381090352213c0aeb38a6bfa74ea9b89a0539ad7897367903` |
+| `dashdom-0.1.0-aarch64-apple-darwin.tar.gz` | `ab96f63323e94eeba723189ed05546507041163bc4d97295f7eea066dd13bd9a` |
+
+With those three archives and their checksum files under `target/dist`, run
+`python -B scripts/verify_results.py --ci-dist target/dist`. Omit the option
+to replay the saved logs without the binaries.
+
+### Earlier run and fix
+
 The [first run on `4dfc24f`](https://github.com/DattaDhebe/dashdom/actions/runs/52162239918)
 passed on Windows MSVC x86_64 and macOS ARM64. Both completed the Rust
 checks, independent tests on the extracted package, Codex registration,
-form workflow and 20-task smoke. macOS skipped the Python resource
-accounting test because there is no Darwin sampling adapter.
+form workflow and 20-task smoke.
 
 Ubuntu passed its build, Rust checks, extracted MCP tests and Codex form.
 Its temporary profile cleanup failed because a plugin marketplace clone
 was still writing files. The probe now disables plugins only in its own
 Codex processes. It still requires discovery of all 12 tools, the correct
 answer, exact requests, session cleanup and a clean app server exit.
-Follow the [test branch CI](https://github.com/DattaDhebe/dashdom/actions/workflows/ci.yml?query=branch%3Acodex%2Fdashdom-v1-check)
-for the full rerun. The
-[manual benchmark workflow](.github/workflows/benchmarks.yml) can be
+The [manual benchmark workflow](.github/workflows/benchmarks.yml) can be
 used for a separate hosted comparison after the workflow is available.
 
