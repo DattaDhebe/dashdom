@@ -1,0 +1,444 @@
+//! One QuickJS realm per scripted page. The VM stays on its own thread.
+//! Tokio handles concurrent I/O. A page observes one task and its microtasks
+//! as a single turn, including when inspected by a different MCP request.
+use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Runtime};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    rc::Rc,
+    sync::{Arc, Mutex, OnceLock},
+    time::{Duration, Instant},
+};
+use tokio::{
+    runtime::Handle,
+    sync::{mpsc, oneshot, Notify},
+    task::JoinSet,
+};
+use tokio_util::sync::CancellationToken;
+use url::Url;
+
+use crate::{
+    browser::BrowserError,
+    document::Dom,
+    network::{Network, Request},
+};
+
+const TURN_BUDGET: Duration = Duration::from_millis(300);
+const HEAP_BYTES: usize = 32 * 1024 * 1024;
+const MAX_TASKS: usize = 512;
+
+#[derive(Default)]
+pub(crate) struct Stores {
+    data: HashMap<String, [HashMap<String, String>; 2]>,
+}
+
+impl Stores {
+    fn access(
+        &mut self,
+        origin: &str,
+        op: &str,
+        index: i32,
+        key: String,
+        value: String,
+    ) -> Result<Value, String> {
+        let store = self
+            .data
+            .entry(origin.to_owned())
+            .or_default()
+            .get_mut(index as usize)
+            .ok_or("invalid storage")?;
+        match op {
+            "length" => return Ok(json!(store.len())),
+            "getItem" => return Ok(json!(store.get(&key))),
+            "setItem" => {
+                let bytes: usize = store
+                    .iter()
+                    .filter(|(k, _)| **k != key)
+                    .map(|(k, v)| k.len() + v.len())
+                    .sum();
+                if (!store.contains_key(&key) && store.len() >= 256)
+                    || bytes + key.len() + value.len() > 128 * 1024
+                {
+                    return Err("storage quota exceeded".into());
+                }
+                store.insert(key, value);
+            }
+            "removeItem" => {
+                store.remove(&key);
+            }
+            "clear" => store.clear(),
+            _ => return Err("unknown storage operation".into()),
+        }
+        Ok(Value::Null)
+    }
+}
+
+pub(crate) struct State {
+    dom: Mutex<Dom>,
+    turn: Mutex<()>,
+    error: Mutex<Option<String>>,
+    pub changed: Notify,
+}
+
+impl State {
+    pub fn new(dom: Dom) -> Arc<Self> {
+        Arc::new(Self {
+            dom: Mutex::new(dom),
+            turn: Mutex::new(()),
+            error: Mutex::default(),
+            changed: Notify::new(),
+        })
+    }
+
+    pub fn read<T>(&self, f: impl FnOnce(&Dom) -> T) -> Result<T, BrowserError> {
+        let _turn = self
+            .turn
+            .lock()
+            .map_err(|_| BrowserError::Script("page stopped".into()))?;
+        if let Some(error) = self.error.lock().unwrap().clone() {
+            return Err(BrowserError::Script(error));
+        }
+        Ok(f(&self.dom.lock().unwrap()))
+    }
+}
+
+#[derive(Deserialize)]
+struct Effects {
+    tasks: Vec<Task>,
+    navigation: Option<Request>,
+}
+#[derive(Deserialize)]
+struct Task {
+    id: u32,
+    delay: Option<u64>,
+    request: Option<Request>,
+}
+
+type Reply = oneshot::Sender<Result<Option<Request>, String>>;
+
+pub(crate) struct Script {
+    send: mpsc::Sender<(Value, Reply)>,
+    cancel: CancellationToken,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+impl Drop for Script {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+impl Script {
+    pub async fn start(
+        state: Arc<State>,
+        sources: Vec<String>,
+        network: Arc<Network>,
+        stores: Arc<Mutex<Stores>>,
+        javascript: bool,
+    ) -> Result<Self, BrowserError> {
+        let (send, receive) = mpsc::channel(2);
+        let cancel = CancellationToken::new();
+        let token = cancel.clone();
+        let handle = Handle::current();
+        let (ready, started) = oneshot::channel();
+        let worker = std::thread::Builder::new()
+            .name("dashdom-page".into())
+            .stack_size(4 * 1024 * 1024)
+            .spawn(move || {
+                let page = PageLoop {
+                    state: state.clone(),
+                    network,
+                    stores,
+                    javascript,
+                    receive,
+                    token,
+                };
+                if let Err(error) = page.run(handle, sources, ready) {
+                    *state.error.lock().unwrap() = Some(error);
+                    state.changed.notify_one();
+                }
+            })
+            .map_err(|_| BrowserError::Script("could not start page worker".into()))?;
+        let engine = Self {
+            send,
+            cancel,
+            worker: Some(worker),
+        };
+        started
+            .await
+            .map_err(|_| BrowserError::Script("page initialization failed".into()))?
+            .map_err(BrowserError::Script)?;
+        Ok(engine)
+    }
+
+    pub async fn act(&self, action: Value) -> Result<Option<Request>, BrowserError> {
+        let (reply, result) = oneshot::channel();
+        self.send
+            .send((action, reply))
+            .await
+            .map_err(|_| BrowserError::Script("page stopped".into()))?;
+        result
+            .await
+            .map_err(|_| BrowserError::Script("page stopped".into()))?
+            .map_err(BrowserError::Script)
+    }
+}
+
+struct PageLoop {
+    state: Arc<State>,
+    network: Arc<Network>,
+    stores: Arc<Mutex<Stores>>,
+    javascript: bool,
+    receive: mpsc::Receiver<(Value, Reply)>,
+    token: CancellationToken,
+}
+
+impl PageLoop {
+    fn run(mut self, handle: Handle, sources: Vec<String>, ready: Reply) -> Result<(), String> {
+        let vm = Runtime::new().map_err(|_| "cannot initialize JavaScript")?;
+        vm.set_memory_limit(HEAP_BYTES);
+        vm.set_max_stack_size(512 * 1024);
+        let deadline = Rc::new(Cell::new(Instant::now() + TURN_BUDGET));
+        let clock = deadline.clone();
+        let stop = self.token.clone();
+        vm.set_interrupt_handler(Some(Box::new(move || {
+            stop.is_cancelled() || Instant::now() >= clock.get()
+        })));
+        let context = Context::full(&vm).map_err(|_| "cannot create script context")?;
+        let url = self.state.dom.lock().unwrap().url.clone();
+        context.with(|ctx| {
+            let dispatch = self
+                .bind(&ctx, &url)
+                .map_err(|_| "could not install browser APIs")?;
+            let mut work = JoinSet::new();
+            let mut budget = MAX_TASKS;
+            // Network jobs run on Tokio. JS and its job queue stay on this thread.
+            let _guard = handle.enter();
+            let mut turn = |event: Value, initial: Vec<String>, tasks: &mut JoinSet<Value>| {
+                let _turn = self.state.turn.lock().unwrap();
+                deadline.set(Instant::now() + TURN_BUDGET);
+                let action = matches!(event["type"].as_str(), Some("click" | "fill"));
+                let result = dispatch_turn(&ctx, &dispatch, initial, event, &deadline)?;
+                if !action && result.navigation.is_some() {
+                    return Err(String::from("background navigation is unsupported"));
+                }
+                budget = budget
+                    .checked_sub(result.tasks.len())
+                    .ok_or("page task limit exceeded")?;
+                if tasks.len() + result.tasks.len() > 32 {
+                    return Err(String::from("too many pending tasks"));
+                }
+                for task in result.tasks {
+                    tasks.spawn(task.run(self.network.clone(), url.clone()));
+                }
+                self.state.changed.notify_one();
+                Ok(result.navigation)
+            };
+            let first = turn(json!({"type":"ready"}), sources, &mut work);
+            let failed = first.is_err();
+            let _ = ready.send(first);
+            if failed {
+                return Ok(());
+            }
+            handle.block_on(async {
+                loop {
+                    tokio::select! {
+                        biased;
+                        _ = self.token.cancelled() => return Ok(()),
+                        action = self.receive.recv() => {
+                            let Some((event, reply)) = action else { return Ok(()) };
+                            if !reply.is_closed() {
+                                let result = turn(event, Vec::new(), &mut work);
+                                let _ = reply.send(result);
+                            }
+                        }
+                        Some(task) = work.join_next(), if !work.is_empty() => {
+                            let message = task.map_err(|_| "page task failed")?;
+                            turn(message, Vec::new(), &mut work)?;
+                        }
+                    }
+                }
+            })
+        })
+    }
+
+    fn bind<'js>(&self, ctx: &Ctx<'js>, url: &Url) -> rquickjs::Result<Function<'js>> {
+        let state = self.state.clone();
+        let stores = self.stores.clone();
+        let origin = url.origin().ascii_serialization();
+        let scope = origin.clone();
+        let cookies = self.network.cookie_jar.clone();
+        let document_url = url.clone();
+        let host = Function::new(
+            ctx.clone(),
+            move |op: String, index: i32, key: String, value: String| {
+                let result = match op.as_str() {
+                    "parseQuery" => {
+                        if key.len() > 256 * 1024 || key.matches('&').count() >= 4096 {
+                            Err("query size limit exceeded".to_owned())
+                        } else {
+                            let pairs: Vec<_> =
+                                url::form_urlencoded::parse(key.as_bytes()).collect();
+                            Ok(json!(pairs))
+                        }
+                    }
+                    "getCookie" => Ok(json!(cookies.values(&document_url, true))),
+                    "setCookie" => {
+                        cookies.store(&document_url, &key, true);
+                        Ok(Value::Null)
+                    }
+                    "getItem" | "setItem" | "removeItem" | "clear" | "length" => stores
+                        .lock()
+                        .unwrap()
+                        .access(&scope, &op, index, key, value),
+                    _ => state.dom.lock().unwrap().call(&op, index, &key, &value),
+                };
+                match result {
+                    Ok(value) => json!({"result":value}),
+                    Err(error) => json!({"error":error}),
+                }
+                .to_string()
+            },
+        )?;
+        let install = browser_installer(ctx)?;
+        let location = json!({
+            "href":url.as_str(), "origin":origin, "protocol":format!("{}:",url.scheme()),
+            "host":&url[url::Position::BeforeHost..url::Position::AfterPort],
+            "hostname":url.host_str().unwrap_or_default(), "pathname":url.path(),
+            "port":url.port().map(|n|n.to_string()).unwrap_or_default(),
+            "search":url.query().map(|q|format!("?{q}")).unwrap_or_default(),
+            "hash":url.fragment().map(|s|format!("#{s}")).unwrap_or_default()
+        });
+        install.call((
+            host,
+            location.to_string(),
+            self.network.language.as_str(),
+            self.javascript,
+        ))
+    }
+}
+
+/// Share the compiled installer across navigations. Every page evaluates the
+/// module in its own runtime before any page script can run.
+fn browser_installer<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
+    static BYTECODE: OnceLock<Vec<u8>> = OnceLock::new();
+    let module = if let Some(bytes) = BYTECODE.get() {
+        // SAFETY: The only writer below compiles the bundled source with this
+        // very QuickJS build. The immutable bytes outlive every page. No
+        // file, network or page-controlled data is loaded as bytecode.
+        unsafe { Module::load(ctx.clone(), bytes)? }
+    } else {
+        let source = concat!("export default ", include_str!("web.js"));
+        let module = Module::declare(ctx.clone(), "dashdom:web", source)?;
+        let _ = BYTECODE.set(module.write(Default::default())?);
+        module
+    };
+    let (module, ready) = module.eval()?;
+    ready.finish::<()>()?;
+    module.get("default")
+}
+
+fn dispatch_turn<'js>(
+    ctx: &Ctx<'js>,
+    dispatch: &Function<'js>,
+    sources: Vec<String>,
+    event: Value,
+    deadline: &Cell<Instant>,
+) -> Result<Effects, String> {
+    let failure = || {
+        if Instant::now() >= deadline.get() {
+            "script execution timed out"
+        } else {
+            "script failed or exceeded its memory limit"
+        }
+    };
+    for (index, source) in sources.into_iter().enumerate() {
+        // Classic scripts opt into strict mode with their own directive.
+        let mut options = EvalOptions::default();
+        options.strict = false;
+        ctx.eval_with_options::<(), _>(source, options)
+            .map_err(|_| {
+                // Exception messages and stacks may echo credentials and source code.
+                let exception = ctx.catch();
+                let name = exception
+                    .as_object()
+                    .and_then(|e| e.get::<_, String>("name").ok());
+                let category = match name.as_deref() {
+                    Some("SyntaxError") => "syntax error",
+                    Some("TypeError") => "type error or unsupported web API",
+                    Some("ReferenceError") => "undefined variable or unsupported web API",
+                    Some("RangeError") => "range error",
+                    _ => failure(),
+                };
+                format!("classic script {}: {category}", index + 1)
+            })?;
+        ctx.drain_jobs().map_err(|_| failure())?;
+    }
+    let message: String = dispatch.call((event.to_string(),)).map_err(|_| failure())?;
+    if !message.is_empty() {
+        return Err(message);
+    }
+    ctx.drain_jobs().map_err(|_| failure())?;
+    let result: String = dispatch
+        .call((r#"{"type":"flush"}"#,))
+        .map_err(|_| failure())?;
+    if Instant::now() >= deadline.get() {
+        return Err(failure().to_owned());
+    }
+    serde_json::from_str(&result).map_err(|_| "invalid page action".to_owned())
+}
+
+impl Task {
+    async fn run(self, network: Arc<Network>, origin: Url) -> Value {
+        let id = self.id;
+        if let Some(request) = self.request {
+            match network.fetch(request, Some(&origin)).await {
+                Ok((url, status, body)) => json!({
+                    "type":"task","id":id,"url":url.as_str(),"status":status,"body":body
+                }),
+                Err(error) => json!({"type":"task","id":id,"error":error.to_string()}),
+            }
+        } else {
+            let delay = self.delay.unwrap_or(0).min(i32::MAX as u64);
+            tokio::time::sleep(Duration::from_millis(delay)).await;
+            json!({"type":"task","id":id})
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_replacement_counts_only_the_new_entry() {
+        let mut stores = Stores::default();
+        let mut set = |n| {
+            stores.access(
+                "https://example.org",
+                "setItem",
+                0,
+                "k".into(),
+                "x".repeat(n),
+            )
+        };
+        let limit = 128 * 1024;
+        set(limit - 1).unwrap();
+        set(limit - 2).unwrap();
+        assert!(set(limit).is_err());
+        let stored = stores
+            .access(
+                "https://example.org",
+                "getItem",
+                0,
+                "k".into(),
+                String::new(),
+            )
+            .unwrap();
+        assert_eq!(stored.as_str().unwrap().len(), limit - 2);
+    }
+}

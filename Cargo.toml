@@ -16,13 +16,19 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+cookie_store = { version = "0.22", default-features = false }
+ego-tree = "0.11"
+encoding_rs = "0.8"
+html5ever = "0.39"
 reqwest = { version = "0.12", default-features = false, features = ["cookies", "rustls-tls", "stream"] }
+rquickjs = "0.15"
 rmcp = { version = "3.17", default-features = false, features = ["macros", "schemars", "server", "transport-io"] }
 scraper = { version = "0.27", features = ["atomic"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["io-std", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"
 url = "2"
 

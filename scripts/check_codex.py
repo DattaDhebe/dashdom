@@ -1,0 +1,154 @@
+"""Optional integration probe. Uses an isolated Codex home and no model turn."""
+
+from itertools import count
+from pathlib import Path
+from queue import Queue
+from threading import Thread
+from time import monotonic
+import argparse
+import base64
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+from workload import Site, case
+
+# Registry SHA-512 integrity values for the native @openai/codex 0.177.4
+# packages. No npm install, lifecycle scripts or changes to the user's PATH.
+CLIENTS = {
+    ("win32", "amd64"): "DYswDG//5F6E1/a5g16ymZV5lx5/zdhiY0tIMGqj2mYOD2/LO3/ymubqjP/HFdMfYv3Lx30mYrz8Fx/YscL+dg==",
+    ("linux", "x86_64"): "DRvCCqRt4krDATyxcEYVHHniCshGkSlDOAyZXp0APe1y9F3ZFlDnNKZSnGVtQVUPhjR/h5t4GeT8jCp/kUnfFw==",
+    ("darwin", "arm64"): "3oTLmYi96o82dAFaxdxj0k1csY1Jw4if54aIrYUB1rE5UWNPv/mLzCQW9R4HjsVkuAOn4PUltYc41IJMDBh/9Q==",
+    ("darwin", "x86_64"): "bOV0V5q7fUYrZngA2WTbhifGigA1OR4ihub5oBkiokG8uBtoeBoZm7cg4icYQPhqpcB/tuR2doKMa9xZKSFpuQ==",
+}
+EXPECTED = {"dashdom_" + name for name in (
+    "navigate", "snapshot", "changes", "extract", "fill", "click", "click_link",
+    "wait", "go_back", "go_forward", "close_page", "close_session",
+)}
+
+
+def unpack_client(archive, directory):
+    key = (sys.platform, platform.machine().lower())
+    expected = CLIENTS[key]
+    name = "codex.exe" if os.name == "nt" else "codex"
+    binary = directory / name
+    with archive.open("rb") as src:
+        if hashlib.file_digest(src, "sha512").digest() != base64.b64decode(expected):
+            raise ValueError(f"Unexpected Codex CLI archive for {key}")
+        src.seek(0)
+        with tarfile.open(fileobj=src, mode="r|gz") as tar:
+            for member in tar:
+                if member.isfile() and member.name.endswith("/bin/" + name):
+                    with tar.extractfile(member) as exe, binary.open("xb") as out:
+                        shutil.copyfileobj(exe, out)
+                    binary.chmod(0o755)
+                    return str(binary)
+    raise ValueError("Codex executable missing from archive")
+
+
+def check(process):
+    replies = Queue()
+    serial = count(1)
+
+    def read():
+        try:
+            for line in process.stdout:
+                replies.put(json.loads(line))
+        finally:
+            replies.put(None)
+
+    Thread(target=read, daemon=True).start()
+
+    def rpc(method, params, notify=False):
+        event = dict(method=method, params=params)
+        if not notify:
+            event["id"] = next(serial)
+        process.stdin.write(json.dumps(event).encode() + b"\n")
+        process.stdin.flush()
+        if notify:
+            return
+        deadline = monotonic() + 30
+        while True:
+            reply = replies.get(timeout=max(0, deadline - monotonic()))
+            if reply is None:
+                raise RuntimeError(f"Codex exited during {method}")
+            if reply.get("id") == event["id"]:
+                if "error" in reply:
+                    raise RuntimeError(reply["error"])
+                return reply["result"]
+
+    rpc("initialize", {"clientInfo": {"name": "dashdom_test", "version": "1"},
+                       "capabilities": {"experimentalApi": True}})
+    rpc("initialized", {}, notify=True)
+    status = rpc("mcpServerStatus/list", {"serverName": "dashdom"})
+    tools = status["data"][0]["tools"]
+    if not EXPECTED.issubset(tools):
+        raise RuntimeError(f"Codex could not discover {sorted(EXPECTED.difference(tools))}")
+    thread = rpc("thread/start", {"ephemeral": True})["thread"]["id"]
+
+    def call(name, **arguments):
+        tool = "dashdom_" + name
+        result = rpc("mcpServer/tool/call", dict(server="dashdom", threadId=thread,
+                                                 tool=tool, arguments=arguments))
+        if result.get("isError"):
+            raise RuntimeError(result["content"])
+        return result["structuredContent"]
+
+    with Site() as site:
+        task = case("combined", 813274)
+        page = call("navigate", url=site.install(task))
+        refs = {el["tag"]: el["reference"] for el in page["elements"]}
+        for tag, value in task.fields:
+            call("fill", element_ref=refs[tag], value=value)
+        call("click", element_ref=refs["button"])
+        call("wait", selector="#ready", timeout_ms=5000)
+        answer = call("extract", selector="#ready")["elements"][0]["text"]
+        if not call("close_session")["closed"]:
+            raise RuntimeError("Session cleanup failed")
+        if not task.correct(answer, site.requests):
+            raise RuntimeError(f"Unexpected result or requests: {answer!r} {site.requests!r}")
+        print(f"Codex discovered {len(tools)} tools and verified the local form result and requests.")
+
+
+def main(binary, archive=None):
+    target = Path(__file__).resolve().parents[1] / "target"
+    target.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="dashdom-codex-", dir=target) as home:
+        env = dict(os.environ, CODEX_HOME=home)
+        client = unpack_client(archive, Path(home)) if archive else "codex"
+        subprocess.run([client, "--version"], cwd=home, env=env, check=True, timeout=20)
+        subprocess.run([client, "mcp", "add", "dashdom", "--", str(binary),
+                        "--allow-private-network", "mcp"],
+                       cwd=home, env=env, check=True, timeout=20)
+        process = subprocess.Popen([client, "app-server"], cwd=home, env=env,
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL)
+        try:
+            check(process)
+        finally:
+            process.stdin.close()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise
+            process.stdout.close()
+        if process.returncode:
+            raise RuntimeError(f"Codex app server exited with {process.returncode}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("--client-archive", type=Path,
+                        help="Use a verified native Codex 0.177.4 npm archive instead of PATH")
+    args = parser.parse_args()
+    main(args.binary.resolve(strict=True), args.client_archive)

@@ -14,13 +14,75 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Link the Windows runtime statically for standalone installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "CARGO_BUILD_TARGET=x86_64-pc-windows-msvc" >> $env:GITHUB_ENV
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static" >> $env:GITHUB_ENV
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check workload and statistical gates
+        run: python -B benchmarks/test_bench.py -v
       - run: cargo fmt --all -- --check
-      - run: cargo test --all-targets
-      - run: cargo clippy --all-targets --all-features -- -D warnings
-      - run: cargo build --release
+      - run: cargo test --locked --all-targets
+      - run: cargo test --locked --doc
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo build --locked --release
+      - name: Check that Windows does not require a Visual C++ redistributable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $dumpbin = & $vswhere -latest -products '*' -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' |
+            Select-Object -First 1
+          if (!$dumpbin) { throw 'Cannot find the MSVC dependency inspector' }
+          $imports = & $dumpbin /dependents "target/$env:CARGO_BUILD_TARGET/release/dashdom.exe"
+          if ($LASTEXITCODE) { throw 'Cannot inspect the Windows executable' }
+          $imports
+          if ($imports -match '(vcruntime|msvcp|concrt)\d+.*\.dll') {
+            throw 'Windows binary requires extra runtime DLLs'
+          }
+      - name: Test the extracted package with the independent client and Codex
+        shell: pwsh
+        env:
+          CODEX_OS: ${{ runner.os == 'Windows' && 'win32' || runner.os == 'macOS' && 'darwin' || 'linux' }}
+          CODEX_ARCH: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+        run: |
+          $client = Join-Path $env:RUNNER_TEMP 'dashdom-codex.tgz'
+          $package = "codex-0.177.4-$env:CODEX_OS-$env:CODEX_ARCH.tgz"
+          curl --fail --silent --show-error --location --retry 3 "https://registry.npmjs.org/@openai/codex/-/$package" -o $client
+          if ($LASTEXITCODE) { throw 'Could not download the Codex test client' }
+          # The probe checks the platform-specific SHA-512 before extracting the CLI.
+          ./scripts/package.ps1 -SkipBuild -CodexArchive $client
+      - name: Run the 20-task correctness smoke test
+        id: smoke
+        run: >-
+          python -B benchmarks/run.py smoke
+          --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
+          --out "${{ runner.temp }}/dashdom-smoke"
+      - name: Keep raw smoke results including failed tasks
+        if: always() && (steps.smoke.outcome == 'failure' || steps.smoke.outcome == 'success')
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/dashdom-smoke/
+          retention-days: 7
+      - name: Retain verified archives and checksums for this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashdom-${{ runner.os }}-${{ runner.arch }}
+          path: target/dist/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

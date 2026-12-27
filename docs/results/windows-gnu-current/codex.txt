@@ -1,0 +1,3 @@
+codex-cli 0.177.4
+Added global MCP server 'dashdom'.
+Codex discovered 12 tools and verified the local form result and requests.

@@ -1,25 +1,26 @@
+use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
-    net::{IpAddr, SocketAddr},
-    sync::Arc,
+    collections::VecDeque,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
-
-use reqwest::{cookie::Jar, redirect::Policy, Client, StatusCode};
 use thiserror::Error;
-use tokio::net::lookup_host;
-use url::{Host, Url};
+use url::Url;
 
 use crate::{
-    document::{self, ExtractedElement, PageSnapshot},
+    document::{self, Dom, ExtractedElement, PageSnapshot},
+    network::{Network, Request, MAX_RESPONSE_BYTES},
+    script::{Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
 };
 
-const MAX_REDIRECTS: usize = 10;
-const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_CACHED_ORIGIN_CLIENTS: usize = 32;
 const MAX_HISTORY_ENTRIES: usize = 50;
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const NAVIGATION_TIMEOUT: Duration = Duration::from_secs(30);
+// References must not become valid again after another tab or a reopened session navigates.
+static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Error)]
 pub enum BrowserError {
@@ -49,21 +50,55 @@ pub enum BrowserError {
     InvalidElementReference(String),
     #[error("CSS selector is invalid: {0}")]
     InvalidSelector(String),
+    #[error("operation timed out")]
+    Timeout,
+    #[error("cross-origin script or form request blocked")]
+    CrossOrigin,
+    #[error("script error: {0}")]
+    Script(String),
+    #[error("invalid document: {0}")]
+    Document(String),
+    #[error("revision unavailable, take a new snapshot")]
+    UnknownRevision,
 }
 
 struct Page {
-    url: Url,
-    status: u16,
-    html: String,
-    generation: u64,
+    state: Arc<State>,
+    script: Option<Script>,
 }
 
+/// Settings for an explicit navigation and the links, forms and history
+/// visits that follow it in the same tab.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NavigationOptions {
+    /// Language tag for Accept-Language and navigator.language, such as ja-JP.
+    pub language: String,
+    /// Whether to fetch and run page scripts. Static controls work in either mode.
+    pub javascript: bool,
+}
+
+impl Default for NavigationOptions {
+    fn default() -> Self {
+        Self {
+            language: "en".to_owned(),
+            javascript: true,
+        }
+    }
+}
+
+enum Load {
+    Navigate(NavigationOptions),
+    Follow,
+    History(usize),
+}
+
+/// A single isolated tab. Dropping it releases its document, VM and in-memory session.
 pub struct Browser {
-    policy: NetworkPolicy,
-    clients: HashMap<String, Client>,
-    cookie_jar: Arc<Jar>,
+    network: Arc<Network>,
+    javascript: bool,
+    stores: Arc<Mutex<Stores>>,
     page: Option<Page>,
-    generation: u64,
+    snapshots: Mutex<VecDeque<PageSnapshot>>,
     history: Vec<Url>,
     history_index: usize,
 }
@@ -71,42 +106,55 @@ pub struct Browser {
 impl Browser {
     pub fn new(policy: NetworkPolicy) -> Self {
         Self {
-            policy,
-            clients: HashMap::new(),
-            cookie_jar: Arc::new(Jar::default()),
+            network: Arc::new(Network::new(policy)),
+            javascript: true,
+            stores: Arc::default(),
             page: None,
-            generation: 0,
+            snapshots: Mutex::default(),
             history: Vec::new(),
             history_index: 0,
         }
     }
 
+    /// Loads a document with language en and page JavaScript enabled.
+    /// Use [Self::wait] for content that depends on timers or network responses.
     pub async fn navigate(&mut self, address: &str) -> Result<PageSnapshot, BrowserError> {
-        let (url, status, html) = self.fetch(address).await?;
-        self.record_history(url.clone());
-        Ok(self.install_page(url, status, html))
+        self.navigate_with_options(address, NavigationOptions::default())
+            .await
+    }
+
+    /// Loads a document with the supplied tab settings. Failed navigations
+    /// preserve the previous page and its settings.
+    pub async fn navigate_with_options(
+        &mut self,
+        address: &str,
+        options: NavigationOptions,
+    ) -> Result<PageSnapshot, BrowserError> {
+        self.load(Request::get(address), None, Load::Navigate(options))
+            .await
     }
 
     pub async fn go_back(&mut self) -> Result<PageSnapshot, BrowserError> {
-        if self.history.is_empty() || self.history_index == 0 {
-            return Err(BrowserError::NoHistoryEntry);
-        }
-        let target_index = self.history_index - 1;
-        let target = self.history[target_index].to_string();
-        let (url, status, html) = self.fetch(&target).await?;
-        self.history_index = target_index;
-        Ok(self.install_page(url, status, html))
+        let target = self
+            .history_index
+            .checked_sub(1)
+            .ok_or(BrowserError::NoHistoryEntry)?;
+        self.load(
+            Request::get(self.history[target].as_str()),
+            None,
+            Load::History(target),
+        )
+        .await
     }
 
     pub async fn go_forward(&mut self) -> Result<PageSnapshot, BrowserError> {
-        let target_index = self.history_index + 1;
-        if target_index >= self.history.len() {
-            return Err(BrowserError::NoHistoryEntry);
-        }
-        let target = self.history[target_index].to_string();
-        let (url, status, html) = self.fetch(&target).await?;
-        self.history_index = target_index;
-        Ok(self.install_page(url, status, html))
+        let target = self.history_index + 1;
+        let url = self
+            .history
+            .get(target)
+            .ok_or(BrowserError::NoHistoryEntry)?;
+        self.load(Request::get(url.as_str()), None, Load::History(target))
+            .await
     }
 
     fn record_history(&mut self, url: Url) {
@@ -120,79 +168,144 @@ impl Browser {
         self.history_index = self.history.len() - 1;
     }
 
-    fn install_page(&mut self, url: Url, status: u16, html: String) -> PageSnapshot {
-        self.generation = self.generation.wrapping_add(1);
-        let page = Page {
-            url,
-            status,
-            html,
-            generation: self.generation,
+    async fn load(
+        &mut self,
+        request: Request,
+        source: Option<Url>,
+        load: Load,
+    ) -> Result<PageSnapshot, BrowserError> {
+        // A document and its external scripts share a deadline. Each script
+        // fetch must not restart a full navigation timeout.
+        tokio::time::timeout(NAVIGATION_TIMEOUT, self.load_page(request, source, load))
+            .await
+            .map_err(|_| BrowserError::Timeout)?
+    }
+
+    async fn load_page(
+        &mut self,
+        request: Request,
+        source: Option<Url>,
+        load: Load,
+    ) -> Result<PageSnapshot, BrowserError> {
+        let (network, javascript) = match &load {
+            Load::Navigate(options) => {
+                let network = if options.language == self.network.language {
+                    self.network.clone()
+                } else {
+                    Arc::new(self.network.for_language(&options.language)?)
+                };
+                (network, options.javascript)
+            }
+            Load::Follow | Load::History(_) => (self.network.clone(), self.javascript),
         };
-        let snapshot = document::snapshot(&page.url, page.status, &page.html, page.generation);
-        self.page = Some(page);
+        let (url, status, html) = network.fetch(request, source.as_ref()).await?;
+        if !(200..300).contains(&status) {
+            return Err(BrowserError::Http(format!("server returned HTTP {status}")));
+        }
+        let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        let dom =
+            Dom::new(url.clone(), status, &html, generation).map_err(BrowserError::Document)?;
+        let scripts = if javascript {
+            dom.scripts()
+        } else {
+            Vec::new()
+        };
+        if scripts.len() > 64 {
+            return Err(BrowserError::Script("too many scripts".into()));
+        }
+        let state = State::new(dom);
+        let mut sources = Vec::new();
+        let mut total = 0;
+        for (src, inline) in scripts {
+            let source = if let Some(src) = src {
+                let (_, status, code) = network.fetch(Request::get(&src), Some(&url)).await?;
+                if !(200..300).contains(&status) {
+                    return Err(BrowserError::Script(format!(
+                        "script returned HTTP {status}"
+                    )));
+                }
+                code
+            } else {
+                inline
+            };
+            total += source.len();
+            if total > MAX_RESPONSE_BYTES {
+                return Err(BrowserError::Script("script size limit exceeded".into()));
+            }
+            sources.push(source);
+        }
+        let script = if sources.is_empty() {
+            None
+        } else {
+            Some(
+                Script::start(
+                    state.clone(),
+                    sources,
+                    network.clone(),
+                    self.stores.clone(),
+                    javascript,
+                )
+                .await?,
+            )
+        };
+        // Commit settings, page and history together after successful initialization.
+        let snapshot = state.read(Dom::snapshot)?;
+        self.network = network;
+        self.javascript = javascript;
+        if let Load::History(index) = load {
+            self.history_index = index
+        } else {
+            self.record_history(url)
+        }
+        self.page = Some(Page { state, script });
+        self.snapshots.lock().unwrap().clear();
+        Ok(self.remember(snapshot))
+    }
+
+    fn state(&self) -> Result<&State, BrowserError> {
+        self.page
+            .as_ref()
+            .map(|p| p.state.as_ref())
+            .ok_or(BrowserError::NoCurrentPage)
+    }
+
+    fn remember(&self, snapshot: PageSnapshot) -> PageSnapshot {
+        let mut seen = self.snapshots.lock().unwrap();
+        if seen.back().is_none_or(|p| p.revision != snapshot.revision) {
+            if seen.len() >= 8 {
+                seen.pop_front();
+            }
+            seen.push_back(snapshot.clone());
+        }
         snapshot
     }
 
-    async fn fetch(&mut self, address: &str) -> Result<(Url, u16, String), BrowserError> {
-        let mut target = self.policy.parse_url(address)?;
-        let mut redirects = 0;
-        loop {
-            let client = self.client_for(&target).await?;
-            let response = client
-                .get(target.clone())
-                .header(
-                    reqwest::header::ACCEPT,
-                    "text/html,application/xhtml+xml,text/plain;q=0.8,*/*;q=0.1",
-                )
-                .send()
-                .await
-                .map_err(|error| BrowserError::Http(error.without_url().to_string()))?;
-
-            if is_redirect(response.status()) {
-                if redirects >= MAX_REDIRECTS {
-                    return Err(BrowserError::TooManyRedirects);
-                }
-                let location = response
-                    .headers()
-                    .get(reqwest::header::LOCATION)
-                    .ok_or(BrowserError::MissingRedirectLocation)?
-                    .to_str()
-                    .map_err(|_| BrowserError::InvalidRedirectLocation)?;
-                target = target
-                    .join(location)
-                    .map_err(|_| BrowserError::InvalidRedirectLocation)?;
-                target = self.policy.parse_url(target.as_str())?;
-                redirects += 1;
-                continue;
-            }
-
-            if !response.status().is_success() {
-                return Err(BrowserError::Http(format!(
-                    "server returned HTTP {}",
-                    response.status().as_u16()
-                )));
-            }
-            if response
-                .content_length()
-                .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
-            {
-                return Err(BrowserError::ResponseTooLarge);
-            }
-            let status = response.status().as_u16();
-            let final_url = target;
-            let html = read_bounded_body(response).await?;
-            return Ok((final_url, status, html));
-        }
+    pub fn snapshot(&self) -> Result<PageSnapshot, BrowserError> {
+        Ok(self.remember(self.state()?.read(Dom::snapshot)?))
     }
 
-    pub fn snapshot(&self) -> Result<PageSnapshot, BrowserError> {
-        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
-        Ok(document::snapshot(
-            &page.url,
-            page.status,
-            &page.html,
-            page.generation,
-        ))
+    /// Returns new and changed controls, removed references and any changed page text.
+    pub fn changes(&self, since: u64) -> Result<Value, BrowserError> {
+        let old = self
+            .snapshots
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|s| s.revision == since)
+            .cloned()
+            .ok_or(BrowserError::UnknownRevision)?;
+        let new = self.snapshot()?;
+        let mut changes = json!({"url":new.url,"revision":new.revision,
+            "elements":new.elements.iter().filter(|el|!old.elements.contains(el)).collect::<Vec<_>>(),
+            "removed":old.elements.iter().filter(|el|!new.elements.iter().any(|n|n.reference==el.reference))
+                .map(|el|&el.reference).collect::<Vec<_>>()});
+        if old.title != new.title {
+            changes["title"] = json!(new.title)
+        }
+        if old.text != new.text {
+            changes["text"] = json!(new.text)
+        }
+        Ok(changes)
     }
 
     pub fn extract(
@@ -200,108 +313,131 @@ impl Browser {
         selector: &str,
         limit: usize,
     ) -> Result<Vec<ExtractedElement>, BrowserError> {
-        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
-        document::extract(&page.html, selector, limit).map_err(BrowserError::InvalidSelector)
+        self.state()?
+            .read(|dom| dom.extract(selector, limit))?
+            .map_err(BrowserError::InvalidSelector)
+    }
+
+    pub fn source_url(&self) -> Result<String, BrowserError> {
+        self.state()?
+            .read(|dom| crate::security::redact_url(&dom.url))
     }
 
     pub async fn click_link(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {
-        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
-        let href = document::link_for_reference(&page.html, page.generation, reference)
+        self.activate(reference, None, true).await
+    }
+
+    pub async fn click(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {
+        self.activate(reference, None, false).await
+    }
+
+    pub async fn fill(
+        &mut self,
+        reference: &str,
+        value: &str,
+    ) -> Result<PageSnapshot, BrowserError> {
+        if value.len() > 65536 {
+            return Err(BrowserError::Document("field length limit exceeded".into()));
+        }
+        self.activate(reference, Some(value), false).await
+    }
+
+    async fn activate(
+        &mut self,
+        reference: &str,
+        value: Option<&str>,
+        link_only: bool,
+    ) -> Result<PageSnapshot, BrowserError> {
+        let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
+        let (index, url, href, inline_click) = page
+            .state
+            .read(|d| {
+                d.reference(reference).map(|index| {
+                    let href = d.link(index);
+                    let inline = self.javascript
+                        && page.script.is_none()
+                        && href.is_ok()
+                        && d.has_click_handler(index);
+                    (index, d.url.clone(), href, inline)
+                })
+            })?
             .map_err(BrowserError::InvalidElementReference)?;
-        let target = page
-            .url
-            .join(&href)
-            .map_err(|_| BrowserError::InvalidNavigationTarget)?;
-        self.navigate(target.as_str()).await
+        if link_only && href.is_err() {
+            return Err(BrowserError::InvalidElementReference(
+                "expected a link".into(),
+            ));
+        }
+        if value.is_none() && page.script.is_none() && !inline_click {
+            if let Ok(href) = href {
+                let target = url
+                    .join(&href)
+                    .map_err(|_| BrowserError::InvalidNavigationTarget)?;
+                return self
+                    .load(Request::get(target.as_str()), None, Load::Follow)
+                    .await;
+            }
+        }
+        if page.script.is_none() {
+            page.script = Some(
+                Script::start(
+                    page.state.clone(),
+                    vec![],
+                    self.network.clone(),
+                    self.stores.clone(),
+                    self.javascript,
+                )
+                .await?,
+            );
+        }
+        let event =
+            json!({"type":if value.is_some(){"fill"}else{"click"},"index":index,"value":value});
+        if let Some(mut request) = page.script.as_ref().unwrap().act(event).await? {
+            let target = url
+                .join(&request.url)
+                .map_err(|_| BrowserError::InvalidNavigationTarget)?;
+            request.url = target.to_string();
+            let source = (request.form || request.post).then_some(url);
+            self.load(request, source, Load::Follow).await
+        } else {
+            self.snapshot()
+        }
+    }
+
+    /// Wait for a matching node, optionally containing normalized text.
+    pub async fn wait(
+        &self,
+        css: &str,
+        text: Option<&str>,
+        timeout: Duration,
+    ) -> Result<PageSnapshot, BrowserError> {
+        let selector = document::selector(css).map_err(BrowserError::InvalidSelector)?;
+        let state = self.state()?;
+        tokio::time::timeout(timeout, async {
+            loop {
+                let changed = state.changed.notified();
+                if let Some(page) =
+                    state.read(|d| d.matches(&selector, text).then(|| d.snapshot()))?
+                {
+                    return Ok(self.remember(page));
+                }
+                changed.await;
+            }
+        })
+        .await
+        .map_err(|_| BrowserError::Timeout)?
     }
 
     pub fn clear(&mut self) {
         self.page = None;
-        self.generation = self.generation.wrapping_add(1);
+        self.snapshots.lock().unwrap().clear();
     }
-
-    async fn client_for(&mut self, url: &Url) -> Result<Client, BrowserError> {
-        let host = url.host().ok_or(BrowserError::InvalidNavigationTarget)?;
-        let port = url
-            .port_or_known_default()
-            .ok_or(BrowserError::InvalidNavigationTarget)?;
-        let key = format!("{}://{}:{port}", url.scheme(), host);
-        if let Some(client) = self.clients.get(&key) {
-            return Ok(client.clone());
-        }
-        if self.clients.len() >= MAX_CACHED_ORIGIN_CLIENTS {
-            return Err(BrowserError::TooManyOrigins);
-        }
-
-        let mut resolved = match host {
-            Host::Ipv4(address) => vec![SocketAddr::new(IpAddr::V4(address), port)],
-            Host::Ipv6(address) => vec![SocketAddr::new(IpAddr::V6(address), port)],
-            Host::Domain(domain) => lookup_host((domain, port))
-                .await
-                .map_err(|error| BrowserError::Dns(error.to_string()))?
-                .collect::<Vec<_>>(),
-        };
-        resolved.sort();
-        resolved.dedup();
-        if resolved.is_empty() {
-            return Err(BrowserError::Dns(
-                "hostname resolved to no addresses".to_owned(),
-            ));
-        }
-        self.policy.check_resolved_addresses(&resolved)?;
-
-        let mut builder = Client::builder()
-            .no_proxy()
-            .redirect(Policy::none())
-            .timeout(REQUEST_TIMEOUT)
-            .connect_timeout(Duration::from_secs(10))
-            .pool_max_idle_per_host(2)
-            .cookie_provider(self.cookie_jar.clone())
-            .user_agent(concat!(
-                env!("CARGO_PKG_NAME"),
-                "/",
-                env!("CARGO_PKG_VERSION")
-            ));
-        if let Host::Domain(domain) = host {
-            builder = builder.resolve_to_addrs(domain, &resolved);
-        }
-        let client = builder
-            .build()
-            .map_err(|error| BrowserError::Http(error.to_string()))?;
-        self.clients.insert(key, client.clone());
-        Ok(client)
-    }
-}
-
-async fn read_bounded_body(mut response: reqwest::Response) -> Result<String, BrowserError> {
-    let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|error| BrowserError::Http(error.without_url().to_string()))?
-    {
-        if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
-            return Err(BrowserError::ResponseTooLarge);
-        }
-        body.extend_from_slice(&chunk);
-    }
-    Ok(String::from_utf8_lossy(&body).into_owned())
-}
-
-fn is_redirect(status: StatusCode) -> bool {
-    matches!(
-        status,
-        StatusCode::MOVED_PERMANENTLY
-            | StatusCode::FOUND
-            | StatusCode::SEE_OTHER
-            | StatusCode::TEMPORARY_REDIRECT
-            | StatusCode::PERMANENT_REDIRECT
-    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::network::is_redirect;
+    use reqwest::StatusCode;
 
     #[test]
     fn redirect_statuses_are_explicitly_recognized() {
@@ -315,10 +451,16 @@ mod tests {
     fn clear_discards_the_page_and_invalidates_its_references() {
         let mut browser = Browser::new(NetworkPolicy::new(false));
         browser.page = Some(Page {
-            url: Url::parse("https://example.com/").expect("valid URL"),
-            status: 200,
-            html: "<a href='/next'>next</a>".to_owned(),
-            generation: 1,
+            state: State::new(
+                Dom::new(
+                    Url::parse("https://example.com/").unwrap(),
+                    200,
+                    "<a href='/next'>next</a>",
+                    1,
+                )
+                .unwrap(),
+            ),
+            script: None,
         });
         assert!(browser.snapshot().is_ok());
         browser.clear();
@@ -344,20 +486,22 @@ mod tests {
         let url = Url::parse("https://example.com/").expect("valid URL");
         let first = Browser::new(NetworkPolicy::new(false));
         let second = Browser::new(NetworkPolicy::new(false));
-        first.cookie_jar.add_cookie_str("session=first", &url);
+        first.network.cookie_jar.store(&url, "session=first", false);
         assert_eq!(
             first
+                .network
                 .cookie_jar
                 .cookies(&url)
                 .and_then(|value| value.to_str().ok().map(str::to_owned))
                 .as_deref(),
             Some("session=first")
         );
-        assert!(second.cookie_jar.cookies(&url).is_none());
+        assert!(second.network.cookie_jar.cookies(&url).is_none());
     }
 
-    #[tokio::test]
-    async fn navigates_to_a_link_and_rejects_the_previous_page_reference() {
+    async fn serve_pages(
+        pages: &'static [(&str, &str, &str)],
+    ) -> (String, tokio::task::JoinHandle<()>) {
         use tokio::{
             io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
             net::TcpListener,
@@ -368,25 +512,26 @@ mod tests {
             .expect("bind fixture");
         let address = listener.local_addr().expect("fixture address");
         let fixture = tokio::spawn(async move {
-            for body in [
-                "<a href='/next'>Next page</a>",
-                "<h1>Arrived</h1>",
-                "<a href='/next'>Next page</a>",
-                "<h1>Arrived</h1>",
-                "<h1>New branch</h1>",
-            ] {
+            for &(path, language, body) in pages {
                 let (stream, _) = listener.accept().await.expect("accept request");
                 let mut reader = BufReader::new(stream);
+                let mut line = String::new();
+                reader.read_line(&mut line).await.unwrap();
+                assert_eq!(line.split_whitespace().nth(1), Some(path));
+                let mut accepted = None;
                 loop {
-                    let mut line = Vec::new();
-                    reader
-                        .read_until(b'\n', &mut line)
-                        .await
-                        .expect("read request");
-                    if line == b"\r\n" || line.is_empty() {
+                    line.clear();
+                    reader.read_line(&mut line).await.unwrap();
+                    if line.trim().is_empty() {
                         break;
                     }
+                    if let Some((key, value)) = line.split_once(':') {
+                        if key.eq_ignore_ascii_case("accept-language") {
+                            accepted = Some(value.trim().to_owned());
+                        }
+                    }
                 }
+                assert_eq!(accepted.as_deref(), Some(language));
                 let response = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                     body.len(),
@@ -399,16 +544,28 @@ mod tests {
                     .expect("write fixture response");
             }
         });
+        (format!("http://{address}"), fixture)
+    }
 
+    #[tokio::test]
+    async fn navigates_to_a_link_and_rejects_the_previous_page_reference() {
+        let (origin, fixture) = serve_pages(&[
+            ("/", "en", "<a href='/next'>Next page</a>"),
+            ("/next", "en", "<h1>Arrived</h1>"),
+            ("/", "en", "<a href='/next'>Next page</a>"),
+            ("/next", "en", "<h1>Arrived</h1>"),
+            ("/branch", "en", "<h1>New branch</h1>"),
+        ])
+        .await;
         let mut browser = Browser::new(NetworkPolicy::new(true));
         let first = browser
-            .navigate(&format!("http://{address}/"))
+            .navigate(&format!("{origin}/"))
             .await
             .expect("navigate to fixture");
-        assert_eq!(first.elements[0].reference, "g1-e0");
+        let original = &first.elements[0].reference;
 
         let second = browser
-            .click_link("g1-e0")
+            .click_link(original)
             .await
             .expect("follow current link");
         assert!(second.text.contains("Arrived"));
@@ -417,7 +574,7 @@ mod tests {
         let forward = browser.go_forward().await.expect("navigate forward");
         assert!(forward.text.contains("Arrived"));
         let branch = browser
-            .navigate(&format!("http://{address}/branch"))
+            .navigate(&format!("{origin}/branch"))
             .await
             .expect("navigate to new branch");
         assert!(branch.text.contains("New branch"));
@@ -426,10 +583,73 @@ mod tests {
             Err(BrowserError::NoHistoryEntry)
         ));
         assert!(matches!(
-            browser.click_link("g1-e0").await,
+            browser.click_link(original).await,
             Err(BrowserError::InvalidElementReference(_))
         ));
         fixture.await.expect("fixture task");
+    }
+
+    #[tokio::test]
+    async fn language_and_script_settings_follow_the_tab_until_explicit_navigation() {
+        const PAGE: &str = r#"<title>Static</title><a href="/next">Next</a>
+            <form action="/answer"><input name="q"><button>Submit</button></form>
+            <script>document.title = navigator.language;</script>
+            <script src="/app.js"></script>"#;
+        const SCRIPT: &str = "document.title += '/' + navigator.languages[0]";
+        let (origin, fixture) = serve_pages(&[
+            ("/first", "fr-CA", PAGE),
+            ("/app.js", "fr-CA", SCRIPT),
+            ("/second", "ja-JP", PAGE),
+            ("/first", "ja-JP", PAGE),
+            ("/second", "ja-JP", PAGE),
+            ("/next", "ja-JP", PAGE),
+            ("/answer?q=linux", "ja-JP", PAGE),
+            ("/default", "en", PAGE),
+            ("/app.js", "en", SCRIPT),
+        ])
+        .await;
+        let mut browser = Browser::new(NetworkPolicy::new(true));
+        let options = NavigationOptions {
+            language: "fr-CA".into(),
+            javascript: true,
+        };
+        let first = browser
+            .navigate_with_options(&format!("{origin}/first"), options)
+            .await
+            .unwrap();
+        assert_eq!(first.title, "fr-CA/fr-CA");
+        let options = NavigationOptions {
+            language: "ja-JP".into(),
+            javascript: false,
+        };
+        let second = browser
+            .navigate_with_options(&format!("{origin}/second"), options)
+            .await
+            .unwrap();
+        assert_eq!(second.title, "Static");
+        // A failed attempt to reset the settings must not re-enable scripts.
+        assert!(browser.navigate("file:///unsupported").await.is_err());
+        assert_eq!(browser.go_back().await.unwrap().title, "Static");
+        let forward = browser.go_forward().await.unwrap();
+        assert_eq!(forward.title, "Static");
+        let next = browser
+            .click_link(&forward.elements[0].reference)
+            .await
+            .unwrap();
+        assert_eq!(next.title, "Static");
+        let filled = browser
+            .fill(&next.elements[1].reference, "linux")
+            .await
+            .unwrap();
+        assert_eq!(filled.title, "Static");
+        let answer = browser.click(&next.elements[2].reference).await.unwrap();
+        assert_eq!(answer.title, "Static");
+        let page = browser
+            .navigate(&format!("{origin}/default"))
+            .await
+            .unwrap();
+        assert_eq!(page.title, "en/en");
+        fixture.await.unwrap();
     }
 
     #[tokio::test]

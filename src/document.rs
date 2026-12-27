@@ -1,127 +1,588 @@
-use scraper::{Html, Selector};
+//! A page owns a single mutable html5ever tree. References point to nodes,
+//! never to offsets in the latest query results.
+use ego_tree::NodeId;
+use html5ever::{Attribute, LocalName, QualName};
+use scraper::{
+    node::{Element, Text},
+    ElementRef, Html, Node, Selector,
+};
 use serde::Serialize;
+use serde_json::{json, Value};
+use std::{collections::HashMap, sync::LazyLock};
 use url::Url;
 
-const MAX_SNAPSHOT_TEXT_CHARS: usize = 4_000;
+use crate::security::{is_sensitive, redact_url};
+
+// Only fixed browser queries are cached. Page-supplied selectors remain bounded
+// and are dropped after the request.
+static INTERACTIVE: LazyLock<Selector> = LazyLock::new(|| {
+    Selector::parse("a[href],button,input:not([type=hidden]),textarea,select,[role=button]")
+        .unwrap()
+});
+static SCRIPT: LazyLock<Selector> = LazyLock::new(|| Selector::parse("script").unwrap());
+static OPTION: LazyLock<Selector> =
+    LazyLock::new(|| Selector::parse("option:not([disabled])").unwrap());
+static TITLE: LazyLock<Selector> = LazyLock::new(|| Selector::parse("title").unwrap());
+static BODY: LazyLock<Selector> = LazyLock::new(|| Selector::parse("body").unwrap());
+const MAX_NODES: usize = 100_000;
+const MAX_WRITES: usize = 4 * 1024 * 1024;
 const MAX_INTERACTIVE_ELEMENTS: usize = 100;
 const MAX_EXTRACTED_ELEMENTS: usize = 100;
-const MAX_ELEMENT_TEXT_CHARS: usize = 1_000;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone)]
 pub struct PageSnapshot {
     pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dir: Option<String>,
     pub status: u16,
+    pub revision: u64,
     pub title: String,
     pub text: String,
     pub elements: Vec<InteractiveElement>,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Clone, PartialEq)]
 pub struct InteractiveElement {
     pub reference: String,
     pub tag: String,
     pub text: String,
     pub href: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SelectOption>,
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq)]
+pub struct SelectOption {
+    pub label: String,
+    pub value: String,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ExtractedElement {
     pub tag: String,
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+}
+
+pub(crate) struct Dom {
+    html: Html,
+    nodes: Vec<NodeId>,
+    indices: HashMap<NodeId, usize>,
+    generation: u64,
+    pub revision: u64,
+    budget: usize,
+    pub url: Url,
+    pub status: u16,
+}
+
+pub(crate) fn selector(input: &str) -> Result<Selector, String> {
+    if input.len() > 1024 || input.matches('(').count() > 16 {
+        return Err("selector complexity limit exceeded".into());
+    }
+    Selector::parse(input).map_err(|_| "invalid CSS selector".to_owned())
+}
+
+impl Dom {
+    pub fn new(url: Url, status: u16, html: &str, generation: u64) -> Result<Self, String> {
+        let html = Html::parse_document(html);
+        if html.tree.nodes().count() > MAX_NODES {
+            return Err("document node limit exceeded".into());
+        }
+        Ok(Self::from_tree(url, status, html, generation))
+    }
+
+    fn from_tree(url: Url, status: u16, html: Html, generation: u64) -> Self {
+        let mut dom = Self {
+            html,
+            nodes: Vec::new(),
+            indices: HashMap::new(),
+            generation,
+            revision: generation.saturating_mul(1_000_000),
+            budget: MAX_WRITES,
+            url,
+            status,
+        };
+        // Keep the public gN-e0 numbering for the first control. New slots
+        // are append-only, even after a subtree has been detached.
+        for el in dom
+            .html
+            .select(&INTERACTIVE)
+            .chain(dom.html.root_element().descendent_elements())
+        {
+            dom.indices.entry(el.id()).or_insert_with(|| {
+                dom.nodes.push(el.id());
+                dom.nodes.len() - 1
+            });
+        }
+        dom
+    }
+
+    fn element(&self, index: usize) -> Result<ElementRef<'_>, String> {
+        self.nodes
+            .get(index)
+            .and_then(|id| self.html.tree.get(*id))
+            .and_then(ElementRef::wrap)
+            .ok_or_else(|| "unknown node".to_owned())
+    }
+
+    pub fn reference(&self, reference: &str) -> Result<usize, String> {
+        let stale = "element reference is stale or invalid";
+        let index = reference
+            .strip_prefix(&format!("g{}-e", self.generation))
+            .and_then(|s| s.parse().ok())
+            .ok_or(stale)?;
+        let element = self.element(index).map_err(|_| stale)?;
+        if !element.ancestors().any(|n| n.value().is_document()) || !INTERACTIVE.matches(&element) {
+            return Err(stale.into());
+        }
+        Ok(index)
+    }
+
+    pub fn link(&self, index: usize) -> Result<String, String> {
+        let el = self.element(index)?;
+        if el.value().name() != "a" {
+            return Err("expected a link".into());
+        }
+        el.attr("href")
+            .map(str::to_owned)
+            .ok_or_else(|| "missing destination".into())
+    }
+
+    pub fn has_click_handler(&self, index: usize) -> bool {
+        self.element(index).is_ok_and(|el| {
+            std::iter::once(el)
+                .chain(el.ancestors().filter_map(ElementRef::wrap))
+                .any(|node| node.attr("onclick").is_some())
+        })
+    }
+
+    pub fn scripts(&self) -> Vec<(Option<String>, String)> {
+        self.html
+            .select(&SCRIPT)
+            .filter(|el| {
+                matches!(
+                    el.attr("type")
+                        .unwrap_or("")
+                        .trim()
+                        .to_ascii_lowercase()
+                        .as_str(),
+                    "" | "text/javascript" | "application/javascript"
+                )
+            })
+            .take(65)
+            .map(|el| (el.attr("src").map(str::to_owned), el.text().collect()))
+            .collect()
+    }
+
+    fn href(&self, el: ElementRef<'_>) -> Option<String> {
+        el.attr("href")
+            .and_then(|h| self.url.join(h).ok())
+            .filter(|u| {
+                matches!(u.scheme(), "http" | "https")
+                    && u.username().is_empty()
+                    && u.password().is_none()
+            })
+            .map(|u| truncate(&redact_url(&u), 2048))
+    }
+
+    fn id(&self, el: ElementRef<'_>) -> String {
+        format!("g{}-e{}", self.generation, self.indices[&el.id()])
+    }
+
+    pub fn snapshot(&self) -> PageSnapshot {
+        let first = |s: &Selector, limit| {
+            self.html
+                .root_element()
+                .select(s)
+                .next()
+                .map(|e| visible_text(e, limit))
+                .unwrap_or_default()
+        };
+        let elements = self
+            .html
+            .root_element()
+            .select(&INTERACTIVE)
+            .take(MAX_INTERACTIVE_ELEMENTS)
+            .map(|el| {
+                let tag = el.value().name();
+                let sensitive = el
+                    .attr("type")
+                    .is_some_and(|t| t.eq_ignore_ascii_case("password"))
+                    || ["name", "id", "autocomplete"]
+                        .iter()
+                        .any(|a| el.attr(a).is_some_and(is_sensitive));
+                let editable = matches!(tag, "input" | "select" | "textarea");
+                let value = el
+                    .attr("value")
+                    .filter(|_| editable && !sensitive)
+                    .map(|v| truncate(v, 256));
+                let options = if tag == "select" && !sensitive {
+                    el.select(&OPTION)
+                        .take(20)
+                        .map(|opt| {
+                            let label = visible_text(opt, 128);
+                            let value = truncate(opt.attr("value").unwrap_or(&label), 128);
+                            SelectOption { label, value }
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                InteractiveElement {
+                    reference: self.id(el),
+                    tag: tag.into(),
+                    text: visible_text(el, 1000),
+                    href: self.href(el),
+                    value,
+                    options,
+                    name: el
+                        .attr("aria-label")
+                        .or_else(|| el.attr("name"))
+                        .or_else(|| el.attr("id"))
+                        .map(|v| truncate(v, 256)),
+                }
+            })
+            .collect();
+        PageSnapshot {
+            url: redact_url(&self.url),
+            lang: self
+                .html
+                .root_element()
+                .attr("lang")
+                .map(|v| truncate(v, 64)),
+            dir: self.html.root_element().attr("dir").map(|v| truncate(v, 8)),
+            status: self.status,
+            revision: self.revision,
+            title: first(&TITLE, 512),
+            text: first(&BODY, 4000),
+            elements,
+        }
+    }
+
+    pub fn matches(&self, selector: &Selector, text: Option<&str>) -> bool {
+        self.html
+            .root_element()
+            .descendent_elements()
+            .filter(|el| selector.matches(el))
+            .any(|el| text.is_none_or(|t| visible_text(el, 4000).contains(t)))
+    }
+
+    pub fn extract(&self, css: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
+        let selector = selector(css)?;
+        Ok(self
+            .html
+            .root_element()
+            .descendent_elements()
+            .filter(|el| selector.matches(el))
+            .take(limit.clamp(1, MAX_EXTRACTED_ELEMENTS))
+            .map(|el| ExtractedElement {
+                tag: el.value().name().into(),
+                text: visible_text(el, 1000),
+                reference: INTERACTIVE.matches(&el).then(|| self.id(el)),
+                href: self.href(el),
+            })
+            .collect())
+    }
+
+    fn charge(&mut self, cost: usize) -> Result<(), String> {
+        self.budget = self
+            .budget
+            .checked_sub(cost + 128)
+            .ok_or("document mutation limit exceeded")?;
+        self.revision = self.revision.saturating_add(1);
+        Ok(())
+    }
+
+    // Operations are deliberately limited to this tree. A JS handle can
+    // never select a different page or read the network/session registry.
+    pub fn call(&mut self, op: &str, index: i32, key: &str, value: &str) -> Result<Value, String> {
+        match op {
+            "query" | "all" => {
+                let selector = selector(key)?;
+                let root = if index < 0 {
+                    self.html.root_element()
+                } else {
+                    self.element(index as usize)?
+                };
+                let mut matches = root
+                    .descendent_elements()
+                    .filter(|el| (index < 0 || el.id() != root.id()) && selector.matches(el))
+                    .map(|el| self.indices[&el.id()]);
+                return Ok(if op == "query" {
+                    json!(matches.next())
+                } else {
+                    json!(matches.take(4096).collect::<Vec<_>>())
+                });
+            }
+            "byId" => {
+                return Ok(json!(self
+                    .html
+                    .root_element()
+                    .descendent_elements()
+                    .find(|el| el.attr("id") == Some(key))
+                    .map(|el| self.indices[&el.id()])))
+            }
+            "byTag" | "byClass" => {
+                let root = if index < 0 {
+                    self.html.root_element()
+                } else {
+                    self.element(index as usize)?
+                };
+                let names: Vec<_> = key.split_ascii_whitespace().collect();
+                let matches = root.descendent_elements().filter(|el| {
+                    if index >= 0 && el.id() == root.id() {
+                        return false;
+                    }
+                    if op == "byTag" {
+                        return key == "*" || el.value().name().eq_ignore_ascii_case(key);
+                    }
+                    !names.is_empty()
+                        && names.iter().all(|class| {
+                            el.attr("class").is_some_and(|attr| {
+                                attr.split_ascii_whitespace().any(|s| s == *class)
+                            })
+                        })
+                });
+                return Ok(json!(matches
+                    .take(4096)
+                    .map(|el| self.indices[&el.id()])
+                    .collect::<Vec<_>>()));
+            }
+            "create" => {
+                if !valid_name(key) {
+                    return Err("invalid tag".into());
+                }
+                self.charge(key.len())?;
+                let name = QualName::new(
+                    None,
+                    html5ever::ns!(html),
+                    LocalName::from(key.to_ascii_lowercase()),
+                );
+                let id = self
+                    .html
+                    .tree
+                    .orphan(Node::Element(Element::new(name, vec![])))
+                    .id();
+                self.indices.insert(id, self.nodes.len());
+                self.nodes.push(id);
+                return Ok(json!(self.nodes.len() - 1));
+            }
+            _ => {}
+        }
+        let el = self.element(index as usize)?;
+        let id = el.id();
+        match op {
+            "tag" => return Ok(json!(el.value().name())),
+            "text" => return Ok(json!(el.text().collect::<String>())),
+            "html" => return Ok(json!(el.inner_html())),
+            "attr" => return Ok(json!(el.attr(key))),
+            "parent" => return Ok(json!(el.parent().and_then(|p| self.indices.get(&p.id())))),
+            "connected" => return Ok(json!(el.ancestors().any(|n| n.value().is_document()))),
+            "matches" => return Ok(json!(selector(key)?.matches(&el))),
+            "children" => {
+                return Ok(json!(el
+                    .child_elements()
+                    .map(|e| self.indices[&e.id()])
+                    .collect::<Vec<_>>()))
+            }
+            "set" | "unset" => {
+                if !valid_name(key) {
+                    return Err("invalid attribute".into());
+                }
+                // Rebuild the element to invalidate scraper's cached id/classes.
+                let name = el.value().name.clone();
+                let mut attrs: Vec<_> = el
+                    .value()
+                    .attrs
+                    .iter()
+                    .filter(|(n, _)| n.local.as_ref() != key)
+                    .map(|(n, v)| Attribute {
+                        name: n.clone(),
+                        value: v.as_ref().into(),
+                    })
+                    .collect();
+                if op == "set" {
+                    attrs.push(Attribute {
+                        name: QualName::new(None, html5ever::ns!(), LocalName::from(key)),
+                        value: value.into(),
+                    });
+                }
+                self.charge(key.len() + value.len())?;
+                *self.html.tree.get_mut(id).unwrap().value() =
+                    Node::Element(Element::new(name, attrs));
+            }
+            "setText" | "setHtml" => {
+                self.charge(key.len())?;
+                let mut target = self.html.tree.get_mut(id).unwrap();
+                while let Some(mut child) = target.first_child() {
+                    child.detach()
+                }
+                if !key.is_empty() {
+                    if op == "setText" {
+                        target.append(Node::Text(Text { text: key.into() }));
+                    } else {
+                        self.insert_fragment(id, "beforeend", key)?;
+                    }
+                }
+            }
+            "adjacent" => {
+                self.charge(value.len())?;
+                self.insert_fragment(id, key, value)?;
+            }
+            "append" | "prepend" | "before" => {
+                let child = self
+                    .element(key.parse().map_err(|_| "invalid child")?)?
+                    .id();
+                if child == id
+                    || el.ancestors().any(|a| a.id() == child)
+                    || child == self.html.root_element().id()
+                {
+                    return Err("invalid hierarchy".into());
+                }
+                if op == "before" {
+                    let sibling = self.element(value.parse().map_err(|_| "invalid sibling")?)?;
+                    if sibling.parent().is_none_or(|p| p.id() != id) {
+                        return Err("not a child".into());
+                    }
+                    let sibling = sibling.id();
+                    if child != sibling {
+                        self.charge(0)?;
+                        self.html
+                            .tree
+                            .get_mut(sibling)
+                            .unwrap()
+                            .insert_id_before(child);
+                    }
+                    return Ok(Value::Null);
+                }
+                self.charge(0)?;
+                let mut parent = self.html.tree.get_mut(id).unwrap();
+                if op == "prepend" {
+                    parent.prepend_id(child);
+                } else {
+                    parent.append_id(child);
+                }
+            }
+            "remove" => {
+                if id == self.html.root_element().id() {
+                    return Err("cannot remove document root".into());
+                }
+                self.charge(0)?;
+                self.html.tree.get_mut(id).unwrap().detach();
+            }
+            _ => return Err("unknown operation".into()),
+        }
+        Ok(Value::Null)
+    }
+
+    fn insert_fragment(&mut self, id: NodeId, position: &str, html: &str) -> Result<(), String> {
+        match position {
+            "beforeend" | "afterbegin" => {}
+            "beforebegin" | "afterend"
+                if self
+                    .html
+                    .tree
+                    .get(id)
+                    .and_then(|n| n.parent())
+                    .is_some_and(|n| n.value().is_element()) => {}
+            _ => return Err("invalid insertion position".into()),
+        }
+        let fragment = Html::parse_fragment(html);
+        self.charge(fragment.tree.nodes().count() * 128)?;
+        let mut root = self.html.tree.extend_tree(fragment.tree);
+        let wrapper = root.as_ref().first_child().ok_or("empty fragment")?.id();
+        let fragment = self.html.tree.get(wrapper).unwrap();
+        for node in fragment
+            .descendants()
+            .skip(1)
+            .filter(|n| n.value().is_element())
+        {
+            self.indices.insert(node.id(), self.nodes.len());
+            self.nodes.push(node.id());
+        }
+        let mut children: Vec<_> = fragment.children().map(|node| node.id()).collect();
+        if matches!(position, "afterbegin" | "afterend") {
+            children.reverse()
+        }
+        let mut target = self.html.tree.get_mut(id).unwrap();
+        for child in children {
+            match position {
+                "beforebegin" => target.insert_id_before(child),
+                "afterend" => target.insert_id_after(child),
+                "afterbegin" => target.prepend_id(child),
+                _ => target.append_id(child),
+            };
+        }
+        Ok(())
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 128
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_:.".contains(&c))
+}
+
+fn visible_text(el: ElementRef<'_>, limit: usize) -> String {
+    let mut text = String::new();
+    for node in el.descendants() {
+        let Some(t) = node.value().as_text() else {
+            continue;
+        };
+        if node.ancestors().filter_map(ElementRef::wrap).any(|e| {
+            matches!(
+                e.value().name(),
+                "script" | "style" | "template" | "noscript"
+            ) || e.attr("hidden").is_some()
+        }) {
+            continue;
+        }
+        for part in t.split_whitespace() {
+            if !text.is_empty() {
+                text.push(' ')
+            }
+            text.extend(part.chars().take(limit + 1));
+            if text.len() > limit * 4 {
+                return truncate(&text, limit);
+            }
+        }
+    }
+    truncate(&text, limit)
 }
 
 pub fn snapshot(url: &Url, status: u16, html: &str, generation: u64) -> PageSnapshot {
-    let document = Html::parse_document(html);
-    let title = first_text(&document, "title");
-    let text = first_text(&document, "body");
-    let elements = Selector::parse("a[href],button,input,textarea,select,[role=button]")
-        .ok()
-        .map(|selector| {
-            document
-                .select(&selector)
-                .take(MAX_INTERACTIVE_ELEMENTS)
-                .enumerate()
-                .map(|(index, element)| {
-                    let href = element
-                        .value()
-                        .attr("href")
-                        .and_then(|href| url.join(href).ok())
-                        .map(|href| crate::security::redact_url(&href));
-                    InteractiveElement {
-                        reference: format!("g{generation}-e{index}"),
-                        tag: element.value().name().to_owned(),
-                        text: truncate(
-                            &normalize_text(element.text().collect::<String>().as_str()),
-                            MAX_ELEMENT_TEXT_CHARS,
-                        ),
-                        href,
-                    }
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    PageSnapshot {
-        url: crate::security::redact_url(url),
-        status,
-        title,
-        text: truncate(&normalize_text(&text), MAX_SNAPSHOT_TEXT_CHARS),
-        elements,
-    }
+    Dom::from_tree(url.clone(), status, Html::parse_document(html), generation).snapshot()
 }
 
 pub fn extract(html: &str, selector: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
-    let selector =
-        Selector::parse(selector).map_err(|error| format!("invalid CSS selector: {error}"))?;
-    let document = Html::parse_document(html);
-    Ok(document
-        .select(&selector)
-        .take(limit.clamp(1, MAX_EXTRACTED_ELEMENTS))
-        .map(|element| ExtractedElement {
-            tag: element.value().name().to_owned(),
-            text: truncate(
-                &normalize_text(element.text().collect::<String>().as_str()),
-                MAX_ELEMENT_TEXT_CHARS,
-            ),
-        })
-        .collect())
+    Dom::new(
+        Url::parse("https://example.invalid/").unwrap(),
+        200,
+        html,
+        0,
+    )?
+    .extract(selector, limit)
 }
 
 pub fn link_for_reference(html: &str, generation: u64, reference: &str) -> Result<String, String> {
-    let expected_prefix = format!("g{generation}-e");
-    let Some(index) = reference
-        .strip_prefix(&expected_prefix)
-        .and_then(|index| index.parse::<usize>().ok())
-    else {
-        return Err("element reference is stale or invalid".to_owned());
-    };
-    let selector = Selector::parse("a[href],button,input,textarea,select,[role=button]")
-        .map_err(|error| format!("failed to construct element selector: {error}"))?;
-    let document = Html::parse_document(html);
-    let element = document
-        .select(&selector)
-        .nth(index)
-        .ok_or_else(|| "element reference is stale or invalid".to_owned())?;
-    if element.value().name() != "a" {
-        return Err("only links can be activated in the current static-page runtime".to_owned());
-    }
-    element
-        .value()
-        .attr("href")
-        .map(str::to_owned)
-        .ok_or_else(|| "link has no destination".to_owned())
-}
-
-fn first_text(document: &Html, selector: &str) -> String {
-    Selector::parse(selector)
-        .ok()
-        .and_then(|selector| document.select(&selector).next())
-        .map(|element| element.text().collect::<String>())
-        .unwrap_or_default()
-}
-
-fn normalize_text(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    let dom = Dom::new(
+        Url::parse("https://example.invalid/").unwrap(),
+        200,
+        html,
+        generation,
+    )?;
+    dom.link(dom.reference(reference)?)
 }
 
 fn truncate(text: &str, max_chars: usize) -> String {
@@ -137,6 +598,45 @@ fn truncate(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn form_metadata_handles_right_to_left_labels_and_omits_sensitive_values() {
+        let page = snapshot(
+            &Url::parse("https://example.org").unwrap(),
+            200,
+            r#"<html dir="rtl" lang="ar"><input name="api_key" value="private1">
+            <input type="PASSWORD" value="private2">
+            <select aria-label="النظام"><option value="linux">لينكس</option></select>"#,
+            9,
+        );
+        let output = serde_json::to_string(&page).unwrap();
+        assert!(!output.contains("private"));
+        assert_eq!(page.lang.as_deref(), Some("ar"));
+        assert_eq!(page.dir.as_deref(), Some("rtl"));
+        let select = &page.elements[2];
+        assert_eq!(select.options[0].value, "linux");
+        assert_eq!(select.options[0].label, "لينكس");
+    }
+
+    #[test]
+    fn changing_dom_order_never_retargets_a_reference() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org").unwrap(),
+            200,
+            "<main><a href='/a'>A</a></main><button>B</button>",
+            9,
+        )
+        .unwrap();
+        let before = dom.snapshot();
+        let container = dom.call("query", -1, "main", "").unwrap().as_i64().unwrap() as i32;
+        dom.call("setHtml", container, "<a href='/b'>new</a>", "")
+            .unwrap();
+        let after = dom.snapshot();
+        assert!(dom.reference(&before.elements[0].reference).is_err());
+        assert_eq!(after.elements[1], before.elements[1]);
+        assert_ne!(after.elements[0].reference, before.elements[0].reference);
+        assert_eq!(after.elements[0].text, "new");
+    }
 
     #[test]
     fn snapshot_extracts_multilingual_text_and_stable_element_references() {

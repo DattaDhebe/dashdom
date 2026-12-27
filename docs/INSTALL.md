@@ -1,0 +1,78 @@
+# DashDOM developer preview
+
+DashDOM is a headless browser for automation. The executable includes the
+JavaScript engine and the Model Context Protocol (MCP) server. No separate
+browser, language runtime or API key is required to run DashDOM.
+
+## Verify the download
+
+Choose the archive for your operating system and CPU. Keep its matching
+`.sha256` file in the same directory. From that directory, use the command
+for your platform, replacing `FILE` with the full archive name including
+`.zip` or `.tar.gz`.
+
+| Platform | Check |
+| --- | --- |
+| Windows PowerShell | `Get-FileHash -Algorithm SHA256 .\FILE` |
+| Linux | `sha256sum -c FILE.sha256` |
+| macOS | `shasum -a 256 -c FILE.sha256` |
+
+On Windows, compare the displayed hash with the first field of `FILE.sha256`,
+ignoring letter case. On Linux and macOS, look for `OK`. Stop if the check
+fails. The checksum verifies file integrity. Obtain it from a trusted source.
+
+## Run the executable
+
+Extract the archive into a permanent directory you control. Open a terminal
+in that directory. The version check works offline. The second command
+requests a public page and prints its title as JSON.
+
+**Windows PowerShell**
+
+```powershell
+$binary = (Resolve-Path -LiteralPath .\dashdom.exe).Path
+& $binary --version
+& $binary navigate https://example.com/ --no-js --extract title
+```
+
+**Linux and macOS**
+
+```sh
+binary="$PWD/dashdom"
+"$binary" --version
+"$binary" navigate https://example.com/ --no-js --extract title
+```
+
+## Connect Codex
+
+With the Codex CLI installed, run these commands in the same terminal.
+The first registers the executable by absolute path. The second displays
+the saved settings.
+
+```
+codex mcp add dashdom -- "$binary" mcp
+codex mcp get dashdom
+```
+
+Open a fresh Codex session and try this request.
+
+> Use DashDOM to open https://example.com/ with JavaScript disabled.
+> Return the heading and link destinations, then close the browser session.
+
+Other MCP clients can launch the executable with the single argument `mcp`
+and communicate over standard input and output.
+
+## Compatibility and safety
+
+- DashDOM supports HTML, CSS selectors and a subset of JavaScript browser
+  APIs. Some applications will fail to load. There is no graphical window,
+  layout engine or screenshot support.
+- Page scripts run by default and can make same-origin requests. Use
+  `--no-js` in the CLI or set `javascript` to `false` in `dashdom_navigate`
+  for static pages. Treat page content as untrusted and review form submissions.
+- Private and loopback destinations are blocked by default. Reserve
+  `--allow-private-network` for trusted local fixtures.
+- Tabs have separate in-memory state but share a process without an OS-level
+  sandbox. Use separate processes for mutually untrusted users.
+
+Keep `LICENSE` and `THIRD-PARTY-NOTICES.txt` with redistributed copies.

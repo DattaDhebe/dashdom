@@ -1,0 +1,128 @@
+{
+  "accepted": false,
+  "correct": true,
+  "failures": [],
+  "clean": true,
+  "cold": [
+    {
+      "kind": "start",
+      "trial": 1,
+      "engine": "dashdom",
+      "slot": 0,
+      "command": [
+        "/work/target/release/dashdom",
+        "--allow-private-network",
+        "mcp"
+      ],
+      "server": {
+        "name": "dashdom",
+        "version": "0.1.0"
+      },
+      "tools": [
+        "dashdom_changes",
+        "dashdom_click",
+        "dashdom_click_link",
+        "dashdom_close_page",
+        "dashdom_close_session",
+        "dashdom_extract",
+        "dashdom_fill",
+        "dashdom_go_back",
+        "dashdom_go_forward",
+        "dashdom_navigate",
+        "dashdom_snapshot",
+        "dashdom_wait"
+      ],
+      "protocol": "2025-06-18",
+      "cold_ns": 2634900
+    },
+    {
+      "kind": "start",
+      "trial": 1,
+      "engine": "lightpanda",
+      "slot": 0,
+      "command": [
+        "/usr/bin/lightpanda",
+        "mcp"
+      ],
+      "server": {
+        "name": "lightpanda",
+        "version": "1.0.11"
+      },
+      "tools": [
+        "acceptCookies",
+        "callPageTool",
+        "classify",
+        "click",
+        "consoleLogs",
+        "detectForms",
+        "download",
+        "evaluate",
+        "extract",
+        "fill",
+        "findElement",
+        "getCookies",
+        "getEnv",
+        "getUrl",
+        "goto",
+        "hover",
+        "html",
+        "interactiveElements",
+        "links",
+        "login",
+        "markdown",
+        "nodeDetails",
+        "pageTools",
+        "popups",
+        "press",
+        "run",
+        "save",
+        "screenshot",
+        "scroll",
+        "search",
+        "selectOption",
+        "session_close",
+        "session_list",
+        "session_new",
+        "setChecked",
+        "setCookies",
+        "structuredData",
+        "tree",
+        "waitForScript",
+        "waitForSelector",
+        "waitForState"
+      ],
+      "protocol": "2025-06-18",
+      "cold_ns": 6565000
+    }
+  ],
+  "smoke": {
+    "dashdom": {
+      "samples": 20,
+      "successes": 20,
+      "success_rate": 1.0,
+      "timeouts": 0,
+      "retries": 0,
+      "median_ms": 2.4695,
+      "p95_ms": 6.2567,
+      "success_per_second": 300.1308570536754,
+      "response_bytes": 47293,
+      "estimated_tokens": 11824,
+      "cpu_s": 0.03,
+      "peak_kib": 9212
+    },
+    "lightpanda": {
+      "samples": 20,
+      "successes": 20,
+      "success_rate": 1.0,
+      "timeouts": 0,
+      "retries": 0,
+      "median_ms": 8.53385,
+      "p95_ms": 16.8761,
+      "success_per_second": 112.42852356614283,
+      "response_bytes": 5895,
+      "estimated_tokens": 1474,
+      "cpu_s": 0.17,
+      "peak_kib": 30568
+    }
+  }
+}

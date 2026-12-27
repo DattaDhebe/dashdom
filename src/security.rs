@@ -61,24 +61,15 @@ impl NetworkPolicy {
 
 pub fn redact_url(url: &Url) -> String {
     let mut redacted = url.clone();
-    let sensitive = [
-        "access_token",
-        "api_key",
-        "apikey",
-        "auth",
-        "code",
-        "key",
-        "password",
-        "secret",
-        "session",
-        "signature",
-        "sig",
-        "token",
-    ];
+    let _ = redacted.set_password(None);
+    let _ = redacted.set_username("");
+    if redacted.fragment().is_some_and(|s| s.contains('=')) {
+        redacted.set_fragment(None);
+    }
     let pairs: Vec<(String, String)> = redacted
         .query_pairs()
         .map(|(key, value)| {
-            let value = if sensitive.iter().any(|name| key.eq_ignore_ascii_case(name)) {
+            let value = if is_sensitive(&key) {
                 "[REDACTED]".to_owned()
             } else {
                 value.into_owned()
@@ -94,6 +85,33 @@ pub fn redact_url(url: &Url) -> String {
         }
     }
     redacted.to_string()
+}
+
+pub(crate) fn is_sensitive(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.split(['-', '_', '.', '[', ']']).any(|part| {
+        matches!(
+            part,
+            "apikey"
+                | "auth"
+                | "authorization"
+                | "code"
+                | "key"
+                | "password"
+                | "pass"
+                | "passwd"
+                | "secret"
+                | "session"
+                | "signature"
+                | "sig"
+                | "token"
+                | "csrf"
+                | "otp"
+                | "accesskey"
+                | "accesstoken"
+                | "refreshtoken"
+        )
+    })
 }
 
 fn is_blocked_host(host: Host<&str>) -> bool {
@@ -230,5 +248,17 @@ mod tests {
         assert!(safe.contains("view=full"));
         assert!(!safe.contains("secret"));
         assert!(!safe.contains("hidden"));
+    }
+
+    #[test]
+    fn credentials_and_oauth_fragments_are_never_returned_in_urls() {
+        let url = Url::parse(
+            "https://name:secret@example.com/?refresh_token=secret&view=full#access_token=secret",
+        )
+        .unwrap();
+        assert_eq!(
+            redact_url(&url),
+            "https://example.com/?refresh_token=%5BREDACTED%5D&view=full"
+        );
     }
 }

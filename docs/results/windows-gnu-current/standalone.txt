@@ -1,0 +1,14 @@
+
+running 9 tests
+test another_tab_runs_input_handlers_during_a_runaway_script ... ok
+test cancellation_and_session_close_release_pending_waits ... ok
+test classic_scripts_form_defaults_and_restricted_page_requests ... ok
+test cookies_and_storage_have_separate_lifetimes_and_scopes ... ok
+test errors_are_explicit_and_the_server_remains_usable ... ok
+test inline_events_and_duplicate_form_fields_respect_script_settings ... ok
+test locale_controls_both_the_request_and_dom_and_static_mode_skips_scripts ... ok
+test releases_via_stdio ... ok
+test script_globals_and_prototypes_are_fresh_on_each_navigation ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.37s
+

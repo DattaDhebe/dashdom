@@ -1,0 +1,269 @@
+# DashDOM benchmark v1
+
+## Verification status
+
+The [20-task workload and independent driver](../benchmarks/) run over
+native MCP stdio on loopback. Both browsers completed the smoke suite on
+an x86_64 Debian Linux virtual machine. The harness tests passed on Linux
+with CPython 3.13.5 and on Windows with CPython 3.13.11.
+
+The comparison uses the
+[Lightpanda 1.0.11 release](https://github.com/lightpanda-io/browser/releases/tag/1.0.11)
+and the SHA-256 digest of its x86_64 Linux asset from the
+[release metadata](https://api.github.com/repos/lightpanda-io/browser/releases/tags/1.0.11).
+The adapter follows the [native MCP interface](https://lightpanda.io/docs/reference/mcp-tools)
+and [browser tools](https://lightpanda.io/docs/reference/browser-tools).
+The exact binary reported version 1.0.11 and negotiated MCP 2025-06-18.
+
+### Linux measurements on 2026-12-27
+
+**The packaged Linux build passed both trials.** On the frozen suite,
+DashDOM took 64.0% and 60.3% less time by the median paired block ratio.
+All 1,600 timed tasks per engine were correct. No warm-up, parallel task,
+worker shutdown or resource measurement failed. No timeouts or retries
+occurred. The largest group p95 ratio was 0.7031 for forms in trial 2.
+
+| Trial | Paired blocks | Median time ratio | Paired 95% interval | Upper limit | p95 checks |
+| --- | ---: | ---: | --- | ---: | --- |
+| 1 | 40 | 0.3597 | 0.3462–0.3897 | 0.80 | 5/5 |
+| 2 | 40 | 0.3965 | 0.3661–0.4123 | 0.80 | 5/5 |
+
+| Trial | Engine | Correct | Median task ms | p95 ms | Tasks/s | Peak RSS KiB | Cold start ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | DashDOM | 800/800 | 2.55 | 7.84 | 297.80 | 9,580 | 2.94 |
+| 1 | Lightpanda | 800/800 | 8.51 | 15.99 | 109.09 | 31,524 | 9.27 |
+| 2 | DashDOM | 800/800 | 2.53 | 7.94 | 293.67 | 9,480 | 2.50 |
+| 2 | Lightpanda | 800/800 | 8.26 | 14.94 | 115.89 | 31,244 | 6.44 |
+
+| Group p95 in ms | DashDOM 1 | Lightpanda 1 | DashDOM 2 | Lightpanda 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Documents | 2.03 | 8.16 | 2.32 | 7.75 |
+| Extraction | 3.77 | 9.15 | 3.54 | 8.38 |
+| Dynamic JS | 6.21 | 13.02 | 6.14 | 12.57 |
+| Forms | 9.27 | 14.68 | 10.50 | 14.93 |
+| Navigation | 3.65 | 21.23 | 3.97 | 19.02 |
+
+The separate two-worker measurement gave 500.25 successful tasks/s for
+DashDOM and 151.46 for Lightpanda. Each completed 40 measured tasks. The
+single-worker rate uses summed task durations. The parallel rate uses wall
+time. There is a tradeoff in response volume. Each trial required 1,800
+DashDOM MCP calls and about 1.90 MB of replies because actions return page
+snapshots. Lightpanda used 800 calls and about 0.237 MB of replies.
+
+The [paired smoke](results/linux-whpx/smoke/report.json),
+[raw comparison](results/linux-whpx/packaged/raw.jsonl) and
+[full report](results/linux-whpx/packaged/report.json) include the exact
+commands, answers, actions, timings, seeds and metrics. A separate local
+check reconstructed the expected answers and actions and independently
+recomputed the bootstrap and p95 comparisons across all 3,440 observations.
+The raw JSONL SHA-256 is
+`079b632c39def71de2e36f49a96a67342f69b7ad0891d211b5cce37a552fb547`.
+
+### Verify retained evidence
+
+Run `python3 -B scripts/verify_results.py` in the checkout. The
+[verifier](../scripts/verify_results.py) replays all five logs in memory,
+checks their exact hashes and compares every report with the recomputed
+statistics. It checks the measured source, lockfile and harness of the
+current packaged builds with either LF or CRLF checkout endings. The two
+historical runs have different source hashes. The verifier accepts only
+the recorded raw bytes and leaves the reports untouched.
+
+With both measured archives and their checksum files available, run
+`python3 -B scripts/verify_results.py --dist target/dist` to additionally
+match both executables to the measured builds. A new compilation can
+produce a different executable and should get its own measurements.
+
+The measurements cover local generated sites and these specific workflows.
+They do not predict latency on remote websites, rendering performance or
+performance on other machines. The benchmark used an offline Linux guest
+on a shared Windows 11 Intel Core i5-13450HX host. Scheduling and CPU
+features exposed by the hypervisor can affect each engine differently.
+
+| Environment | Value |
+| --- | --- |
+| VM | QEMU 11.2.0, Windows Hypervisor Platform hardware acceleration, pc machine, qemu64 CPU model, 2 virtual CPUs, 3 GiB RAM |
+| Guest | Debian kernel 6.12.117+deb13-amd64, glibc 2.41, Hyper-V clock, loopback only |
+| Resource controls | Unprivileged UID 1000, shared cgroup v2, memory.max 2147483648, cpu.max 200000 100000, affinity 0 and 1 |
+| DashDOM | 0.1.0, locked release, static x86_64-unknown-linux-musl, Rust 1.101.0, rust-lld, Zig 0.14.1 as C compiler |
+| Lightpanda | Official x86_64 Linux release 1.0.11, SHA-256 checked before invocation |
+
+The Rust binaries were cross-compiled on Windows with
+`cargo build --locked --release --target x86_64-unknown-linux-musl --bin dashdom`.
+The guest ran both Linux executables directly. It had no compiler, Git or
+CA bundle. The raw header's compiler and commit fields are null. The source
+hashes identify the working tree based on `0ed1efa`. Lightpanda logged
+“No certificates loaded” at startup. All fixture requests were HTTP.
+
+### Earlier build
+
+The first [paired run](results/linux-whpx/first/report.json) followed
+Windows profiling and caching of the fixed selectors and built-in JavaScript
+installer. Median block ratios were 0.3530 (95% interval 0.3360–0.3632)
+and 0.3643 (0.3465–0.3809). All 3,440 observations including warm-ups
+and parallel runs passed. Forms had the narrowest p95 margin. See the
+[first raw log](results/linux-whpx/first/raw.jsonl). The packaged build above
+includes subsequent changes to forms, storage and error reporting. The
+variation in absolute latencies between runs warrants a dedicated-host
+replication before extrapolating.
+
+### Native Windows smoke run on 2026-12-27
+
+This is a single correctness pass on loopback. The short timings include
+client calls and readiness waits. Concurrent development work, OS scheduling
+and the lack of a matched peer limit their use for performance inference.
+
+| Observation | DashDOM 0.1.0 release |
+| --- | ---: |
+| Correct results | 20/20 (100%) |
+| Timeouts and retries | 0 |
+| Cold start through MCP discovery | 13.60 ms |
+| Task median | 1.90 ms |
+| Task p95 | 7.62 ms |
+| Successful tasks per timed second | 323.37 |
+| Process peak working set | 12,928 KiB |
+| Sampled CPU time | 0.015625 s |
+| MCP task reply volume | 47,293 bytes |
+
+Windows 11 x86_64 build 26300, Intel Core i5-13450HX with 16 logical
+processors, Rust 1.101.0 GNU, Zig 0.14.1 for C and CPython 3.13.11.
+The [raw log](results/windows-gnu-current/raw.jsonl) includes all per-task calls,
+requests, answers, timings, worker exit, and content hashes for the
+uncommitted working tree based on `0ed1efa`. The
+[report](results/windows-gnu-current/report.json) records `correct=true` and
+`accepted=false`. Smoke mode has no comparison or bootstrap interval.
+Replay it on Windows with `python -B scripts/verify_results.py`.
+The [earlier Windows baseline](results/windows-gnu/report.json) is retained.
+
+## Reproduction
+
+Run from the repository root with stable Rust, Git and Python 3.11 or newer.
+The benchmark uses only the Python standard library. DashDOM runs independently
+of the driver. Use a fresh output directory for every attempt, including failures.
+Keep the host idle. The runner uses loopback HTTP and explicitly enables
+private networking for the local DashDOM fixture process.
+
+```sh
+cargo build --locked --release
+python3 -B benchmarks/test_bench.py -v
+python3 -B benchmarks/run.py smoke --dashdom target/release/dashdom --out target/bench-smoke
+```
+
+On native Windows use `python` and `target\release\dashdom.exe`. Smoke mode
+runs one complete suite. Its report always has `accepted=false`.
+
+On a dedicated **x86_64 Linux** host, use the official prebuilt Lightpanda
+executable, check the digest before executing it, and run the paired smoke
+test before measurement.
+
+```sh
+set -eu
+curl -fL https://github.com/lightpanda-io/browser/releases/download/1.0.11/lightpanda-x86_64-linux -o target/lightpanda
+echo '8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120  target/lightpanda' | sha256sum -c -
+chmod +x target/lightpanda
+python3 -B benchmarks/run.py smoke --dashdom target/release/dashdom --lightpanda target/lightpanda --out target/paired-smoke
+systemd-run --user --scope -p MemoryMax=2G -p CPUQuota=200% \
+  python3 -B benchmarks/run.py compare --dashdom target/release/dashdom --lightpanda target/lightpanda --out target/paired-v1
+python3 -B benchmarks/report.py target/paired-v1
+```
+
+Comparison mode requires finite CPU and memory limits under cgroup v2. The
+command places both browsers, the driver and the local server in one scope.
+On a host already in a constrained cgroup, omit the `systemd-run` prefix.
+Do not run other work in that scope. The runner checks the executable path,
+the Lightpanda hash and the available limits. Keep the release build command
+and compiler output with the run to establish build provenance.
+
+The runner exits nonzero when correctness or comparison gates fail. The raw
+file remains on disk. Rerun the final report command separately in that case.
+Incomplete runs retain the observations collected before interruption and
+cannot produce a passing report.
+
+The manual [Paired Linux benchmarks workflow](../.github/workflows/benchmarks.yml)
+builds the dispatched commit with Rust
+1.101.0, verifies Lightpanda, then runs the paired smoke and comparison on
+Ubuntu 24.04 using Python 3.13.11. Both phases run as the unprivileged runner
+under the same 2 GiB and 200% CPU limits. The workflow retains available logs,
+samples and reports for 14 days even on failure. Shared hosted hardware can
+add timing noise. Confirm results on a dedicated host before making speed claims.
+
+## Frozen workload
+
+[workload.py](../benchmarks/workload.py) defines these task names, page
+generators, inputs and expected results. The runner and report check the
+SHA-256 digest of the generated schedules, inputs, fixture routes and
+expected answers against a frozen value. Changing the cases, driver or
+oracle invalidates earlier comparisons. Keep the harness hashes from the
+run header with any result.
+
+| Group | Four cases | Required result |
+| --- | --- | --- |
+| Documents | bulletin, japanese, long-article, redirect | Exact title and full body text, including a redirected page |
+| Extraction | prices, stock, ratings, tags | Ordered values from 48 records using child, attribute, class and positional selectors |
+| Dynamic JS | promise, timer, fetch, xhr | Value computed on the page after the specified event |
+| Forms | platform, lookup, city, combined | Choose Linux, type an identifier, enter Japanese text, or combine two controls. Submit once and use both async responses |
+| Navigation | link, chain, choice, via-redirect | Follow the requested link or chain, ignore a distractor and read the final heading |
+
+Each case uses a fresh seeded path and the same generated content and URL
+for each engine in the pair. The fixture sets `Cache-Control: no-store`.
+The Python oracle checks returned values independently of browser output,
+plus the exact HTTP request sequence, including submitted values. Only the
+two form responses may arrive in either order. A duplicate, missing or
+misdirected action fails the task. No tool receives the expected answer.
+
+Both engines negotiate MCP 2025-06-18 and list tools over stdio. The
+[client](../benchmarks/mcp_client.py) uses the first complete public result.
+DashDOM returns snapshots on navigation and actions. The driver uses CSS
+extraction for lists, fills controls by reference, clicks and waits for
+`#ready` only when a complete output is absent. Lightpanda uses one native
+`evaluate` call with a URL for documents and lists, or one `run` call with
+page navigation, native actions, selector waits and extraction. The pages
+open no popups, so the Lightpanda click option `waitForPopup` is false.
+Both workflows require the complete delimited output on asynchronous pages.
+Neither uses a fixed client sleep or an answer-specific wait.
+
+## Measurements and gates
+
+Two fresh pairs of processes use seeds 375923 and 887419. Each trial starts
+with one unscored full warm-up per browser. In each of the next 40 blocks
+one warm worker runs the full shuffled task order, then its peer runs the
+same order. Each browser starts 20 blocks. The driver times each task with
+`perf_counter_ns` from initiating the first call until the complete usable
+answer is decoded. All intermediate calls and waits count. Oracle checks,
+fixture installation and logging are outside this interval. A five-second
+task deadline applies to each browser. No retry is allowed.
+
+For each block sum the 20 elapsed times per browser and divide DashDOM by
+Lightpanda. Bootstrap the median over 10,000 resamples of 40 whole block
+ratios with replacement, using each trial seed plus one. The percentile
+interval uses nearest ranks 2.5% and 97.5%. Each trial must have an upper
+bound of **0.80 or less**. For every group compare the nearest-rank p95 of
+160 individual task times per engine per trial. Each DashDOM p95 must be at
+most 1.05 times its peer. Both trials must pass. A failed answer or action,
+timeout, missing observation, worker cleanup error or failed warm-up prevents
+acceptance. The report also checks the independent parallel run.
+
+Keep `raw.jsonl`, `report.json` and all worker stderr files. The raw header
+records versions, source and executable hashes, platform, CPU, cgroup limits,
+seeds and command arguments. Individual records include task, result, observed
+routes, errors, elapsed time, calls and response bytes. The report recomputes
+answers and action checks from the seeds and checks sample ordering.
+
+Group and trial metrics include median, p95, correctness, timeouts, successful
+tasks per timed second, and response bytes. The token estimate is a coarse
+four-bytes-per-token heuristic over all MCP reply bytes.
+
+The driver samples the browser process outside each timed interval.
+`cpu_s` sums task deltas in user and kernel CPU seconds. Linux uses
+`/proc` ticks. Windows uses
+[GetProcessTimes](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes).
+Short tasks can show zero CPU due to OS accounting granularity.
+`peak_kib` is the highest sampled process lifetime peak, including startup.
+Linux uses high-water RSS and Windows uses the
+[peak working set](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters).
+A group can inherit an earlier peak. Unsupported or unavailable metrics are
+null. The first Windows debug smoke predates resource sampling.
+
+Cold start spans process launch through discovery. Parallel throughput is
+measured separately with two new warmed workers per engine and two full
+concurrent suites. Neither contributes to the paired latency ratios.

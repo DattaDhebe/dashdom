@@ -1,0 +1,14 @@
+test_balanced_and_reproducible (__main__.WorkloadTests.test_balanced_and_reproducible) ... ok
+test_child_cpu_and_peak_working_set (__main__.WorkloadTests.test_child_cpu_and_peak_working_set) ... ok
+test_gate_rechecks_correctness_and_completeness (__main__.WorkloadTests.test_gate_rechecks_correctness_and_completeness) ... ok
+test_group_p95_can_veto_passing_median (__main__.WorkloadTests.test_group_p95_can_veto_passing_median) ... ok
+test_invalid_resource_data_and_protocol_are_rejected (__main__.WorkloadTests.test_invalid_resource_data_and_protocol_are_rejected) ... ok
+test_lightpanda_uses_one_call_without_the_answer (__main__.WorkloadTests.test_lightpanda_uses_one_call_without_the_answer) ... ok
+test_oracle_requires_exactly_one_submission_and_both_responses (__main__.WorkloadTests.test_oracle_requires_exactly_one_submission_and_both_responses) ... ok
+test_statistics (__main__.WorkloadTests.test_statistics) ... ok
+test_tool_sequence_and_deadline (__main__.WorkloadTests.test_tool_sequence_and_deadline) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.582s
+
+OK

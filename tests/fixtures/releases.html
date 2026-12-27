@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<title>{{title}}</title>
+<form id="releases">
+  <select id="platform">
+    <option value="mac">macOS</option>
+    <option value="linux">Linux</option>
+  </select>
+  <button type="submit">{{submit}}</button>
+</form>
+<p id="order">pending</p>
+<div id="results"></div>
+<script>
+  const platform = document.querySelector('#platform');
+  let selected = '';
+  platform.addEventListener('change', () => { selected = platform.value; });
+  document.querySelector('#releases').addEventListener('submit', event => {
+    event.preventDefault();
+    const order = [];
+    let builds, supported;
+    function render(source) {
+      order.push(source);
+      if (!builds || !supported) return;
+      setTimeout(() => {
+        const results = document.querySelector('#results');
+        for (const build of builds) {
+          const link = document.createElement('a');
+          link.href = '/build/' + build.id;
+          link.setAttribute('data-channel', build.channel);
+          link.setAttribute('data-supported', String(supported.includes(build.id)));
+          link.textContent = String(build.id);
+          results.appendChild(link);
+        }
+        document.querySelector('#order').textContent = order.join(',');
+      }, 5);
+    }
+    fetch('/submit?os=' + selected, { method: 'POST' })
+      .then(response => response.json())
+      .then(data => { builds = data; render('builds'); });
+    const request = new XMLHttpRequest();
+    request.open('GET', '/supported?os=' + selected);
+    request.onload = () => {
+      supported = JSON.parse(request.responseText);
+      render('support');
+    };
+    request.send();
+  });
+</script>
+</html>

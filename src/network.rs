@@ -1,0 +1,634 @@
+//! All page loads and script requests go through the same checked transport.
+use encoding_rs::{CoderResult, Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252, X_USER_DEFINED};
+use reqwest::{cookie::CookieStore, header::HeaderValue, redirect::Policy, Client, StatusCode};
+use std::{
+    collections::HashMap,
+    net::{IpAddr, SocketAddr},
+    sync::{Arc, Mutex as StdMutex},
+    time::Duration,
+};
+use tokio::{net::lookup_host, sync::Mutex};
+use url::{Host, Url};
+
+use crate::{browser::BrowserError, security::NetworkPolicy};
+
+const MAX_REDIRECTS: usize = 10;
+pub(crate) const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CACHED_ORIGIN_CLIENTS: usize = 32;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Default)]
+struct CookieState {
+    jar: cookie_store::CookieStore,
+    writes: usize,
+}
+
+#[derive(Default)]
+pub(crate) struct Cookies(StdMutex<CookieState>);
+
+impl Cookies {
+    pub fn store(&self, url: &Url, text: &str, from_script: bool) {
+        if text.len() > 4096 || !text.is_ascii() || text.bytes().any(|c| c.is_ascii_control()) {
+            return;
+        }
+        let Ok(mut cookie) = cookie_store::Cookie::parse(text, url) else {
+            return;
+        };
+        let tls = url.scheme() == "https";
+        if !cookie.domain.host_is_identical(url)
+            || (from_script && cookie.http_only().unwrap_or(false))
+            || (!tls && cookie.secure().unwrap_or(false))
+        {
+            return;
+        }
+        // Keep cookies host-only even when a Domain attribute repeats the host.
+        let Ok(domain) = cookie_store::CookieDomain::host_only(url) else {
+            return;
+        };
+        cookie.domain = domain;
+        let mut state = self.0.lock().unwrap();
+        if state.writes >= 256 {
+            return;
+        }
+        if let Some(old) = state.jar.get(
+            url.host_str().unwrap_or_default(),
+            &cookie.path,
+            cookie.name(),
+        ) {
+            if (from_script && old.http_only().unwrap_or(false))
+                || (!tls && old.secure().unwrap_or(false))
+            {
+                return;
+            }
+        }
+        // Charge replacements too. The underlying store may retain expired records.
+        state.writes += 1;
+        let _ = state.jar.insert(cookie.into_owned(), url);
+    }
+
+    pub fn values(&self, url: &Url, from_script: bool) -> String {
+        let state = self.0.lock().unwrap();
+        let mut cookies = state.jar.matches(url);
+        cookies.sort_by_key(|c| std::cmp::Reverse(c.path.len()));
+        cookies
+            .into_iter()
+            .filter(|c| !from_script || !c.http_only().unwrap_or(false))
+            .map(|c| format!("{}={}", c.name(), c.value()))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+impl CookieStore for Cookies {
+    fn set_cookies(&self, headers: &mut dyn Iterator<Item = &HeaderValue>, url: &Url) {
+        for header in headers {
+            if let Ok(text) = header.to_str() {
+                self.store(url, text, false)
+            }
+        }
+    }
+
+    fn cookies(&self, url: &Url) -> Option<HeaderValue> {
+        let text = self.values(url, false);
+        if text.is_empty() {
+            return None;
+        }
+        HeaderValue::from_str(&text).ok()
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct Network {
+    policy: NetworkPolicy,
+    clients: Arc<Mutex<HashMap<String, Client>>>,
+    pub(crate) cookie_jar: Arc<Cookies>,
+    pub language: String,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+pub(crate) struct Request {
+    pub url: String,
+    #[serde(default)]
+    pub form: bool,
+    #[serde(default)]
+    pub post: bool,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub content_type: String,
+}
+
+impl Request {
+    pub fn get(url: &str) -> Self {
+        Self {
+            url: url.to_owned(),
+            form: false,
+            post: false,
+            body: String::new(),
+            content_type: String::new(),
+        }
+    }
+}
+
+impl Network {
+    pub fn new(policy: NetworkPolicy) -> Self {
+        Self {
+            policy,
+            clients: Arc::default(),
+            cookie_jar: Arc::default(),
+            language: "en".to_owned(),
+        }
+    }
+
+    pub fn for_language(&self, language: &str) -> Result<Self, BrowserError> {
+        let mut parts = language.split('-');
+        let primary = parts.next().unwrap_or_default();
+        if language.len() > 63
+            || !(1..=8).contains(&primary.len())
+            || !primary.bytes().all(|c| c.is_ascii_alphabetic())
+            || parts.any(|s| {
+                !(1..=8).contains(&s.len()) || !s.bytes().all(|c| c.is_ascii_alphanumeric())
+            })
+        {
+            return Err(BrowserError::Document(
+                "expected a language tag such as en or ja-JP".into(),
+            ));
+        }
+        Ok(Self {
+            language: language.to_owned(),
+            ..self.clone()
+        })
+    }
+
+    // A single deadline covers DNS, all redirect hops and streaming the body.
+    pub async fn fetch(
+        &self,
+        request: Request,
+        source: Option<&Url>,
+    ) -> Result<(Url, u16, String), BrowserError> {
+        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source))
+            .await
+            .map_err(|_| BrowserError::Timeout)?
+    }
+
+    async fn follow(
+        &self,
+        mut request: Request,
+        source: Option<&Url>,
+    ) -> Result<(Url, u16, String), BrowserError> {
+        if request.url.len() > 16384 || request.body.len() > 256 * 1024 {
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
+        let mut target = if let Some(base) = source {
+            base.join(&request.url)
+                .map_err(|_| BrowserError::InvalidNavigationTarget)?
+        } else {
+            self.policy.parse_url(&request.url)?
+        };
+        for redirects in 0..=MAX_REDIRECTS {
+            target = self.policy.parse_url(target.as_str())?;
+            if source.is_some_and(|base| base.origin() != target.origin()) {
+                return Err(BrowserError::CrossOrigin);
+            }
+            let client = self.client_for(&target).await?;
+            let builder = if request.post {
+                let content_type = match request.content_type.as_str() {
+                    "application/json" => "application/json",
+                    "application/x-www-form-urlencoded" => "application/x-www-form-urlencoded",
+                    _ => "text/plain;charset=UTF-8",
+                };
+                client
+                    .post(target.clone())
+                    .header(reqwest::header::CONTENT_TYPE, content_type)
+                    .body(request.body.clone())
+            } else {
+                client.get(target.clone())
+            };
+            let response = builder
+                .header(reqwest::header::ACCEPT_LANGUAGE, &self.language)
+                .send()
+                .await
+                .map_err(|error| BrowserError::Http(error.without_url().to_string()))?;
+            if is_redirect(response.status()) {
+                if redirects == MAX_REDIRECTS {
+                    return Err(BrowserError::TooManyRedirects);
+                }
+                if !matches!(
+                    response.status(),
+                    StatusCode::TEMPORARY_REDIRECT | StatusCode::PERMANENT_REDIRECT
+                ) {
+                    request.post = false;
+                }
+                let location = response
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .ok_or(BrowserError::MissingRedirectLocation)?
+                    .to_str()
+                    .map_err(|_| BrowserError::InvalidRedirectLocation)?;
+                target = target
+                    .join(location)
+                    .map_err(|_| BrowserError::InvalidRedirectLocation)?;
+                continue;
+            }
+            if source.is_none() && !response.status().is_success() {
+                return Err(BrowserError::Http(format!(
+                    "server returned HTTP {}",
+                    response.status().as_u16()
+                )));
+            }
+            if response
+                .content_length()
+                .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
+            {
+                return Err(BrowserError::ResponseTooLarge);
+            }
+            let status = response.status().as_u16();
+            let body = read_bounded_body(response, source.is_none() || request.form).await?;
+            return Ok((target, status, body));
+        }
+        Err(BrowserError::TooManyRedirects)
+    }
+    async fn client_for(&self, url: &Url) -> Result<Client, BrowserError> {
+        let host = url.host().ok_or(BrowserError::InvalidNavigationTarget)?;
+        let port = url
+            .port_or_known_default()
+            .ok_or(BrowserError::InvalidNavigationTarget)?;
+        let key = format!("{}://{}:{port}", url.scheme(), host);
+        let mut clients = self.clients.lock().await;
+        if let Some(client) = clients.get(&key) {
+            return Ok(client.clone());
+        }
+        if clients.len() >= MAX_CACHED_ORIGIN_CLIENTS {
+            return Err(BrowserError::TooManyOrigins);
+        }
+
+        let mut resolved = match host {
+            Host::Ipv4(address) => vec![SocketAddr::new(IpAddr::V4(address), port)],
+            Host::Ipv6(address) => vec![SocketAddr::new(IpAddr::V6(address), port)],
+            Host::Domain(domain) => lookup_host((domain, port))
+                .await
+                .map_err(|error| BrowserError::Dns(error.to_string()))?
+                .collect::<Vec<_>>(),
+        };
+        resolved.sort();
+        resolved.dedup();
+        if resolved.is_empty() {
+            return Err(BrowserError::Dns(
+                "hostname resolved to no addresses".to_owned(),
+            ));
+        }
+        self.policy.check_resolved_addresses(&resolved)?;
+
+        let mut builder = Client::builder()
+            .no_proxy()
+            .redirect(Policy::none())
+            .timeout(REQUEST_TIMEOUT)
+            .connect_timeout(Duration::from_secs(10))
+            .pool_max_idle_per_host(2)
+            .cookie_provider(self.cookie_jar.clone())
+            .user_agent(concat!(
+                env!("CARGO_PKG_NAME"),
+                "/",
+                env!("CARGO_PKG_VERSION")
+            ));
+        if let Host::Domain(domain) = host {
+            builder = builder.resolve_to_addrs(domain, &resolved);
+        }
+        let client = builder
+            .build()
+            .map_err(|error| BrowserError::Http(error.to_string()))?;
+        clients.insert(key, client.clone());
+        Ok(client)
+    }
+}
+
+async fn read_bounded_body(
+    mut response: reqwest::Response,
+    document: bool,
+) -> Result<String, BrowserError> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| BrowserError::Http(error.without_url().to_string()))?
+    {
+        if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+            return Err(BrowserError::ResponseTooLarge);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .map(|value| value.to_str().unwrap_or_default())
+        .unwrap_or("text/html");
+    decode_body(body, content_type, document)
+}
+
+fn decode_body(
+    mut body: Vec<u8>,
+    content_type: &str,
+    document: bool,
+) -> Result<String, BrowserError> {
+    // Script sources, fetch and XHR all receive raw UTF-8 strings.
+    if !document {
+        return decode_bounded(body, UTF_8);
+    }
+    let media = content_type.split(';').next().unwrap_or_default().trim();
+    let html = media.eq_ignore_ascii_case("text/html")
+        || media.eq_ignore_ascii_case("application/xhtml+xml");
+    let encoding = if let Some((encoding, skip)) = Encoding::for_bom(&body) {
+        body.drain(..skip);
+        encoding
+    } else {
+        charset_parameter(content_type)
+            .or_else(|| if html { meta_charset(&body) } else { None })
+            .unwrap_or(UTF_8)
+    };
+    let decoded = decode_bounded(body, encoding)?;
+    if html {
+        Ok(decoded)
+    } else {
+        text_document(&decoded)
+    }
+}
+
+fn charset_parameter(value: &str) -> Option<&'static Encoding> {
+    // A semicolon inside a quoted parameter does not start a new parameter.
+    let mut quote = None;
+    let mut escaped = false;
+    let parameters = value.split(|c| {
+        if escaped {
+            escaped = false;
+        } else if let Some(end) = quote {
+            if c == end {
+                quote = None;
+            } else {
+                escaped = c == '\\';
+            }
+        } else if matches!(c, '"' | '\'') {
+            quote = Some(c);
+        } else {
+            return c == ';';
+        }
+        false
+    });
+    for parameter in parameters {
+        let Some((name, value)) = parameter.split_once('=') else {
+            continue;
+        };
+        if name.trim().eq_ignore_ascii_case("charset") {
+            let value = value.trim().trim_matches(['"', '\'']);
+            return Encoding::for_label(value.as_bytes());
+        }
+    }
+    None
+}
+
+fn meta_charset(body: &[u8]) -> Option<&'static Encoding> {
+    // Parse only the prefix, and only when it might contain a declaration.
+    // html5ever keeps raw scripts, comments and body content out of this scan.
+    let prefix = &body[..body.len().min(1024)];
+    if !prefix.windows(5).any(|w| w.eq_ignore_ascii_case(b"<meta")) {
+        return None;
+    }
+    let parsed = scraper::Html::parse_document(&String::from_utf8_lossy(prefix));
+    let head = parsed
+        .root_element()
+        .child_elements()
+        .find(|el| el.value().name() == "head")?;
+    for meta in head
+        .child_elements()
+        .filter(|el| el.value().name() == "meta")
+    {
+        let label = if let Some(charset) = meta.attr("charset") {
+            Encoding::for_label(charset.as_bytes())
+        } else if meta
+            .attr("http-equiv")
+            .is_some_and(|s| s.trim().eq_ignore_ascii_case("content-type"))
+        {
+            meta.attr("content").and_then(charset_parameter)
+        } else {
+            None
+        };
+        if let Some(encoding) = label {
+            return Some(if encoding == UTF_16BE || encoding == UTF_16LE {
+                UTF_8
+            } else if encoding == X_USER_DEFINED {
+                WINDOWS_1252
+            } else {
+                encoding
+            });
+        }
+    }
+    None
+}
+
+fn decode_bounded(mut bytes: Vec<u8>, encoding: &'static Encoding) -> Result<String, BrowserError> {
+    if bytes.len() > MAX_RESPONSE_BYTES {
+        return Err(BrowserError::ResponseTooLarge);
+    }
+    if encoding == UTF_8 {
+        match String::from_utf8(bytes) {
+            Ok(text) => return Ok(text),
+            Err(error) => bytes = error.into_bytes(),
+        }
+    }
+    // decode_to_string cannot reallocate. Leave room for a final code point
+    // and enforce the byte limit even when decoding expands the input.
+    let mut decoder = encoding.new_decoder_without_bom_handling();
+    let capacity = decoder
+        .max_utf8_buffer_length(bytes.len())
+        .ok_or(BrowserError::ResponseTooLarge)?
+        .clamp(4, MAX_RESPONSE_BYTES + 4);
+    let mut decoded = String::with_capacity(capacity);
+    let (status, _, _) = decoder.decode_to_string(&bytes, &mut decoded, true);
+    if matches!(status, CoderResult::OutputFull) || decoded.len() > MAX_RESPONSE_BYTES {
+        return Err(BrowserError::ResponseTooLarge);
+    }
+    Ok(decoded)
+}
+
+fn text_document(text: &str) -> Result<String, BrowserError> {
+    let mut size = "<pre>\n</pre>".len() + text.len();
+    for byte in text.bytes() {
+        size += match byte {
+            b'&' => 4,
+            b'<' | b'>' => 3,
+            _ => 0,
+        };
+    }
+    if size > MAX_RESPONSE_BYTES {
+        return Err(BrowserError::ResponseTooLarge);
+    }
+    let mut html = String::with_capacity(size);
+    html.push_str("<pre>\n");
+    for ch in text.chars() {
+        match ch {
+            '&' => html.push_str("&amp;"),
+            '<' => html.push_str("&lt;"),
+            '>' => html.push_str("&gt;"),
+            _ => html.push(ch),
+        }
+    }
+    html.push_str("</pre>");
+    Ok(html)
+}
+
+pub(crate) fn is_redirect(status: StatusCode) -> bool {
+    matches!(
+        status,
+        StatusCode::MOVED_PERMANENTLY
+            | StatusCode::FOUND
+            | StatusCode::SEE_OTHER
+            | StatusCode::TEMPORARY_REDIRECT
+            | StatusCode::PERMANENT_REDIRECT
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scripts_cannot_inspect_or_overwrite_http_only_cookies() {
+        let jar = Cookies::default();
+        let url = Url::parse("https://app.example.org/home").unwrap();
+        jar.store(&url, "sid=member; Path=/; Secure; HttpOnly", false);
+        jar.store(&url, "sid=replaced; Path=/", true);
+        jar.store(&url, "color=green; Path=/", true);
+        jar.store(&url, "other=bad; Domain=example.org", true);
+        assert_eq!(jar.values(&url, true), "color=green");
+        assert!(jar
+            .values(&url, false)
+            .split("; ")
+            .any(|pair| pair == "sid=member"));
+        assert!(jar
+            .values(&Url::parse("https://sub.app.example.org/").unwrap(), false)
+            .is_empty());
+    }
+
+    fn document(bytes: &[u8], content_type: &str) -> String {
+        decode_body(bytes.to_vec(), content_type, true).unwrap()
+    }
+
+    #[test]
+    fn bom_precedes_http_and_http_precedes_html() {
+        let text = "שלום मराठी 🌍";
+        let mut utf16 = vec![0xfe, 0xff];
+        utf16.extend(text.encode_utf16().flat_map(u16::to_be_bytes));
+        assert_eq!(document(&utf16, "text/html; charset=windows-1251"), text);
+        assert_eq!(
+            document(b"\xef\xbb\xbfhello", "text/html; charset=latin1"),
+            "hello"
+        );
+        assert_eq!(
+            document(
+                b"<meta charset=utf-8><p>\x93\xfa\x96\x7b\x8c\xea",
+                r#"TEXT/HTML; title="x; charset=iso-8859-1"; CHARSET = "Shift_JIS""#
+            ),
+            "<meta charset=utf-8><p>日本語"
+        );
+    }
+
+    #[test]
+    fn html_head_declarations_support_legacy_encodings() {
+        let bytes = b"<meta content='text/html; charset=\"windows-1251\"' HTTP-EQUIV='Content-Type'><p>\xcf\xf0\xe8\xe2\xe5\xf2";
+        assert!(document(bytes, "text/html").ends_with("Привет"));
+        let bytes = b"<META CHARSET='iso-8859-1'><p>caf\xe9 \x80";
+        assert!(document(bytes, "text/html; charset=unknown").ends_with("café €"));
+        let utf8 = "<meta charset=utf-16><p>العربية";
+        assert_eq!(document(utf8.as_bytes(), "text/html"), utf8);
+    }
+
+    #[test]
+    fn misplaced_or_quoted_declarations_do_not_override_utf8() {
+        let html = r#"<!-- <meta charset=latin1> -->
+            <script>const markup = "<meta charset=Shift_JIS>"</script>
+            <meta content="text/html; charset=windows-1251">
+            <body><meta charset=latin1><p>東京 Ελληνικά हिंदी"#;
+        assert_eq!(document(html.as_bytes(), "text/html"), html);
+        let late = format!("{}<meta charset=latin1><p>ไทย", " ".repeat(1024));
+        assert_eq!(document(late.as_bytes(), "text/html"), late);
+        assert_eq!(document(b"bad\xff", "text/html"), "bad\u{fffd}");
+    }
+
+    #[test]
+    fn non_html_documents_are_literal_text() {
+        let text = r#"{"data":"</pre><script>bad()</script><a href='/'>猫 &amp;</a>"}"#;
+        for mime in [
+            "text/plain",
+            "Application/JSON; charset=utf-8",
+            "application/ld+json",
+        ] {
+            let html = document(text.as_bytes(), mime);
+            let parsed = scraper::Html::parse_document(&html);
+            let elements = scraper::Selector::parse("a,script").unwrap();
+            assert!(parsed.select(&elements).next().is_none());
+            assert_eq!(parsed.root_element().text().collect::<String>(), text);
+            assert_eq!(
+                decode_body(text.as_bytes().to_vec(), mime, false).unwrap(),
+                text
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn form_responses_are_documents_even_with_a_source_origin() {
+        use tokio::{
+            io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+            net::TcpListener,
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let text = "<script>bad()</script>";
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (stream, _) = listener.accept().await.unwrap();
+                let (read, mut write) = stream.into_split();
+                let mut lines = BufReader::new(read).lines();
+                while lines
+                    .next_line()
+                    .await
+                    .unwrap()
+                    .is_some_and(|s| !s.is_empty())
+                {}
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                    text.len()
+                );
+                write.write_all(reply.as_bytes()).await.unwrap();
+            }
+        });
+        let network = Network::new(NetworkPolicy::new(true));
+        for form in [true, false] {
+            let request = Request {
+                form,
+                ..Request::get("/")
+            };
+            let (_, _, response) = network.fetch(request, Some(&url)).await.unwrap();
+            if form {
+                assert_eq!(response, "<pre>\n&lt;script&gt;bad()&lt;/script&gt;</pre>");
+            } else {
+                assert_eq!(response, text);
+            }
+        }
+        server.await.unwrap();
+    }
+
+    #[test]
+    fn expansion_cannot_bypass_the_response_limit() {
+        assert!(matches!(
+            decode_body(
+                vec![0xe9; MAX_RESPONSE_BYTES / 2 + 1],
+                "text/html; charset=latin1",
+                true
+            ),
+            Err(BrowserError::ResponseTooLarge)
+        ));
+        assert!(matches!(
+            text_document(&"&".repeat(MAX_RESPONSE_BYTES / 5)),
+            Err(BrowserError::ResponseTooLarge)
+        ));
+    }
+}

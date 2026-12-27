@@ -1,0 +1,35 @@
+
+running 30 tests
+test browser::tests::clear_discards_the_page_and_invalidates_its_references ... ok
+test browser::tests::cookie_jars_are_isolated_between_browser_instances ... ok
+test browser::tests::history_navigation_without_entries_returns_an_error ... ok
+test browser::tests::language_and_script_settings_follow_the_tab_until_explicit_navigation ... ok
+test browser::tests::navigates_to_a_link_and_rejects_the_previous_page_reference ... ok
+test browser::tests::redirect_statuses_are_explicitly_recognized ... ok
+test browser::tests::selector_validation_is_explicit_without_a_page ... ok
+test document::tests::changing_dom_order_never_retargets_a_reference ... ok
+test document::tests::form_metadata_handles_right_to_left_labels_and_omits_sensitive_values ... ok
+test document::tests::page_changes_invalidate_element_references ... ok
+test document::tests::selector_extraction_is_bounded_and_reports_invalid_selectors ... ok
+test document::tests::snapshot_extracts_multilingual_text_and_stable_element_references ... ok
+test mcp::tests::mcp_sessions_are_isolated_and_reused_by_id ... ok
+test mcp::tests::mcp_sessions_reject_invalid_names_and_enforce_capacity ... ok
+test network::tests::bom_precedes_http_and_http_precedes_html ... ok
+test network::tests::expansion_cannot_bypass_the_response_limit ... ok
+test network::tests::form_responses_are_documents_even_with_a_source_origin ... ok
+test network::tests::html_head_declarations_support_legacy_encodings ... ok
+test network::tests::misplaced_or_quoted_declarations_do_not_override_utf8 ... ok
+test network::tests::non_html_documents_are_literal_text ... ok
+test network::tests::scripts_cannot_inspect_or_overwrite_http_only_cookies ... ok
+test script::tests::storage_replacement_counts_only_the_new_entry ... ok
+test security::tests::allows_http_and_https_public_hosts ... ok
+test security::tests::blocks_ipv6_special_purpose_ranges ... ok
+test security::tests::blocks_local_addresses_and_local_names_by_default ... ok
+test security::tests::credentials_and_oauth_fragments_are_never_returned_in_urls ... ok
+test security::tests::explicit_private_network_opt_in_allows_local_hosts ... ok
+test security::tests::redacts_sensitive_query_parameters ... ok
+test security::tests::rejects_non_http_schemes_and_user_information ... ok
+test security::tests::rejects_private_dns_answers ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

@@ -1,62 +1,40 @@
-# Dashdom roadmap
+# DashDOM roadmap
 
-This roadmap is ordered by prerequisites. Items are not marked complete until
-implemented and verified.
+[PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
+An implemented preview feature can still have [compatibility limits](docs/SPEC.md).
 
-## Milestone 0: baseline and honest scope
+## Foundation and interaction
 
-- [x] Inspect the existing repository and preserve the untracked Codex goal
-  attachment.
-- [x] Document current scope, limitations, security model, and next milestones.
-- [ ] Establish a reproducible build and test environment; Rust toolchain is
-  not currently available in the execution environment.
+- [x] Share HTTP(S), cookie, redirect, document and history state across the
+  Rust library, CLI and stdio MCP server.
+- [x] Support isolated tabs, live CSS inspection, stable controls and changes.
+- [x] Embed QuickJS, connect DOM events, promises, timers, fetch and XHR, and
+  support asynchronous form submission and readiness waits.
+- [x] Exercise real stdio tools on generated multilingual pages and verify
+  failures, cancellation, isolation and session cleanup.
+- [x] Add language selection, legacy encoding support and scripts-off inspection.
+- [ ] Expand compatibility for modern applications. Priorities include module
+  scripts, history routing, keyboard input, more form controls and DOM conformance.
+- [ ] Harden isolation for high-risk pages with process-level resource limits,
+  more complete cookie and content policies, and a documented security response process.
 
-## Milestone 1: static navigation and MCP
+## Clients and distribution
 
-- [x] Add an async HTTP/HTTPS fetcher with redirect validation, DNS pinning,
-  timeouts, and response size limits.
-- [x] Add HTML snapshots, CSS text extraction, and generation-scoped link refs.
-- [x] Add official Rust MCP SDK stdio tools.
-- [x] Add named per-process MCP contexts with separate cookie jars and a
-  configurable fixed session/origin-client cap.
-- [ ] Compile, run tests, and exercise a real MCP client.
-- [ ] Add navigation integration tests with a safe local fixture server.
+- [x] Exercise Codex discovery and a multi-call form workflow in an isolated profile.
+- [x] Add locked CI, standalone archive generation, license notices, checksums
+  and tests against an unpacked executable.
+- [ ] Verify native CI on Windows MSVC, Linux and macOS on the changed revision.
+- [ ] Check more independent MCP clients and architectures, including ARM64.
+- [ ] Keep release publication separate from local builds and verification.
 
-## Milestone 2: browser state and interactions
+## Measurements
 
-- [x] Add per-session cookies, bounded navigation history, and explicit
-  session cleanup. Cookie count and aggregate bytes are not yet capped.
-- [ ] Add cancellation propagation and safe cleanup for in-flight work.
-- [ ] Add meaningful form submission, keyboard, and DOM event behavior only
-  after selecting a standards-compatible DOM/runtime architecture.
-- [ ] Add an independent JavaScript engine and browser-compatible task queue;
-  prove promises, timers, fetch, XHR, and client-side routing with tests.
-- [ ] Add stale-reference, asynchronous form, session-isolation, malformed
-  document, and multilingual end-to-end coverage.
-
-## Milestone 3: MCP product
-
-- [ ] Add incremental change tracking and token-aware structured outputs.
-- [ ] Add session management and parallel browsing with per-context limits.
-- [ ] Consider Streamable HTTP only with explicit authentication, origin checks,
-  and deployment documentation.
-- [ ] Verify Codex, Claude Code, Cursor, and an independent MCP client.
-
-## Milestone 4: reliability and distribution
-
-- [ ] Add cross-platform CI, Clippy, locked builds, integration tests, and
-  dependency/license checks.
-- [ ] Package and smoke-test standalone binaries and installers on Windows,
-  Linux, and macOS.
-- [ ] Add Rust SDK docs, architecture diagrams, troubleshooting, and releases.
-- [ ] Publish a threat model and security response process.
-
-## Milestone 5: measured performance
-
-- [ ] Pin a stable Lightpanda release and establish comparable task baselines.
-- [ ] Implement the frozen 20-task paired benchmark plan in
-  [BENCHMARKS.md](BENCHMARKS.md).
-- [ ] Profile real workloads before changing performance-sensitive code.
-- [ ] Claim a speed advantage only if every correctness and statistical
-  acceptance condition is met and independently reproducible.
+- [x] Freeze 20 tasks in five groups and implement raw logging, independent
+  checking, two paired trials, bootstrap analysis and per-group p95 gates.
+- [x] Run a native Windows DashDOM-only correctness smoke suite.
+- [x] Run the paired smoke against the pinned Lightpanda binary on Linux.
+- [x] Profile, optimize, measure both full trials and repeat on the packaged build.
+- [x] Verify correctness, confidence and group latency gates on the Linux VM.
+  See [the benchmark guide](docs/BENCHMARKS.md).
+- [ ] Replicate on dedicated Linux hardware and expand workload coverage.
 
