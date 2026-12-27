@@ -18,6 +18,7 @@ use crate::{
 const MAX_REDIRECTS: usize = 10;
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CACHED_ORIGIN_CLIENTS: usize = 32;
+const MAX_HISTORY_ENTRIES: usize = 50;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Error)]
@@ -36,6 +37,8 @@ pub enum BrowserError {
     ResponseTooLarge,
     #[error("the current page has no links or content to inspect")]
     NoCurrentPage,
+    #[error("there is no page in that direction in the navigation history")]
+    NoHistoryEntry,
     #[error("navigation response did not include a redirect destination")]
     MissingRedirectLocation,
     #[error("navigation response has an invalid redirect destination")]
@@ -61,6 +64,8 @@ pub struct Browser {
     cookie_jar: Arc<Jar>,
     page: Option<Page>,
     generation: u64,
+    history: Vec<Url>,
+    history_index: usize,
 }
 
 impl Browser {
@@ -71,13 +76,67 @@ impl Browser {
             cookie_jar: Arc::new(Jar::default()),
             page: None,
             generation: 0,
+            history: Vec::new(),
+            history_index: 0,
         }
     }
 
     pub async fn navigate(&mut self, address: &str) -> Result<PageSnapshot, BrowserError> {
+        let (url, status, html) = self.fetch(address).await?;
+        self.record_history(url.clone());
+        Ok(self.install_page(url, status, html))
+    }
+
+    pub async fn go_back(&mut self) -> Result<PageSnapshot, BrowserError> {
+        if self.history.is_empty() || self.history_index == 0 {
+            return Err(BrowserError::NoHistoryEntry);
+        }
+        let target_index = self.history_index - 1;
+        let target = self.history[target_index].to_string();
+        let (url, status, html) = self.fetch(&target).await?;
+        self.history_index = target_index;
+        Ok(self.install_page(url, status, html))
+    }
+
+    pub async fn go_forward(&mut self) -> Result<PageSnapshot, BrowserError> {
+        let target_index = self.history_index + 1;
+        if target_index >= self.history.len() {
+            return Err(BrowserError::NoHistoryEntry);
+        }
+        let target = self.history[target_index].to_string();
+        let (url, status, html) = self.fetch(&target).await?;
+        self.history_index = target_index;
+        Ok(self.install_page(url, status, html))
+    }
+
+    fn record_history(&mut self, url: Url) {
+        if !self.history.is_empty() {
+            self.history.truncate(self.history_index + 1);
+        }
+        self.history.push(url);
+        if self.history.len() > MAX_HISTORY_ENTRIES {
+            self.history.remove(0);
+        }
+        self.history_index = self.history.len() - 1;
+    }
+
+    fn install_page(&mut self, url: Url, status: u16, html: String) -> PageSnapshot {
+        self.generation = self.generation.wrapping_add(1);
+        let page = Page {
+            url,
+            status,
+            html,
+            generation: self.generation,
+        };
+        let snapshot = document::snapshot(&page.url, page.status, &page.html, page.generation);
+        self.page = Some(page);
+        snapshot
+    }
+
+    async fn fetch(&mut self, address: &str) -> Result<(Url, u16, String), BrowserError> {
         let mut target = self.policy.parse_url(address)?;
         let mut redirects = 0;
-        let (status, html, final_url) = loop {
+        loop {
             let client = self.client_for(&target).await?;
             let response = client
                 .get(target.clone())
@@ -122,19 +181,8 @@ impl Browser {
             let status = response.status().as_u16();
             let final_url = target;
             let html = read_bounded_body(response).await?;
-            break (status, html, final_url);
-        };
-
-        self.generation = self.generation.wrapping_add(1);
-        let page = Page {
-            url: final_url,
-            status,
-            html,
-            generation: self.generation,
-        };
-        let snapshot = document::snapshot(&page.url, page.status, &page.html, page.generation);
-        self.page = Some(page);
-        Ok(snapshot)
+            return Ok((final_url, status, html));
+        }
     }
 
     pub fn snapshot(&self) -> Result<PageSnapshot, BrowserError> {
@@ -320,7 +368,13 @@ mod tests {
             .expect("bind fixture");
         let address = listener.local_addr().expect("fixture address");
         let fixture = tokio::spawn(async move {
-            for body in ["<a href='/next'>Next page</a>", "<h1>Arrived</h1>"] {
+            for body in [
+                "<a href='/next'>Next page</a>",
+                "<h1>Arrived</h1>",
+                "<a href='/next'>Next page</a>",
+                "<h1>Arrived</h1>",
+                "<h1>New branch</h1>",
+            ] {
                 let (stream, _) = listener.accept().await.expect("accept request");
                 let mut reader = BufReader::new(stream);
                 loop {
@@ -358,10 +412,36 @@ mod tests {
             .await
             .expect("follow current link");
         assert!(second.text.contains("Arrived"));
+        let back = browser.go_back().await.expect("navigate back");
+        assert!(back.text.contains("Next page"));
+        let forward = browser.go_forward().await.expect("navigate forward");
+        assert!(forward.text.contains("Arrived"));
+        let branch = browser
+            .navigate(&format!("http://{address}/branch"))
+            .await
+            .expect("navigate to new branch");
+        assert!(branch.text.contains("New branch"));
+        assert!(matches!(
+            browser.go_forward().await,
+            Err(BrowserError::NoHistoryEntry)
+        ));
         assert!(matches!(
             browser.click_link("g1-e0").await,
             Err(BrowserError::InvalidElementReference(_))
         ));
         fixture.await.expect("fixture task");
+    }
+
+    #[tokio::test]
+    async fn history_navigation_without_entries_returns_an_error() {
+        let mut browser = Browser::new(NetworkPolicy::new(false));
+        assert!(matches!(
+            browser.go_back().await,
+            Err(BrowserError::NoHistoryEntry)
+        ));
+        assert!(matches!(
+            browser.go_forward().await,
+            Err(BrowserError::NoHistoryEntry)
+        ));
     }
 }

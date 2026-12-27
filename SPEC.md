@@ -20,11 +20,13 @@ automation runtime.
   rejected. Link activation navigates only to anchor destinations.
 - Named MCP browser contexts (up to 32 per process) with isolated in-memory
   state and cookie jars; contexts can be explicitly closed.
+- A 50-entry per-context navigation history with back/forward navigation and
+  forward-entry truncation after navigating to a new URL.
 - A 32-origin HTTP client cache per context, in addition to the response and
   redirect bounds.
 - MCP stdio tools for navigation, snapshots, CSS extraction, following links,
-  and closing the current page, returning both structured content and a text
-  representation.
+  back/forward history, and closing pages or sessions, returning both
+  structured content and a text representation.
 - Default network checks reject local names and non-public IP destinations.
   `--allow-private-network` explicitly disables those destination checks.
 - Sensitive query values in exposed URLs are redacted for common credential
@@ -36,8 +38,7 @@ automation runtime.
   and XMLHttpRequest.
 - Script-driven routing, interactive form submission, keyboard input,
   browser layout, CSS computed styles, visibility, or rendering.
-- Local/session storage, history navigation, cache controls, and incremental
-  DOM updates.
+- Local/session storage, cache controls, and incremental DOM updates.
 - Streamable HTTP MCP transport, MCP authentication, persistent sessions, and
   MCP workflow/prompt support.
 - Browser-grade compatibility claims. `scraper` is an HTML parser and selector

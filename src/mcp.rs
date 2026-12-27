@@ -109,7 +109,11 @@ impl BrowserServer {
         Parameters(args): Parameters<SessionArgs>,
     ) -> Result<CallToolResult, McpError> {
         let (_, browser) = self.session_browser(args.session_id).await?;
-        match browser.lock().await.snapshot() {
+        let result = {
+            let browser = browser.lock().await;
+            browser.snapshot()
+        };
+        match result {
             Ok(snapshot) => encode_result(snapshot),
             Err(error) => Err(McpError::internal_error(
                 format!("Snapshot failed: {error}"),
@@ -126,11 +130,11 @@ impl BrowserServer {
         Parameters(args): Parameters<ExtractArgs>,
     ) -> Result<CallToolResult, McpError> {
         let (_, browser) = self.session_browser(args.session_id).await?;
-        match browser
-            .lock()
-            .await
-            .extract(&args.selector, args.limit.unwrap_or(20))
-        {
+        let result = {
+            let browser = browser.lock().await;
+            browser.extract(&args.selector, args.limit.unwrap_or(20))
+        };
+        match result {
             Ok(elements) => encode_result(elements),
             Err(error) => Err(McpError::invalid_params(
                 format!("Extraction failed: {error}"),
@@ -147,10 +151,52 @@ impl BrowserServer {
         Parameters(args): Parameters<ClickArgs>,
     ) -> Result<CallToolResult, McpError> {
         let (_, browser) = self.session_browser(args.session_id).await?;
-        match browser.lock().await.click_link(&args.element_ref).await {
+        let result = {
+            let mut browser = browser.lock().await;
+            browser.click_link(&args.element_ref).await
+        };
+        match result {
             Ok(snapshot) => encode_result(snapshot),
             Err(error) => Err(McpError::invalid_params(
                 format!("Link activation failed: {error}"),
+                None,
+            )),
+        }
+    }
+
+    #[tool(description = "Navigate to the previous page in this session's bounded history.")]
+    async fn dashdom_go_back(
+        &self,
+        Parameters(args): Parameters<SessionArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (_, browser) = self.session_browser(args.session_id).await?;
+        let result = {
+            let mut browser = browser.lock().await;
+            browser.go_back().await
+        };
+        match result {
+            Ok(snapshot) => encode_result(snapshot),
+            Err(error) => Err(McpError::invalid_params(
+                format!("Back navigation failed: {error}"),
+                None,
+            )),
+        }
+    }
+
+    #[tool(description = "Navigate to the next page in this session's bounded history.")]
+    async fn dashdom_go_forward(
+        &self,
+        Parameters(args): Parameters<SessionArgs>,
+    ) -> Result<CallToolResult, McpError> {
+        let (_, browser) = self.session_browser(args.session_id).await?;
+        let result = {
+            let mut browser = browser.lock().await;
+            browser.go_forward().await
+        };
+        match result {
+            Ok(snapshot) => encode_result(snapshot),
+            Err(error) => Err(McpError::invalid_params(
+                format!("Forward navigation failed: {error}"),
                 None,
             )),
         }

@@ -20,6 +20,8 @@ a complete browser and does not execute JavaScript.
 - Added named, isolated MCP contexts (32 maximum), explicit close-session
   cleanup, separate in-memory cookie jars, and a 32-origin client limit per
   context.
+- Added a 50-entry per-context navigation history with back/forward MCP tools
+  and forward-history truncation after a new navigation.
 - Added an async local-fixture navigation test that follows a link and verifies
   stale-reference rejection, plus tests for IPv6 special-use ranges.
 - Added cookie-jar and MCP session isolation/capacity tests.
@@ -42,15 +44,19 @@ a complete browser and does not execute JavaScript.
 - GitHub Actions for commit `543a70c` passed formatting and all tests on Linux,
   macOS, and Windows. Clippy failed on an unused import and an MCP router field;
   both were corrected in the current unverified session-isolation changes.
-- The new cookie/session tests have not run in CI yet. A full MCP client
-  interoperability test, release build, Clippy rerun, and benchmark remain
-  outstanding.
+- GitHub Actions for `4c6cf8f` passed formatting but Linux tests found temporary
+  lock-guard lifetime errors in the new session MCP methods. Those result
+  expressions have been split into locals; this fix and the current history
+  changes remain unverified. macOS/Windows job results are still pending.
+- A full MCP client interoperability test, release build, Clippy rerun, and
+  benchmark remain outstanding.
 - Repository status includes the pre-existing untracked
   `DashDOM-Codex-Goal.md`; it was preserved and not staged.
 
 ## Next actions
 
-1. Push current session work and resolve CI compiler/test/Clippy feedback.
+1. Commit and push current history work; resolve CI compiler/test/Clippy
+   feedback from the session change.
 2. Independently launch MCP stdio to validate tool discovery/navigation/
    extraction, then add a protocol-level test.
 3. Provide the Visual C++ Build Tools and Windows SDK or use CI for native

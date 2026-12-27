@@ -24,8 +24,9 @@ implemented and verified.
 
 ## Milestone 2: browser state and interactions
 
-- [ ] Add bounded cookie/storage state, navigation history, cancellation, and
-  cleanup. Cookie count and aggregate bytes are not yet capped.
+- [x] Add per-session cookies, bounded navigation history, and explicit
+  session cleanup. Cookie count and aggregate bytes are not yet capped.
+- [ ] Add cancellation propagation and safe cleanup for in-flight work.
 - [ ] Add meaningful form submission, keyboard, and DOM event behavior only
   after selecting a standards-compatible DOM/runtime architecture.
 - [ ] Add an independent JavaScript engine and browser-compatible task queue;
