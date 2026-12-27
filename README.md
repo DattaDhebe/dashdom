@@ -1,40 +1,55 @@
 # Dashdom
 
-Dashdom is an early-stage Rust project for a fast, AI-oriented browser runtime
-with a Model Context Protocol (MCP) interface. The goal is to make common
-web-navigation and page-understanding tasks efficient and reliable for both
-people and AI agents.
+Dashdom is an early-stage Rust headless browser prototype for AI agents. It
+fetches HTTP/HTTPS pages, inspects static HTML, and exposes a small MCP server
+over stdio. It is not yet a complete browser and does not execute page
+JavaScript.
 
-Dashdom is a project, not yet a complete browser. It does not currently render
-web pages, execute JavaScript, or implement MCP. Its performance relative to
-other browser runtimes has not been measured.
+## Current features
 
-## Project goals
+- HTTP/HTTPS navigation with explicit redirect checks, DNS pinning, timeouts,
+  and an 8 MiB response limit.
+- HTML title/text snapshots, CSS-selector text extraction, and link following.
+- Official Rust MCP SDK tools over stdio.
+- Local/private network destinations blocked by default.
 
-- Provide a dependable Rust API and command-line interface for browser
-  automation.
-- Expose navigational and page-inspection capabilities through MCP.
-- Keep resource use and task latency low, with repeatable benchmarks.
-- Make security boundaries, browser compatibility, and unsupported behavior
-  explicit.
-- Measure performance against Lightpanda using equivalent workloads and
-  documented hardware and settings; do not claim a speed win without results.
+See [SPEC.md](SPEC.md) for supported behavior and security boundaries,
+[ROADMAP.md](ROADMAP.md) for implementation status, and
+[BENCHMARKS.md](BENCHMARKS.md) for the comparison protocol. Dashdom has not
+been benchmarked against Lightpanda; no performance advantage is claimed.
 
-## Development status
-
-The repository currently contains only a minimal CLI scaffold. Browser
-navigation, rendering, JavaScript execution, storage, and MCP are not
-implemented yet.
-
-## Build and run
+## Build and use
 
 Requires a current stable Rust toolchain.
 
 ```sh
-cargo build
-cargo run -- --help
+cargo build --release
 cargo test
+cargo run -- navigate https://example.com
+cargo run -- mcp
 ```
+
+Private/local destination access requires the explicit unsafe opt-in:
+
+```sh
+cargo run -- --allow-private-network navigate http://127.0.0.1:8000/
+```
+
+MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "dashdom": {
+      "command": "dashdom",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Do not pass `--allow-private-network` to an MCP server used with untrusted
+pages or callers.
 
 ## License
 
