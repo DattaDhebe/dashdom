@@ -1,0 +1,15 @@
+[package]
+name = "dashdom"
+version = "0.1.0"
+edition = "2021"
+description = "A fast, AI-oriented browser runtime with Model Context Protocol support"
+license = "MIT"
+readme = "README.md"
+
+[[bin]]
+name = "dashdom"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+
