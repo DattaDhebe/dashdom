@@ -7,6 +7,22 @@ includes QuickJS and runs without a model account, API key or separate browser.
 
 [Download DashDOM](https://github.com/DattaDhebe/dashdom/releases/latest) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Measurements](#measured-performance) · [Rust API](src/lib.rs)
 
+[**Try the selector challenge →**](https://dattadhebe.github.io/dashdom/) · [Español](https://dattadhebe.github.io/dashdom/?lang=es) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
+
+## Two routes, one selector
+
+Can you extract both route names without the departure times, then keep just the first route? Solve two short tasks in your browser and save a result card. The challenge simulates `dashdom_extract` on a fixed HTML sample.
+
+<a href="https://dattadhebe.github.io/dashdom/">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/dashdom-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="./assets/dashdom-light.svg">
+  <img src="./assets/dashdom-light.svg" width="100%" alt="The CSS selector h2 matches Night trains and Ferry routes. It skips the page title, Field notes.">
+</picture>
+</a>
+
+[Try it offline](docs/index.html) by opening the file in your browser from a local checkout. [Explore the Rust code](src/document.rs) or [see the MCP tools](docs/SPEC.md).
+
 ## Follow a session
 
 > Find the latest stable build that supports Linux and open its download page.
@@ -192,6 +208,12 @@ for the optional SDK and host probes. These tools are development dependencies.
 The [benchmark graphic](scripts/render_benchmark.py) is generated from
 the saved report. See [the MCP tool reference](docs/SPEC.md),
 [verification log](PROGRESS.md) and [roadmap](ROADMAP.md).
+
+## Contribute and support
+
+[Suggest a small HTML example](https://github.com/DattaDhebe/dashdom/issues/new) with a CSS selector and the text you expect it to return. Please use fictional data.
+
+[Sponsor monthly](https://github.com/sponsors/DattaDhebe) · [Sponsor once](https://github.com/sponsors/DattaDhebe?frequency=one-time) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
 ## License
 

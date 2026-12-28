@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Pick a CSS selector, inspect the matches and narrow the results in a two-step DashDOM demo. Uses a built-in HTML sample.">
+<meta name="color-scheme" content="light dark">
+<title>DashDOM · CSS selector challenge</title>
+<style>
+:root {
+  --paper:#f4f8fe; --card:#fff; --ink:#102741; --sub:#455f7a; --edge:#cbdced;
+  --accent:#115fb6; --tint:#e3f0ff; --rail:#1973ce; --water:#078da8;
+  --success:#087051; --success-bg:#def8ed; --warn:#91480b; --warn-bg:#fff1d9;
+  --mono:ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--paper); color:var(--ink)
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --paper:#091320; --card:#101f32; --ink:#ebf5ff; --sub:#aac1d9; --edge:#2b4867;
+    --accent:#8ccaff; --tint:#17365b; --rail:#55acff; --water:#35d3e7;
+    --success:#7cebc0; --success-bg:#0b3934; --warn:#ffc67d; --warn-bg:#412c17
+  }
+}
+*{box-sizing:border-box}
+body{margin:auto;max-width:68rem;padding:0 clamp(1rem,5vw,3.5rem)}
+h1,h2,p,pre{margin:0}
+a,button{color:var(--accent);font-weight:650;text-underline-offset:.21em}
+button{cursor:pointer;font:inherit;font-weight:650;min-height:2.8rem;background:var(--card);border:1px solid var(--edge);border-radius:.65rem}
+button:hover{background:var(--tint);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+header,footer,.brand,.intro,.bar,.toolbar,.options{display:flex;align-items:center;gap:1rem}
+header,footer{font-size:.91rem;flex-wrap:wrap;padding-block:1rem}
+header{border-bottom:1px solid var(--edge)}
+.brand{gap:.55rem;font-weight:800;letter-spacing:-.04em;font-size:1.3rem;color:var(--ink);margin-right:auto;text-decoration:none}
+.brand svg{width:2rem;flex-shrink:0}
+#language{padding:0 .8rem}
+.intro{justify-content:space-between;margin:clamp(1.5rem,5vw,3rem) 0 1.75rem}
+.kicker,.label{font-size:.77rem;text-transform:uppercase;font-weight:750;letter-spacing:.1em;color:var(--accent)}
+h1{font-size:clamp(2rem,5.1vw,3.45rem);letter-spacing:-.05em;line-height:1.07;text-wrap:balance;margin:.46rem 0 .7rem}
+p{color:var(--sub)}
+.intro p{max-width:36rem;font-size:1.06rem}
+.art{width:26%;min-width:11rem;overflow:visible}
+.signal{stroke-dasharray:3 77;stroke-dashoffset:80;animation:signal 5s linear infinite}
+@keyframes signal{to{stroke-dashoffset:0}}
+.board{border:1px solid var(--edge);border-radius:1.25rem;background:var(--card);box-shadow:0 .85rem 2.4rem #174b820b;overflow:hidden}
+.bar,.toolbar{justify-content:space-between;flex-wrap:wrap}
+.bar{padding:.75rem 1.5rem;border-bottom:1px solid var(--edge)}
+#reset{border:0;padding:0 .5rem;display:flex;align-items:center;gap:.5rem;font-size:.92rem}
+.split{display:grid;grid-template-columns:1fr 1fr}
+.pane{padding:clamp(1rem,2.5vw,1.6rem);min-width:0}
+.pane+.pane{border-left:1px solid var(--edge)}
+.toolbar{gap:.5rem}
+h2{font-size:1.07rem;letter-spacing:-.025em}
+code,pre,.options button,.file{font-family:var(--mono)}
+.file{font-size:.95rem}
+.toolbar small{color:var(--sub)}
+pre{border-radius:.8rem;border:1px solid var(--edge);margin:1rem 0;padding:.65rem 0;background:var(--paper);font-size:clamp(.79rem,1.52vw,.98rem);line-height:2.15;overflow:auto}
+.line{display:block;padding:0 .7rem;white-space:pre-wrap;overflow-wrap:anywhere;border-inline-start:3px solid transparent}
+.line::before{content:attr(data-n);display:inline-block;color:var(--sub);width:1.8em}
+.tag{color:var(--accent)}
+.hit{background:var(--tint);border-color:var(--rail);font-weight:650}
+.hit::before{content:'▸';color:var(--accent)}
+.options{gap:.55rem;margin:.9rem 0 1.1rem}
+.options button{flex:1;min-width:0;padding:0 .3rem}
+.options [aria-pressed=true]{background:var(--accent);color:var(--card);border-color:var(--accent)}
+.result{border-top:1px solid var(--edge);padding-top:1rem}
+#matches{list-style:none;display:grid;padding:0;margin:.75rem 0;gap:.4rem}
+#matches li{display:flex;gap:.75rem;align-items:baseline;overflow-wrap:anywhere;animation:show .25s ease-out both}
+#matches li+li{animation-delay:.1s}
+#matches code{font-size:.86rem;color:var(--accent);background:var(--tint);border-radius:.32rem;padding:.1rem .42rem}
+@keyframes show{from{opacity:0;transform:translateY(4px)}}
+#feedback,.hint,.note{font-size:.93rem}
+#feedback{padding:.75rem .95rem;background:var(--paper);border-radius:.65rem}
+#feedback.yes{background:var(--success-bg);color:var(--success)}
+#feedback.no{background:var(--warn-bg);color:var(--warn)}
+.action{margin-top:1rem;padding:.35rem .9rem;background:#115fb6;border-color:#115fb6;color:white}
+.action:hover{background:#084e9b}
+.note{margin:1.3rem 0 1.7rem;max-width:53rem}
+footer{border-top:1px solid var(--edge);padding-bottom:2rem}
+footer a:last-child{margin-left:auto}
+@media(max-width:48rem){
+  .art{display:none}
+  .split{grid-template-columns:minmax(0,1fr)}
+  .pane+.pane{border-left:0;border-top:1px solid var(--edge)}
+  pre{font-size:clamp(.76rem,3.3vw,.96rem);line-height:1.85;margin:.75rem 0}
+  .bar{padding:.4rem 1rem;gap:.4rem}
+  .intro{margin:1.35rem 0}
+  .intro p{font-size:1rem}
+  .hint{font-size:.86rem}
+  header,footer{gap:.75rem}
+}
+@media(max-width:24rem){
+  .brand{font-size:1.1rem;gap:.35rem}
+  .brand svg{width:1.55rem}
+  header{font-size:.84rem;gap:.5rem}
+  .line{padding-inline:.35rem}
+  #language{padding:0 .5rem}
+}
+@media(prefers-reduced-motion:reduce){.signal,#matches li{animation:none}}
+@media(forced-colors:active){.options [aria-pressed=true],.hit{outline:2px solid Highlight;outline-offset:-3px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="https://github.com/DattaDhebe/dashdom">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="#115fb6"/>
+      <path d="M8 9h7a7 7 0 0 1 0 14H8" stroke="white" stroke-width="3" stroke-linecap="round"/>
+      <path d="M5 16h10" stroke="#6ef2ff" stroke-width="3" stroke-linecap="round"/>
+    </svg>DashDOM
+  </a>
+  <a href="https://github.com/DattaDhebe/dashdom#build-and-use">GitHub</a>
+  <button id="language" lang="es" hidden>Español</button>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <div class="kicker" data-es="Reto de selectores CSS">CSS selector challenge</div>
+      <h1 data-es="Dos rutas, un selector">Two routes, one selector</h1>
+      <p data-es="Ayuda a un agente a extraer «Night trains» y «Ferry routes» en ese orden, sin incluir el título de la página ni los horarios.">Help an agent extract “Night trains” and “Ferry routes” in that order. Leave out the page title and departure times.</p>
+    </div>
+    <svg class="art" viewBox="0 0 238 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <path id="rail" pathLength="80" d="M10 94H43Q53 94 63 84L106 41Q115 32 127 32H207"/>
+        <path id="sea" pathLength="80" d="M10 44H41Q53 44 63 54L102 93Q112 103 124 103H207"/>
+      </defs>
+      <g stroke-width="7">
+        <use href="#sea" stroke="var(--water)"/>
+        <use href="#rail" stroke="var(--paper)" stroke-width="15"/>
+        <use href="#rail" stroke="var(--rail)"/>
+        <g class="signal" stroke="#fff" stroke-width="3"><use href="#sea"/><use href="#rail"/></g>
+      </g>
+      <g fill="var(--card)" stroke-width="4">
+        <circle cx="10" cy="94" r="7" stroke="var(--rail)"/>
+        <circle cx="10" cy="44" r="7" stroke="var(--water)"/>
+        <circle cx="207" cy="32" r="24" stroke="var(--rail)"/>
+        <circle cx="207" cy="103" r="24" stroke="var(--water)"/>
+      </g>
+      <g stroke="var(--ink)" stroke-width="2.3">
+        <rect x="197" y="18" width="20" height="23" rx="5"/>
+        <path d="M197 31h20m-10-12v12m-6 5h1m10 0h1m-11 5-4 5m14-5 4 5M198 108l-4-7 13-4 13 4-4 7m-17-9v-7h16v7m-8-7v-4m0 10v9m-13 5q3 3 7 0 3 3 6 0 3 3 6 0 4 3 7 0"/>
+      </g>
+    </svg>
+  </div>
+  <noscript>Enable JavaScript to try the challenge. <span lang="es">Activa JavaScript para empezar el reto.</span></noscript>
+  <div id="board" class="board" hidden>
+    <div class="bar">
+      <span id="stage" class="label"></span>
+      <button id="reset"><span aria-hidden="true">↺</span><span data-es="Reiniciar">Reset</span></button>
+    </div>
+    <div class="split">
+      <section class="pane" aria-labelledby="source">
+        <div class="toolbar"><h2 id="source" class="file">routes.html</h2><small data-es="HTML de ejemplo">Sample HTML</small></div>
+        <pre lang="en" dir="ltr"><code id="lines"></code></pre>
+        <p class="hint" data-es="Cada fila marcada produce un resultado. El orden es el del documento.">Each highlighted line gives one result. Matches follow document order.</p>
+      </section>
+      <section class="pane" aria-labelledby="question">
+        <h2 id="question" tabindex="-1"></h2>
+        <div id="options" class="options" role="group" aria-labelledby="question"></div>
+        <div class="result" role="status" aria-atomic="true">
+          <div class="toolbar"><h2 class="file">dashdom_extract</h2><small id="count"></small></div>
+          <ol id="matches" lang="en"></ol>
+          <p id="feedback"></p>
+        </div>
+        <button class="action" id="next" hidden data-es="Limitar los resultados →">Try a limit →</button>
+        <button class="action" id="save" hidden data-es="Descargar tarjeta (PNG)">Save result card (PNG)</button>
+      </section>
+    </div>
+  </div>
+  <p class="note" data-es="Esta simulación usa el selector CSS de tu navegador sobre un ejemplo local. No se conecta al servidor MCP. DashDOM también permite a los agentes leer páginas que se actualizan con JavaScript.">This simulation uses your browser’s CSS selector engine on a built-in example. It makes no MCP calls. DashDOM also lets agents read pages that update with JavaScript.</p>
+</main>
+<footer>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/src/document.rs" data-es="Ver el código en Rust">See the Rust code</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Funciones actuales">Current features</a>
+  <a href="https://github.com/sponsors/DattaDhebe" data-es="♡ Patrocinar DashDOM">♡ Sponsor DashDOM</a>
+</footer>
+<template id="sample">
+  <title>Field notes</title>
+  <h2>Night trains</h2>
+  <p>22:15</p>
+  <h2>Ferry routes</h2>
+  <p>07:30</p>
+</template>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const sample = el('sample').content;
+const rows = new Map();
+for (const node of sample.children) {
+  const line = document.createElement('span');
+  line.className = 'line';
+  line.dataset.n = String(rows.size + 1);
+  function tag(prefix) {
+    const token = document.createElement('span');
+    token.className = 'tag';
+    token.textContent = '<' + prefix + node.localName + '>';
+    return token;
+  }
+  line.append(tag(''), node.textContent, tag('/'));
+  rows.set(node, line);
+  el('lines').append(line);
+}
+
+let spanish = new URLSearchParams(location.search).get('lang') === 'es';
+const t = (en, es) => spanish ? es : en;
+const labels = Array.from(document.querySelectorAll('[data-es]'), node => [node, node.textContent]);
+let stage = 1;
+let answer = null;
+
+function showResult() {
+  const selector = stage === 1 ? answer : 'h2';
+  const limit = stage === 2 && answer !== null ? answer : 20;
+  const matches = selector ? Array.from(sample.querySelectorAll(selector)).slice(0, limit) : [];
+  for (const [node, line] of rows) line.classList.toggle('hit', matches.includes(node));
+  el('count').textContent = selector ? t(matches.length + ' returned', matches.length + ' en total') : '';
+  el('matches').replaceChildren();
+  for (const node of matches) {
+    const li = document.createElement('li');
+    const tag = document.createElement('code');
+    tag.textContent = node.localName;
+    li.append(tag, node.textContent);
+    el('matches').append(li);
+  }
+  const feedback = el('feedback');
+  const solved = stage === 1 ? answer === 'h2' : answer === 1;
+  feedback.className = answer === null ? '' : solved ? 'yes' : 'no';
+  el('next').hidden = !(stage === 1 && solved);
+  el('save').hidden = !(stage === 2 && solved);
+  if (stage === 2) {
+    feedback.textContent = answer === null
+      ? t('Keep h2. Pick a limit to return only “Night trains”.', 'Conserva h2. Elige un límite para devolver solo «Night trains».')
+      : solved
+        ? t('Solved! A limit of 1 keeps the first match in document order.', '¡Lo lograste! El límite de 1 conserva la primera coincidencia en el orden del documento.')
+        : t('That still returns both headings. Try a smaller limit.', 'Aún aparecen los dos encabezados. Prueba un límite menor.');
+  } else if (solved) {
+    feedback.textContent = t('Correct! Both h2 elements match. Now try keeping only the first one.', '¡Correcto! Coinciden los dos elementos h2. Ahora intenta conservar solo el primero.');
+  } else if (answer === 'title') {
+    feedback.textContent = t('That is the page title. Try the tag around each route name.', 'Ese es el título de la página. Prueba la etiqueta que rodea cada nombre de ruta.');
+  } else if (answer === 'p') {
+    feedback.textContent = t('You found both departure times. Which tag holds the names above them?', 'Encontraste los dos horarios. ¿Qué etiqueta contiene los nombres que hay encima?');
+  } else {
+    feedback.textContent = t('Choose a tag to see which lines it selects.', 'Elige una etiqueta para ver qué líneas selecciona.');
+  }
+}
+
+function render() {
+  document.documentElement.lang = t('en','es');
+  document.title = 'DashDOM · ' + t('CSS selector challenge','Reto de selectores CSS');
+  el('language').textContent = t('Español','English');
+  el('language').lang = t('es','en');
+  for (const [node, en] of labels) node.textContent = t(en, node.dataset.es);
+  el('stage').textContent = t('Step ' + stage + ' of 2', 'Paso ' + stage + ' de 2');
+  el('question').textContent = stage === 1
+    ? t('Which selector gets both route names?', '¿Qué selector extrae los dos nombres de ruta?')
+    : t('Which limit keeps only the first route?', '¿Qué límite conserva solo la primera ruta?');
+  const options = el('options');
+  options.replaceChildren();
+  for (const choice of stage === 1 ? ['title', 'h2', 'p'] : [2, 20, 1]) {
+    const button = document.createElement('button');
+    button.textContent = String(choice);
+    button.setAttribute('aria-pressed', String(answer === choice));
+    button.addEventListener('click', () => {
+      answer = choice;
+      for (const peer of options.children) peer.setAttribute('aria-pressed', String(peer === button));
+      showResult();
+    });
+    options.append(button);
+  }
+  showResult();
+}
+function start(number) {
+  stage = number;
+  answer = null;
+  render();
+  el('question').focus();
+}
+el('next').addEventListener('click', () => start(2));
+el('reset').addEventListener('click', () => start(1));
+el('save').addEventListener('click', () => {
+  const card = document.createElement('canvas');
+  card.width = 1200;
+  card.height = 630;
+  const ctx = card.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, 1200, 630);
+  bg.addColorStop(0, '#081c35');
+  bg.addColorStop(1, '#113963');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1200, 630);
+  function label(text, size, x, y, color, width) {
+    ctx.font = 'bold ' + size + 'px system-ui, sans-serif';
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y, width);
+  }
+  label('DashDOM', 38, 70, 90, '#76e5fa', 300);
+  label(t('2 of 2 solved', '2 de 2 resueltos'), 31, 858, 89, '#83f1c0', 275);
+  label(t('Two routes, one selector', 'Dos rutas, un selector'), 70, 70, 200, '#ffffff', 1060);
+  function route(y, end, color, text) {
+    ctx.beginPath();
+    ctx.moveTo(85, y);
+    ctx.lineTo(215, y);
+    ctx.lineTo(340, end);
+    ctx.lineTo(448, end);
+    ctx.lineWidth = 12;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    for (const [x, v] of [[85, y], [448, end]]) {
+      ctx.beginPath();
+      ctx.arc(x, v, 14, 0, 2 * Math.PI);
+      ctx.fillStyle = '#0a233e';
+      ctx.fill();
+      ctx.stroke();
+    }
+    label(text, 36, 500, end + 12, color, 620);
+  }
+  route(312, 437, '#61deef', '02   Ferry routes');
+  route(437, 312, '#93caff', '01   Night trains');
+  label(t('Try it', 'Pruébalo') + '   /   dattadhebe.github.io/dashdom/', 29, 70, 560, '#bdd8f5', 1050);
+  const link = document.createElement('a');
+  link.href = card.toDataURL('image/png');
+  link.download = 'DashDOM-' + t('challenge', 'reto') + '.png';
+  link.click();
+});
+el('language').addEventListener('click', () => {
+  spanish = !spanish;
+  render();
+  if (location.protocol === 'https:' || location.protocol === 'http:') {
+    history.replaceState(null, '', '?lang=' + document.documentElement.lang);
+  }
+});
+render();
+el('language').hidden = false;
+el('board').hidden = false;
+</script>
+</body>
+</html>
