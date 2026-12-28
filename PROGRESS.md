@@ -4,6 +4,39 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Version 0.6.0
+
+1. The [release run](https://github.com/DattaDhebe/dashdom/actions/runs/52297949059)
+   passed on Windows x64, Linux x64 and ARM64, Intel Mac and Apple silicon.
+   The local suite passed 65 library, 3 CLI and 88 MCP tests plus the
+   documentation test. Cases include concurrent imports, script limits,
+   cancellation, scoped names, blocked mappings and CORS redirect checks.
+2. The [Preact 10.26.4 exercise](docs/SPEC.md#single-page-application-checks)
+   loaded the framework through an import map using both static and dynamic
+   imports. Both modes rendered the six expected views across initial load,
+   two clicks and three history traversals. A separate local two-origin run
+   served the framework from a second port with an explicit CORS response.
+   The module request sent the page origin and omitted cookies.
+3. On Windows, [the route comparison](docs/CLIENTS.md#repeat-the-route-checks-locally)
+   matched Chrome for Testing 159.0.8154.112, Edge 159.0.4402.78 and
+   Playwright Firefox 162.0.1 on 31 checkpoints per language. The three
+   page loads each fetched the timetable. Two requests for stops on one
+   page fetched its module only once. These are checks of one workflow.
+4. In an isolated profile Codex CLI 0.177.4 discovered 18 tools and
+   completed the public [train exercise](https://dattadhebe.github.io/dashdom/routes.html)
+   using the Windows release in English and Spanish. Both restored
+   G24 after Back and Forward and found River Square on two clicks.
+5. The [installer workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52299278598),
+   [container build](https://github.com/DattaDhebe/dashdom/actions/runs/52299278486) and
+   [installation checks](https://github.com/DattaDhebe/dashdom/actions/runs/52299278596) passed.
+   The [official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.6.0)
+   matched the release metadata. Local Node and Python installations
+   contained the same Windows executable as the native archive.
+6. All 29 [release files](https://github.com/DattaDhebe/dashdom/releases/tag/v0.6.0)
+   matched their SHA-256 digests. The local integrity check reused 24
+   files from CI and downloaded five from GitHub. Installation tests
+   also fetch public files. Download counts include automated requests.
+
 ## Version 0.5.0
 
 1. The [release build](https://github.com/DattaDhebe/dashdom/actions/runs/52275410312)
