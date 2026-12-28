@@ -52,7 +52,7 @@ recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
 Discovery starts the local Node server. On the first read it checks for a
-matching DashDOM v0.2.0 executable. If needed, it downloads the release
+matching DashDOM v0.3.0 executable. If needed, it downloads the release
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).
@@ -73,6 +73,22 @@ with the same URL and query. Omit the query to read consecutive sections.
 Stop when `next_offset` is null. Each call loads a fresh page, so positions
 can change. Use the full browser's `dashdom_text` to keep a single revision
 across multiple reads.
+
+For structured results, try these two inputs on the [sample timetable](https://dattadhebe.github.io/dashdom/reading.html).
+The first returns the transfer rule in the article. The second returns
+the timetable with station times under their column labels.
+
+```json
+[
+  {"url":"https://dattadhebe.github.io/dashdom/reading.html","format":"article"},
+  {"url":"https://dattadhebe.github.io/dashdom/reading.html","format":"table","index":0}
+]
+```
+
+Send one input per call. Continue with `next_offset` as `offset` until it
+is null. In these formats, `limit` counts blocks or rows (1–20, default 10).
+Use the default page format when supplying `query` or `selector`. If you
+need both results from one page load, use the full browser in one session.
 
 ### Read permissions
 

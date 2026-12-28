@@ -101,16 +101,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.2.0 developer preview** download for the machine running your agent.
+Choose a **v0.3.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -133,21 +133,21 @@ python -m pip install --no-index --find-links https://dattadhebe.github.io/dashd
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.2.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.3.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -173,10 +173,28 @@ your result is complete. Use `--timeout-ms 10000` to change the five-second
 selector deadline. Use `--no-js` to inspect the original document when page
 scripts require unsupported APIs.
 
+### Read an article and compare table rows
+
+Try the [morning ferry challenge](https://dattadhebe.github.io/dashdom/reading.html).
+Which train leaves North Station last and still meets the transfer rule for
+the 09:00 ferry? Read the rule in the article, then compare arrival times
+in the first table.
+
+```sh
+dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --no-js --article
+dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --no-js --table 0
+```
+
+Each command loads the page. In a live session, [`dashdom_article` and
+`dashdom_table`](docs/SPEC.md#read-articles-and-tables) work on the same
+tab. Pass the article's `revision` to the table call so a timetable update
+cannot silently change the answer. With DashDOM Reader, set `format` to
+`article` or `table` on `dashdom_read`. Each Reader call starts fresh.
+
 ### Find a passage on a long page
 
-With [DashDOM v0.2.0](CHANGELOG.md), find a phrase even if it occurs after
-the first 4,000 characters. For example, read the text around “documentation”
+Find a phrase beyond the first 4,000 characters of a page. For example,
+read the text around “documentation”
 without sending an entire page to the agent.
 
 ```sh
@@ -238,8 +256,10 @@ The host must be able to launch a local process. DashDOM has no remote MCP URL.
 
 After connecting, try this request in a new session.
 
-> Use DashDOM to open https://example.com/, return the title and link
-> destinations, then close the session.
+> Use DashDOM to open https://dattadhebe.github.io/dashdom/reading.html.
+> Read the transfer rule and the first table from the same revision.
+> Which train should I take for the 09:00 ferry? Give me the latest
+> departure time and platform, then close the session.
 
 ### Find a field by its label
 

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Practice reading an article and a timetable with DashDOM. Apply a transfer rule to a fictional weekday train schedule.">
+<link rel="icon" href="icons/dashdom.svg">
+<title>Catch the morning ferry · DashDOM</title>
+<style>
+:root {
+  --paper:#faf6ea; --card:#fffdf7; --ink:#092f35; --muted:#466365; --rule:#cfd9cf;
+  --accent:#08665f; --tint:#e1f1e9; --orange:#ff9c55;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--ink); background:var(--paper)
+}
+@media(prefers-color-scheme:dark) {
+  :root {
+    --paper:#061e26; --card:#0d3037; --ink:#fff5df; --muted:#bdd3cf; --rule:#34565b;
+    --accent:#78e0c8; --tint:#153f41
+  }
+}
+* {box-sizing:border-box}
+body {width:min(66rem,92%); margin:auto; padding-bottom:1rem}
+h1,h2,p,pre {margin:0}
+a,summary {color:var(--accent); font-weight:650; text-underline-offset:.2em}
+:focus-visible {outline:3px solid var(--accent); outline-offset:3px}
+nav,footer,.brand,.route {display:flex; align-items:center; gap:.8rem; flex-wrap:wrap}
+nav,footer {font-size:.94rem; padding:1rem 0}
+nav {border-bottom:1px solid var(--rule)}
+.brand {margin-right:auto; gap:.5rem; font-size:1.3rem; font-weight:820; color:var(--ink); letter-spacing:-.045em; text-decoration:none}
+#language {padding:.55rem .85rem; color:var(--ink); border:1px solid var(--rule); border-radius:.65rem; text-decoration:none}
+#language:hover {background:var(--tint)}
+.trip {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.14fr); gap:clamp(1.7rem,5vw,4.6rem); align-items:center; margin:clamp(1.8rem,5vw,3.4rem) 0}
+.label {color:var(--accent); font:700 .86rem/1.4 var(--mono); text-transform:uppercase; letter-spacing:.05em}
+h1 {font-size:clamp(2.6rem,5.7vw,4.35rem); line-height:1; letter-spacing:-.06em; margin:.7rem 0 .9rem; text-wrap:balance}
+h2 {font-size:1.22rem; line-height:1.25; letter-spacing:-.03em; margin:1.25rem 0 .35rem}
+p {text-wrap:pretty}
+article p {color:var(--muted)}
+#question {color:var(--ink); font-size:1.12rem; font-weight:560}
+.board {background:var(--card); border:1px solid var(--rule); border-radius:1rem; overflow:hidden; box-shadow:0 .8rem 2rem #082f3509}
+.route {background:#092f35; color:#fff6de; padding:1.3rem 1.4rem; font-size:1.1rem; font-weight:700; flex-wrap:nowrap}
+.rail {flex:1; height:3px; color:var(--orange); background:currentColor; position:relative}
+.rail::before,.rail::after {content:""; position:absolute; top:50%; transform:translateY(-50%); width:.52rem; height:.52rem; background:#092f35; border:.19rem solid; border-radius:50%}
+.rail::before {left:0}
+.rail::after {right:0; background:var(--orange)}
+table {border-collapse:collapse; width:100%; text-align:center; font-variant-numeric:tabular-nums}
+caption {padding:.85rem .5rem; font-size:.95rem; color:var(--muted); border-bottom:1px solid var(--rule)}
+th,td {padding:.85rem .4rem; border-bottom:1px solid var(--rule)}
+thead {background:var(--tint); font-size:.91rem}
+thead th {padding:.48rem .35rem; border-right:1px solid var(--rule)}
+thead tr:first-child th:last-child {border-right:none}
+tbody th {color:var(--accent); font:700 1.04rem var(--mono)}
+tbody tr:last-child>* {border-bottom:0}
+tbody tr:hover {background:var(--tint)}
+details {margin-top:.7rem}
+summary {padding:.65rem 0; width:fit-content; cursor:pointer}
+details p {border-inline-start:3px solid var(--orange); padding-left:.9rem}
+.terminal {border-top:1px solid var(--rule); padding:1.5rem 0}
+.terminal h2 {margin:0 0 .4rem}
+.terminal p {color:var(--muted)}
+pre {background:#092f35; color:#a9f3de; border-radius:.8rem; padding:1rem 1.25rem; margin-top:.9rem; white-space:pre-wrap; overflow-wrap:anywhere}
+code {font:.95rem/1.8 var(--mono)}
+footer {border-top:1px solid var(--rule); justify-content:space-between}
+@media(max-width:52rem) {
+  body {max-width:39rem}
+  .trip {grid-template-columns:minmax(0,1fr); gap:1.4rem; margin-bottom:1rem}
+  nav .optional {display:none}
+}
+@media(max-width:25rem) {
+  .route {font-size:.9rem; gap:.5rem; padding:1rem .7rem}
+  thead th,td,th {padding:.55rem .18rem}
+  thead {font-size:.8rem}
+  pre {padding:.85rem}
+  code {font-size:.86rem}
+}
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="./" data-local><img src="icons/dashdom.svg" width="36" alt="">DashDOM</a>
+  <a class="optional" href="challenges.html" data-local data-es="Retos de programación">Developer challenges</a>
+  <a id="language" lang="es" href="?lang=es">Español</a>
+</nav>
+<main>
+  <div class="trip">
+    <div>
+      <p class="label" data-es="Reto de lectura · Datos ficticios">Reading challenge · Sample data</p>
+      <article>
+        <h1 data-es="Llega al ferry de la mañana">Catch the morning ferry</h1>
+        <p><span data-es="Consulta el">Use the fictional</span> <a href="#timetable" data-es="horario ficticio de lunes a viernes">weekday timetable</a><span data-es=". Todas las horas son locales.">. All times are local.</span></p>
+        <h2 data-es="Tiempo de transbordo">Transfer rule</h2>
+        <p data-es="Deja al menos 15 minutos entre la llegada a Harbor Pier y la salida del ferry.">Allow at least 15 minutes between arriving at Harbor Pier and the ferry leaving.</p>
+        <h2 data-es="Pregunta para tu agente">Ask your agent</h2>
+        <p id="question" data-es="¿Cuál es el último tren que puedo tomar en North Station para llegar al ferry de las 09:00 en Harbor Pier?">Which is the latest train I can take from North Station to catch the 09:00 ferry at Harbor Pier?</p>
+      </article>
+    </div>
+    <div>
+      <div class="board">
+        <div class="route"><span>North Station</span><span class="rail" aria-hidden="true"></span><span>Harbor Pier</span></div>
+        <table id="timetable">
+          <caption data-es="Trenes a Harbor Pier · Horario ficticio">Trains to Harbor Pier · Sample timetable</caption>
+          <colgroup span="1"></colgroup><colgroup span="2"></colgroup><colgroup span="1"></colgroup>
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2" data-es="Tren">Train</th>
+              <th scope="colgroup" colspan="2" data-es="Lunes a viernes">Weekday</th>
+              <th scope="col" rowspan="2" data-es="Andén">Platform</th>
+            </tr>
+            <tr><th scope="col" data-es="Sale">Departs</th><th scope="col" data-es="Llega">Arrives</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">G12</th><td>07:55</td><td>08:25</td><td>2</td></tr>
+            <tr><th scope="row">G18</th><td>08:10</td><td>08:40</td><td>1</td></tr>
+            <tr><th scope="row">G24</th><td>08:15</td><td>08:45</td><td>3</td></tr>
+            <tr><th scope="row">G30</th><td>08:25</td><td>08:55</td><td>2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <details>
+        <summary data-es="Comprobar la respuesta">Check the answer</summary>
+        <p data-es="Toma el G24 en el andén 3 a las 08:15. Llega a las 08:45, exactamente 15 minutos antes de que salga el ferry.">Take G24 from platform 3 at 08:15. It arrives at 08:45, exactly 15 minutes before the ferry leaves.</p>
+      </details>
+    </div>
+  </div>
+  <section class="terminal">
+    <h2 data-es="Prueba con DashDOM">Try it with DashDOM</h2>
+    <p data-es="Ejecuta el primer comando para leer la regla y el segundo para obtener las filas. Los índices de las tablas empiezan en cero.">Run the first command to read the rule and the second to get the rows. Table indices start at zero.</p>
+    <pre><code>dashdom navigate "<span class="url">https://dattadhebe.github.io/dashdom/reading.html</span>" --article
+dashdom navigate "<span class="url">https://dattadhebe.github.io/dashdom/reading.html</span>" --table 0</code></pre>
+  </section>
+</main>
+<footer>
+  <a href="challenges.html" data-local data-es="← Retos de programación">← Developer challenges</a>
+  <a href="install.html" data-local data-es="Instalar DashDOM">Install DashDOM</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Referencia de herramientas">Tool reference</a>
+</footer>
+<script>
+if (new URLSearchParams(location.search).get('lang') === 'es') {
+  document.documentElement.lang = 'es';
+  document.title = 'Llega al ferry de la mañana · DashDOM';
+  for (const el of document.querySelectorAll('[data-es]')) el.textContent = el.dataset.es;
+  for (const link of document.querySelectorAll('[data-local]')) link.href = link.getAttribute('href') + '?lang=es';
+  for (const url of document.querySelectorAll('.url')) url.textContent += '?lang=es';
+  const language = document.querySelector('#language');
+  language.textContent = 'English';
+  language.lang = 'en';
+  language.href = 'reading.html';
+}
+</script>
+</body>
+</html>

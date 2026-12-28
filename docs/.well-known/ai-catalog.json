@@ -9,13 +9,13 @@
     {
       "identifier": "https://github.com/DattaDhebe/dashdom",
       "type": "application/mcp-server+json",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "data": {
         "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
         "name": "io.github.DattaDhebe/dashdom",
         "title": "DashDOM",
-        "description": "Search long pages, fill multilingual forms and read JavaScript results in a local headless browser.",
-        "version": "0.2.0",
+        "description": "Read articles and tables, search long pages and fill forms with a local headless browser.",
+        "version": "0.3.0",
         "repository": {
           "url": "https://github.com/DattaDhebe/dashdom",
           "source": "github"
@@ -24,8 +24,8 @@
         "packages": [
           {
             "registryType": "mcpb",
-            "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0.mcpb",
-            "fileSha256": "11b6c622024c154e79515831be318bdd6dd6553f15f876fb976a25e475fdeb2a",
+            "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0.mcpb",
+            "fileSha256": "658458e302276f4ac61ace77f4d3d987f7bae254a6acfe2c9a5d4ea4e6f1d28f",
             "transport": {
               "type": "stdio"
             }

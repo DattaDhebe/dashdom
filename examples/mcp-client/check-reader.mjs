@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { call, withBrowser } from "./client.mjs";
 import { publishBrowser } from "../../integrations/dashdom-reader/lib/browser.mjs";
@@ -57,12 +57,19 @@ if (process.argv[3] === "fixture") {
       { url: "https://example.com/", query: "東京", limit: 1 },
       { url: "https://example.com/", offset: -1 },
       { url: "https://example.com/", limit: 4001 },
+      { url: "https://example.com/", format: "unknown" },
+      { url: "https://example.com/", format: "article", limit: 21 },
+      { url: "https://example.com/", format: "article", query: "ignored" },
+      { url: "https://example.com/", format: "table", selector: "td" },
+      { url: "https://example.com/", format: "table", index: -1 },
+      { url: "https://example.com/", format: "page", index: 1 },
     ]) {
       const result = await client.callTool({ name: "dashdom_read", arguments: args });
       assert.equal(result.isError, true);
     }
   }, [entry]);
 
+  const practice = await readFile(new URL("../../docs/reading.html", import.meta.url));
   const requests = [];
   const server = createServer((req, res) => {
     requests.push([req.method, req.url, req.headers.cookie, req.headers["accept-language"]]);
@@ -71,6 +78,17 @@ if (process.argv[3] === "fixture") {
       "Set-Cookie": "demo=1; Path=/",
       Connection: "close",
     });
+    if (req.url === "/practice") return res.end(practice);
+    if (req.url === "/guide") {
+      res.end(`<!doctype html><html lang="ja"><title>Trains</title>
+        <nav>Menu</nav><main><article><h1>列車</h1>
+        <p>See <a href="/details">時刻表</a></p><p>${"a".repeat(1001)}</p>
+        <table><caption>行先</caption><tr><th>駅</th><th>発</th></tr>
+        <tr><td>東<b>京</b></td><td>09:15</td></tr><tr><td>大阪</td><td>10:05</td></tr>
+        </table><table><tr><td>Second</td></tr></table>
+        <script>fetch('/side-effect')</script></article></main></html>`);
+      return;
+    }
     res.end(`<!doctype html><html lang="ja"><title>Routes</title>
       <h1>東京</h1><h2>Trains</h2><p class="time">09:15</p>
       <a href="/details">Station</a><input value="do-not-return">
@@ -122,9 +140,52 @@ if (process.argv[3] === "fixture") {
       assert.equal(absent.next_offset, null);
       await assert.rejects(read({ offset: second.total + 1 }), /offset/i);
       assert.deepEqual(requests.slice(3), Array(5).fill(["GET", "/", undefined, "ja-JP"]));
+      const guide = options => read({ url: url + "guide", ...options });
+      const article = await guide({ format: "article", limit: 2 });
+      assert.equal(article.title, "Trains");
+      assert.equal(article.root, "article");
+      assert.equal(article.revision, undefined);
+      assert.deepEqual(article.blocks.map(b => b.tag), ["h1", "p"]);
+      assert.deepEqual(article.blocks[1].links, [{ text: "時刻表", href: url + "details" }]);
+      assert.equal(article.next_offset, 2);
+      assert.deepEqual(article.limited, ["blocks"]);
+      const end = await guide({ format: "article", offset: article.next_offset });
+      assert.equal(end.blocks[0].truncated, true);
+      assert.deepEqual(end.limited, ["content"]);
+      const table = await guide({ format: "table", limit: 1 });
+      assert.equal(table.table_count, 2);
+      assert.equal(table.caption, "行先");
+      assert.deepEqual(table.columns, ["駅", "発"]);
+      assert.deepEqual(table.rows, [["東京", "09:15"]]);
+      assert.deepEqual(table.limited, ["rows"]);
+      const rest = await guide({ format: "table", offset: table.next_offset });
+      assert.deepEqual(rest.rows, [["大阪", "10:05"]]);
+      assert.equal(rest.next_offset, null);
+      const other = await guide({ format: "table", index: 1 });
+      assert.deepEqual(other.rows, [["Second"]]);
+      await assert.rejects(guide({ format: "table", index: 2 }), /no visible html table/i);
+      assert.deepEqual(requests.slice(8), Array(6).fill(["GET", "/guide", undefined, "ja-JP"]));
+
+      // Solve the published challenge from the article and schedule alone.
+      const exercise = format => read({ url: url + "practice", format, language: "en" });
+      const rule = await exercise("article");
+      const prose = rule.blocks.map(block => block.text).join(" ");
+      assert.doesNotMatch(prose, /G24/);
+      const transfer = Number(prose.match(/at least (\d+) minutes/)[1]);
+      const minutes = time => {
+        const [h, m] = time.split(":").map(Number);
+        return h * 60 + m;
+      };
+      const cutoff = minutes(prose.match(/(\d\d:\d\d) ferry/)[1]) - transfer;
+      const timetable = await exercise("table");
+      assert.deepEqual(timetable.columns, ["Train", "Weekday / Departs", "Weekday / Arrives", "Platform"]);
+      const eligible = timetable.rows.filter(row => minutes(row[2]) <= cutoff);
+      eligible.sort((a, b) => minutes(b[1]) - minutes(a[1]));
+      assert.deepEqual(eligible[0], ["G24", "08:15", "08:45", "3"]);
+      assert.deepEqual(requests.slice(14), Array(2).fill(["GET", "/practice", undefined, "en"]));
     }, [self, binary, "fixture", "loopback"]);
   } finally {
     server.close();
   }
-  console.log("Verified public reads, text paging, search, no scripts, fresh tabs and default network policy.");
+  console.log("Verified page reads, search, article and table paging, timetable exercise, fresh tabs and network policy.");
 }

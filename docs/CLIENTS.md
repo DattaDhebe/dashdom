@@ -5,9 +5,15 @@
 For public pages, [set up DashDOM Reader](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)
 once and ask the agent to open a URL. The local plugin exposes a single
 tool, `dashdom_read`, and verifies the browser on first use. Use its
-`query` argument to find a passage. Each request loads a fresh page. It requires
+`query` argument to find a passage. Use `format: "article"` for text blocks
+and source links or `format: "table"` for labeled rows. For another table,
+set the zero-based `index`. Each request loads a fresh page. Reader requires
 Node.js 20+ and system `tar`. See [read permissions](../integrations/README.md#read-permissions)
 for controls specific to your client.
+
+Try the [timetable exercise](https://dattadhebe.github.io/dashdom/reading.html)
+after setup. Ask your agent to read the transfer rule, then find the latest
+train for the 09:00 ferry and cite its departure time and platform.
 
 For JavaScript, tabs and forms, install the [full browser](INSTALL.md) on
 the machine or in the container that runs your agent. The following
@@ -120,6 +126,35 @@ tool-call ID to return the result. Keep the MCP client open across turns.
 See the [client helper](../examples/mcp-client/client.mjs) and
 [interactive form example](../examples/mcp-client/check.mjs).
 
+### Read two parts of one page
+
+This example loads the timetable once. Run it from `examples/mcp-client`
+as an ES module. Both reads use the revision returned by navigation. If
+either call reports a stale revision, discard the pair and start again.
+
+```js
+import { call, withBrowser } from "./client.mjs";
+
+await withBrowser("dashdom", async client => {
+  const session_id = "ferry";
+  try {
+    const { revision } = await call(client, "dashdom_navigate", {
+      session_id, url: "https://dattadhebe.github.io/dashdom/reading.html", javascript: false,
+    });
+    const article = await call(client, "dashdom_article", { session_id, revision });
+    const table = await call(client, "dashdom_table", { session_id, revision, index: 0 });
+    console.log(article.blocks, table.columns, table.rows);
+  } finally {
+    await call(client, "dashdom_close_session", { session_id });
+  }
+});
+```
+
+The sample fits in one call per tool. For longer documents, use the
+[pagination rules](SPEC.md#read-articles-and-tables) for each result.
+
+### Use the stdio protocol directly
+
 For a raw client using MCP 2025-11-25, follow the
 [lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 and [stdio framing](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
@@ -132,6 +167,9 @@ and [stdio framing](https://modelcontextprotocol.io/specification/2025-11-25/bas
    tasks separate IDs. Use separate processes for mutually untrusted users.
    For long documents, [`dashdom_text`](SPEC.md#read-and-search-long-pages)
    can read multiple sections of the same revision without another request.
+   For [articles and tables](SPEC.md#read-articles-and-tables), pass the
+   `revision` returned by `dashdom_article` into `dashdom_table`. If the
+   page changes, read both again from the new revision.
 3. Match replies by ID. Handle JSON-RPC errors and tool results with
    `isError: true`. Use `structuredContent` when available. Otherwise parse
    the JSON in the text block. Both carry the same result.

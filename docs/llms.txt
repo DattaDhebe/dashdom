@@ -4,6 +4,8 @@
 
 ## Getting started
 
+- [Articles and tables](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#read-articles-and-tables) explains how to use dashdom_article and dashdom_table on a single page revision. In the automatic reader use dashdom_read with format article or table, which loads a fresh page per request.
+- [Practice timetable](https://dattadhebe.github.io/dashdom/reading.html) combines a rule in an article with a two-level table header.
 - [Automatic public page reads](https://dattadhebe.github.io/dashdom/agents.html?agent=reader) sets up the local DashDOM Reader plugin once. Use dashdom_read with a public URL, optional query, selector, language, offset and limit. Each call loads a fresh page with JavaScript off.
 - [Read a long page](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#read-and-search-long-pages) explains how to use dashdom_text to find a literal phrase or read multiple sections of one loaded document without fetching it again.
 - [Reader skill](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/integrations/dashdom-reader/skills/dashdom-reader/SKILL.md) explains how to read public HTML and check for truncated results.

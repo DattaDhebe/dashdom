@@ -1,5 +1,27 @@
 # DashDOM releases
 
+## [0.3.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.3.0) · 2026-12-28
+
+### Read articles and HTML tables
+
+- `dashdom_article` returns ordered text blocks with source links.
+  `dashdom_table` returns the caption, column labels and rows, including
+  tables with merged headers. Both tools read the loaded tab. Pass its
+  `revision` to detect changes between reads.
+- Request up to 20 blocks or rows at a time and continue with `next_offset`.
+  The CLI supports `--article` and `--table 0` on `dashdom navigate`.
+  The full MCP server now offers 16 tools.
+- DashDOM Reader 0.3.0 keeps its single `dashdom_read` tool. The new
+  `format` argument accepts `article` and `table`. Existing calls default
+  to `page`. Each call still loads a fresh page with JavaScript disabled.
+
+### Try the upgrade
+
+[Update the browser](https://dattadhebe.github.io/dashdom/install.html)
+or refresh the Reader plugin in your client. Start a new agent session and
+try the [morning ferry challenge](https://dattadhebe.github.io/dashdom/reading.html).
+Ask for the last train that meets the transfer rule and the row that proves it.
+
 ## Reader plugin 0.2.1 · 2026-12-28
 
 On Windows, the first read can encounter a temporary lock while caching

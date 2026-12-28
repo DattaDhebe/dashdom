@@ -30,6 +30,11 @@ starts fresh. If neither interface is available, point the user to the
 - Use `dashdom_extract` with a CSS selector. Request `text_only: true` for
   strings. Keep the default structured elements when you need a link or
   control reference. The default limit is 20 and the maximum is 100.
+- If available, use `dashdom_article` to keep headings, paragraphs and
+  source links together. For a table, use `dashdom_table` and pair each
+  row with its ordered columns. Count tables from zero. Check `truncated`
+  and continue with the returned revision and `next_offset` as `offset`.
+  Reuse the article revision for a table to guard against page changes.
 - If `dashdom_text` is available, use it to search or read beyond the
   snapshot. For example, `{"query":"Departure","limit":240}` returns a
   literal match and nearby text. Omit the query to page through the body.

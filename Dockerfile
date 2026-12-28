@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
-# BuildKit downloads only the v0.2.0 archive for the requested Linux target.
+# BuildKit downloads only the v0.3.0 archive for the requested Linux target.
 FROM scratch AS archive-amd64
-ADD --checksum=sha256:2f7f4cfa3712514440906353290b2161e3e86b4f002536d6b99825f0b8695313 \
-    https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-unknown-linux-gnu.tar.gz /dashdom.tar.gz
+ADD --checksum=sha256:31fdaf40cbeea0089ee530f653fe3373f28370c2df2619cfd516cbda503838a0 \
+    https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-unknown-linux-gnu.tar.gz /dashdom.tar.gz
 
 FROM scratch AS archive-arm64
-ADD --checksum=sha256:47b215383002dc12915124eedee29a77e06a5a6258cd338b3207bc92bbafa51f \
-    https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-aarch64-unknown-linux-gnu.tar.gz /dashdom.tar.gz
+ADD --checksum=sha256:14242f051dbada713ba6e7fef5a97529271f2374fc299ca654601391ba0c8c59 \
+    https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-aarch64-unknown-linux-gnu.tar.gz /dashdom.tar.gz
 
 FROM archive-${TARGETARCH} AS archive
 
@@ -19,7 +19,7 @@ RUN case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac && \
 
 FROM ubuntu:24.04
 LABEL org.opencontainers.image.source="https://github.com/DattaDhebe/dashdom" \
-      org.opencontainers.image.version="0.2.0" \
+      org.opencontainers.image.version="0.3.0" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=unpack --chmod=0755 /tmp/dashdom /usr/local/bin/dashdom
 COPY --from=unpack /tmp/LICENSE /tmp/THIRD-PARTY-NOTICES.txt /usr/share/doc/dashdom/

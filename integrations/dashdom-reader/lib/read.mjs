@@ -1,19 +1,21 @@
 import { createInterface } from 'node:readline';
 
-export const readerVersion = '0.2.1';
+export const readerVersion = '0.3.0';
 
 export const tool = {
   name: 'dashdom_read',
-  description: 'Read a public HTTP(S) page or find a phrase in its body text. Returns URL, status, title, text, headings, links and optional CSS matches. Each call loads the URL afresh, so text positions can change. No login, profile cookies, JavaScript, clicks or form submissions.',
+  description: 'Read a public HTTP(S) page, find a phrase, or request article blocks or table rows. Each call loads a fresh document. No login, profile cookies, JavaScript, clicks or form submissions.',
   inputSchema: {
     type: 'object',
     properties: {
       url: { type: 'string', description: 'Absolute public HTTP(S) URL without credentials.', maxLength: 8192 },
+      format: { type: 'string', enum: ['page', 'article', 'table'], default: 'page', description: 'Use page for text, search or CSS, article for blocks with source links, or table for labeled rows.' },
+      index: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Table format only. Zero-based table index, starting at 0.' },
       selector: { type: 'string', description: 'Optional CSS selector for up to 20 additional matches.', minLength: 1, maxLength: 1024 },
       language: { type: 'string', description: 'Optional language tag for the request, e.g. en or ja-JP.', maxLength: 64 },
       query: { type: 'string', description: 'Find the first case-sensitive literal phrase at or after offset and return surrounding text. Whitespace is normalized. Up to 1024 UTF-8 bytes.', minLength: 1, maxLength: 1024 },
-      offset: { type: 'integer', description: 'Start reading or searching at this Unicode character position. For more results use next_offset with the same URL, language and query.', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, default: 0 },
-      limit: { type: 'integer', description: 'Maximum body text characters to return, including the full phrase when searching.', minimum: 1, maximum: 4000, default: 4000 },
+      offset: { type: 'integer', description: 'Zero-based character, article block or data row. For more results use next_offset with the same URL and options.', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, default: 0 },
+      limit: { type: 'integer', description: 'Page characters (1–4000, default 4000) or article blocks/table rows (1–20, default 10).', minimum: 1, maximum: 4000 },
     },
     required: ['url'],
     additionalProperties: false,
@@ -32,7 +34,15 @@ export const tool = {
 export function validate(args) {
   if (!args || typeof args !== 'object' || Array.isArray(args) ||
       Object.keys(args).some(key => !Object.hasOwn(tool.inputSchema.properties, key))) {
-    return 'Supply only url, selector, language, query, offset and limit.';
+    return 'Supply only url, format, index, selector, language, query, offset and limit.';
+  }
+  const format = args.format === undefined ? 'page' : args.format;
+  if (!tool.inputSchema.properties.format.enum.includes(format)) return 'Use page, article or table format.';
+  if (args.index !== undefined && (format !== 'table' || !Number.isSafeInteger(args.index) || args.index < 0)) {
+    return 'Supply a nonnegative index only for table format.';
+  }
+  if (format !== 'page' && (args.query !== undefined || args.selector !== undefined)) {
+    return 'Use page format for a text query or CSS selector.';
   }
   if (typeof args.url !== 'string' || args.url.length > 8192 || !/^https?:\/\//i.test(args.url)) {
     return 'Provide an absolute public HTTP(S) URL.';
@@ -54,8 +64,9 @@ export function validate(args) {
   if (args.offset !== undefined && (!Number.isSafeInteger(args.offset) || args.offset < 0)) {
     return 'Use a nonnegative safe integer for offset.';
   }
-  if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 4000)) {
-    return 'Use a text limit between 1 and 4000 characters.';
+  const maximum = format === 'page' ? 4000 : 20;
+  if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > maximum)) {
+    return `Use a limit between 1 and ${maximum} for ${format} format.`;
   }
   if (args.query !== undefined) {
     if (typeof args.query !== 'string' || Buffer.byteLength(args.query) > 1024) {
@@ -98,6 +109,11 @@ export async function readPage(open, args, signal) {
         const message = reply.error?.message ?? reply.result?.content?.[0]?.text ?? '';
         const status = /server returned HTTP (\d{3})\b/.exec(message);
         if (status) throw new Error(`The page returned HTTP ${status[1]}.`);
+        if (params.name === 'dashdom_article' || params.name === 'dashdom_table') {
+          if (message.includes('no matching table')) throw new Error('No visible HTML table at this index.');
+          if (message.includes('offset exceeds total')) throw new Error('The offset exceeds the available content. Restart at offset 0.');
+          throw new Error('Unable to read this structure. Try page format for plain text.');
+        }
         if (params.name === 'dashdom_text') {
           throw new Error(message.includes('text offset exceeds total')
             ? 'The offset exceeds the current page length. Restart at offset 0.'
@@ -126,6 +142,20 @@ export async function readPage(open, args, signal) {
       url: target.href, javascript: false, language: args.language,
     });
     const { url, status, title, lang, dir } = page;
+    if (args.format === 'article' || args.format === 'table') {
+      const isTable = args.format === 'table';
+      const result = await call(isTable ? 'dashdom_table' : 'dashdom_article', {
+        index: args.index, offset: args.offset, limit: args.limit, revision: page.revision,
+      });
+      // A revision has meaning only in the tab that is about to close.
+      const { revision, ...content } = result;
+      if (revision !== page.revision) throw new Error('The document changed while it was being read.');
+      const limited = [];
+      if (content.next_offset !== null) limited.push(isTable ? 'rows' : 'blocks');
+      if (isTable ? content.truncated : content.blocks.some(block => block.truncated)) limited.push('content');
+      if ([...title].length >= 512) limited.push('title');
+      return { ...content, status, title, lang, dir, format: args.format, limited };
+    }
     // The revision belongs only to this fresh navigation. A later read loads
     // the URL again, including when it starts at a previous next_offset.
     const { text, offset, total, next_offset, match_offset } = await call('dashdom_text', {
