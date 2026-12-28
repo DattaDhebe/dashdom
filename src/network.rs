@@ -1,6 +1,11 @@
 //! All page loads and script requests go through the same checked transport.
 use encoding_rs::{CoderResult, Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252, X_USER_DEFINED};
-use reqwest::{cookie::CookieStore, header::HeaderValue, redirect::Policy, Client, StatusCode};
+use reqwest::{
+    cookie::CookieStore,
+    header::{self, HeaderValue},
+    redirect::Policy,
+    Client, StatusCode,
+};
 use std::{
     collections::HashMap,
     net::{IpAddr, SocketAddr},
@@ -171,11 +176,33 @@ impl Network {
             .map_err(|_| BrowserError::Timeout)?
     }
 
+    // Apply the same admission rules before module-cache lookup and at each HTTP hop.
+    pub fn check_module_url(&self, target: &Url, source: &Url) -> Result<(), BrowserError> {
+        if target.as_str().len() > 16384 {
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
+        self.policy.parse_url(target.as_str())?;
+        if !matches!(source.scheme(), "http" | "https")
+            || (source.scheme() == "https" && target.scheme() != "https")
+            || (!self.policy.allow_cross_origin_modules && source.origin() != target.origin())
+        {
+            return Err(BrowserError::CrossOrigin);
+        }
+        Ok(())
+    }
+
     pub async fn fetch_module(
         &self,
         request: Request,
         source: &Url,
     ) -> Result<(Url, u16, String), BrowserError> {
+        if request.post
+            || request.form
+            || !request.body.is_empty()
+            || !request.content_type.is_empty()
+        {
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
         tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, Some(source), true))
             .await
             .map_err(|_| BrowserError::Timeout)?
@@ -197,12 +224,18 @@ impl Network {
             self.policy.parse_url(&request.url)?
         };
         for redirects in 0..=MAX_REDIRECTS {
-            target = self.policy.parse_url(target.as_str())?;
-            if source.is_some_and(|base| base.origin() != target.origin()) {
-                return Err(BrowserError::CrossOrigin);
-            }
+            let cors_origin = if let (true, Some(base)) = (module, source) {
+                self.check_module_url(&target, base)?;
+                (base.origin() != target.origin()).then(|| base.origin().ascii_serialization())
+            } else {
+                target = self.policy.parse_url(target.as_str())?;
+                if source.is_some_and(|base| base.origin() != target.origin()) {
+                    return Err(BrowserError::CrossOrigin);
+                }
+                None
+            };
             let client = self.client_for(&target).await?;
-            let builder = if request.post {
+            let mut builder = if request.post {
                 let content_type = match request.content_type.as_str() {
                     "application/json" => "application/json",
                     "application/x-www-form-urlencoded" => "application/x-www-form-urlencoded",
@@ -215,11 +248,38 @@ impl Network {
             } else {
                 client.get(target.clone())
             };
+            // Credentials belong to the request, not the cached origin client.
+            // Reuse the pinned DNS answers even when a tab visits a prior module host.
+            if let Some(origin) = &cors_origin {
+                builder = builder.header(header::ORIGIN, origin);
+            } else if let Some(mut cookies) = self.cookie_jar.cookies(&target) {
+                cookies.set_sensitive(true);
+                builder = builder.header(header::COOKIE, cookies);
+            }
             let response = builder
                 .header(reqwest::header::ACCEPT_LANGUAGE, &self.language)
                 .send()
                 .await
                 .map_err(|error| BrowserError::Http(error.without_url().to_string()))?;
+            if let Some(origin) = &cors_origin {
+                let mut values = response
+                    .headers()
+                    .get_all(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                    .iter();
+                let allowed = values.next().is_some_and(|value| {
+                    value.as_bytes() == b"*" || value.as_bytes() == origin.as_bytes()
+                });
+                if !allowed || values.next().is_some() {
+                    return Err(BrowserError::Script(
+                        "cross-origin module CORS check failed".into(),
+                    ));
+                }
+            } else {
+                self.cookie_jar.set_cookies(
+                    &mut response.headers().get_all(header::SET_COOKIE).iter(),
+                    &target,
+                );
+            }
             if is_redirect(response.status()) {
                 if redirects == MAX_REDIRECTS {
                     return Err(BrowserError::TooManyRedirects);
@@ -236,9 +296,15 @@ impl Network {
                     .ok_or(BrowserError::MissingRedirectLocation)?
                     .to_str()
                     .map_err(|_| BrowserError::InvalidRedirectLocation)?;
-                target = target
+                let next = target
                     .join(location)
                     .map_err(|_| BrowserError::InvalidRedirectLocation)?;
+                // Do not follow an anonymous response to another origin, including
+                // back to the document where a new request could regain cookies.
+                if cors_origin.is_some() && next.origin() != target.origin() {
+                    return Err(BrowserError::CrossOrigin);
+                }
+                target = next;
                 continue;
             }
             if source.is_none() && !response.status().is_success() {
@@ -301,7 +367,6 @@ impl Network {
             .timeout(REQUEST_TIMEOUT)
             .connect_timeout(Duration::from_secs(10))
             .pool_max_idle_per_host(2)
-            .cookie_provider(self.cookie_jar.clone())
             .user_agent(concat!(
                 env!("CARGO_PKG_NAME"),
                 "/",
@@ -535,6 +600,53 @@ pub(crate) fn is_redirect(status: StatusCode) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn module_opt_in_preserves_url_policy_and_limits_requests_to_get() {
+        let source = Url::parse("https://app.example.org/index").unwrap();
+        let target = Url::parse("https://cdn.example.org/source.js").unwrap();
+        let policy = NetworkPolicy::new(false).with_cross_origin_modules(true);
+        let network = Network::new(policy);
+        network.check_module_url(&target, &source).unwrap();
+        for blocked in [
+            "http://cdn.example.org/source.js",
+            "https://127.0.0.1/source.js",
+            "https://user@cdn.example.org/source.js",
+            "data:text/javascript,export%20default%201",
+        ] {
+            assert!(network
+                .check_module_url(&Url::parse(blocked).unwrap(), &source)
+                .is_err());
+        }
+        assert!(Network::new(policy.with_cross_origin_modules(false))
+            .check_module_url(&target, &source)
+            .is_err());
+        // A blocked local target also ensures a failed assertion cannot trigger external I/O.
+        let request = || Request::get("https://127.0.0.1/unused");
+        for invalid in [
+            Request {
+                post: true,
+                ..request()
+            },
+            Request {
+                form: true,
+                ..request()
+            },
+            Request {
+                body: "data".into(),
+                ..request()
+            },
+            Request {
+                content_type: "text/plain".into(),
+                ..request()
+            },
+        ] {
+            assert!(matches!(
+                network.fetch_module(invalid, &source).await,
+                Err(BrowserError::InvalidNavigationTarget)
+            ));
+        }
+    }
 
     #[test]
     fn scripts_cannot_inspect_or_overwrite_http_only_cookies() {

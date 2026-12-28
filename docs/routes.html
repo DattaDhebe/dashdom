@@ -64,6 +64,9 @@ button:hover {background:#ffb67e}
 #picked {font-weight:600; min-height:1.5em}
 .stub {border-top:2px dashed var(--rule); padding:1.2rem clamp(1rem,3vw,1.5rem)}
 #result {display:block; font-size:1.08rem; font-weight:650; margin-top:.35rem; font-variant-numeric:tabular-nums}
+#stops-button {background:var(--tint); color:var(--accent); margin-top:.8rem; min-height:2.6rem}
+#stops-button[hidden] {display:none}
+#stops:not(:empty) {display:block; margin-top:.65rem; font-size:.96rem}
 footer {border-top:1px solid var(--rule); justify-content:space-between}
 @media(max-width:52rem) {
   body {max-width:39rem}
@@ -111,6 +114,8 @@ footer {border-top:1px solid var(--rule); justify-content:space-between}
     <div class="stub">
       <p class="label" id="result-label" data-es="Primera salida compatible">First matching departure</p>
       <output id="result" aria-labelledby="result-label" aria-live="polite" aria-atomic="true">Loading timetable…</output>
+      <button type="button" id="stops-button" aria-controls="stops" data-es="Ver paradas" hidden>Show stops</button>
+      <output id="stops" aria-live="polite"></output>
     </div>
   </div>
   <section class="steps">
@@ -120,6 +125,7 @@ footer {border-top:1px solid var(--rule); justify-content:space-between}
       <li><code>dashdom_click</code> <span data-es="Pulsa «Buscar trenes» y anota el tren y el andén.">Activate Find trains and note the train and platform.</span></li>
       <li><code>dashdom_go_back</code> <span data-es="Comprueba que la lista no tenga opciones seleccionadas.">Check that the list has no selection.</span></li>
       <li><code>dashdom_go_forward</code> <span data-es="Verifica que vuelvan las dos opciones y el mismo tren.">Verify both features and the same train return.</span></li>
+      <li><code>dashdom_click</code> <span data-es="Pulsa «Ver paradas» y espera a que aparezca la parada intermedia.">Choose Show stops and wait for the intermediate stop.</span></li>
     </ol>
   </section>
 </main>
@@ -128,6 +134,7 @@ footer {border-top:1px solid var(--rule); justify-content:space-between}
   <a href="challenges.html" data-local data-es="Retos de programación">Developer challenges</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Referencia de herramientas">Tool reference</a>
 </footer>
+<script type="importmap">{"imports":{"station-list":"./stops.js"}}</script>
 <script type="module">
 import { earliestTrain } from './routes.js';
 
@@ -139,6 +146,10 @@ const form = byId('routes');
 const features = byId('features');
 const options = Array.from(features.querySelectorAll('option'));
 const result = byId('result');
+const stops = byId('stops');
+const details = byId('stops-button');
+let service = null;
+let revision = 0;
 const language = byId('language');
 if (es) {
   document.documentElement.lang = 'es';
@@ -162,7 +173,28 @@ function showSelection() {
   byId('picked').textContent = labels.join(' + ') || t('No features selected.', 'Ningún servicio seleccionado.');
 }
 
+function resetStops() {
+  revision++;
+  service = null;
+  details.hidden = true;
+  stops.textContent = '';
+}
+
+details.addEventListener('click', async () => {
+  const current = revision;
+  const train = service;
+  if (!train) return;
+  stops.textContent = t('Loading stops…', 'Cargando paradas…');
+  try {
+    const {stationList} = await import('station-list');
+    if (revision === current) stops.textContent = stationList(train.id);
+  } catch {
+    if (revision === current) stops.textContent = t('Stops unavailable.', 'Paradas no disponibles.');
+  }
+});
+
 function render(values) {
+  resetStops();
   for (const option of options) option.selected = values.includes(option.value);
   showSelection();
   language.href = address(values, !es);
@@ -171,6 +203,8 @@ function render(values) {
     return;
   }
   const train = earliestTrain(values);
+  service = train;
+  details.hidden = !train;
   result.textContent = train
     ? train.id + ' · ' + train.leaves + ' → ' + train.arrives + ' · ' + t('Platform ', 'Andén ') + train.platform
     : t('No train offers all selected features.', 'Ningún tren ofrece todos los servicios seleccionados.');
@@ -181,6 +215,7 @@ const initial = {features: options.map(option => option.value).filter(value => r
 history.replaceState(initial, '', address(initial.features, es));
 window.addEventListener('popstate', event => render(event.state.features));
 features.addEventListener('change', () => {
+  resetStops();
   showSelection();
   result.textContent = t('Ready to search.', 'Todo listo para buscar.');
 });

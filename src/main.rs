@@ -18,6 +18,9 @@ struct Cli {
         help = "Allow access to private, loopback, and local network addresses"
     )]
     allow_private_network: bool,
+    /// Allow anonymous cross-origin JavaScript module requests subject to CORS.
+    #[arg(long, global = true)]
+    allow_cross_origin_modules: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -117,7 +120,8 @@ async fn navigate(
 #[tokio::main]
 async fn main() {
     let cli = Cli::parse();
-    let policy = NetworkPolicy::new(cli.allow_private_network);
+    let policy = NetworkPolicy::new(cli.allow_private_network)
+        .with_cross_origin_modules(cli.allow_cross_origin_modules);
     let result = match cli.command {
         Command::Mcp => mcp::serve_stdio(policy).await,
         Command::Navigate(args) => navigate(policy, args).await,
@@ -131,6 +135,25 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cross_origin_modules_are_an_independent_opt_in() {
+        let cli = Cli::try_parse_from(["dashdom", "--allow-private-network", "mcp"]).unwrap();
+        assert!(!cli.allow_cross_origin_modules);
+        for args in [
+            &["dashdom", "--allow-cross-origin-modules", "mcp"][..],
+            &[
+                "dashdom",
+                "navigate",
+                "https://example.com",
+                "--allow-cross-origin-modules",
+            ],
+        ] {
+            let cli = Cli::try_parse_from(args).unwrap();
+            assert!(cli.allow_cross_origin_modules);
+            assert!(!cli.allow_private_network);
+        }
+    }
 
     #[test]
     fn text_flags_require_one_output_mode_and_a_bounded_limit() {

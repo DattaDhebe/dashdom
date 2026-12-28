@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 from mcp_client import Worker
 
 FILES = {"/" + filename: (ROOT / "docs" / filename).read_bytes()
-         for filename in ("routes.html", "routes.js")}
+         for filename in ("routes.html", "routes.js", "stops.js")}
 KEYS = ("bike", "step-free", "quiet", "power")
 TRAINS = {
     "G12": ("07:55", "08:25", 2),
@@ -93,6 +93,12 @@ class Dash:
     def choose(self, keys):
         self.call("select", target={"role": "listbox", "name": self.box}, values=keys, view="summary")
 
+    def stops(self, es):
+        name = "Ver paradas" if es else "Show stops"
+        self.call("click", target={"role": "button", "name": name})
+        self.call("wait", selector="#stops", text="River Square")
+        return self.call("extract", selector="#stops", text_only=True)["texts"][0]
+
     def submit(self):
         self.call("click", target={"role": "button", "name": self.btn}, view="summary")
 
@@ -138,6 +144,12 @@ class Desktop:
 
     def choose(self, keys):
         self.box.select_option(list(keys))
+
+    def stops(self, es):
+        name = "Ver paradas" if es else "Show stops"
+        self.page.get_by_role("button", name=name, exact=True).click()
+        self.page.locator("#stops").filter(has_text="River Square").wait_for()
+        return self.page.locator("#stops").text_content()
 
     def submit(self):
         self.btn.click()
@@ -205,6 +217,10 @@ def exercise(agent, base, es, log):
     search("both", (), a, "G24")
     agent.submit()
     check("same-search", a, "G24")
+    requests.append("/stops.js")
+    for step in ("lazy-stops", "cached-stops"):
+        assert agent.stops(es) == "North Station → River Square → Harbor Pier"
+        check(step, a, "G24")
     search("changed", a, b, "G18")
     search("no-match", b, missing, "-")
     move("back-1", "back", b, "G18")

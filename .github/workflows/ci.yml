@@ -100,6 +100,15 @@ jobs:
         run: >-
           python -B scripts/compare_routes.py
           --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
+      - name: Render a Preact SPA with static and dynamic imports
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/preact-10.26.4.tgz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://registry.npmjs.org/preact/-/preact-10.26.4.tgz -o "$archive"
+          python -B scripts/check_preact.py target/release/dashdom "$archive"
+          python -B scripts/check_preact.py target/release/dashdom "$archive" --dynamic
       - name: Run the 20-task correctness smoke test
         id: smoke
         run: >-
@@ -187,12 +196,13 @@ jobs:
           cat > notes.md <<'NOTES'
           DashDOM is a local headless browser for AI agents. This developer preview includes 18 MCP tools, a JSON CLI, a Rust library and QuickJS.
 
-          ## New in 0.5.0
+          ## New in 0.6.0
 
-          * Use `dashdom_select` to set or clear multiple choices by value. Inspect the selection with `dashdom_controls` and submit repeated fields in document order.
-          * Back and Forward restore live single-page routes without reloading the document. Page scripts can update history, read JSON state and respond to `popstate` and `hashchange`.
-          * QuickJS runs inline modules and loads static same-origin JavaScript imports. Shared dependencies run once per page. Dynamic import and import maps are unsupported.
-          * Try the [train route exercise](https://dattadhebe.github.io/dashdom/routes.html) in English or Spanish. Search with two filters, then go back and forward.
+          * Load JavaScript on demand with `import()`. Static and dynamic requests share the page module cache.
+          * Resolve package names, path prefixes and scoped mappings with inline import maps placed before the first module.
+          * Enable anonymous cross-origin module GETs with `--allow-cross-origin-modules` for trusted sites. By default modules remain same-origin. Foreign servers must grant CORS access and their scripts run with the page's privileges.
+          * Render and update an HTML component tree. A pinned Preact 10.26.4 exercise checks clicks and history in both loading modes. Framework coverage is partial.
+          * Try the [train exercise](https://dattadhebe.github.io/dashdom/routes.html). Choose Bike space and Step-free access, find trains and use Show stops to load the intermediate stop.
 
           ## Install
 

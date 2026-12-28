@@ -1,18 +1,33 @@
-//! Native module loading for a single page. Only static linking can request
-//! source, and every external entry and dependency goes through Network.
+//! One native QuickJS module cache per document, shared by script tags,
+//! static imports and dynamic imports. Only Network fetches external code.
 
 use super::{
-    CancellationToken, Cell, Ctx, HashMap, Instant, Module, Network, Rc, Request, Runtime, Url,
+    import_map::ImportMap, CancellationToken, Cell, Ctx, HashMap, Instant, JoinSet, Module,
+    Network, Rc, Request, Runtime, Url, Value,
 };
 use crate::network::MAX_RESPONSE_BYTES;
 use rquickjs::{
     loader::{ImportAttributes, Loader, Resolver},
     Error, Promise, Result,
 };
-use std::{cell::RefCell, sync::Arc};
+use std::{
+    cell::RefCell,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+};
+use tokio::sync::oneshot;
+
+#[derive(PartialEq, Eq)]
+pub(crate) enum Kind {
+    Classic,
+    Module,
+    ImportMap,
+}
 
 pub(crate) struct Source {
-    pub module: bool,
+    pub kind: Kind,
     pub src: Option<String>,
     pub code: String,
 }
@@ -20,17 +35,43 @@ pub(crate) struct Source {
 #[derive(Clone)]
 pub(super) struct Modules(Rc<Graph>);
 
+type Response = std::result::Result<(Url, String), super::BrowserError>;
+
+// Charge completed responses before handing them to the JS thread. This
+// keeps queued lazy sources and statically linked code on one byte budget.
+async fn fetch(network: &Network, document: &Url, name: &str, bytes: &AtomicUsize) -> Response {
+    let (url, status, code) = network.fetch_module(Request::get(name), document).await?;
+    if !(200..300).contains(&status) {
+        return Err(super::BrowserError::Script(format!(
+            "module returned HTTP {status}"
+        )));
+    }
+    bytes
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+            used.checked_add(code.len())
+                .filter(|&n| n <= MAX_RESPONSE_BYTES)
+        })
+        .map_err(|_| super::BrowserError::Script("script size limit exceeded".into()))?;
+    Ok((url, code))
+}
+
+enum Entry {
+    Fetching(oneshot::Receiver<Response>),
+    Linked,
+    Failed,
+}
+
 struct Graph {
     document: Url,
+    imports: ImportMap,
     network: Arc<Network>,
     cancel: CancellationToken,
     deadline: Rc<Cell<Instant>>,
     count: Cell<usize>,
-    bytes: Cell<usize>,
-    linking: Cell<bool>,
+    bytes: Arc<AtomicUsize>,
+    entries: RefCell<HashMap<String, Entry>>,
     failure: RefCell<Option<String>>,
-    // QuickJS caches by requested URL. Relative imports and import.meta.url
-    // use the response URL, which may differ after an HTTP redirect.
+    // Relative imports and import.meta.url use the final response URL.
     redirects: RefCell<HashMap<String, Url>>,
 }
 
@@ -42,25 +83,29 @@ impl Modules {
         cancel: CancellationToken,
         deadline: Rc<Cell<Instant>>,
         sources: &[Source],
-    ) -> Self {
-        // External module roots count on their first load, just like imports.
+    ) -> std::result::Result<Self, String> {
+        let mut imports = ImportMap::default();
+        for source in sources.iter().filter(|s| s.kind == Kind::ImportMap) {
+            imports.merge(&document, &source.code)?;
+        }
         let count = sources
             .iter()
-            .filter(|s| !s.module || s.src.is_none())
+            .filter(|s| s.kind != Kind::Module || s.src.is_none())
             .count();
         let loader = Self(Rc::new(Graph {
             document,
+            imports,
             network,
             cancel,
             deadline,
             count: Cell::new(count),
-            bytes: Cell::new(sources.iter().map(|s| s.code.len()).sum()),
-            linking: Cell::new(false),
+            bytes: Arc::new(AtomicUsize::new(sources.iter().map(|s| s.code.len()).sum())),
+            entries: RefCell::default(),
             failure: RefCell::default(),
             redirects: RefCell::default(),
         }));
         vm.set_loader(loader.clone(), loader.clone());
-        loader
+        Ok(loader)
     }
 
     pub(super) fn start<'js>(
@@ -70,7 +115,7 @@ impl Modules {
         script: Source,
     ) -> std::result::Result<Promise<'js>, String> {
         let graph = &self.0;
-        let source = if let Some(src) = script.src {
+        let (id, source) = if let Some(src) = script.src {
             if src.trim().is_empty() || src.len() > 16384 {
                 return Err("invalid module URL".into());
             }
@@ -78,31 +123,149 @@ impl Modules {
                 .document
                 .join(&src)
                 .map_err(|_| "invalid module URL")?;
-            // A static entry import shares the native module cache with other
-            // entries and their imports. Never interpolate a raw attribute.
-            format!("import {};", serde_json::json!(target.as_str()))
+            // The src attribute itself is a URL, never an import-map key.
+            (
+                format!("dashdom:external/{index}"),
+                format!("import {};", serde_json::json!(target.as_str())),
+            )
         } else {
-            script.code
+            (format!("dashdom:entry/{index}"), script.code)
         };
-        graph.linking.set(true);
-        let declared = Module::declare(ctx.clone(), format!("dashdom:entry/{index}"), source);
-        graph.linking.set(false);
-        let result = declared.and_then(|module| {
-            module.meta()?.set("url", graph.document.as_str())?;
-            module.eval().map(|(_, promise)| promise)
-        });
-        result.map_err(|_| {
-            ctx.catch();
-            graph
-                .failure
-                .take()
-                .unwrap_or_else(|| "module compilation or evaluation failed".into())
-        })
+        graph.failure.take();
+        Module::declare(ctx.clone(), id, source)
+            .and_then(|module| {
+                module.meta()?.set("url", graph.document.as_str())?;
+                module.eval().map(|(_, promise)| promise)
+            })
+            .map_err(|_| {
+                ctx.catch();
+                graph
+                    .failure
+                    .take()
+                    .unwrap_or_else(|| "module compilation or evaluation failed".into())
+            })
+    }
+
+    pub(super) fn target(&self, base: &str, name: &str) -> std::result::Result<String, String> {
+        let graph = &self.0;
+        if name.len() > 16384 {
+            return Err("module specifier too long".into());
+        }
+        let target = if base.starts_with("dashdom:external/") || base == "dashdom:resolved" {
+            Url::parse(name).map_err(|_| "invalid module URL")?
+        } else {
+            let url = graph
+                .redirects
+                .borrow()
+                .get(base)
+                .cloned()
+                .or_else(|| {
+                    Url::parse(base)
+                        .ok()
+                        .filter(|u| matches!(u.scheme(), "http" | "https"))
+                })
+                .unwrap_or_else(|| graph.document.clone());
+            graph.imports.resolve(&url, name)?
+        };
+        graph
+            .network
+            .check_module_url(&target, &graph.document)
+            .map_err(|e| e.to_string())?;
+        Ok(target.into())
     }
 
     fn fail(&self, message: impl Into<String>) -> Error {
         *self.0.failure.borrow_mut() = Some(message.into());
         Error::new_loading("page module")
+    }
+
+    // Each root is fetched on Tokio. A static dependency encountered while
+    // linking another root can consume this very same in-flight response.
+    pub(super) fn schedule(&self, name: String, tasks: &mut JoinSet<Value>) {
+        let graph = &self.0;
+        if graph.entries.borrow().contains_key(&name) || graph.count.get() >= 64 {
+            tasks.spawn(async move { serde_json::json!({"type":"module", "name":name}) });
+            return;
+        }
+        graph.count.set(graph.count.get() + 1);
+        let (tx, rx) = oneshot::channel();
+        graph
+            .entries
+            .borrow_mut()
+            .insert(name.clone(), Entry::Fetching(rx));
+        let (network, source) = (graph.network.clone(), graph.document.clone());
+        let bytes = graph.bytes.clone();
+        tasks.spawn(async move {
+            let result = fetch(&network, &source, &name, &bytes).await;
+            let _ = tx.send(result);
+            serde_json::json!({"type":"module", "name":name})
+        });
+    }
+
+    // Compile and link before taking the turn lock. No page code runs here.
+    // Failed imports reject their own promises and leave the page usable.
+    pub(super) fn prepare(&self, ctx: &Ctx<'_>, name: &str) -> bool {
+        match self.0.entries.borrow().get(name) {
+            Some(Entry::Linked) => return true,
+            Some(Entry::Fetching(_)) => (),
+            _ => return false,
+        }
+        if self.declare(ctx, name).is_err() {
+            ctx.catch();
+            self.0.failure.take();
+            return false;
+        }
+        true
+    }
+
+    fn declare<'js>(&self, ctx: &Ctx<'js>, name: &str) -> Result<Module<'js>> {
+        let graph = &self.0;
+        let previous = graph.entries.borrow_mut().remove(name);
+        let receiver = match previous {
+            Some(Entry::Fetching(rx)) => Some(rx),
+            Some(_) => return Err(self.fail("module unavailable")),
+            None if graph.count.get() >= 64 => return Err(self.fail("too many scripts")),
+            None => {
+                graph.count.set(graph.count.get() + 1);
+                None
+            }
+        };
+        graph
+            .entries
+            .borrow_mut()
+            .insert(name.to_owned(), Entry::Failed);
+        let start = Instant::now();
+        let result = tokio::runtime::Handle::current().block_on(async {
+            tokio::select! {
+                biased;
+                _ = graph.cancel.cancelled() => Err(super::BrowserError::Timeout),
+                result = async {
+                    if let Some(rx) = receiver {
+                        rx.await.unwrap_or(Err(super::BrowserError::Timeout))
+                    } else {
+                        fetch(&graph.network, &graph.document, name, &graph.bytes).await
+                    }
+                } => result,
+            }
+        });
+        graph.deadline.set(graph.deadline.get() + start.elapsed());
+        let (url, code) = result.map_err(|error| match error {
+            super::BrowserError::Script(message) => self.fail(message),
+            other => self.fail(other.to_string()),
+        })?;
+        if name != url.as_str() {
+            graph
+                .redirects
+                .borrow_mut()
+                .insert(name.to_owned(), url.clone());
+        }
+        let module = Module::declare(ctx.clone(), name, code)?;
+        module.meta()?.set("url", url.as_str())?;
+        graph
+            .entries
+            .borrow_mut()
+            .insert(name.to_owned(), Entry::Linked);
+        Ok(module)
     }
 }
 
@@ -114,33 +277,10 @@ impl Resolver for Modules {
         name: &str,
         attributes: Option<ImportAttributes<'js>>,
     ) -> Result<String> {
-        let graph = &self.0;
-        if !graph.linking.get() {
-            return Err(Error::new_resolving("page", "dynamic import"));
+        if attributes.is_some() {
+            return Err(self.fail("unsupported module import attributes"));
         }
-        if attributes.is_some() || name.len() > 16384 {
-            return Err(self.fail("unsupported module import"));
-        }
-        let target = if name.starts_with('/') || name.starts_with("./") || name.starts_with("../") {
-            let base_url = if base.starts_with("dashdom:entry/") {
-                graph.document.clone()
-            } else if let Some(url) = graph.redirects.borrow().get(base) {
-                url.clone()
-            } else {
-                Url::parse(base).map_err(|_| self.fail("invalid module base URL"))?
-            };
-            base_url
-                .join(name)
-                .map_err(|_| self.fail("invalid module URL"))?
-        } else {
-            Url::parse(name).map_err(|_| self.fail("unsupported bare module specifier"))?
-        };
-        if target.origin() != graph.document.origin()
-            || !matches!(target.scheme(), "http" | "https")
-        {
-            return Err(self.fail("cross-origin module import blocked"));
-        }
-        Ok(target.into())
+        self.target(base, name).map_err(|error| self.fail(error))
     }
 }
 
@@ -151,42 +291,6 @@ impl Loader for Modules {
         name: &str,
         _: Option<ImportAttributes<'js>>,
     ) -> Result<Module<'js>> {
-        let graph = &self.0;
-        if !graph.linking.get() || graph.count.get() >= 64 {
-            return Err(self.fail("too many scripts"));
-        }
-        graph.count.set(graph.count.get() + 1);
-        // Static declaration runs on the page's JS thread before the async
-        // event loop. The outer navigation timeout still covers all I/O.
-        let start = Instant::now();
-        let result = tokio::runtime::Handle::current().block_on(async {
-            tokio::select! {
-                biased;
-                _ = graph.cancel.cancelled() => Err(super::BrowserError::Timeout),
-                result = graph.network.fetch_module(Request::get(name), &graph.document) => result,
-            }
-        });
-        graph.deadline.set(graph.deadline.get() + start.elapsed());
-        let (url, status, code) = result.map_err(|error| match error {
-            super::BrowserError::Script(message) => self.fail(message),
-            other => self.fail(other.to_string()),
-        })?;
-        if !(200..300).contains(&status) {
-            return Err(self.fail(format!("module returned HTTP {status}")));
-        }
-        let total = graph.bytes.get() + code.len();
-        if total > MAX_RESPONSE_BYTES {
-            return Err(self.fail("script size limit exceeded"));
-        }
-        graph.bytes.set(total);
-        if name != url.as_str() {
-            graph
-                .redirects
-                .borrow_mut()
-                .insert(name.to_owned(), url.clone());
-        }
-        let module = Module::declare(ctx.clone(), name, code)?;
-        module.meta()?.set("url", url.as_str())?;
-        Ok(module)
+        self.declare(ctx, name)
     }
 }

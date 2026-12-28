@@ -18,13 +18,23 @@ pub enum UrlPolicyError {
 #[derive(Clone, Copy, Debug)]
 pub struct NetworkPolicy {
     allow_private_network: bool,
+    pub(crate) allow_cross_origin_modules: bool,
 }
 
 impl NetworkPolicy {
     pub fn new(allow_private_network: bool) -> Self {
         Self {
             allow_private_network,
+            allow_cross_origin_modules: false,
         }
+    }
+
+    /// Permit anonymous cross-origin JavaScript module GETs with a valid CORS response.
+    /// This does not grant access to private addresses or other cross-origin resources.
+    #[must_use]
+    pub fn with_cross_origin_modules(mut self, allow: bool) -> Self {
+        self.allow_cross_origin_modules = allow;
+        self
     }
 
     pub fn parse_url(&self, input: &str) -> Result<Url, UrlPolicyError> {

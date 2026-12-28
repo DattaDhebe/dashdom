@@ -11,6 +11,7 @@ use tokio::{
 struct Modules {
     url: String,
     requests: Arc<Mutex<Vec<String>>>,
+    release: Arc<tokio::sync::Notify>,
     server: tokio::task::JoinHandle<()>,
 }
 
@@ -27,6 +28,8 @@ impl Modules {
         let url = format!("http://{address}");
         let requests = Arc::new(Mutex::new(Vec::new()));
         let log = requests.clone();
+        let release = Arc::new(tokio::sync::Notify::new());
+        let gate = release.clone();
         let server = tokio::spawn(async move {
             loop {
                 let (socket, _) = listener.accept().await.unwrap();
@@ -87,6 +90,66 @@ impl Modules {
                            export function increment() { count++; }"#
                             .into()
                     }
+                    "/lazy" => r#"<button>Load</button><output>idle</output>
+                        <script type=module>
+                          import { counter } from './shared.js';
+                          const out = document.querySelector('output');
+                          document.querySelector('button').onclick = async () => {
+                            const first = import('./part.js');
+                            const second = import('/part.js');
+                            setTimeout(() => out.id = 'waiting', 1);
+                            const [a,b] = await Promise.all([first,second]);
+                            const again = await import('/part.js');
+                            out.textContent = [a === b, b === again, a.value, counter, a.url].join('|');
+                            out.id = 'ready';
+                          }
+                        </script>"#.into(),
+                    "/shared.js" => {
+                        mime = "text/javascript";
+                        "export let counter = 0; export function bump() { return ++counter }".into()
+                    }
+                    "/part.js" => {
+                        gate.notified().await;
+                        mime = "text/javascript";
+                        "import { bump } from './shared.js'; import { x } from './nested.js';
+                         export const value = x + bump(); export const url = import.meta.url;".into()
+                    }
+                    "/nested.js" => {
+                        mime = "application/javascript";
+                        "export const x = 41;".into()
+                    }
+                    "/classic" => "<output></output><script src='/code/start.js'></script>".into(),
+                    "/code/start.js" => {
+                        mime = "text/javascript";
+                        r#"setTimeout(async () => {
+                            const mod = await import('./chunk.js');
+                            const out = document.querySelector('output');
+                            out.textContent = await mod.more();
+                            out.id = 'ready';
+                        }, 0);"#.into()
+                    }
+                    "/code/chunk.js" => {
+                        mime = "text/javascript";
+                        "export async function more() { return (await import('../nested.js')).x; }".into()
+                    }
+                    "/recover" => r#"<output></output><script type=module>
+                        const errors = [];
+                        for (const key of ['./html','./404.js','./404.js','unknown','./broken.js','./fails.js']) {
+                            try { await import(key); } catch (error) { errors.push(key); }
+                        }
+                        const out = document.querySelector('output');
+                        out.textContent = [errors.length, (await import('./nested.js')).x].join('|');
+                        out.id = 'ready';
+                    </script>"#.into(),
+                    "/broken.js" => {
+                        mime = "text/javascript";
+                        "export const = 4;".into()
+                    }
+                    "/fails.js" => {
+                        mime = "text/javascript";
+                        "throw new Error('fixture failure');".into()
+                    }
+                    "/slow" => "<output>start</output><script>import('./part.js')</script>".into(),
                     "/bad-mime" => "<script type=module src='/html'></script>".into(),
                     "/html" => "globalThis.shouldNotRun = true".into(),
                     "/redirect" => "<script type=module>import '/escape'</script>".into(),
@@ -100,6 +163,12 @@ impl Modules {
                     "/many" => format!(
                         "<script type=module>import '/more.js'</script>{}",
                         "<script></script>".repeat(63)
+                    ),
+                    "/many-lazy" => format!(
+                        "<output>pending</output><script>import('/more.js').catch(() => {{
+                            const out = document.querySelector('output');
+                            out.textContent = 'limited'; out.id = 'ready';
+                        }})</script>{}", "<script></script>".repeat(63)
                     ),
                     _ => {
                         status = "404 Not Found";
@@ -117,9 +186,121 @@ impl Modules {
         Self {
             url,
             requests,
+            release,
             server,
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lazy_import_yields_to_timers_and_shares_static_dependencies() {
+    let site = Modules::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/lazy",site.url)}),
+    );
+    client.call(
+        "dashdom_click",
+        json!({"target":{"role":"button","name":"Load"}}),
+    );
+    client.call(
+        "dashdom_wait",
+        json!({"selector":"#waiting","timeout_ms":3000}),
+    );
+    site.release.notify_one();
+    let ready = client.call(
+        "dashdom_wait",
+        json!({"selector":"#ready","timeout_ms":3000}),
+    );
+    assert!(
+        ready["text"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("true|true|42|1|{}/part.js", site.url)),
+        "{ready}"
+    );
+    client.finish();
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/lazy", "/shared.js", "/part.js", "/nested.js"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dynamic_import_uses_the_callers_script_url() {
+    let site = Modules::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/classic",site.url)}),
+    );
+    let ready = client.call(
+        "dashdom_wait",
+        json!({"selector":"#ready","timeout_ms":3000}),
+    );
+    assert_eq!(ready["text"], "41");
+    client.finish();
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/classic", "/code/start.js", "/code/chunk.js", "/nested.js"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dynamic_import_rejections_are_catchable_and_cached() {
+    let site = Modules::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/recover",site.url)}),
+    );
+    let ready = client.call(
+        "dashdom_wait",
+        json!({"selector":"#ready","timeout_ms":3000}),
+    );
+    assert_eq!(ready["text"], "6|41");
+    client.finish();
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        [
+            "/recover",
+            "/html",
+            "/404.js",
+            "/broken.js",
+            "/fails.js",
+            "/nested.js"
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn closing_page_drops_unfinished_module_jobs() {
+    let site = Modules::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/slow",site.url)}),
+    );
+    client.call("dashdom_close_page", json!({}));
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn late_import_respects_the_existing_script_limit() {
+    let site = Modules::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/many-lazy",site.url)}),
+    );
+    let ready = client.call(
+        "dashdom_wait",
+        json!({"selector":"#ready","timeout_ms":3000}),
+    );
+    assert_eq!(ready["text"], "limited");
+    client.finish();
+    assert_eq!(*site.requests.lock().unwrap(), ["/many-lazy"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

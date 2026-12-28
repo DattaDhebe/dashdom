@@ -15,7 +15,7 @@ use crate::{
         self, ArticlePage, ControlPage, Dom, ExtractedElement, PageSnapshot, TablePage, TextPage,
     },
     network::{Network, Request, MAX_RESPONSE_BYTES},
-    script::{Script, State, Stores},
+    script::{Kind, Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
 };
 
@@ -286,17 +286,23 @@ impl Browser {
         // Modules are deferred. QuickJS loads their roots and imports through
         // the same checked transport, sharing a module map for this page.
         let mut sources = scripts;
-        sources.sort_by_key(|script| script.module);
+        sources.sort_by_key(|script| script.kind == Kind::Module);
         let mut total = 0;
         for script in &mut sources {
-            if let Some(src) = script.src.as_deref().filter(|_| !script.module) {
-                let (_, status, code) = network.fetch(Request::get(src), Some(&url)).await?;
+            if let Some(src) = script
+                .src
+                .as_deref()
+                .filter(|_| script.kind == Kind::Classic)
+            {
+                let (response_url, status, code) =
+                    network.fetch(Request::get(src), Some(&url)).await?;
                 if !(200..300).contains(&status) {
                     return Err(BrowserError::Script(format!(
                         "script returned HTTP {status}"
                     )));
                 }
                 script.code = code;
+                script.src = Some(response_url.into());
             }
             total += script.code.len();
             if total > MAX_RESPONSE_BYTES {

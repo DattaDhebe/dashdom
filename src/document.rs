@@ -17,7 +17,7 @@ pub use text::TextPage;
 use ego_tree::NodeId;
 use html5ever::{Attribute, LocalName, QualName};
 use scraper::{
-    node::{Element, Text},
+    node::{Comment, Element, Text},
     ElementRef, Html, Node, Selector,
 };
 use serde::Serialize;
@@ -158,6 +158,21 @@ impl Dom {
             .ok_or_else(|| "unknown node".to_owned())
     }
 
+    // Parsed text and comment nodes get handles only when JS traverses them.
+    // Element-only queries retain their compact handles and original numbering.
+    fn node_handle(&mut self, id: NodeId) -> (usize, u8) {
+        let kind = match self.html.tree.get(id).unwrap().value() {
+            Node::Text(_) => 3,
+            Node::Comment(_) => 8,
+            _ => 1,
+        };
+        let index = self.indices.entry(id).or_insert_with(|| {
+            self.nodes.push(id);
+            self.nodes.len() - 1
+        });
+        (*index, kind)
+    }
+
     pub fn reference(&self, reference: &str) -> Result<usize, String> {
         let stale = "element reference is stale or invalid";
         let index = reference
@@ -190,17 +205,20 @@ impl Dom {
     }
 
     pub fn scripts(&self) -> Vec<crate::script::Source> {
+        use crate::script::Kind;
+        let mut seen_module = false;
         self.html
             .root_element()
             .select(&SCRIPT)
             .filter_map(|el| {
                 let kind = el.attr("type").unwrap_or("").trim().to_ascii_lowercase();
-                let module = match kind.as_str() {
-                    "module" => true,
-                    "" | "text/javascript" | "application/javascript" => false,
+                let kind = match kind.as_str() {
+                    "module" => Kind::Module,
+                    "importmap" if !seen_module && el.attr("src").is_none() => Kind::ImportMap,
+                    "" | "text/javascript" | "application/javascript" => Kind::Classic,
                     _ => return None,
                 };
-                if !module && el.attr("nomodule").is_some() {
+                if kind == Kind::Classic && el.attr("nomodule").is_some() {
                     return None;
                 }
                 if el
@@ -210,13 +228,14 @@ impl Dom {
                 {
                     return None;
                 }
+                seen_module |= kind == Kind::Module;
                 let src = el.attr("src").map(str::to_owned);
                 let code = if src.is_none() {
                     el.text().collect()
                 } else {
                     String::new()
                 };
-                Some(crate::script::Source { module, src, code })
+                Some(crate::script::Source { kind, src, code })
             })
             .take(65)
             .collect()
@@ -423,6 +442,15 @@ impl Dom {
                     .map(|el| self.indices[&el.id()])
                     .collect::<Vec<_>>()));
             }
+            "createText" => {
+                self.charge(key.len())?;
+                let id = self
+                    .html
+                    .tree
+                    .orphan(Node::Text(Text { text: key.into() }))
+                    .id();
+                return Ok(json!(self.node_handle(id)));
+            }
             "create" => {
                 if !valid_name(key) {
                     return Err("invalid tag".into());
@@ -438,14 +466,65 @@ impl Dom {
                     .tree
                     .orphan(Node::Element(Element::new(name, vec![])))
                     .id();
-                self.indices.insert(id, self.nodes.len());
-                self.nodes.push(id);
-                return Ok(json!(self.nodes.len() - 1));
+                return Ok(json!(self.node_handle(id).0));
             }
             _ => {}
         }
-        let el = self.element(index as usize)?;
-        let id = el.id();
+        let id = *self.nodes.get(index as usize).ok_or("unknown node")?;
+        let current = self.html.tree.get(id).unwrap();
+        match op {
+            "parent" => {
+                return Ok(json!(current
+                    .parent()
+                    .and_then(|p| self.indices.get(&p.id()))))
+            }
+            "connected" => return Ok(json!(current.ancestors().any(|n| n.value().is_document()))),
+            "firstChild" | "nextSibling" => {
+                let target = if op == "firstChild" {
+                    current.first_child()
+                } else {
+                    current.next_sibling()
+                };
+                let child = target.filter(|n| !n.value().is_doctype()).map(|n| n.id());
+                return Ok(json!(child.map(|id| self.node_handle(id))));
+            }
+            "childNodes" => {
+                let children: Vec<_> = current.children().map(|n| n.id()).collect();
+                return Ok(json!(children
+                    .into_iter()
+                    .map(|id| self.node_handle(id))
+                    .collect::<Vec<_>>()));
+            }
+            "data" => {
+                return match current.value() {
+                    Node::Text(text) => Ok(json!(text.text.as_ref())),
+                    Node::Comment(comment) => Ok(json!(comment.comment.as_ref())),
+                    _ => Err("expected character data".into()),
+                }
+            }
+            "setData" => {
+                let replacement = match current.value() {
+                    Node::Text(_) => Node::Text(Text { text: key.into() }),
+                    Node::Comment(_) => Node::Comment(Comment {
+                        comment: key.into(),
+                    }),
+                    _ => return Err("expected character data".into()),
+                };
+                self.charge(key.len())?;
+                *self.html.tree.get_mut(id).unwrap().value() = replacement;
+                return Ok(Value::Null);
+            }
+            "remove" => {
+                if id == self.html.root_element().id() {
+                    return Err("cannot remove document root".into());
+                }
+                self.charge(0)?;
+                self.html.tree.get_mut(id).unwrap().detach();
+                return Ok(Value::Null);
+            }
+            _ => {}
+        }
+        let el = ElementRef::wrap(current).ok_or("expected element")?;
         match op {
             "form" => return Ok(json!(self.forms().owner(index as usize))),
             "fields" => return Ok(json!(self.forms().fields(index as usize)?)),
@@ -484,8 +563,8 @@ impl Dom {
             "text" => return Ok(json!(el.text().collect::<String>())),
             "html" => return Ok(json!(el.inner_html())),
             "attr" => return Ok(json!(el.attr(key))),
-            "parent" => return Ok(json!(el.parent().and_then(|p| self.indices.get(&p.id())))),
-            "connected" => return Ok(json!(el.ancestors().any(|n| n.value().is_document()))),
+            "namespace" => return Ok(json!(el.value().name.ns.as_ref())),
+            "attributes" => return Ok(json!(el.value().attrs().collect::<Vec<_>>())),
             "matches" => return Ok(json!(selector(key)?.matches(&el))),
             "children" => {
                 return Ok(json!(el
@@ -538,9 +617,10 @@ impl Dom {
                 self.insert_fragment(id, key, value)?;
             }
             "append" | "prepend" | "before" => {
-                let child = self
-                    .element(key.parse().map_err(|_| "invalid child")?)?
-                    .id();
+                let child = *self
+                    .nodes
+                    .get(key.parse::<usize>().map_err(|_| "invalid child")?)
+                    .ok_or("invalid child")?;
                 if child == id
                     || el.ancestors().any(|a| a.id() == child)
                     || child == self.html.root_element().id()
@@ -548,7 +628,11 @@ impl Dom {
                     return Err("invalid hierarchy".into());
                 }
                 if op == "before" {
-                    let sibling = self.element(value.parse().map_err(|_| "invalid sibling")?)?;
+                    let sibling = *self
+                        .nodes
+                        .get(value.parse::<usize>().map_err(|_| "invalid sibling")?)
+                        .ok_or("invalid sibling")?;
+                    let sibling = self.html.tree.get(sibling).unwrap();
                     if sibling.parent().is_none_or(|p| p.id() != id) {
                         return Err("not a child".into());
                     }
@@ -570,13 +654,6 @@ impl Dom {
                 } else {
                     parent.append_id(child);
                 }
-            }
-            "remove" => {
-                if id == self.html.root_element().id() {
-                    return Err("cannot remove document root".into());
-                }
-                self.charge(0)?;
-                self.html.tree.get_mut(id).unwrap().detach();
             }
             _ => return Err("unknown operation".into()),
         }
@@ -697,6 +774,61 @@ fn truncate(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_child_handles_survive_text_updates_removal_and_reinsertion() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org").unwrap(),
+            200,
+            "<button>old<!--slot--><b>!</b></button>",
+            7,
+        )
+        .unwrap();
+        let parsed = dom.call("childNodes", 0, "", "").unwrap();
+        assert_eq!(parsed[0][1], 3);
+        assert_eq!(parsed[1][1], 8);
+        assert_eq!(parsed[2][1], 1);
+        assert_eq!(dom.call("firstChild", 0, "", "").unwrap(), parsed[0]);
+        let first = parsed[0][0].as_i64().unwrap() as i32;
+        assert_eq!(dom.call("nextSibling", first, "", "").unwrap(), parsed[1]);
+        assert!(dom.reference(&format!("g7-e{first}")).is_err());
+        dom.call("setData", first, "駅", "").unwrap();
+        let added = dom.call("createText", -1, "To ", "").unwrap();
+        let prefix = added[0].as_i64().unwrap() as i32;
+        dom.call("before", 0, &prefix.to_string(), &first.to_string())
+            .unwrap();
+        assert_eq!(dom.call("text", 0, "", "").unwrap(), "To 駅!");
+        assert_eq!(
+            dom.call("children", 0, "", "").unwrap(),
+            json!([parsed[2][0]])
+        );
+        dom.call("remove", first, "", "").unwrap();
+        assert_eq!(dom.call("connected", first, "", "").unwrap(), false);
+        assert_eq!(dom.call("data", first, "", "").unwrap(), "駅");
+        dom.call("append", 0, &first.to_string(), "").unwrap();
+        assert_eq!(dom.call("text", 0, "", "").unwrap(), "To !駅");
+        assert_eq!(dom.reference("g7-e0").unwrap(), 0);
+    }
+
+    #[test]
+    fn character_data_mutations_are_budgeted_and_cannot_replace_elements() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org").unwrap(),
+            200,
+            "<button>old</button>",
+            7,
+        )
+        .unwrap();
+        let first = dom.call("firstChild", 0, "", "").unwrap()[0]
+            .as_i64()
+            .unwrap() as i32;
+        assert!(dom.call("setData", 0, "bad", "").is_err());
+        assert!(dom.call("append", first, "0", "").is_err());
+        dom.budget = 0;
+        assert!(dom.call("setData", first, "new", "").is_err());
+        assert!(dom.call("createText", -1, "", "").is_err());
+        assert_eq!(dom.call("text", 0, "", "").unwrap(), "old");
+    }
 
     #[test]
     fn form_metadata_handles_right_to_left_labels_and_omits_sensitive_values() {

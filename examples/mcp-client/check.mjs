@@ -12,6 +12,7 @@ const command = await realpath(process.argv[2]);
 const exercise = await readFile(new URL("../../docs/booking.html", import.meta.url));
 const routes = await readFile(new URL("../../docs/routes.html", import.meta.url));
 const timetable = await readFile(new URL("../../docs/routes.js", import.meta.url));
+const stations = await readFile(new URL("../../docs/stops.js", import.meta.url));
 const passage = "🌏".repeat(4300) + " 東京の時刻表 09:15";
 const requests = [];
 const submissions = [];
@@ -27,9 +28,9 @@ const server = createServer((request, response) => {
     response.end(`<!doctype html><html lang="ja"><p>${passage}</p></html>`);
   } else if (request.url === "/routes.html" || request.url === "/routes.html?lang=es") {
     response.end(routes);
-  } else if (request.url === "/routes.js") {
+  } else if (request.url === "/routes.js" || request.url === "/stops.js") {
     response.setHeader("Content-Type", "text/javascript; charset=utf-8");
-    response.end(timetable);
+    response.end(request.url === "/routes.js" ? timetable : stations);
   } else if (request.url.startsWith("/booking.html?")) {
     response.end(exercise);
   } else if (request.url === "/keyboard") {
@@ -208,6 +209,12 @@ try {
         assert.equal(restored.reference, initial.reference);
         assert.equal(restored.selected_count, 2);
         assert.deepEqual(requests.splice(0), [["GET", "/" + path], ["GET", "/routes.js"]]);
+        const stops = path.includes("lang=es") ? "Ver paradas" : "Show stops";
+        for (let i = 0; i < 2; i++) {
+          await call(client, "dashdom_click", {target: {role: "button", name: stops}});
+          await call(client, "dashdom_wait", {selector: "#stops", text: "River Square", timeout_ms: 3000});
+        }
+        assert.deepEqual(requests.splice(0), [["GET", "/stops.js"]]);
       }
     }, ["--allow-private-network", "mcp"]);
     console.log("Verified module imports, multi-select and in-page traversal in English and Spanish");

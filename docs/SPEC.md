@@ -279,19 +279,82 @@ fresh references after the load.
 ### JavaScript modules
 
 Inline and external `<script type="module">` entries run after classic
-scripts. QuickJS links static `import` and `export` statements and caches
-external modules by requested URL for the page. Start a relative import
-with `./`, `../` or `/`, or use an absolute same-origin HTTP(S) URL.
-External modules must return a successful response with a JavaScript
-media type. After a redirect, relative imports and `import.meta.url`
-use the response URL. Inline modules use the document URL.
+scripts. A module or classic script can call `import()` to load a dependency
+on demand, including from a click or timer. The promise resolves to the
+module namespace. Handle errors with `catch`. Use `dashdom_wait` for
+application output because imports can finish after the initial snapshot.
 
-Scripts and dependencies share the script count, source size and
-navigation timeout. A missing or blocked dependency can fail navigation.
-Dynamic `import()`, bare package names, import attributes, import maps,
-HTML `<base>` resolution and cross-origin module loading are unsupported.
-Deep dependency graphs can exceed the QuickJS stack limit. Disabling
-JavaScript skips the entire graph.
+```html
+<script type="importmap">
+{"imports":{"stations":"./stops.js","ui/":"./components/"}}
+</script>
+<script type="module">
+  const {stationList} = await import("stations");
+  document.querySelector("output").textContent = stationList("G24");
+</script>
+```
+
+QuickJS shares the page's module cache across static imports, dynamic
+imports and external module entries. Relative paths resolve against the
+importing script's final response URL, including after redirects. Inline
+scripts use the document URL. External modules must return a successful
+response and a JavaScript media type. `import.meta.url` exposes the final URL.
+
+Place inline maps before the first module script. `imports` supports exact
+keys and slash-terminated prefixes. `scopes` selects mappings by importer
+URL, trying more specific matches first. Earlier maps keep their entries.
+Targets must be URL-like. A null or invalid target blocks the matching
+specifier. Unmapped bare names fail. Map limits per document are 256 KiB
+of JSON and 1,024 entries including scope keys. Malformed map JSON or
+nonempty integrity metadata fails page initialization. External and late
+maps are ignored. Import attributes, HTML `<base>` resolution and
+non-JavaScript module formats are unsupported.
+
+Module sources, inline maps and classic scripts share the count and source
+size limits. Static dependencies link on the page thread. Deep graphs can
+exceed the QuickJS stack limit. A blocked initial dependency can fail
+navigation. Disabling JavaScript skips the graph entirely.
+
+### Cross-origin modules
+
+By default all module requests stay on the page origin. Use the following
+options only when the task permits sending requests to other hosts and
+running their code. This setting applies to every tab in that process.
+
+```sh
+dashdom --allow-cross-origin-modules mcp
+dashdom --allow-cross-origin-modules navigate https://example.com/
+```
+
+Rust callers can use `NetworkPolicy::new(false).with_cross_origin_modules(true)`.
+A foreign module GET sends `Origin`, omits cookies and ignores `Set-Cookie`.
+Each foreign response, including a redirect, must have one
+`Access-Control-Allow-Origin` header with the document origin or `*`.
+Once a request reaches a foreign origin it cannot redirect to a different
+one. HTTPS pages cannot load HTTP modules. The DNS, destination, timeout,
+media type and size checks still apply. A rejected response cannot undo
+the initial GET. Approved modules run in the document's JavaScript realm
+and can access its DOM and script-visible data. This flag leaves classic
+scripts, forms, page `fetch` and XHR restricted to the document origin.
+
+### Single-page application checks
+
+The [Preact test](../scripts/check_preact.py) serves a small app and the
+unmodified Preact 10.26.4 module over loopback. It verifies the archive
+hash before extracting the module in memory. With Python 3.11 or newer and
+a release build, run both modes from the checkout.
+
+```sh
+curl -fLo target/preact.tgz https://registry.npmjs.org/preact/-/preact-10.26.4.tgz
+python -B scripts/check_preact.py target/release/dashdom target/preact.tgz
+python -B scripts/check_preact.py target/release/dashdom target/preact.tgz --dynamic
+```
+
+The test checks initial rendering, two selections, two Back steps and one
+Forward step with one HTML request and one module request. It covers a small
+HTML component tree. `childNodes` and `attributes` are snapshots, and
+`createElementNS` supports the HTML namespace only. Applications using SVG,
+MathML, layout or additional framework APIs may fail.
 
 ### Choose how much to return
 
@@ -384,7 +447,7 @@ the complete example with different catalogs and both response orders.
   Unsupported scripts may
   stop a load. Some APIs are partial, including response objects, XHR,
   select state, timers and web storage. Large frameworks and pages that
-  require third-party scripts can fail. Use an explicit scripts-off load
+  require unsupported script APIs can fail. Use an explicit scripts-off load
   for server-rendered content. There is no automatic fallback.
 
 ## Boundaries and limits
@@ -392,11 +455,11 @@ the complete example with different catalogs and both response orders.
 | Resource | Current policy |
 | --- | --- |
 | Network | HTTP(S) only, no URL credentials, no proxy, validate DNS answers and pin each origin. Private, local and special-use addresses blocked by default |
-| Redirects and subrequests | Recheck each redirect. Scripts, fetch, XHR and form navigation require same origin, including redirects. Normal links may change origin |
+| Redirects and subrequests | Recheck each redirect. Classic scripts, fetch, XHR and form navigation require same origin, including redirects. Modules can opt into anonymous CORS. Normal links may change origin |
 | HTTP limits | 10 redirects, 10 s connection timeout, 30 s per request including DNS and body, 30 s per navigation including external scripts, 8 MiB body and decoded text limit, 256 KiB request body |
 | Sessions | 32 named tabs, 32 cached origin clients per tab, 256 cookie writes per tab lifetime, 4 KiB each including replacements |
 | Storage | Per origin per tab, in memory. Up to 256 keys and 128 KiB per storage area. Closing the tab clears both storage areas |
-| DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 scripts including module dependencies totaling up to 8 MiB, 32 MiB QuickJS heap, 512 KiB JS stack |
+| DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 scripts including inline maps and module dependencies totaling up to 8 MiB, 32 MiB QuickJS heap, 512 KiB JS stack |
 | Scheduling | 300 ms interrupt deadline per JS turn including initial scripts (excluding module fetch time), 512 scheduled tasks per page, 32 pending at a time |
 | Cancellation | MCP request cancellation interrupts waits and outstanding navigation. Closing a session cancels its outstanding operations. Replacing or dropping a page stops the worker and pending jobs |
 

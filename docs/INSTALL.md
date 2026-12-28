@@ -7,7 +7,7 @@ browser, language runtime or API key is required to run DashDOM.
 ## Verify the download
 
 For the wheel, Debian, RPM and local WinGet files, check the download
-against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/SHA256SUMS-installers).
+against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/SHA256SUMS-installers).
 Docker archives have individual `.sha256` files. The
 [package manager guide](DISTRIBUTION.md) lists each install command.
 
@@ -21,7 +21,7 @@ For Node.js, download the `.tgz` file. Compare the SHA-256 of either
 download to its entry in the release's `SHA256SUMS` before installing.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
 Linux or `shasum -a 256 FILE` on macOS. You can then import the bundle in
-your host or run `npm install -g --ignore-scripts ./dashdom-0.5.0.tgz`.
+your host or run `npm install -g --ignore-scripts ./dashdom-0.6.0.tgz`.
 
 For a native ZIP or tar.gz archive, keep its matching `.sha256` file
 in the same directory. From that directory, use the command
@@ -116,12 +116,17 @@ can fail even when they appear in an earlier snapshot.
 ## Compatibility and safety
 
 - DashDOM supports HTML, CSS selectors and a subset of JavaScript browser
-  APIs, including [same-document history and static same-origin imports](SPEC.md#single-page-navigation).
+  APIs, including [same-document history and JavaScript modules](SPEC.md#single-page-navigation).
   Some applications will fail to load. There is no graphical window,
   layout engine or screenshot support.
 - Page scripts run by default and can make same-origin requests. Use
   `--no-js` in the CLI or set `javascript` to `false` in `dashdom_navigate`
   for static pages. Treat page content as untrusted and review form submissions.
+- Modules load from the page origin by default. For a trusted site that
+  needs a CDN, start the full server with `dashdom --allow-cross-origin-modules mcp`.
+  This permits requests to foreign hosts and sends the page origin.
+  The response must pass the [module CORS check](SPEC.md#cross-origin-modules).
+  Allowed code runs with the privileges of the page.
 - Private and loopback destinations are blocked by default. Reserve
   `--allow-private-network` for trusted local fixtures.
 - Tabs have separate in-memory state but share a process without an OS-level

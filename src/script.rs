@@ -1,8 +1,10 @@
 //! One QuickJS realm per scripted page. The VM stays on its own thread.
 //! Tokio handles concurrent I/O. A page observes one task and its microtasks
 //! as a single turn, including when inspected by a different MCP request.
+mod dynamic;
+mod import_map;
 mod modules;
-pub(crate) use modules::Source;
+pub(crate) use modules::{Kind, Source};
 
 use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
 use serde::Deserialize;
@@ -248,15 +250,22 @@ impl PageLoop {
         })));
         let context = Context::full(&vm).map_err(|_| "cannot create script context")?;
         let url = self.state.dom.lock().unwrap().url.clone();
-        let modules = modules::Modules::install(
+        let modules = match modules::Modules::install(
             &vm,
             url.clone(),
             self.network.clone(),
             self.token.clone(),
             deadline.clone(),
             &sources,
-        );
+        ) {
+            Ok(modules) => modules,
+            Err(message) => {
+                let _ = ready.send(Err(message));
+                return Ok(());
+            }
+        };
         context.with(|ctx| {
+            let imports = dynamic::Imports::install(&ctx, modules.clone());
             let dispatch = self
                 .bind(&ctx, &url)
                 .map_err(|_| "could not install browser APIs")?;
@@ -265,24 +274,54 @@ impl PageLoop {
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
             let mut pending_modules = Vec::new();
-            let mut turn = |event: Value, initial: Vec<Source>, tasks: &mut JoinSet<Value>, revision: Option<u64>| {
+            let mut turn = |event: Value,
+                            initial: Vec<Source>,
+                            tasks: &mut JoinSet<Value>,
+                            revision: Option<u64>| {
+                // Static dependencies of lazy modules may need I/O. Compile
+                // them before locking the document for evaluation.
+                let lazy = (event["type"] == "module").then(|| {
+                    let name = event["name"].as_str().unwrap_or_default();
+                    deadline.set(Instant::now() + TURN_BUDGET);
+                    (name, modules.prepare(&ctx, name))
+                });
                 let _turn = self.state.turn.lock().unwrap();
                 // A timer may have changed the name, state or uniqueness of a
                 // previously resolved control while the action was queued.
                 if revision.is_some_and(|v| v != self.state.dom.lock().unwrap().revision) {
                     return Err(BrowserError::UnknownRevision.to_string());
                 }
-                deadline.set(Instant::now() + TURN_BUDGET);
-                let action = matches!(event["type"].as_str(), Some("click" | "fill" | "press" | "select"));
-                let result = dispatch_turn(&ctx, &dispatch, initial, event, &deadline, &modules, &mut pending_modules)?;
+                if let Some((name, linked)) = lazy {
+                    imports.settle(name, linked);
+                } else {
+                    deadline.set(Instant::now() + TURN_BUDGET);
+                }
+                let action = matches!(
+                    event["type"].as_str(),
+                    Some("click" | "fill" | "press" | "select")
+                );
+                let result = dispatch_turn(
+                    &ctx,
+                    &dispatch,
+                    initial,
+                    event,
+                    &deadline,
+                    &modules,
+                    &mut pending_modules,
+                )?;
                 if !action && result.navigation.is_some() {
                     return Err(String::from("background navigation is unsupported"));
                 }
+                let requests = imports.take_new();
+                let queued = requests.len() + result.tasks.len();
                 budget = budget
-                    .checked_sub(result.tasks.len())
+                    .checked_sub(queued)
                     .ok_or("page task limit exceeded")?;
-                if tasks.len() + result.tasks.len() > 32 {
+                if tasks.len() + queued > 32 {
                     return Err(String::from("too many pending tasks"));
+                }
+                for name in requests {
+                    modules.schedule(name, tasks);
                 }
                 for task in result.tasks {
                     tasks.spawn(task.run(self.network.clone(), url.clone()));
@@ -296,25 +335,40 @@ impl PageLoop {
             if failed {
                 return Ok(());
             }
-            handle.block_on(async {
-                loop {
+            // The loader uses this runtime for nested static imports. Leave
+            // block_on before entering QuickJS, including after a timer.
+            enum Next {
+                Stop,
+                Action(Option<QueuedAction>),
+                Task(Option<Result<Value, tokio::task::JoinError>>),
+            }
+            loop {
+                let next = handle.block_on(async {
                     tokio::select! {
                         biased;
-                        _ = self.token.cancelled() => return Ok(()),
-                        action = self.receive.recv() => {
-                            let Some(QueuedAction { event, revision, reply }) = action else { return Ok(()) };
-                            if !reply.is_closed() {
-                                let result = turn(event, Vec::new(), &mut work, Some(revision));
-                                let _ = reply.send(result);
-                            }
-                        }
-                        Some(task) = work.join_next(), if !work.is_empty() => {
-                            let message = task.map_err(|_| "page task failed")?;
-                            turn(message, Vec::new(), &mut work, None)?;
+                        _ = self.token.cancelled() => Next::Stop,
+                        action = self.receive.recv() => Next::Action(action),
+                        task = work.join_next(), if !work.is_empty() => Next::Task(task),
+                    }
+                });
+                match next {
+                    Next::Stop | Next::Action(None) => return Ok(()),
+                    Next::Action(Some(QueuedAction {
+                        event,
+                        revision,
+                        reply,
+                    })) => {
+                        if !reply.is_closed() {
+                            let result = turn(event, Vec::new(), &mut work, Some(revision));
+                            let _ = reply.send(result);
                         }
                     }
+                    Next::Task(Some(Ok(message))) => {
+                        turn(message, Vec::new(), &mut work, None)?;
+                    }
+                    Next::Task(_) => return Err("page task failed".into()),
                 }
-            })
+            }
         })
     }
 
@@ -403,7 +457,10 @@ fn dispatch_turn<'js>(
         }
     };
     for (index, source) in sources.into_iter().enumerate() {
-        if source.module {
+        if source.kind == Kind::ImportMap {
+            continue;
+        }
+        if source.kind == Kind::Module {
             pending.push(modules.start(ctx, index, source)?);
             ctx.drain_jobs().map_err(|_| failure())?;
             continue;
@@ -411,6 +468,7 @@ fn dispatch_turn<'js>(
         // Classic scripts opt into strict mode with their own directive.
         let mut options = EvalOptions::default();
         options.strict = false;
+        options.filename = Some(source.src.unwrap_or_else(|| "dashdom:classic".into()));
         ctx.eval_with_options::<(), _>(source.code, options)
             .map_err(|_| {
                 // Exception messages and stacks may echo credentials and source code.

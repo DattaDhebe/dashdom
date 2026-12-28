@@ -33,8 +33,14 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Run [JavaScript modules](docs/SPEC.md#javascript-modules) with shared
   same-origin static imports. Exercise all three features in a
   [bilingual route search](docs/routes.html).
-- [ ] Compare route changes, event order and asynchronous rendering
-  with independent browser fixtures.
+- [x] Compare train searches and history with Chrome, Edge and Firefox
+  using the [route exercise](docs/CLIENTS.md#repeat-the-route-checks-locally).
+- [x] Support [dynamic imports and inline import maps](docs/SPEC.md#javascript-modules).
+  Add opt-in anonymous cross-origin module requests with CORS checks.
+- [x] Verify a Preact 10.26.4 app with static and lazy loading, keyed updates,
+  user actions and Back and Forward [in a single tab](scripts/check_preact.py).
+- [ ] Compare event order, lazy module failures and rendering on additional
+  independent SPA fixtures, including React and Vue.
 - [ ] Let clients diagnose a failed step from a bounded, redacted description
   of navigation, script and network errors.
 - [x] Share HTTP(S), cookie, redirect, document and history state across the

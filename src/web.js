@@ -30,6 +30,8 @@
             this.keyCode = this.which = init.keyCode ?? 0;
         }
     }
+    const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onfocus", "onblur",
+        "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"];
     class EventTarget {
         constructor() { this.listeners = new Map(); }
         addEventListener(type, fn, options = {}) {
@@ -45,8 +47,7 @@
                 const name = "on" + event.type;
                 let handler = current[name];
                 if (javascript && handler === undefined && current instanceof Element &&
-                    ["onclick", "oninput", "onchange", "onsubmit", "onfocus", "onblur",
-                     "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"].includes(name)) {
+                    handlerNames.includes(name)) {
                     const source = current.getAttribute(name);
                     // Compile in the page's global scope, outside the host closure.
                     if (source) handler = new Function("event", source);
@@ -64,13 +65,45 @@
         }
     }
     const nodes = new Map();
-    function node(index) {
+    function node(handle) {
+        const [index, kind] = Array.isArray(handle) ? handle : [handle, 1];
         if (index == null) return null;
-        if (!nodes.has(index)) nodes.set(index, new Element(index));
+        if (!nodes.has(index)) {
+            const Wrapper = kind === 3 ? Text : kind === 8 ? Comment : Element;
+            nodes.set(index, new Wrapper(index));
+        }
         return nodes.get(index);
     }
-    class Parent extends EventTarget {
+    class Node extends EventTarget {
         constructor(index) { super(); this.index = index; }
+        get ownerDocument() { return this === document ? null : document; }
+        get isConnected() { return this === document || invoke("connected", this.index); }
+        get parentElement() { return this === document ? null : node(invoke("parent", this.index)); }
+        get parentNode() { return this.parentElement || (this !== document && this.isConnected ? document : null); }
+        get nextSibling() { return this === document ? null : node(invoke("nextSibling", this.index)); }
+        contains(other) {
+            for (let n = other; n; n = n.parentNode) if (n === this) return true;
+            return false;
+        }
+    }
+    class CharacterData extends Node {
+        get data() { return invoke("data", this.index); }
+        set data(value) { invoke("setData", this.index, value ?? ""); }
+        get textContent() { return this.data; }
+        set textContent(value) { this.data = value; }
+        get nodeValue() { return this.data; }
+        set nodeValue(value) { this.data = value; }
+        remove() { invoke("remove", this.index); }
+    }
+    class Text extends CharacterData {
+        get nodeType() { return 3; }
+        get nodeName() { return "#text"; }
+    }
+    class Comment extends CharacterData {
+        get nodeType() { return 8; }
+        get nodeName() { return "#comment"; }
+    }
+    class Parent extends Node {
         querySelector(css) { return node(invoke("query", this.index, css)); }
         querySelectorAll(css) { return invoke("all", this.index, css).map(node); }
         getElementsByTagName(tag) { return invoke("byTag", this.index, tag).map(node); }
@@ -138,10 +171,14 @@
     class Element extends Parent {
         get style() { return inlineStyle(this); }
         set style(value) { this.setAttribute("style",value); }
-        get tagName() { return invoke("tag", this.index).toUpperCase(); }
-        get parentElement() { return node(invoke("parent", this.index)); }
-        get parentNode() { return this.parentElement || (this === document.documentElement ? document : null); }
-        get isConnected() { return invoke("connected", this.index); }
+        get localName() { return invoke("tag", this.index); }
+        get tagName() { return this.localName.toUpperCase(); }
+        get nodeName() { return this.tagName; }
+        get nodeType() { return 1; }
+        get namespaceURI() { return invoke("namespace", this.index); }
+        get attributes() { return invoke("attributes", this.index).map(([name, value]) => ({name, value})); }
+        get childNodes() { return invoke("childNodes", this.index).map(node); }
+        get firstChild() { return node(invoke("firstChild", this.index)); }
         get classList() { return new TokenList(this); }
         get dataset() {
             const element = this;
@@ -271,6 +308,9 @@
                           post, body:post ? body : "", content_type:"application/x-www-form-urlencoded", form:true};
         }
     }
+    // Libraries detect native events with e.g. "onclick" in element.
+    for (const name of handlerNames)
+        Object.defineProperty(Element.prototype, name, {value:undefined, writable:true, configurable:true});
     // String entries only. Preserve duplicate fields and their document order.
     class Pairs {
         constructor() { this.pairs = []; }
@@ -342,10 +382,17 @@
         });
     }
     class Document extends Parent {
+        get nodeType() { return 9; }
+        get nodeName() { return "#document"; }
         get activeElement() { return node(invoke("active")) || this.body; }
         get cookie() { return invoke("getCookie"); }
         set cookie(value) { invoke("setCookie", -1, value); }
         createElement(name) { return node(invoke("create", -1, name)); }
+        createElementNS(namespace, name) {
+            if (namespace !== "http://www.w3.org/1999/xhtml") throw new Error("unsupported element namespace");
+            return this.createElement(name);
+        }
+        createTextNode(text) { return node(invoke("createText", -1, String(text))); }
         getElementById(id) { return node(invoke("byId", -1, id)); }
         get body() { return this.querySelector("body"); }
         get head() { return this.querySelector("head"); }
@@ -573,7 +620,7 @@
     for (const key of ["onpopstate","onhashchange"])
         Object.defineProperty(globalThis, key, { get:() => windowEvents[key], set:fn => { windowEvents[key] = fn; } });
     Object.assign(globalThis, {
-        window:globalThis, self:globalThis, document, history, Element, Event, EventTarget, KeyboardEvent, Image,
+        window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),

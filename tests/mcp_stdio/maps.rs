@@ -1,0 +1,225 @@
+//! Observe real module requests and outcomes through the browser's stdio API.
+use super::Client;
+use serde_json::json;
+use std::sync::{Arc, Mutex};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpListener,
+};
+
+struct Site {
+    origin: String,
+    requests: Arc<Mutex<Vec<String>>>,
+    server: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Site {
+    fn drop(&mut self) {
+        self.server.abort();
+    }
+}
+
+impl Site {
+    async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let log = requests.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut reader = BufReader::new(stream);
+                let mut headers = String::new();
+                while !headers.ends_with("\r\n\r\n") {
+                    assert_ne!(reader.read_line(&mut headers).await.unwrap(), 0);
+                }
+                let path = headers.split_whitespace().nth(1).unwrap();
+                log.lock().unwrap().push(path.to_owned());
+                let mime = if path.ends_with(".js") {
+                    "text/javascript"
+                } else {
+                    "text/html"
+                };
+                let body = route(path);
+                let status = if body.is_empty() {
+                    "404 Not Found"
+                } else {
+                    "200 OK"
+                };
+                let response = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                reader
+                    .into_inner()
+                    .write_all(response.as_bytes())
+                    .await
+                    .unwrap();
+            }
+        });
+        Self {
+            origin,
+            requests,
+            server,
+        }
+    }
+}
+
+fn route(path: &str) -> &'static str {
+    match path {
+        "/shop/view" => {
+            r#"
+            <output>pending</output>
+            <template><script type=importmap>invalid</script></template>
+            <script type=importmap src="/never.js"></script>
+            <script type=" IMPORTMAP ">
+                {
+                    "imports": {
+                        "./app/entry.js":"/never.js",
+                        "title":"./global.js",
+                        "lib/":"/never/",
+                        "lib/v1/":"../packages/"
+                    },
+                    "scopes":{"./app/":{"title":"./local.js"}}
+                }
+            </script>
+            <script type=importmap>
+                {
+                    "imports":{"lib/v1/":"/never/","base":"../base.js"},
+                    "scopes":{"/shop/app/":{"title":"/never.js","lazy":"./lazy.js"}}
+                }
+            </script>
+            <script type=module src="./app/entry.js"></script>"#
+        }
+        "/shop/app/entry.js" => {
+            r#"
+            import * as title from "title";
+            import { tag } from "lib/v1/util.js";
+            const same = title === await import("title");
+            const chunk = await import("lazy");
+            const output = document.querySelector("output");
+            output.textContent = [title.label, tag, same, chunk.default].join("|");
+            output.id = "done";"#
+        }
+        "/shop/local.js" => "export const label = 'scoped';",
+        "/shop/global.js" => "export const label = 'global';",
+        "/shop/lazy.js" => "import {label} from 'title'; export default 'lazy-' + label;",
+        "/packages/util.js" => "import base from 'base'; export const tag = base + '-util';",
+        "/base.js" => "export default 'shared';",
+        "/missing" => {
+            r#"<script type=importmap>{"imports":{"other":"/never.js"}}</script>
+            <script type=module>import 'secret-package'</script>"#
+        }
+        "/blocked" => {
+            r#"<script type=importmap>{
+                "imports":{"secret-package":"/never.js"},
+                "scopes":{"/":{"secret-package":null}}
+            }</script><script type=module>import 'secret-package'</script>"#
+        }
+        "/escape" => {
+            r#"<script type=importmap>{"imports":{"pkg/":"/dir/"}}</script>
+            <script type=module>import 'pkg/%2e%2e/never.js'</script>"#
+        }
+        "/malformed" => {
+            r#"<output>safe</output><script type=importmap>{secret</script>
+            <script type=module src="/never.js"></script>"#
+        }
+        "/dynamic" => {
+            r#"<output>pending</output>
+            <script type=importmap>{"imports":{"blocked":null,"pkg/":"/dir/"}}</script>
+            <script type=module>
+                const results = await Promise.allSettled([
+                    import("unknown"), import("blocked"), import("pkg/../never.js")
+                ]);
+                const output = document.querySelector("output");
+                output.textContent = results.map(r => r.status).join("|");
+                output.id = "settled";
+            </script>"#
+        }
+        _ => "",
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn script_src_bypasses_maps_but_static_and_dynamic_dependencies_share_them() {
+    let site = Site::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/shop/view",site.origin)}),
+    );
+    let page = client.call(
+        "dashdom_wait",
+        json!({"selector":"#done","timeout_ms":3000}),
+    );
+    assert_eq!(page["text"], "scoped|shared-util|true|lazy-global");
+    client.finish();
+    let mut requests = site.requests.lock().unwrap().clone();
+    requests.sort();
+    assert_eq!(
+        requests,
+        [
+            "/base.js",
+            "/packages/util.js",
+            "/shop/app/entry.js",
+            "/shop/global.js",
+            "/shop/lazy.js",
+            "/shop/local.js",
+            "/shop/view"
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn disabled_javascript_skips_maps_and_bad_imports_make_no_network_requests() {
+    let site = Site::start().await;
+    let mut client = Client::start(true);
+    let mut expected = Vec::new();
+    for (path, text) in [("/shop/view", "pending"), ("/malformed", "safe")] {
+        let page = client.call(
+            "dashdom_navigate",
+            json!({
+                "url":format!("{}{path}",site.origin), "javascript":false
+            }),
+        );
+        assert_eq!(page["text"], text);
+        expected.push(path);
+    }
+    let initial = client.call("dashdom_snapshot", json!({}));
+    for (path, reason) in [
+        ("/missing", "bare module"),
+        ("/blocked", "blocked by import map"),
+        ("/escape", "blocked by import map"),
+        ("/malformed", "invalid import map"),
+    ] {
+        let error = client.error(
+            "dashdom_navigate",
+            json!({"url":format!("{}{path}",site.origin)}),
+        );
+        assert!(
+            error.contains(reason) && !error.contains("secret"),
+            "{path}: {error}"
+        );
+        assert_eq!(client.call("dashdom_snapshot", json!({})), initial);
+        expected.push(path);
+    }
+    client.finish();
+    assert_eq!(*site.requests.lock().unwrap(), expected);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rejected_dynamic_imports_settle_without_fetching_or_aborting_the_page() {
+    let site = Site::start().await;
+    let mut client = Client::start(true);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/dynamic",site.origin)}),
+    );
+    let page = client.call(
+        "dashdom_wait",
+        json!({"selector":"#settled","timeout_ms":3000}),
+    );
+    assert_eq!(page["text"], "rejected|rejected|rejected");
+    client.finish();
+    assert_eq!(*site.requests.lock().unwrap(), ["/dynamic"]);
+}

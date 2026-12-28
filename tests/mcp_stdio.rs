@@ -1,11 +1,15 @@
 //! Exercise the executable as an external client. No Dashdom or MCP SDK imports.
 #[path = "mcp_stdio/content.rs"]
 mod content;
+#[path = "mcp_stdio/cors.rs"]
+mod cors;
 mod fixtures;
 #[path = "mcp_stdio/history.rs"]
 mod history;
 #[path = "mcp_stdio/keyboard.rs"]
 mod keyboard;
+#[path = "mcp_stdio/maps.rs"]
+mod maps;
 #[path = "mcp_stdio/modules.rs"]
 mod modules;
 #[path = "mcp_stdio/multilingual.rs"]
@@ -39,6 +43,10 @@ struct Client {
 
 impl Client {
     fn start(allow_private: bool) -> Self {
+        Self::start_with_args(allow_private, &[])
+    }
+
+    fn start_with_args(allow_private: bool, args: &[&str]) -> Self {
         let mut command = match env::var_os("DASHDOM_TEST_BIN") {
             Some(path) => {
                 // Exercise a clean installation without Rust's library search paths.
@@ -56,6 +64,7 @@ impl Client {
             command.arg("--allow-private-network");
         }
         let mut process = command
+            .args(args)
             .arg("mcp")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
