@@ -63,6 +63,57 @@ pub enum BrowserError {
     UnknownRevision,
 }
 
+impl BrowserError {
+    /// Stable categories for automated recovery. Never copy a page, URL,
+    /// script exception or submitted value into this description.
+    pub fn diagnostic(&self) -> Value {
+        let (code, stage, hint) = match self {
+            Self::UrlPolicy(_) | Self::CrossOrigin => (
+                "policy",
+                "request",
+                "Check the destination and the page origin.",
+            ),
+            Self::Dns(_) => ("dns", "request", "Check the hostname and resolver."),
+            Self::Http(_) => (
+                "http",
+                "request",
+                "Check the server response before retrying.",
+            ),
+            Self::TooManyRedirects
+            | Self::MissingRedirectLocation
+            | Self::InvalidRedirectLocation => ("redirect", "request", "Check the redirect chain."),
+            Self::ResponseTooLarge | Self::TooManyOrigins => {
+                ("limit", "request", "Use a smaller page or fewer origins.")
+            }
+            Self::InvalidNavigationTarget => ("url", "navigation", "Check the destination URL."),
+            Self::NoCurrentPage => ("no_page", "navigation", "Navigate in this session first."),
+            Self::NoHistoryEntry => (
+                "history",
+                "navigation",
+                "Keep the current history position.",
+            ),
+            Self::Timeout => ("timeout", "wait", "Check the selector and the time budget."),
+            Self::Script(_) => (
+                "javascript",
+                "script",
+                "Check module loading and supported web APIs.",
+            ),
+            Self::InvalidElementReference(_) | Self::UnknownRevision => (
+                "stale_reference",
+                "interaction",
+                "Read the current snapshot and resolve the control again.",
+            ),
+            Self::InvalidSelector(_) => ("selector", "document", "Check the CSS selector."),
+            Self::Document(_) => (
+                "document",
+                "document",
+                "Check the requested operation and page limits.",
+            ),
+        };
+        json!({"code":code,"stage":stage,"hint":hint})
+    }
+}
+
 struct Page {
     state: Arc<State>,
     script: Option<Script>,
@@ -360,6 +411,11 @@ impl Browser {
         Ok(self.remember(self.state()?.read(Dom::snapshot)?))
     }
 
+    /// Read a bounded content and interaction overview in one document revision.
+    pub fn overview(&self, revision: Option<u64>) -> Result<document::Overview, BrowserError> {
+        self.read_page(0, revision, Dom::overview)
+    }
+
     /// Inspect native controls. Continue a page using its revision and next_offset.
     pub fn controls(
         &self,
@@ -627,17 +683,68 @@ impl Browser {
         text: Option<&str>,
         timeout: Duration,
     ) -> Result<PageSnapshot, BrowserError> {
-        let selector = document::selector(css).map_err(BrowserError::InvalidSelector)?;
+        self.wait_for(Some(css), text, None, timeout).await
+    }
+
+    /// Wait for a selector, a quiet interval, or both within one deadline.
+    /// Pending requests and module evaluations prevent readiness. A future
+    /// timer alone does not. Use an explicit selector for late content.
+    pub async fn wait_for(
+        &self,
+        css: Option<&str>,
+        text: Option<&str>,
+        idle: Option<Duration>,
+        timeout: Duration,
+    ) -> Result<PageSnapshot, BrowserError> {
+        if css.is_none() && (idle.is_none() || text.is_some()) {
+            return Err(BrowserError::Document(
+                "provide a selector or idle_ms; text requires a selector".into(),
+            ));
+        }
+        if idle.is_some_and(|d| d.is_zero() || d > Duration::from_secs(5) || d >= timeout) {
+            return Err(BrowserError::Document(
+                "idle_ms must be 1 to 5000 and less than timeout_ms".into(),
+            ));
+        }
+        let selector = css
+            .map(document::selector)
+            .transpose()
+            .map_err(BrowserError::InvalidSelector)?;
         let state = self.state()?;
         tokio::time::timeout(timeout, async {
+            let mut quiet = None;
             loop {
                 let changed = state.changed.notified();
-                if let Some(page) =
-                    state.read(|d| d.matches(&selector, text).then(|| d.snapshot()))?
-                {
+                let ready = state.read_activity(|dom, epoch| {
+                    if selector.as_ref().is_some_and(|s| !dom.matches(s, text))
+                        || (idle.is_some() && epoch.is_none())
+                    {
+                        quiet = None;
+                        return None;
+                    }
+                    if let Some(interval) = idle {
+                        let version = (dom.revision, epoch);
+                        let now = tokio::time::Instant::now();
+                        if quiet.is_none_or(|(previous, _)| previous != version) {
+                            quiet = Some((version, now + interval));
+                        }
+                        if quiet.is_some_and(|(_, deadline)| deadline > now) {
+                            return None;
+                        }
+                    }
+                    Some(dom.snapshot())
+                })?;
+                if let Some(page) = ready {
                     return Ok(self.remember(page));
                 }
-                changed.await;
+                if let Some((_, deadline)) = quiet {
+                    tokio::select! {
+                        _ = changed => {},
+                        _ = tokio::time::sleep_until(deadline) => {},
+                    }
+                } else {
+                    changed.await;
+                }
             }
         })
         .await

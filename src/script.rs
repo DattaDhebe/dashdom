@@ -80,9 +80,17 @@ impl Stores {
     }
 }
 
+#[derive(Default)]
+struct Activity {
+    requests: usize,
+    awaiting_module: bool,
+    // Detect a request that both started and finished between two reads.
+    epoch: u64,
+}
+
 pub(crate) struct State {
     dom: Mutex<Dom>,
-    turn: Mutex<()>,
+    turn: Mutex<Activity>,
     error: Mutex<Option<String>>,
     pub changed: Notify,
 }
@@ -91,21 +99,31 @@ impl State {
     pub fn new(dom: Dom) -> Arc<Self> {
         Arc::new(Self {
             dom: Mutex::new(dom),
-            turn: Mutex::new(()),
+            turn: Mutex::default(),
             error: Mutex::default(),
             changed: Notify::new(),
         })
     }
 
     pub fn read<T>(&self, f: impl FnOnce(&Dom) -> T) -> Result<T, BrowserError> {
-        let _turn = self
+        self.read_activity(|dom, _| f(dom))
+    }
+
+    /// The quiet epoch is available only after network work and module
+    /// evaluation have settled, under the same lock as the document read.
+    pub fn read_activity<T>(
+        &self,
+        f: impl FnOnce(&Dom, Option<u64>) -> T,
+    ) -> Result<T, BrowserError> {
+        let activity = self
             .turn
             .lock()
             .map_err(|_| BrowserError::Script("page stopped".into()))?;
         if let Some(error) = self.error.lock().unwrap().clone() {
             return Err(BrowserError::Script(error));
         }
-        Ok(f(&self.dom.lock().unwrap()))
+        let idle = activity.requests == 0 && !activity.awaiting_module;
+        Ok(f(&self.dom.lock().unwrap(), idle.then_some(activity.epoch)))
     }
 
     // History survives a failed script turn and an explicit page close.
@@ -129,7 +147,7 @@ impl State {
         }
         dom.call(op, delta, url, "")
             .map_err(BrowserError::Document)?;
-        self.changed.notify_one();
+        self.changed.notify_waiters();
         Ok(())
     }
 }
@@ -195,7 +213,7 @@ impl Script {
                 };
                 if let Err(error) = page.run(handle, sources, ready) {
                     *state.error.lock().unwrap() = Some(error);
-                    state.changed.notify_one();
+                    state.changed.notify_waiters();
                 }
             })
             .map_err(|_| BrowserError::Script("could not start page worker".into()))?;
@@ -289,7 +307,7 @@ impl PageLoop {
                     deadline.set(Instant::now() + TURN_BUDGET);
                     (name, modules.prepare(&ctx, name))
                 });
-                let _turn = self.state.turn.lock().unwrap();
+                let mut activity = self.state.turn.lock().unwrap();
                 // A timer may have changed the name, state or uniqueness of a
                 // previously resolved control while the action was queued.
                 if revision.is_some_and(|v| v != self.state.dom.lock().unwrap().revision) {
@@ -304,6 +322,9 @@ impl PageLoop {
                     event["type"].as_str(),
                     Some("click" | "fill" | "press" | "select")
                 );
+                let completed = lazy.is_some()
+                    || (event["type"] == "task"
+                        && (event.get("status").is_some() || event.get("error").is_some()));
                 let result = dispatch_turn(
                     &ctx,
                     &dispatch,
@@ -324,13 +345,24 @@ impl PageLoop {
                 if tasks.len() + queued > 32 {
                     return Err(String::from("too many pending tasks"));
                 }
+                let started =
+                    requests.len() + result.tasks.iter().filter(|t| t.request.is_some()).count();
+                if started != 0 || completed {
+                    activity.requests = activity
+                        .requests
+                        .checked_sub(usize::from(completed))
+                        .ok_or("invalid network task count")?
+                        + started;
+                    activity.epoch += 1;
+                }
+                activity.awaiting_module = !pending_modules.is_empty();
                 for name in requests {
                     modules.schedule(name, tasks);
                 }
                 for task in result.tasks {
                     tasks.spawn(task.run(self.network.clone(), url.clone()));
                 }
-                self.state.changed.notify_one();
+                self.state.changed.notify_waiters();
                 Ok(result.navigation)
             };
             let first = turn(json!({"type":"ready"}), sources, &mut work, None);

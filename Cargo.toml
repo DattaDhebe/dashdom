@@ -26,6 +26,20 @@ include = [
 name = "dashdom"
 path = "src/lib.rs"
 
+[profile.release]
+# Standalone browser distributions do not need linker symbol tables.
+strip = "symbols"
+
+# Optimize the CLI and browser glue for size without changing the JS engine.
+[profile.release.package.dashdom]
+opt-level = "s"
+codegen-units = 1
+
+# Unoptimized QuickJS C frames can exhaust the same 512 KiB stack on
+# framework startup even when the corresponding release build works.
+[profile.dev.package.rquickjs-sys]
+opt-level = 1
+
 [[bin]]
 name = "dashdom"
 path = "src/main.rs"

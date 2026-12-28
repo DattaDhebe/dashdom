@@ -176,6 +176,28 @@ impl Network {
             .map_err(|_| BrowserError::Timeout)?
     }
 
+    // Anonymous, single-hop transport. The crawler schedules each redirect
+    // separately so it has to pass robots, rate and page limits again.
+    pub(crate) async fn crawl_get(
+        &self,
+        origin: &Url,
+        target: &Url,
+    ) -> Result<reqwest::Response, BrowserError> {
+        let target = self.policy.parse_url(target.as_str())?;
+        if target.origin() != origin.origin() {
+            return Err(BrowserError::CrossOrigin);
+        }
+        let client = tokio::time::timeout(REQUEST_TIMEOUT, self.client_for(&target))
+            .await
+            .map_err(|_| BrowserError::Timeout)??;
+        client
+            .get(target)
+            .header(header::ACCEPT_LANGUAGE, &self.language)
+            .send()
+            .await
+            .map_err(|error| BrowserError::Http(error.without_url().to_string()))
+    }
+
     // Apply the same admission rules before module-cache lookup and at each HTTP hop.
     pub fn check_module_url(&self, target: &Url, source: &Url) -> Result<(), BrowserError> {
         if target.as_str().len() > 16384 {
@@ -413,7 +435,7 @@ fn javascript_mime(response: &reqwest::Response) -> bool {
     )
 }
 
-async fn read_bounded_body(
+pub(crate) async fn read_bounded_body(
     mut response: reqwest::Response,
     document: bool,
 ) -> Result<String, BrowserError> {

@@ -1,0 +1,101 @@
+group,url,language,selector,contains
+language,https://www.python.org/,en,a[href],Downloads
+language,https://doc.rust-lang.org/book/,en,h1,Rust
+language,https://go.dev/doc/,en,h1,Documentation
+language,https://www.ruby-lang.org/ja/,ja,title,Ruby
+language,https://www.php.net/manual/fr/,fr,h1,PHP
+language,https://kotlinlang.org/docs/home.html,en,h1,Kotlin
+language,https://www.scala-lang.org/,en,title,Scala
+language,https://www.haskell.org/,en,a[href],Downloads
+language,https://julialang.org/,en,title,Julia
+language,https://dart.dev/language,en,h1,Dart
+web,https://developer.mozilla.org/es/docs/Web/HTML,es,h1,HTML
+web,https://www.w3.org/TR/WCAG22/,en,h1,Accessibility
+web,https://html.spec.whatwg.org/multipage/,en,title,HTML
+web,https://web.dev/learn/css/,en,h1,CSS
+web,https://www.typescriptlang.org/docs/,en,title,TypeScript
+web,https://react.dev/learn,en,h1,Quick Start
+web,https://vuejs.org/guide/introduction.html,en,h1,Introduction
+web,https://angular.dev/overview,en,h1,Angular
+web,https://nextjs.org/docs,en,title,Next.js
+web,https://preactjs.com/guide/v10/getting-started/,en,h1,Getting started
+infra,https://git-scm.com/book/en/v2,en,a[href],Getting Started
+infra,https://docs.docker.com/get-started/,en,h1,Get started
+infra,https://kubernetes.io/docs/concepts/overview/,en,h1,Overview
+infra,https://www.postgresql.org/docs/current/,en,title,PostgreSQL
+infra,https://www.sqlite.org/lang.html,en,h1,SQL
+infra,https://redis.io/docs/latest/,en,title,Redis
+infra,https://nginx.org/en/docs/,en,h2,documentation
+infra,https://httpd.apache.org/docs/2.4/,en,title,Apache
+infra,https://curl.se/docs/manpage.html,en,title,curl
+infra,https://www.gnu.org/software/bash/manual/bash.html,en,h1,Bash
+community,https://www.debian.org/index.fr.html,fr,title,Debian
+community,https://ubuntu.com/download,en,h1,Ubuntu
+community,https://fedoraproject.org/,en,title,Fedora
+community,https://archlinux.org/,en,a[href],Packages
+community,https://www.freebsd.org/,en,title,FreeBSD
+community,https://www.openbsd.org/,en,a[href],FAQ
+community,https://www.kernel.org/,en,td,stable
+community,https://www.libreoffice.org/,en,a[href],Download
+community,https://www.blender.org/,en,a[href],Download
+community,https://www.videolan.org/vlc/,en,h1,VLC
+standards,https://www.rfc-editor.org/rfc/rfc9110.html,en,h1,HTTP Semantics
+standards,https://www.ietf.org/,en,title,IETF
+standards,https://www.iana.org/domains/reserved,en,h1,Reserved
+standards,https://www.icann.org/,en,title,ICANN
+standards,https://www.unicode.org/standard/standard.html,en,h1,Unicode
+standards,https://www.iso.org/standards.html,en,title,standards
+standards,https://www.ecma-international.org/publications-and-standards/standards/ecma-262/,en,h1,ECMA-262
+standards,https://www.w3schools.com/html/,en,h1,HTML
+standards,https://www.json.org/json-en.html,en,title,JSON
+standards,https://yaml.org/,en,title,YAML
+science,https://www.nasa.gov/,en,a[href],Missions
+science,https://www.esa.int/,en,title,ESA
+science,https://home.cern/,en,a[href],Science
+science,https://www.nature.com/,en,title,Nature
+science,https://arxiv.org/,en,a[href],Physics
+science,https://www.noaa.gov/,en,title,National Oceanic
+science,https://www.usgs.gov/,en,a[href],Science
+science,https://www.nist.gov/,en,title,NIST
+science,https://www.eumetsat.int/,en,title,EUMETSAT
+science,https://www.isro.gov.in/,en,title,ISRO
+education,https://www.khanacademy.org/,en,title,Khan Academy
+education,https://ocw.mit.edu/,en,title,OpenCourseWare
+education,https://www.edx.org/,en,title,edX
+education,https://www.coursera.org/,en,title,Coursera
+education,https://openstax.org/,en,title,OpenStax
+education,https://www.gutenberg.org/,en,h1,Project Gutenberg
+education,https://openlibrary.org/,en,a[href],Browse
+education,https://www.wikibooks.org/,de,a[href],Deutsch
+education,https://www.wikiversity.org/,fr,a[href],Français
+education,https://www.wiktionary.org/,es,a[href],Español
+public,https://www.gov.uk/,en,h1,GOV.UK
+public,https://www.usa.gov/,en,a[href],Benefits
+public,https://www.canada.ca/fr.html,fr,title,Canada
+public,https://www.india.gov.in/,en,title,India
+public,https://www.gov.br/pt-br,pt-BR,title,gov.br
+public,https://www.bundesregierung.de/breg-de,de,title,Bundesregierung
+public,https://www.government.nl/,en,h1,Government
+public,https://www.govt.nz/,en,title,New Zealand
+public,https://www.gob.mx/,es,title,gob.mx
+public,https://www.government.se/,en,title,Government
+world,https://www.un.org/ar/,ar,title,الأمم المتحدة
+world,https://www.who.int/es,es,title,Salud
+world,https://www.unicef.org/fr,fr,title,UNICEF
+world,https://www.worldbank.org/en/home,en,title,World Bank
+world,https://www.imf.org/en/Home,en,title,Monetary
+world,https://www.oecd.org/en.html,en,title,OECD
+world,https://www.unesco.org/en,en,title,UNESCO
+world,https://www.icrc.org/en,en,title,Red Cross
+world,https://www.fao.org/home/en,en,title,FAO
+world,https://www.wto.org/,en,title,WTO
+multilingual,https://hi.wikipedia.org/wiki/मुखपृष्ठ,hi,title,विकिपीडिया
+multilingual,https://www.nhk.or.jp/,ja,title,NHK
+multilingual,https://www.spiegel.de/,de,title,SPIEGEL
+multilingual,https://www.lemonde.fr/,fr,title,Le Monde
+multilingual,https://elpais.com/,es,title,PAÍS
+multilingual,https://www.corriere.it/,it,title,Corriere
+multilingual,https://www.uol.com.br/,pt-BR,title,UOL
+multilingual,https://www.aljazeera.net/,ar,title,الجزيرة
+multilingual,https://www.yna.co.kr/,ko,title,연합뉴스
+multilingual,https://www.bbc.com/zhongwen/trad,zh-TW,title,BBC

@@ -315,6 +315,29 @@
                           post, body:post ? body : "", content_type:"application/x-www-form-urlencoded", form:true};
         }
     }
+    // Check the actual namespace and tag without a host round trip every
+    // time a handle is wrapped. These interfaces describe existing nodes,
+    // not embedded browsing contexts or graphical rendering.
+    class HTMLElement extends Element {
+        static [Symbol.hasInstance](node) {
+            return node instanceof Element && node.namespaceURI === "http://www.w3.org/1999/xhtml";
+        }
+    }
+    class HTMLIFrameElement extends HTMLElement {
+        static [Symbol.hasInstance](node) {
+            return node instanceof HTMLElement && node.localName === "iframe";
+        }
+    }
+    class SVGElement extends Element {
+        static [Symbol.hasInstance](node) {
+            return node instanceof Element && node.namespaceURI === "http://www.w3.org/2000/svg";
+        }
+    }
+    class MathMLElement extends Element {
+        static [Symbol.hasInstance](node) {
+            return node instanceof Element && node.namespaceURI === "http://www.w3.org/1998/Math/MathML";
+        }
+    }
     // Libraries detect native events with e.g. "onclick" in element.
     for (const name of handlerNames)
         Object.defineProperty(Element.prototype, name, {value:undefined, writable:true, configurable:true});
@@ -327,9 +350,11 @@
         has(key) { return this.get(key) !== null; }
         delete(key) { this.pairs = this.pairs.filter(p => p[0] !== String(key)); }
         set(key, value) {
-            const first = this.pairs.findIndex(p => p[0] === String(key));
-            this.delete(key);
-            this.pairs.splice(first < 0 ? this.pairs.length : first, 0, [String(key), String(value)]);
+            key = String(key);
+            value = String(value);
+            const first = this.pairs.findIndex(p => p[0] === key);
+            this.pairs = this.pairs.filter(p => p[0] !== key);
+            this.pairs.splice(first < 0 ? this.pairs.length : first, 0, [key, value]);
         }
         *entries() { for (const [k, v] of this.pairs) yield [k, v]; }
         *keys() { for (const [k] of this.pairs) yield k; }
@@ -354,6 +379,24 @@
             }
         }
     }
+    const urls = new WeakMap(), owners = new WeakMap();
+    function urlOperation(op, input, value) {
+        try { return invoke(op, -1, input, value); }
+        catch (error) { throw new TypeError(error.message); }
+    }
+    // Keep one URLSearchParams object alive across href/search changes. A
+    // rejected write must leave both views of the URL in their previous state.
+    function syncParams(params) {
+        const state = owners.get(params);
+        if (!state) return;
+        try {
+            if (params.size > 4096) throw new TypeError("query size limit exceeded");
+            state.fields = urlOperation("setURL", state.fields.href, stringify(["search", params.toString()]));
+        } catch (error) {
+            params.pairs = invoke("parseQuery", -1, state.fields.search.slice(1));
+            throw error;
+        }
+    }
     class URLSearchParams extends Pairs {
         constructor(input = "") {
             super();
@@ -368,12 +411,72 @@
             }
         }
         get size() { return this.pairs.length; }
-        sort() { this.pairs.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0); }
+        append(key, value) { super.append(key, value); syncParams(this); }
+        set(key, value) { super.set(key, value); syncParams(this); }
+        has(key, value) {
+            return value === undefined ? super.has(key) : this.getAll(key).includes(String(value));
+        }
+        delete(key, value) {
+            if (value === undefined) super.delete(key);
+            else {
+                key = String(key);
+                value = String(value);
+                this.pairs = this.pairs.filter(([k, v]) => k !== key || v !== value);
+            }
+            syncParams(this);
+        }
+        sort() {
+            this.pairs.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+            syncParams(this);
+        }
         toString() {
             const encode = s => encodeURIComponent(s).replace(/%20/g, "+")
                 .replace(/[!'()~]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
             return this.pairs.map(([k, v]) => encode(k) + "=" + encode(v)).join("&");
         }
+    }
+    class URL {
+        constructor(input, base) {
+            if (!arguments.length) throw new TypeError("expected URL");
+            input = String(input);
+            if (base !== undefined) {
+                base = String(base);
+                if (!base) throw new TypeError("invalid base URL");
+            }
+            const fields = urlOperation("parseURL", input, base ?? "");
+            urls.set(this, {fields, params: null});
+        }
+        static parse(input, base) {
+            if (!arguments.length) throw new TypeError("expected URL");
+            try { return new URL(input, base); }
+            catch { return null; }
+        }
+        static canParse(...args) { return URL.parse(...args) !== null; }
+        get origin() { return urls.get(this).fields.origin; }
+        get searchParams() {
+            const state = urls.get(this);
+            if (!state.params) {
+                state.params = new URLSearchParams(state.fields.search);
+                owners.set(state.params, state);
+            }
+            return state.params;
+        }
+        toString() { return this.href; }
+        toJSON() { return this.href; }
+    }
+    for (const key of ["href","protocol","username","password","host","hostname","port","pathname","search","hash"]) {
+        Object.defineProperty(URL.prototype, key, {
+            enumerable: true, configurable: true,
+            get() { return urls.get(this).fields[key]; },
+            set(value) {
+                const state = urls.get(this);
+                const change = stringify([key, String(value)]);
+                const fields = urlOperation("setURL", state.fields.href, change);
+                if (state.params && fields.search !== state.fields.search)
+                    state.params.pairs = invoke("parseQuery", -1, fields.search.slice(1));
+                state.fields = fields;
+            }
+        });
     }
     for (const prop of ["id", "alt", "name", "type", "className", "lang", "dir", "title"]) {
         const attr = prop === "className" ? "class" : prop;
@@ -389,6 +492,7 @@
         });
     }
     class Document extends Parent {
+        get defaultView() { return globalThis; }
         get nodeType() { return 9; }
         get nodeName() { return "#document"; }
         get activeElement() { return node(invoke("active")) || this.body; }
@@ -588,7 +692,8 @@
     }
     function changeState(op, state, url) {
         const value = stringify(state === undefined ? null : state, (_, v) => {
-            if (["function","symbol","undefined"].includes(typeof v) ||
+            // JSON omits undefined object properties and preserves array slots as null.
+            if (["function","symbol"].includes(typeof v) ||
                 (typeof v === "number" && !Number.isFinite(v)))
                 throw new TypeError("expected JSON history state");
             return v;
@@ -628,10 +733,11 @@
         Object.defineProperty(globalThis, key, { get:() => windowEvents[key], set:fn => { windowEvents[key] = fn; } });
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
+        Document, HTMLElement, HTMLIFrameElement, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
-        localStorage:storage(0), sessionStorage:storage(1), fetch, XMLHttpRequest, FormData, URLSearchParams,
+        localStorage:storage(0), sessionStorage:storage(1), fetch, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout:id => pending.delete(id),
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });

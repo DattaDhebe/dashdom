@@ -1,3 +1,4 @@
 # Keep original CRLF and test-runner final blank lines in captured evidence.
 docs/results/** -text diff whitespace=cr-at-eol,-blank-at-eof
 docs/results/**/*.gz binary
+benchmarks/compat/sites.csv text eol=lf

@@ -39,6 +39,11 @@ jobs:
         run: npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
       - name: Check workload and statistical gates
         run: python -B benchmarks/test_bench.py -v
+      - name: Check the compatibility runner and local HTTP adapter offline
+        shell: bash
+        run: |
+          python -B benchmarks/compat/test_compat.py -v
+          python -B integrations/local-api/test_server.py -v
       - name: Check agent installation manifests and the published MCP catalog
         run: python -B scripts/check_integrations.py
       - name: Replay the Windows browser comparison and verify the README chart
@@ -52,6 +57,11 @@ jobs:
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --locked --release
+      - name: Test the optional read-only CDP bridge
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python -m pip install -r integrations/cdp/requirements.txt
+          python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
       - name: Test the read-only agent plugin through the official MCP client
         run: >-
           node examples/mcp-client/check-reader.mjs
@@ -100,6 +110,30 @@ jobs:
         run: >-
           python -B scripts/compare_routes.py
           --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
+      - name: Check offline browser cases, element types and portable clients
+        env:
+          DASHDOM_BIN: ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
+        shell: pwsh
+        run: |
+          python -B benchmarks/compat/run.py --dashdom $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_frameworks.py $env:DASHDOM_BIN --dom-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/clients/test_clients.py $env:DASHDOM_BIN -v
+      - name: Verify React and Vue against pinned package hashes
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13; do
+            name="${spec%:*}"
+            file="$name-${spec#*:}.tgz"
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://registry.npmjs.org/$name/-/$file" -o "$RUNNER_TEMP/$file"
+          done
+          python -B scripts/check_frameworks.py target/release/dashdom "$RUNNER_TEMP"
+      - name: Build Angular and Next.js fixtures and verify client navigation
+        if: matrix.os == 'ubuntu-24.04'
+        run: python -B scripts/check_spa_builds.py target/release/dashdom --build
       - name: Render a Preact SPA with static and dynamic imports
         if: matrix.os == 'ubuntu-24.04'
         shell: bash

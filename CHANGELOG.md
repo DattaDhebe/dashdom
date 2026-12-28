@@ -1,5 +1,17 @@
 # DashDOM releases
 
+## Unreleased
+
+- Wait for network and DOM activity to settle, inspect structured errors,
+  and read compact page summaries or Markdown.
+- Crawl static pages on one origin with request limits, robots rules,
+  deduplication and controlled concurrency.
+- Extend JavaScript URL handling and HTML element interfaces. Exercise
+  React, Vue, Angular and Next.js in local client-side navigation tests.
+- Add Python and Node.js clients, named tab profiles, a local HTTP reader
+  and a limited read-only CDP bridge. See the [source build guide](docs/DEVELOPMENT.md)
+  for compatibility tests, measurements and remaining limits.
+
 ## [0.6.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.6.0) · 2026-12-28
 
 ### Lazy loading and single-page apps

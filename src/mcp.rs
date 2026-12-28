@@ -30,12 +30,21 @@ enum View {
     Summary,
     Text,
     Refs,
+    /// First article blocks, table preview, products and named controls.
+    Overview,
+    /// Bounded human-readable overview with a source URL and revision.
+    Markdown,
 }
 
 impl View {
-    fn project(self, page: PageSnapshot) -> Value {
-        match self {
+    fn project(self, browser: &Browser, page: PageSnapshot) -> Result<Value, BrowserError> {
+        Ok(match self {
             Self::Full => json!(page),
+            Self::Overview => json!(browser.overview(Some(page.revision))?),
+            Self::Markdown => {
+                let overview = browser.overview(Some(page.revision))?;
+                json!({"url":page.url,"revision":page.revision,"markdown":overview.markdown()})
+            }
             Self::Summary => json!({"url":page.url,"revision":page.revision}),
             Self::Text => json!({
                 "url":page.url,"revision":page.revision,"title":page.title,"text":page.text
@@ -55,7 +64,7 @@ impl View {
                     .collect();
                 json!({"url":page.url,"revision":page.revision,"elements":elements})
             }
-        }
+        })
     }
 }
 
@@ -71,6 +80,12 @@ struct NavigateArgs {
         description = "Fetch and run page scripts. Defaults to true. Set false to use static HTML."
     )]
     javascript: Option<bool>,
+    /// After navigation, require a stable DOM with no pending requests or modules.
+    #[schemars(range(min = 1, max = 5000))]
+    idle_ms: Option<u64>,
+    /// Deadline for the optional readiness wait after load. Defaults to 5000.
+    #[schemars(range(min = 1, max = 30000))]
+    timeout_ms: Option<u64>,
     #[serde(default)]
     view: View,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
@@ -239,8 +254,12 @@ struct ChangesArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct WaitArgs {
-    selector: String,
+    /// May be omitted for an idle-only wait.
+    selector: Option<String>,
     text: Option<String>,
+    /// Require a stable DOM and no pending network requests or module evaluations.
+    #[schemars(range(min = 1, max = 5000))]
+    idle_ms: Option<u64>,
     #[schemars(range(min = 1, max = 30000))]
     timeout_ms: Option<u64>,
     #[serde(default)]
@@ -254,7 +273,7 @@ struct Session {
 }
 
 enum Action {
-    Navigate(String, NavigationOptions, View),
+    Navigate(NavigateArgs),
     Snapshot,
     Text(TextArgs),
     Article(ArticleArgs),
@@ -267,7 +286,7 @@ enum Action {
     Click(ActionArgs),
     Press(ActionArgs, Key),
     Link(String),
-    Wait(String, Option<String>, u64, View),
+    Wait(WaitArgs),
     Back,
     Forward,
     Clear,
@@ -276,8 +295,32 @@ enum Action {
 impl Action {
     async fn run(self, browser: &mut Browser) -> Result<Value, BrowserError> {
         let (snapshot, view) = match self {
-            Self::Navigate(url, options, view) => {
-                (browser.navigate_with_options(&url, options).await?, view)
+            Self::Navigate(args) => {
+                let ms = args.timeout_ms.unwrap_or(5000);
+                if !(1..=30000).contains(&ms)
+                    || args.idle_ms.is_some_and(|i| i == 0 || i > 5000 || i >= ms)
+                {
+                    return Err(BrowserError::Document(
+                        "idle_ms must be 1 to 5000 and less than timeout_ms (maximum 30000)".into(),
+                    ));
+                }
+                let defaults = NavigationOptions::default();
+                let options = NavigationOptions {
+                    language: args.language.unwrap_or(defaults.language),
+                    javascript: args.javascript.unwrap_or(defaults.javascript),
+                };
+                let mut page = browser.navigate_with_options(&args.url, options).await?;
+                if let Some(idle) = args.idle_ms {
+                    page = browser
+                        .wait_for(
+                            None,
+                            None,
+                            Some(Duration::from_millis(idle)),
+                            Duration::from_millis(ms),
+                        )
+                        .await?;
+                }
+                (page, args.view)
             }
             Self::Snapshot => (browser.snapshot()?, View::Full),
             Self::Text(args) => {
@@ -345,7 +388,8 @@ impl Action {
                 args.view,
             ),
             Self::Link(reference) => (browser.click_link(&reference).await?, View::Full),
-            Self::Wait(selector, text, ms, view) => {
+            Self::Wait(args) => {
+                let ms = args.timeout_ms.unwrap_or(5000);
                 if !(1..=30000).contains(&ms) {
                     return Err(BrowserError::Document(
                         "timeout must be 1 to 30000 ms".into(),
@@ -353,9 +397,14 @@ impl Action {
                 }
                 (
                     browser
-                        .wait(&selector, text.as_deref(), Duration::from_millis(ms))
+                        .wait_for(
+                            args.selector.as_deref(),
+                            args.text.as_deref(),
+                            args.idle_ms.map(Duration::from_millis),
+                            Duration::from_millis(ms),
+                        )
                         .await?,
-                    view,
+                    args.view,
                 )
             }
             Self::Back => (browser.go_back().await?, View::Full),
@@ -365,7 +414,7 @@ impl Action {
                 return Ok(json!({"closed":true}));
             }
         };
-        Ok(view.project(snapshot))
+        view.project(browser, snapshot)
     }
 }
 
@@ -434,30 +483,21 @@ impl BrowserServer {
                 action.run(&mut browser).await
             }=>match result {
                 Ok(value)=>CallToolResult::structured(value),
-                Err(e)=>CallToolResult::structured_error(json!({"error":e.to_string()})),
+                Err(e)=>CallToolResult::structured_error(json!({"error":e.to_string(), "diagnostic":e.diagnostic()})),
             }
         })
     }
 
     #[tool(
-        description = "Load an HTTP(S) page and return its snapshot. Language and script settings persist across links, forms and history in this tab. Use wait for asynchronous content."
+        description = "Load an HTTP(S) page. Use idle_ms for asynchronous content. Language and script settings persist in this tab."
     )]
     async fn dashdom_navigate(
         &self,
-        Parameters(args): Parameters<NavigateArgs>,
+        Parameters(mut args): Parameters<NavigateArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        let defaults = NavigationOptions::default();
-        let options = NavigationOptions {
-            language: args.language.unwrap_or(defaults.language),
-            javascript: args.javascript.unwrap_or(defaults.javascript),
-        };
-        self.perform(
-            args.session_id,
-            context,
-            Action::Navigate(args.url, options, args.view),
-        )
-        .await
+        self.perform(args.session_id.take(), context, Action::Navigate(args))
+            .await
     }
 
     #[tool(
@@ -626,24 +666,15 @@ impl BrowserServer {
     }
 
     #[tool(
-        description = "Wait for a selector and optional text, then return a snapshot. Timeout is 1 to 30000 ms."
+        description = "Wait for a selector, a quiet interval (idle_ms), or both. Text requires a selector. Timeout is 1 to 30000 ms."
     )]
     async fn dashdom_wait(
         &self,
-        Parameters(args): Parameters<WaitArgs>,
+        Parameters(mut args): Parameters<WaitArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        self.perform(
-            args.session_id,
-            context,
-            Action::Wait(
-                args.selector,
-                args.text,
-                args.timeout_ms.unwrap_or(5000),
-                args.view,
-            ),
-        )
-        .await
+        self.perform(args.session_id.take(), context, Action::Wait(args))
+            .await
     }
 
     #[tool(description = "Visit the previous page in this tab.")]

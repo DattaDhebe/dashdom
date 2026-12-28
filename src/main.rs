@@ -1,6 +1,7 @@
 use clap::{Args, Parser, Subcommand};
 use dashdom::{
-    browser::{Browser, NavigationOptions},
+    browser::{Browser, BrowserError, NavigationOptions},
+    crawl::{crawl, CrawlOptions},
     mcp,
     security::NetworkPolicy,
 };
@@ -21,6 +22,9 @@ struct Cli {
     /// Allow anonymous cross-origin JavaScript module requests subject to CORS.
     #[arg(long, global = true)]
     allow_cross_origin_modules: bool,
+    /// Emit a bounded machine-readable diagnostic on stderr for runtime errors.
+    #[arg(long, global = true)]
+    json_errors: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -31,6 +35,25 @@ enum Command {
     Mcp,
     /// Load a page and print its JSON snapshot or matching elements.
     Navigate(NavigateArgs),
+    /// Crawl static HTML on one origin with robots rules and request limits.
+    Crawl(CrawlArgs),
+}
+
+#[derive(Debug, Args)]
+struct CrawlArgs {
+    url: String,
+    /// Maximum page requests including redirects (1–100).
+    #[arg(long, default_value_t = 10)]
+    max_pages: usize,
+    /// Maximum link hops from the starting page (0–10).
+    #[arg(long, default_value_t = 2)]
+    max_depth: usize,
+    /// Maximum simultaneous requests (1–8).
+    #[arg(long, default_value_t = 2)]
+    concurrency: usize,
+    /// Minimum time between request starts in milliseconds (0–60000).
+    #[arg(long, default_value_t = 500)]
+    delay_ms: u64,
 }
 
 #[derive(Debug, Args)]
@@ -45,12 +68,21 @@ struct NavigateArgs {
     /// Wait for this CSS selector after loading the page.
     #[arg(long)]
     wait_for: Option<String>,
-    /// Maximum time to wait for the selector, in milliseconds.
+    /// Require DOM and network quiet after load, in milliseconds (1–5000).
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..=5000))]
+    idle_ms: Option<u64>,
+    /// Deadline for selector and idle waits combined, in milliseconds.
     #[arg(long, default_value_t = 5000, value_parser = clap::value_parser!(u64).range(1..=30000))]
     timeout_ms: u64,
     /// Return matching elements with the source URL.
     #[arg(long, conflicts_with = "reading")]
     extract: Option<String>,
+    /// Return a bounded preview with article blocks, controls, products and a table.
+    #[arg(long, group = "preview", conflicts_with_all = ["extract", "reading"])]
+    overview: bool,
+    /// Print the preview as Markdown instead of JSON.
+    #[arg(long, group = "preview", conflicts_with_all = ["extract", "reading"])]
+    markdown: bool,
     /// Read normalized body text with character offsets, including beyond the snapshot.
     #[arg(long, group = "reading")]
     text: bool,
@@ -78,6 +110,9 @@ async fn navigate(
     if (args.article || args.table.is_some()) && args.limit.is_some_and(|n| n > 20) {
         return Err("article and table limits must be between 1 and 20".into());
     }
+    if args.idle_ms.is_some_and(|ms| ms >= args.timeout_ms) {
+        return Err("--idle-ms must be shorter than --timeout-ms".into());
+    }
     let offset = args.offset.unwrap_or(0);
     let limit = usize::from(args.limit.unwrap_or(10));
     let mut browser = Browser::new(policy);
@@ -86,17 +121,23 @@ async fn navigate(
         javascript: !args.no_js,
     };
     let mut page = browser.navigate_with_options(&args.url, options).await?;
-    if let Some(selector) = args.wait_for {
+    if args.wait_for.is_some() || args.idle_ms.is_some() {
         page = browser
-            .wait(
-                &selector,
+            .wait_for(
+                args.wait_for.as_deref(),
                 None,
+                args.idle_ms.map(std::time::Duration::from_millis),
                 std::time::Duration::from_millis(args.timeout_ms),
             )
             .await?;
     }
+    if args.markdown {
+        print!("{}", browser.overview(Some(page.revision))?.markdown());
+        return Ok(());
+    }
     let result = match args.extract {
         Some(css) => serde_json::json!({"url":page.url,"elements":browser.extract(&css,100)?}),
+        None if args.overview => serde_json::to_value(browser.overview(Some(page.revision))?)?,
         None if args.text || args.find.is_some() => serde_json::to_value(browser.read_text(
             args.find.as_deref(),
             offset,
@@ -125,9 +166,33 @@ async fn main() {
     let result = match cli.command {
         Command::Mcp => mcp::serve_stdio(policy).await,
         Command::Navigate(args) => navigate(policy, args).await,
+        Command::Crawl(args) => {
+            let options = CrawlOptions {
+                max_pages: args.max_pages,
+                max_depth: args.max_depth,
+                concurrency: args.concurrency,
+                delay_ms: args.delay_ms,
+            };
+            crawl(&args.url, policy, options)
+                .await
+                .map(|report| {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&report).expect("serializable crawl report")
+                    );
+                })
+                .map_err(Into::into)
+        }
     };
     if let Err(error) = result {
-        eprintln!("dashdom: {error}");
+        if cli.json_errors {
+            let diagnostic = error.downcast_ref::<BrowserError>()
+                .map(BrowserError::diagnostic)
+                .unwrap_or_else(|| serde_json::json!({"code":"command","stage":"cli","hint":"Check the command arguments."}));
+            eprintln!("{}", serde_json::json!({"diagnostic":diagnostic}));
+        } else {
+            eprintln!("dashdom: {error}");
+        }
         std::process::exit(1);
     }
 }
@@ -180,6 +245,39 @@ mod tests {
         ] {
             assert!(parse(flags).is_err(), "{flags:?}");
         }
+    }
+
+    #[test]
+    fn overview_and_markdown_are_standalone_output_modes() {
+        for mode in ["--overview", "--markdown"] {
+            let mut args = vec![
+                "dashdom",
+                "navigate",
+                "https://example.org",
+                mode,
+                "--idle-ms",
+                "25",
+            ];
+            assert!(Cli::try_parse_from(&args).is_ok());
+            args.extend(["--extract", "a"]);
+            assert!(Cli::try_parse_from(&args).is_err());
+        }
+        assert!(Cli::try_parse_from([
+            "dashdom",
+            "navigate",
+            "https://example.org",
+            "--overview",
+            "--markdown"
+        ])
+        .is_err());
+        assert!(Cli::try_parse_from([
+            "dashdom",
+            "crawl",
+            "https://example.org",
+            "--max-depth",
+            "0"
+        ])
+        .is_ok());
     }
 
     #[test]

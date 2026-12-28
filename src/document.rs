@@ -3,13 +3,16 @@
 mod article;
 mod forms;
 mod history;
+mod overview;
 pub(crate) use history::{location_fields, History};
 mod select;
 mod semantics;
 mod table;
 mod text;
+mod web_url;
 
 pub use article::{ArticleBlock, ArticleLink, ArticlePage};
+pub use overview::{Overview, Product};
 pub use semantics::{Control, ControlPage};
 pub use table::TablePage;
 pub use text::TextPage;
@@ -307,6 +310,37 @@ impl Dom {
         self.base.as_ref().map_or(&self.url, |(_, url)| url)
     }
 
+    // Never follow a display URL, which may have been clipped or redacted.
+    pub(crate) fn crawl_links(&self) -> impl Iterator<Item = &str> {
+        use ego_tree::iter::Edge;
+        let mut template = None;
+        self.html.root_element().traverse().filter_map(move |edge| {
+            let node = match edge {
+                Edge::Close(node) => {
+                    if template == Some(node.id()) {
+                        template = None;
+                    }
+                    return None;
+                }
+                Edge::Open(node) if template.is_none() => node,
+                _ => return None,
+            };
+            let el = ElementRef::wrap(node)?;
+            if el.value().name() == "template" {
+                template = Some(node.id());
+            }
+            if el.value().name() != "a"
+                || el.attr("rel").is_some_and(|rel| {
+                    rel.split_ascii_whitespace()
+                        .any(|s| s.eq_ignore_ascii_case("nofollow"))
+                })
+            {
+                return None;
+            }
+            el.attr("href")
+        })
+    }
+
     pub(crate) fn resolve_url(&self, input: &str) -> Result<Url, &'static str> {
         if input.len() > MAX_URL_BYTES {
             return Err("URL too long");
@@ -466,6 +500,7 @@ impl Dom {
             "traverse" => return self.traverse_history(index as isize),
             "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
             "baseURI" => return Ok(json!(self.base_url().as_str())),
+            "parseURL" | "setURL" => return web_url::operation(op, key, value),
             "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
             "query" | "all" => {

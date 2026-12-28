@@ -35,6 +35,10 @@ impl Tab {
                 let doc = match path {
                     "/other" => "<title>Different page</title>",
                     "/trains/data" => "live data",
+                    "/slow-data" => {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        "loaded"
+                    }
                     "/buses/data" => "bus timetable",
                     "/buses/book?line=B" | "/?line=B" => "booked",
                     _ => body,
@@ -72,6 +76,79 @@ impl Tab {
         self.client.finish();
         assert_eq!(*self.requests.lock().unwrap(), expected);
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quiet_wait_observes_network_top_level_await_and_dom_mutations() {
+    let mut tab = Tab::open(
+        r#"<output id="log">loading</output>
+        <script type=module>
+        const out = document.querySelector('output');
+        const body = await (await fetch('/slow-data')).text();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        out.textContent = body;
+        </script>"#,
+        true,
+    )
+    .await;
+    let ready = tab.client.call(
+        "dashdom_wait",
+        json!({"idle_ms":15,"timeout_ms":3000,"view":"text"}),
+    );
+    assert_eq!(ready["text"], "loaded");
+    assert!(tab
+        .client
+        .error("dashdom_wait", json!({"idle_ms":20,"timeout_ms":20}))
+        .contains("idle"));
+    tab.client
+        .error("dashdom_wait", json!({"text":"loaded","idle_ms":5}));
+    tab.client.error("dashdom_wait", json!({}));
+    tab.finish(&["/", "/slow-data"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn idle_navigation_and_previews_share_the_live_revision() {
+    let mut tab = Tab::open(
+        r#"<title>Catalog</title><article><h1>Schedules</h1><p>Loading</p></article>
+        <form><input aria-label="Email" value="private"><button>Book</button></form>
+        <table><tr><th>Route</th></tr><tr><td>G24</td></tr></table>
+        <script type="application/ld+json">{"@graph":[{"@type":"Product","name":"Ticket","offers":{"price":12,"priceCurrency":"INR"}}]}</script>
+        <script>fetch('/slow-data').then(r=>r.text()).then(t=>document.querySelector('p').textContent=t)</script>"#,
+        false,
+    ).await;
+    let overview = tab.client.call(
+        "dashdom_navigate",
+        json!({
+            "url":format!("{}/",tab.origin),"idle_ms":15,"view":"overview"
+        }),
+    );
+    assert_eq!(overview["blocks"][1]["text"], "loaded");
+    assert_eq!(overview["forms"], 1);
+    assert_eq!(overview["products"][0]["price"], "12");
+    assert_eq!(overview["table"]["rows"][0][0], "G24");
+    assert_eq!(overview["control_total"], 2);
+    assert!(!overview.to_string().contains("private"));
+    let preview = tab.client.call(
+        "dashdom_wait",
+        json!({"selector":"p","text":"loaded","view":"markdown","idle_ms":10}),
+    );
+    assert_eq!(preview["revision"], overview["revision"]);
+    let md = preview["markdown"].as_str().unwrap();
+    assert!(
+        md.contains("## Schedules") && md.contains("Ticket 12 INR") && md.contains("| G24 |"),
+        "{md}"
+    );
+    assert!(!md.contains("private"));
+    let error = tab.client.request(
+        "tools/call",
+        json!({
+            "name":"dashdom_wait","arguments":{"selector":"#never","timeout_ms":20}
+        }),
+    );
+    let data = &error["result"]["structuredContent"];
+    assert_eq!(data["diagnostic"]["code"], "timeout", "{error}");
+    assert!(!data.to_string().contains("private"));
+    tab.finish(&["/", "/", "/slow-data"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -334,6 +411,58 @@ async fn static_hash_navigation_preserves_references_and_cross_document_history_
     );
     tab.client.call("dashdom_go_back", json!({}));
     tab.finish(&["/", "/other", "/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn url_objects_keep_search_params_live_without_navigating() {
+    let mut tab = Tab::open(r#"<output id="log"></output><script>
+        const url = new URL("a b?x=1&x=2", "https://EXAMPLE.org:443/docs/");
+        const params = url.searchParams;
+        params.delete("x", "1");
+        params.append("tag", "a b");
+        params.sort();
+        const first = url.href;
+        url.href = "https://example.org/other?room=blue";
+        params.set("room", "green");
+        url.hash = "part";
+        let caught = false;
+        try { params.append("tooLong", "x".repeat(17000)); } catch (e) { caught = e instanceof TypeError; }
+        document.getElementById("log").textContent = JSON.stringify([
+            first, url, params === url.searchParams, params.has("room","green"),
+            URL.canParse("relative"), URL.parse("bad"), caught, params.size
+        ]);
+        </script>"#, true).await;
+    let result: Value = serde_json::from_str(tab.text().as_str().unwrap()).unwrap();
+    assert_eq!(
+        result,
+        json!([
+            "https://example.org/docs/a%20b?tag=a+b&x=2",
+            "https://example.org/other?room=green#part",
+            true,
+            true,
+            false,
+            null,
+            true,
+            1
+        ])
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn optional_route_fields_do_not_abort_navigation() {
+    let mut tab = Tab::open(
+        r#"<output id="log"></output>
+        <script>
+        history.replaceState({route:"list",locale:undefined,items:[undefined,1]}, "", "/list");
+        document.getElementById("log").textContent = JSON.stringify(history.state);
+        </script>"#,
+        true,
+    )
+    .await;
+    let state: Value = serde_json::from_str(tab.text().as_str().unwrap()).unwrap();
+    assert_eq!(state, json!({"route":"list","items":[null,1]}));
+    tab.finish(&["/"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

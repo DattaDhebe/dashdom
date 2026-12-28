@@ -186,6 +186,23 @@ Read each `href` from `elements`. Your crawler chooses which URLs to visit,
 removes duplicates and sets the request rate. For links added by JavaScript,
 omit `--no-js` and use `--wait-for` with a selector for the new content.
 
+### Try the latest source build
+
+The current branch adds a bounded crawler, automatic readiness checks
+and a combined page overview. These commands require a build from this
+checkout. The v0.6.0 downloads above predate them.
+
+```sh
+cargo build --locked --release
+target/release/dashdom navigate https://dattadhebe.github.io/dashdom/routes.html --idle-ms 150 --overview
+target/release/dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --markdown
+target/release/dashdom crawl https://example.org/ --max-pages 5 --max-depth 1 --delay-ms 1000
+```
+
+See [source build features and tests](docs/DEVELOPMENT.md) for the
+[Python and Node.js clients](integrations/clients/), local adapters,
+framework checks and the [100-site compatibility suite](benchmarks/compat/).
+
 ### Read an article and compare table rows
 
 Try the [morning ferry challenge](https://dattadhebe.github.io/dashdom/reading.html).

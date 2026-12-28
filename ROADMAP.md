@@ -3,6 +3,19 @@
 [PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
 An implemented preview feature can still have [compatibility limits](docs/SPEC.md).
 
+## Implementation in the source branch
+
+The [development guide](docs/DEVELOPMENT.md) describes how to run each check.
+The version numbers below are planning milestones. See the
+[changelog](CHANGELOG.md) for published features.
+
+| Milestone | Working in source | Remaining evidence |
+| --- | --- | --- |
+| 0.7 · Web apps | Quiet waits, failure categories, HTML element interfaces, React and Vue exercises, compiled Angular and Next.js tests | Compare broader DOM behavior, expand event and error coverage |
+| 0.8 · Crawling and data | Bounded static crawler, article and table previews, JSON-LD products, Markdown and named client tabs | JavaScript crawl scheduling, resumable queues and richer extraction |
+| 0.9 · Clients | Python, Node.js, loopback HTTP, a limited CDP page endpoint and manual tab reopening | Playwright control of DashDOM, richer CDP sessions and a reviewed design for durable browser state |
+| 1.0 · Quality | 100-site manifest, opt-in static replay, independent browser fixtures, process measurements | Repeated representative measurements, failure analysis and documented release gates |
+
 ## Multilingual agent workflows
 
 Help an agent find the right control on a changing multilingual page and
@@ -39,9 +52,12 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   Add opt-in anonymous cross-origin module requests with CORS checks.
 - [x] Verify a Preact 10.26.4 app with static and lazy loading, keyed updates,
   user actions and Back and Forward [in a single tab](scripts/check_preact.py).
-- [ ] Compare event order, lazy module failures and rendering on additional
-  independent SPA fixtures, including React and Vue.
-- [ ] Let clients diagnose a failed step from a bounded, redacted description
+- [x] Run [React and Vue](scripts/check_frameworks.py) through list updates
+  and history traversal. Check a client-side navigation in compiled
+  [Angular and Next.js](tests/spa/) apps.
+- [ ] Compare event order and recovery after lazy module failures with
+  independent browsers on those apps.
+- [x] Let clients diagnose a failed step from a bounded, redacted description
   of navigation, script and network errors.
 - [x] Share HTTP(S), cookie, redirect, document and history state across the
   Rust library, CLI and stdio MCP server.

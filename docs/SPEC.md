@@ -25,7 +25,7 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
-| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view` | Load HTTP(S), run supported scripts by default and return a snapshot |
+| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`. Source builds also accept `idle_ms` and `timeout_ms` | Load HTTP(S), run supported scripts by default and return the requested view |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
 | `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
 | `dashdom_article` | Optional `offset`, `limit`, `revision` | Read ordered blocks and source links from the main article. Available since v0.3.0 |
@@ -38,7 +38,7 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
 | `dashdom_click` | `element_ref` or `target`, optional `revision`, `view` | Dispatch click and run supported default actions including link or form navigation |
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
-| `dashdom_wait` | `selector`, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Snapshot when a matching element exists and contains the requested normalized text |
+| `dashdom_wait` | `selector`, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000. Source builds accept `idle_ms` alone or with a selector | Return the requested view when all conditions hold. Text requires a selector |
 | `dashdom_go_back`, `dashdom_go_forward` | None | Traverse a live route in place or reload a different document using GET |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
@@ -50,6 +50,62 @@ identity survives reordering. Detached nodes, references from other tabs
 and references from earlier documents are rejected. Changes compare up to
 eight distinct recently returned snapshots in the current document. An
 unknown revision requires a new snapshot. There is no full mutation log.
+
+### Page readiness and diagnostics (source build)
+
+The default navigation returns after initial script processing. Pass
+`idle_ms` to `dashdom_navigate` or `dashdom_wait`, or `--idle-ms` to
+`navigate`, to wait until the document revision stops changing and
+network requests, dynamic module loads and top-level module evaluation
+have settled. Each new request or DOM change restarts the quiet interval.
+A timer scheduled for later than that interval can still change the page.
+Use a selector for a specific result. When both conditions are present,
+the selector must match through the quiet interval.
+
+`idle_ms` accepts 1–5000, strictly less than the readiness deadline.
+`timeout_ms` defaults to 5000 and accepts 1–30000. This deadline starts
+after the initial load. If readiness times out, the loaded tab stays open.
+In Rust use `Browser::wait_for`. The original `wait` method still works.
+
+```json
+[
+  {"name":"dashdom_navigate","arguments":{"url":"https://dattadhebe.github.io/dashdom/routes.html","idle_ms":100,"view":"overview"}},
+  {"name":"dashdom_wait","arguments":{"selector":"button","idle_ms":100,"timeout_ms":3000,"view":"markdown"}}
+]
+```
+
+Browser failures in MCP include a `diagnostic` object alongside the existing
+error message. The CLI flag `--json-errors` prints a diagnostic to stderr
+on runtime failure. Argument parsing still uses the normal CLI help.
+`code`, `stage` and `hint` are fixed categories and instructions, with
+no submitted values or page code. For example, a timeout calls for checking
+the wait condition. An expired reference calls for reading the current page.
+Never automatically resubmit a form on timeout.
+
+### Static crawling (source build)
+
+`dashdom crawl URL` uses the same network policy as navigation. It follows
+links on a single origin, ignores fragments, skips `rel=nofollow` and
+template links, deduplicates destinations and sends no cookies. It runs
+no JavaScript. A redirect is a separate request subject to the same checks.
+The Rust entry point is `dashdom::crawl::crawl`.
+
+| CLI option | Default | Limits |
+| --- | ---: | --- |
+| `--max-pages` | 10 | 1–100 page requests including redirects and failures |
+| `--max-depth` | 2 | 0–10 link hops, with the seed at depth 0 |
+| `--concurrency` | 2 | 1–8 concurrent requests |
+| `--delay-ms` | 500 | 0–60000 milliseconds between request starts across all workers |
+
+The crawler first checks `/robots.txt`, following at most five same-origin
+redirects. It honors DashDOM or wildcard user-agent groups, allow and
+disallow patterns and a longer crawl delay. A missing file (404 or 410)
+allows traversal. Unavailable rules and unsupported delays above 60 seconds
+stop the crawl. The rules lookup is separate from the page budget.
+Each HTML page contributes at most 256 candidate links. URLs are limited
+to 4096 bytes. The JSON report lists request outcomes, redacted URLs,
+titles and text previews. Check `blocked`, `truncated` and per-page `error`
+before treating a crawl as complete. Page text can contain private data.
 
 ### Relative URLs (source build)
 
@@ -283,7 +339,9 @@ The option collection is limited to 4,096 entries.
 
 Scripts can call `history.pushState` and `history.replaceState` with
 JSON-compatible state up to 64 KiB and a same-origin HTTP(S) URL up to
-16 KiB. State is serialized as JSON. Read it with `history.state`.
+16 KiB. State is serialized as JSON. The source build omits object properties
+whose value is `undefined` and stores `undefined` array slots or a top-level
+`undefined` as `null`. Read it with `history.state`.
 The current URL drives `document.URL` and `location`. It also resolves
 relative requests unless the page supplies a [base URL](#relative-urls-source-build).
 A push after going back discards the forward branch. Replacing a route
@@ -388,6 +446,18 @@ MathML, layout or additional framework APIs may fail.
 | `summary` | URL and revision |
 | `text` | URL, revision, title and bounded body text |
 | `refs` | URL, revision and the snapshot's first 100 controls with tag, reference and text. Text is empty for input, textarea and select |
+| `overview` (source) | A combined content preview, product data, first table and named controls |
+| `markdown` (source) | URL, revision and a Markdown preview in `markdown` |
+
+`Browser::overview` uses one document revision. It reads up to eight article
+blocks with source links, 16 controls and three rows of the first visible
+table. Use the article, controls and table tools for additional results.
+`forms` counts form elements outside templates. `products` reads up to five
+Product entries from at most 64 KiB of inline JSON-LD, including arrays
+and `@graph`. It reports the name and, when available, the first offer's
+price and currency. These are claims from the page. Verify pricing before
+acting. Check `products_truncated` when the input or result limit is reached.
+The CLI prints JSON for `--overview` and plain Markdown for `--markdown`.
 
 For CSS extraction, `text_only: true` returns `{url, texts}` in document
 order. The same selector and limit apply. All views retain both MCP
@@ -452,6 +522,11 @@ the complete example with different catalogs and both response orders.
   since asynchronous work can continue after load. `--no-js` or
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
+- **URL parsing in the source build.** Scripts can use `new URL(input, base)`,
+  `URL.parse`, `URL.canParse`, component setters and a live `url.searchParams`.
+  Pass an explicit absolute base for a relative input. Parsing and editing a
+  URL do not issue a request or change the document address. Network rules
+  still apply when a script uses the result.
 - **Interaction.** Supports basic event listeners and bubbling, preventDefault,
   editable inputs, textareas, native selects, checkboxes, radios, links,
   submit buttons and simple URL-encoded GET/POST forms. Element attributes

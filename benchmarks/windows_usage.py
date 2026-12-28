@@ -31,6 +31,20 @@ kernel.CloseHandle.restype = BOOL
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 
+def working_set_bytes(pid):
+    """Current resident bytes, independent of the peak reported by usage()."""
+    handle = kernel.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return None
+    try:
+        counters = MemoryCounters(cb=ct.sizeof(MemoryCounters))
+        if kernel.K32GetProcessMemoryInfo(handle, counters, counters.cb):
+            return counters.WorkingSetSize
+        return None
+    finally:
+        kernel.CloseHandle(handle)
+
+
 def usage(pid):
     handle = kernel.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
     if not handle:
