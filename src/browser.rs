@@ -11,7 +11,9 @@ use thiserror::Error;
 use url::Url;
 
 use crate::{
-    document::{self, ControlPage, Dom, ExtractedElement, PageSnapshot, TextPage},
+    document::{
+        self, ArticlePage, ControlPage, Dom, ExtractedElement, PageSnapshot, TablePage, TextPage,
+    },
     network::{Network, Request, MAX_RESPONSE_BYTES},
     script::{Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
@@ -316,6 +318,29 @@ impl Browser {
         revision: Option<u64>,
     ) -> Result<TextPage, BrowserError> {
         self.read_page(offset, revision, |dom| dom.text_page(query, offset, limit))
+    }
+
+    /// Read 1–20 ordered content blocks, including headings and source links.
+    /// Continue with the returned revision and next block offset.
+    pub fn article(
+        &self,
+        offset: usize,
+        limit: usize,
+        revision: Option<u64>,
+    ) -> Result<ArticlePage, BrowserError> {
+        self.read_page(offset, revision, |dom| dom.article(offset, limit))
+    }
+
+    /// Read 1–20 rows of a visible HTML table with its caption and columns.
+    /// Table indices and data row offsets are zero-based.
+    pub fn table(
+        &self,
+        index: usize,
+        offset: usize,
+        limit: usize,
+        revision: Option<u64>,
+    ) -> Result<TablePage, BrowserError> {
+        self.read_page(offset, revision, |dom| dom.table(index, offset, limit))
     }
 
     // Check the revision under the same DOM lock that produces the result.

@@ -22,8 +22,8 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 
 - [x] Read beyond the snapshot and find a phrase in a live tab with
   Unicode offsets and revision checks. [Source build guide](docs/SPEC.md#read-and-search-long-pages)
-- [ ] Give agents structured answers from articles and tables. Preserve
-  headings, column names, source links and explicit truncation indicators.
+- [x] Give agents [structured articles and tables](docs/SPEC.md#read-articles-and-tables)
+  with headings, column names, source links and explicit truncation indicators.
 - [ ] Support keyboard-driven forms, radio groups and multi-select fields.
   Verify event order, focus changes and exactly one submission.
 - [ ] Handle same-document routes and module scripts. Test navigation,

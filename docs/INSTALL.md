@@ -7,7 +7,7 @@ browser, language runtime or API key is required to run DashDOM.
 ## Verify the download
 
 For the wheel, Debian, RPM and local WinGet files, check the download
-against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/SHA256SUMS-installers).
+against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/SHA256SUMS-installers).
 Docker archives have individual `.sha256` files. The
 [package manager guide](DISTRIBUTION.md) lists each install command.
 
@@ -21,7 +21,7 @@ For Node.js, download the `.tgz` file. Compare the SHA-256 of either
 download to its entry in the release's `SHA256SUMS` before installing.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
 Linux or `shasum -a 256 FILE` on macOS. You can then import the bundle in
-your host or run `npm install -g --ignore-scripts ./dashdom-0.2.0.tgz`.
+your host or run `npm install -g --ignore-scripts ./dashdom-0.3.0.tgz`.
 
 For a native ZIP or tar.gz archive, keep its matching `.sha256` file
 in the same directory. From that directory, use the command
@@ -90,6 +90,13 @@ check for `dashdom_navigate` in the available tools and try this request.
 An agent with terminal access can instead run the `navigate` command
 above and read stdout as JSON. Each CLI invocation starts a fresh browser.
 Use a persistent MCP connection for a multi-step task.
+
+Use `dashdom_article` for headings, paragraphs and source links or
+`dashdom_table` for a table's caption, columns and rows. Both read the
+loaded page. Start with `{"limit":5}`. Use the returned revision and
+`next_offset` as `offset` to continue. The CLI equivalents are
+`dashdom navigate URL --article` and `dashdom navigate URL --table 0`.
+Check `truncated` before quoting a block or treating a value as complete.
 
 If `tools/list` includes `dashdom_text`, use it on a loaded page to read
 beyond the snapshot. Ask for `{"query":"Total","limit":160}` to find a

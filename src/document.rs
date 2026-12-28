@@ -1,9 +1,13 @@
 //! A page owns a single mutable html5ever tree. References point to nodes,
 //! never to offsets in the latest query results.
+mod article;
 mod semantics;
+mod table;
 mod text;
 
+pub use article::{ArticleBlock, ArticleLink, ArticlePage};
 pub use semantics::{Control, ControlPage};
+pub use table::TablePage;
 pub use text::TextPage;
 
 use ego_tree::NodeId;
@@ -190,8 +194,12 @@ impl Dom {
     }
 
     fn href(&self, el: ElementRef<'_>) -> Option<String> {
+        Self::resolve_href(&self.url, el)
+    }
+
+    fn resolve_href(base: &Url, el: ElementRef<'_>) -> Option<String> {
         el.attr("href")
-            .and_then(|h| self.url.join(h).ok())
+            .and_then(|h| base.join(h).ok())
             .filter(|u| {
                 matches!(u.scheme(), "http" | "https")
                     && u.username().is_empty()

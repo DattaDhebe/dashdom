@@ -21,6 +21,13 @@ const server = createServer((request, response) => {
       <input id="city" name="q"><button>検索</button></form></html>`);
   } else if (request.url === "/article") {
     response.end(`<!doctype html><html lang="ja"><p>${passage}</p></html>`);
+  } else if (request.url === "/guide") {
+    response.end(`<!doctype html><html lang="fr"><nav>Menu</nav>
+      <article><h1>Départs</h1><p>Consultez <a href="/plan">le plan</a></p>
+      <table><caption>Horaires</caption>
+      <tr><th>Ville</th><th>Heure</th></tr>
+      <tr><td>Montréal</td><td>10:15</td></tr><tr><td>Québec</td><td>14:00</td></tr>
+      </table></article></html>`);
   } else if (request.url === "/find?q=%E6%9D%B1%E4%BA%AC") {
     response.end(`<!doctype html><output></output><script>
       setTimeout(() => {
@@ -38,7 +45,7 @@ await once(server, "listening");
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 try {
-  let supportsText;
+  let supportsText, supportsContent;
   // Normal configuration must leave private destinations blocked.
   await withBrowser(command, async client => {
     const { tools } = await client.listTools();
@@ -53,6 +60,15 @@ try {
     // The published v0.1.0 archives predate long-page reading.
     const text = tools.find(t => t.name === "dashdom_text");
     supportsText = Boolean(text);
+    const content = tools.filter(t => ["dashdom_article", "dashdom_table"].includes(t.name));
+    supportsContent = content.length > 0;
+    if (supportsContent) {
+      assert.equal(content.length, 2);
+      for (const t of content) {
+        assert.equal(t.annotations.readOnlyHint, true);
+        assert.equal(t.annotations.openWorldHint, false);
+      }
+    }
     if (supportsText) {
       assert.equal(text.annotations.readOnlyHint, true);
       assert.equal(text.annotations.openWorldHint, false);
@@ -94,6 +110,33 @@ try {
     }, ["--allow-private-network", "mcp"]);
     assert.deepEqual(requests.splice(0), [["GET", "/article"], ["GET", "/article"]]);
     console.log("Verified Unicode paging and literal find through the CLI and MCP");
+  }
+
+  if (supportsContent) {
+    const guide = url + "guide";
+    const launch = async (...args) => JSON.parse((await promisify(execFile)(command, [
+      "--allow-private-network", "navigate", guide, "--no-js", ...args,
+    ], { timeout: 10000 })).stdout);
+    const story = await launch("--article");
+    const schedule = await launch("--table", "0", "--offset", "1", "--limit", "1");
+    assert.equal(story.root, "article");
+    assert.deepEqual(story.blocks.map(block => block.tag), ["h1", "p"]);
+    assert.equal(story.blocks[1].links[0].href, url + "plan");
+    assert.equal(schedule.caption, "Horaires");
+    assert.deepEqual(schedule.columns, ["Ville", "Heure"]);
+    assert.deepEqual(schedule.rows, [["Québec", "14:00"]]);
+    await withBrowser(command, async client => {
+      const { revision } = await call(client, "dashdom_navigate", { url: guide, view: "summary" });
+      const article = await call(client, "dashdom_article", { revision });
+      const table = await call(client, "dashdom_table", { revision, limit: 1 });
+      const tail = await call(client, "dashdom_table", { revision, offset: table.next_offset });
+      assert.deepEqual(article.blocks, story.blocks);
+      assert.deepEqual(table.rows, [["Montréal", "10:15"]]);
+      assert.deepEqual(tail.rows, schedule.rows);
+      assert.equal(tail.next_offset, null);
+    }, ["--allow-private-network", "mcp"]);
+    assert.deepEqual(requests.splice(0), Array(3).fill(["GET", "/guide"]));
+    console.log("Verified headings, links, table headers and row paging in the CLI and MCP");
   }
 
   await withBrowser(command, async client => {

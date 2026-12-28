@@ -1,4 +1,6 @@
 //! Exercise the executable as an external client. No Dashdom or MCP SDK imports.
+#[path = "mcp_stdio/content.rs"]
+mod content;
 mod fixtures;
 #[path = "mcp_stdio/multilingual.rs"]
 mod multilingual;
@@ -389,6 +391,8 @@ async fn releases_via_stdio() {
         "navigate",
         "snapshot",
         "text",
+        "article",
+        "table",
         "controls",
         "fill",
         "click",

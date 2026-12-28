@@ -28,6 +28,8 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | `dashdom_navigate` | `url`, optional `language`, `javascript`, `view` | Load HTTP(S), run supported scripts by default and return a snapshot |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
 | `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
+| `dashdom_article` | Optional `offset`, `limit`, `revision` | Read ordered blocks and source links from the main article. Available since v0.3.0 |
+| `dashdom_table` | Optional `index`, `offset`, `limit`, `revision` | Read a visible HTML table as column labels and data rows. Available since v0.3.0 |
 | `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
 | `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |
@@ -46,6 +48,53 @@ identity survives reordering. Detached nodes, references from other tabs
 and references from earlier documents are rejected. Changes compare up to
 eight distinct recently returned snapshots in the current document. An
 unknown revision requires a new snapshot. There is no full mutation log.
+
+### Read articles and tables
+
+Open the page with `dashdom_navigate` first. For JavaScript-driven pages,
+wait until the relevant content is ready. Then request either view of the
+loaded document. These reads make no network requests.
+
+```json
+[
+  {"name":"dashdom_article","arguments":{"limit":5}},
+  {"name":"dashdom_table","arguments":{"index":0,"limit":5}}
+]
+```
+
+Both return a redacted source `url`, `revision`, zero-based `offset`,
+`total` and `next_offset`. The unit is one block for articles or one data
+row for tables. The default is 10 per call, with a range of 1–20.
+To continue, pass the same session, table index if applicable, and
+`revision`, using the previous `next_offset` as `offset`. Stop at null.
+If the page changes, restart at zero. You can also pass the revision
+from an article to a table read to ensure both describe one document.
+
+**Articles.** The `root` is the first visible article with readable text,
+the first such main element or the body. Each entry in `blocks` has a
+`tag`, `text`, `links` with labels and HTTP(S) destinations, and a
+`truncated` flag. Headings keep their level. The view omits navigation,
+sidebars, footers, forms, tables and hidden content. Blocks hold up to
+1,000 Unicode characters and four links with labels up to 256 characters.
+Use `dashdom_text` for longer passages. This is a DOM-based reading aid.
+It can miss content on sites with several articles or unusual markup.
+
+**Tables.** The result includes `index`, `table_count`, `caption`,
+`columns`, `rows` and `truncated`. Start at table 0. A value at
+`rows[i][j]` belongs to `columns[j]`. Headers preserve duplicate and
+empty labels. Header groups and leading column header rows form labels
+such as “Weekday / Arrival”. Row headers remain data. Merged cells
+repeat across their covered positions within the row group. Short rows
+are padded with empty strings. Nested HTML tables have their own indices.
+Hidden rows are omitted. Hidden cells reserve blank positions to keep
+later values aligned. CSS layout is not applied. Invalid or
+overlapping spans and tables wider than 32 columns return an error.
+Captions, column labels and cells are limited to 256 characters each.
+Check `truncated` for clipping and `next_offset` for additional rows.
+
+Use `Browser::article` or `Browser::table` from Rust. The CLI accepts
+`--article` or `--table INDEX` with optional `--limit` and `--offset`.
+Each CLI call loads the page anew.
 
 ### Read and search long pages
 
@@ -283,7 +332,7 @@ uses a disposable profile with no model request. Pass `--client-archive FILE.tgz
 to use a native Codex CLI 0.177.4 npm archive. The probe checks the pinned
 platform SHA-512 and extracts only the executable into the temporary
 directory. CI runs it separately after the independent package checks.
-It requires all 14 tools and checks a two-field form workflow, text search, network
+It requires all 16 tools and checks a two-field form workflow, text search, network
 requests, session cleanup and app server exit. The test client is excluded
 from the DashDOM package.
 

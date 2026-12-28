@@ -99,6 +99,34 @@ struct TextArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ArticleArgs {
+    /// Zero-based block offset. Continue with next_offset.
+    offset: Option<usize>,
+    /// Number of blocks to read. Defaults to 10.
+    #[schemars(range(min = 1, max = 20))]
+    limit: Option<usize>,
+    /// Required for nonzero offsets. Copy from the last response.
+    revision: Option<u64>,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TableArgs {
+    /// Zero-based visible HTML table index. Defaults to 0.
+    index: Option<usize>,
+    /// Zero-based data row offset, excluding header rows. Continue with next_offset.
+    offset: Option<usize>,
+    /// Number of data rows to read. Defaults to 10.
+    #[schemars(range(min = 1, max = 20))]
+    limit: Option<usize>,
+    /// Required for nonzero offsets. Copy from the last response.
+    revision: Option<u64>,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ExtractArgs {
     #[schemars(description = "A CSS selector such as h1, a[href], or .product")]
     selector: String,
@@ -210,6 +238,8 @@ enum Action {
     Navigate(String, NavigationOptions, View),
     Snapshot,
     Text(TextArgs),
+    Article(ArticleArgs),
+    Table(TableArgs),
     Controls(ControlsArgs),
     Changes(u64),
     Extract(String, usize, bool),
@@ -234,6 +264,21 @@ impl Action {
                     args.query.as_deref(),
                     args.offset.unwrap_or(0),
                     args.limit.unwrap_or(4000),
+                    args.revision,
+                )?))
+            }
+            Self::Article(args) => {
+                return Ok(json!(browser.article(
+                    args.offset.unwrap_or(0),
+                    args.limit.unwrap_or(10),
+                    args.revision,
+                )?))
+            }
+            Self::Table(args) => {
+                return Ok(json!(browser.table(
+                    args.index.unwrap_or(0),
+                    args.offset.unwrap_or(0),
+                    args.limit.unwrap_or(10),
                     args.revision,
                 )?))
             }
@@ -407,6 +452,32 @@ impl BrowserServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         self.perform(args.session_id.take(), context, Action::Text(args))
+            .await
+    }
+
+    #[tool(
+        description = "Read the current page as ordered article blocks with headings and source links. Inspect truncated on each block. Continue using next_offset and revision without reloading.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn dashdom_article(
+        &self,
+        Parameters(mut args): Parameters<ArticleArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Article(args))
+            .await
+    }
+
+    #[tool(
+        description = "Read an HTML table from the loaded page as a caption, ordered columns and data rows. Use table_count to select another index. Continue with the same index, next_offset and revision. Check truncated before relying on values.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn dashdom_table(
+        &self,
+        Parameters(mut args): Parameters<TableArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Table(args))
             .await
     }
 

@@ -46,19 +46,25 @@ struct NavigateArgs {
     #[arg(long, default_value_t = 5000, value_parser = clap::value_parser!(u64).range(1..=30000))]
     timeout_ms: u64,
     /// Return matching elements with the source URL.
-    #[arg(long, conflicts_with = "text_output")]
+    #[arg(long, conflicts_with = "reading")]
     extract: Option<String>,
     /// Read normalized body text with character offsets, including beyond the snapshot.
-    #[arg(long, group = "text_output")]
+    #[arg(long, group = "reading")]
     text: bool,
     /// Find the first literal, case-sensitive phrase and return its surrounding text.
-    #[arg(long, group = "text_output", value_name = "PHRASE")]
+    #[arg(long, group = "reading", value_name = "PHRASE")]
     find: Option<String>,
-    /// Start reading or searching at this Unicode character offset.
-    #[arg(long, requires = "text_output")]
+    /// Read article blocks with headings and source links.
+    #[arg(long, group = "reading")]
+    article: bool,
+    /// Read an HTML table with its columns. The first visible table is 0.
+    #[arg(long, group = "reading", value_name = "INDEX")]
+    table: Option<usize>,
+    /// Start at this zero-based character, article block or data row.
+    #[arg(long, requires = "reading")]
     offset: Option<usize>,
-    /// Maximum number of characters to return for --text or --find (default 4000).
-    #[arg(long, requires = "text_output", value_parser = clap::value_parser!(u16).range(1..=4000))]
+    /// Characters (1–4000, default 4000) or blocks/rows (1–20, default 10).
+    #[arg(long, requires = "reading", value_parser = clap::value_parser!(u16).range(1..=4000))]
     limit: Option<u16>,
 }
 
@@ -66,6 +72,11 @@ async fn navigate(
     policy: NetworkPolicy,
     args: NavigateArgs,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if (args.article || args.table.is_some()) && args.limit.is_some_and(|n| n > 20) {
+        return Err("article and table limits must be between 1 and 20".into());
+    }
+    let offset = args.offset.unwrap_or(0);
+    let limit = usize::from(args.limit.unwrap_or(10));
     let mut browser = Browser::new(policy);
     let options = NavigationOptions {
         language: args.language,
@@ -85,11 +96,19 @@ async fn navigate(
         Some(css) => serde_json::json!({"url":page.url,"elements":browser.extract(&css,100)?}),
         None if args.text || args.find.is_some() => serde_json::to_value(browser.read_text(
             args.find.as_deref(),
-            args.offset.unwrap_or(0),
+            offset,
             usize::from(args.limit.unwrap_or(4000)),
             Some(page.revision),
         )?)?,
-        None => serde_json::to_value(page)?,
+        None if args.article => {
+            serde_json::to_value(browser.article(offset, limit, Some(page.revision))?)?
+        }
+        None => match args.table {
+            Some(index) => {
+                serde_json::to_value(browser.table(index, offset, limit, Some(page.revision))?)?
+            }
+            None => serde_json::to_value(page)?,
+        },
     };
     println!("{}", serde_json::to_string_pretty(&result)?);
     Ok(())
@@ -123,6 +142,8 @@ mod tests {
             )
         };
         assert!(parse(&["--text", "--offset", "4000"]).is_ok());
+        assert!(parse(&["--article", "--offset", "2"]).is_ok());
+        assert!(parse(&["--table", "0", "--limit", "2"]).is_ok());
         assert!(parse(&["--find", "東京", "--limit", "40"]).is_ok());
         for flags in [
             &["--offset", "0"][..],
@@ -130,6 +151,9 @@ mod tests {
             &["--find", "東京", "--limit", "0"],
             &["--find", "東京", "--text"],
             &["--text", "--extract", "body"],
+            &["--table", "1", "--article"],
+            &["--article", "--find", "Paris"],
+            &["--table", "0", "--extract", "td"],
         ] {
             assert!(parse(flags).is_err(), "{flags:?}");
         }
