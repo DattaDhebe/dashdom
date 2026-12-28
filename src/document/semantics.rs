@@ -4,7 +4,9 @@
 use super::{redact_url, Dom, ElementRef, HashMap, NodeId, Serialize};
 use ego_tree::iter::Edge;
 
-const ROLES: [&str; 6] = ["button", "link", "textbox", "combobox", "checkbox", "radio"];
+const ROLES: [&str; 7] = [
+    "button", "link", "textbox", "combobox", "listbox", "checkbox", "radio",
+];
 const NAME_BYTES: usize = 1024;
 const SCAN_BUDGET: usize = 32 * 1024 * 1024;
 
@@ -36,15 +38,28 @@ pub struct Control {
     pub option_count: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selected_index: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub multiple: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selected_count: Option<usize>,
+    /// The first 100 selected positions, in document order, for listboxes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selected_indices: Option<Vec<usize>>,
 }
 
 // Shared across the entire query, including repeated ancestor walks and
 // references to the same label. Exhaustion fails the query, since a partial
 // scan could incorrectly make an ambiguous action appear unique.
-struct Budget(usize);
+pub(super) struct Budget(usize);
+
+impl Default for Budget {
+    fn default() -> Self {
+        Self(SCAN_BUDGET)
+    }
+}
 
 impl Budget {
-    fn charge(&mut self, bytes: usize) -> Result<(), String> {
+    pub(super) fn charge(&mut self, bytes: usize) -> Result<(), String> {
         self.0 = self
             .0
             .checked_sub(64 + bytes)
@@ -61,16 +76,8 @@ fn role_of(el: ElementRef<'_>) -> Option<&'static str> {
         "button" => Some("button"),
         "a" if el.attr("href").is_some() => Some("link"),
         "textarea" => Some("textbox"),
-        "select"
-            if el.attr("multiple").is_none()
-                && el
-                    .attr("size")
-                    .and_then(|s| s.parse::<usize>().ok())
-                    .unwrap_or(1)
-                    <= 1 =>
-        {
-            Some("combobox")
-        }
+        "select" if super::select::listbox(el) => Some("listbox"),
+        "select" => Some("combobox"),
         "input" => {
             let kind = el.attr("type").unwrap_or("");
             if kind.eq_ignore_ascii_case("checkbox") {
@@ -345,41 +352,6 @@ impl<'a> Labels<'a> {
     }
 }
 
-fn options(el: ElementRef<'_>, budget: &mut Budget) -> Result<(usize, Option<usize>), String> {
-    let value = el.attr("value");
-    let mut count = 0;
-    let mut selected = None;
-    for node in el.descendants() {
-        budget.charge(0)?;
-        let Some(option) = ElementRef::wrap(node).filter(|e| e.value().name() == "option") else {
-            continue;
-        };
-        let matches = match (value, option.attr("value")) {
-            (None, _) => option.attr("selected").is_some(),
-            (Some(wanted), Some(actual)) => wanted == actual,
-            (Some(wanted), None) => {
-                let mut text = String::new();
-                for node in option.descendants() {
-                    budget.charge(0)?;
-                    if let Some(part) = node.value().as_text() {
-                        budget.charge(part.len())?;
-                        text.push_str(part);
-                    }
-                }
-                text == wanted
-            }
-        };
-        if selected.is_none() && matches {
-            selected = Some(count);
-        }
-        count += 1;
-    }
-    if selected.is_none() && value.is_none() && count > 0 {
-        selected = Some(0);
-    }
-    Ok((count, selected))
-}
-
 impl Dom {
     pub(super) fn field_disabled(&self, el: ElementRef<'_>) -> Result<bool, String> {
         Ok(scan_state(el, &mut Budget(SCAN_BUDGET), true)?.is_none_or(|s| s.disabled))
@@ -526,12 +498,10 @@ impl Dom {
             if total <= offset || total > end {
                 continue;
             }
-            let (option_count, selected_index) = if kind == "combobox" {
-                let (count, index) = options(el, &mut budget)?;
-                (Some(count), index)
-            } else {
-                (None, None)
-            };
+            let options = (el.value().name() == "select")
+                .then(|| self.options(el, &mut budget))
+                .transpose()?;
+            let list = options.as_ref().filter(|_| kind == "listbox");
             if state.lang.is_some_and(|tag| tag.len() > 128) {
                 return Err("control language limit exceeded".into());
             }
@@ -545,8 +515,11 @@ impl Dom {
                 checked: matches!(kind, "checkbox" | "radio").then(|| self.is_checked(el)),
                 lang: state.lang.map(str::to_owned),
                 dir: state.dir.map(str::to_ascii_lowercase),
-                option_count,
-                selected_index,
+                option_count: options.as_ref().map(|o| o.nodes.len()),
+                selected_index: options.as_ref().and_then(|o| o.selected.first().copied()),
+                multiple: list.map(|_| el.attr("multiple").is_some()),
+                selected_count: list.map(|o| o.selected.len()),
+                selected_indices: list.map(|o| o.selected.iter().take(100).copied().collect()),
             });
         }
         Ok(ControlPage {
@@ -574,7 +547,7 @@ impl Dom {
         let control = page.controls.first().ok_or("no matching control")?;
         let index = self.reference(&control.reference)?;
         self.check_control_state(index, fill)?;
-        if fill && !matches!(control.role.as_str(), "textbox" | "combobox") {
+        if fill && !matches!(control.role.as_str(), "textbox" | "combobox" | "listbox") {
             return Err("expected an editable field".into());
         }
         Ok(index)

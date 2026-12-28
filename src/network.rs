@@ -166,7 +166,17 @@ impl Network {
         request: Request,
         source: Option<&Url>,
     ) -> Result<(Url, u16, String), BrowserError> {
-        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source))
+        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source, false))
+            .await
+            .map_err(|_| BrowserError::Timeout)?
+    }
+
+    pub async fn fetch_module(
+        &self,
+        request: Request,
+        source: &Url,
+    ) -> Result<(Url, u16, String), BrowserError> {
+        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, Some(source), true))
             .await
             .map_err(|_| BrowserError::Timeout)?
     }
@@ -175,6 +185,7 @@ impl Network {
         &self,
         mut request: Request,
         source: Option<&Url>,
+        module: bool,
     ) -> Result<(Url, u16, String), BrowserError> {
         if request.url.len() > 16384 || request.body.len() > 256 * 1024 {
             return Err(BrowserError::InvalidNavigationTarget);
@@ -243,6 +254,11 @@ impl Network {
                 return Err(BrowserError::ResponseTooLarge);
             }
             let status = response.status().as_u16();
+            if module && response.status().is_success() && !javascript_mime(&response) {
+                return Err(BrowserError::Script(
+                    "module requires a JavaScript MIME type".into(),
+                ));
+            }
             let body = read_bounded_body(response, source.is_none() || request.form).await?;
             return Ok((target, status, body));
         }
@@ -300,6 +316,36 @@ impl Network {
         clients.insert(key, client.clone());
         Ok(client)
     }
+}
+
+fn javascript_mime(response: &reqwest::Response) -> bool {
+    let Some(mime) = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+    else {
+        return false;
+    };
+    matches!(
+        mime.trim().to_ascii_lowercase().as_str(),
+        "application/ecmascript"
+            | "application/javascript"
+            | "application/x-ecmascript"
+            | "application/x-javascript"
+            | "text/ecmascript"
+            | "text/javascript"
+            | "text/javascript1.0"
+            | "text/javascript1.1"
+            | "text/javascript1.2"
+            | "text/javascript1.3"
+            | "text/javascript1.4"
+            | "text/javascript1.5"
+            | "text/jscript"
+            | "text/livescript"
+            | "text/x-ecmascript"
+            | "text/x-javascript"
+    )
 }
 
 async fn read_bounded_body(

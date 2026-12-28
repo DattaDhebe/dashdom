@@ -26,9 +26,15 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   with headings, column names, source links and explicit truncation indicators.
 - [x] Support [keyboard-driven forms and radio groups](docs/SPEC.md#keyboard-and-radio-controls).
   Verify event order, focus changes and exactly one submission.
-- [ ] Support multi-select fields, listbox discovery and repeated form values.
-- [ ] Handle same-document routes and module scripts. Test navigation,
-  history and asynchronous rendering against independent browser fixtures.
+- [x] Support [multi-select fields](docs/SPEC.md#multi-select-controls),
+  listbox discovery and repeated form values.
+- [x] Restore [single-page routes](docs/SPEC.md#single-page-navigation)
+  and JSON history state in the live document.
+- [x] Run [JavaScript modules](docs/SPEC.md#javascript-modules) with shared
+  same-origin static imports. Exercise all three features in a
+  [bilingual route search](docs/routes.html).
+- [ ] Compare route changes, event order and asynchronous rendering
+  with independent browser fixtures.
 - [ ] Let clients diagnose a failed step from a bounded, redacted description
   of navigation, script and network errors.
 - [x] Share HTTP(S), cookie, redirect, document and history state across the

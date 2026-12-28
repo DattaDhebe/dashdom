@@ -34,11 +34,12 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
 | `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |
 | `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `view` | Set a field or select an enabled option by value and dispatch input and change |
+| `dashdom_select` | `element_ref` or `target`, `values`, optional `revision`, `view` | Replace the selection of a native select by value, or clear a multi-select with an empty array |
 | `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
 | `dashdom_click` | `element_ref` or `target`, optional `revision`, `view` | Dispatch click and run supported default actions including link or form navigation |
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
 | `dashdom_wait` | `selector`, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Snapshot when a matching element exists and contains the requested normalized text |
-| `dashdom_go_back`, `dashdom_go_forward` | None | Reload the corresponding URL using GET |
+| `dashdom_go_back`, `dashdom_go_forward` | None | Traverse a live route in place or reload a different document using GET |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
 
@@ -163,10 +164,10 @@ The controls result includes `url`, `revision`, `total`, `controls` and
 20. For each subsequent page, repeat the filters and supply the previous
 `next_offset` as `offset` and the original `revision`. Restart discovery
 on a revision error. The Rust API exposes `Browser::controls`,
-`Browser::fill_target`, `Browser::click_target` and `ControlTarget`.
+`Browser::fill_target`, `Browser::select`, `Browser::click_target` and `ControlTarget`.
 
-- Roles cover native buttons, links, textboxes, checkboxes, radios and single-select
-  comboboxes. Each record provides a reference, role, name, disabled and
+- Roles cover native buttons, links, textboxes, checkboxes, radios, comboboxes
+  and listboxes. Each record provides a reference, role, name, disabled and
   read-only state. Applicable records include checked state, option count,
   selected index and nearest declared language and direction. A declared
   `dir="auto"` stays `auto`. The list omits field values.
@@ -221,11 +222,80 @@ nonempty, case-sensitive name. Form serialization respects explicit
 
 These gestures cover a subset of browser defaults. Text editing appends
 at the end. There is no caret or selection model, native validation UI,
-IME composition, general shortcut simulation or multi-select support.
+IME composition or general shortcut simulation.
+
+### Multi-select controls
+
+A native `<select multiple>` exposes the `listbox` role. A single select
+with `size` greater than one also uses this role. Check `multiple` before
+choosing more than one option. Listbox details include `option_count`,
+`selected_count` and the first 100 zero-based `selected_indices` in
+document order. Use `dashdom_extract` on the option elements to inspect
+their labels and values.
+
+Try the [train search](https://dattadhebe.github.io/dashdom/routes.html)
+with JavaScript enabled. These are sequential MCP tool calls.
+
+```json
+[
+  {"name":"dashdom_select","arguments":{"target":{"role":"listbox","name":"Route features"},"values":["step-free","bike"]}},
+  {"name":"dashdom_click","arguments":{"target":{"role":"button","name":"Find trains"}}},
+  {"name":"dashdom_extract","arguments":{"selector":"#result","text_only":true}},
+  {"name":"dashdom_go_back","arguments":{}},
+  {"name":"dashdom_go_forward","arguments":{}}
+]
+```
+
+Expect G24 on platform 3. Back restores the initial message and Forward
+restores the result. Use `values: []` to clear the selection. A single
+select accepts at most one value. `dashdom_fill` still accepts one option value.
+
+Pass up to 100 values totaling at most 65,536 UTF-8 bytes. An unavailable
+value fails the operation before it changes the selection. A multi-select
+matches all enabled options with a requested value. A changed set emits
+one input event followed by one change event. Forms and `FormData` include
+each selected enabled option under the same field name in document order.
+The option collection is limited to 4,096 entries.
+
+### Single-page navigation
+
+Scripts can call `history.pushState` and `history.replaceState` with
+JSON-compatible state up to 64 KiB and a same-origin HTTP(S) URL up to
+16 KiB. State is serialized as JSON. Read it with `history.state`.
+The current URL also drives `document.URL`, `location` and relative requests.
+A push after going back discards the forward branch. Replacing a route
+keeps the current position.
+
+Within the live document, Back and Forward preserve the DOM, element
+references and JavaScript environment. Scripts can use `history.back()`,
+`history.forward()` and `history.go(delta)` for these entries. Traversal
+dispatches `popstate` and, when the fragment changes, `hashchange`.
+Fragment links and `location.hash` can also change the route. Events run
+synchronously in this preview. A push or replacement emits neither event.
+Scripts cannot traverse into another document or reload with `go(0)`.
+Use the MCP history tools to cross documents. They issue a GET, so obtain
+fresh references after the load.
+
+### JavaScript modules
+
+Inline and external `<script type="module">` entries run after classic
+scripts. QuickJS links static `import` and `export` statements and caches
+external modules by requested URL for the page. Start a relative import
+with `./`, `../` or `/`, or use an absolute same-origin HTTP(S) URL.
+External modules must return a successful response with a JavaScript
+media type. After a redirect, relative imports and `import.meta.url`
+use the response URL. Inline modules use the document URL.
+
+Scripts and dependencies share the script count, source size and
+navigation timeout. A missing or blocked dependency can fail navigation.
+Dynamic `import()`, bare package names, import attributes, import maps,
+HTML `<base>` resolution and cross-origin module loading are unsupported.
+Deep dependency graphs can exceed the QuickJS stack limit. Disabling
+JavaScript skips the entire graph.
 
 ### Choose how much to return
 
-| `view` | Result for navigation, fill, press, click and wait |
+| `view` | Result for navigation, fill, select, press, click and wait |
 | --- | --- |
 | `full` or omitted | Existing bounded snapshot |
 | `summary` | URL and revision |
@@ -262,8 +332,8 @@ the complete example with different catalogs and both response orders.
 
 - **Navigation.** Reqwest and Rustls perform bounded HTTP(S) requests. Redirects
   are followed explicitly. Navigation commits after parsing and initial script
-  execution. History holds 50 URLs and truncates the forward branch after new
-  navigation. History traversal refetches pages. There is no disk cache.
+  execution. History holds 50 entries and truncates the forward branch after new
+  navigation. Traversing to another document refetches it. There is no disk cache.
 - **Cookies.** HTTP and `document.cookie` share a bounded host-only
   [cookie_store](https://docs.rs/cookie_store/) jar per tab. Parent-domain
   cookies are refused. Port numbers do not isolate cookies. Scripts cannot
@@ -296,7 +366,7 @@ the complete example with different catalogs and both response orders.
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
 - **Interaction.** Supports basic event listeners and bubbling, preventDefault,
-  editable inputs, textareas, single-value selects, checkboxes, radios, links,
+  editable inputs, textareas, native selects, checkboxes, radios, links,
   submit buttons and simple URL-encoded GET/POST forms. Element attributes
   for click, input, change, submit, focus and blur run with `this` and
   `event` when scripts are enabled. String entries in `FormData` and
@@ -306,10 +376,11 @@ the complete example with different catalogs and both response orders.
   selector tied to completion to avoid partial results. A timed-out wait
   does not resubmit.
 - **Limits of compatibility.** No complete DOM, browser event ordering, CSS
-  rendering, frames, ES module loader, service workers, arbitrary headers,
-  full history API or JavaScript location navigation.
-  A click, press or fill can trigger navigation within the same turn. Navigation
-  from page startup, timers or network callbacks produces an explicit error.
+  rendering, frames, service workers, arbitrary headers or cross-document
+  JavaScript location navigation.
+  A click, press, select or fill can trigger navigation within the same turn.
+  Cross-document navigation from page startup, timers or network callbacks
+  produces an explicit error.
   Unsupported scripts may
   stop a load. Some APIs are partial, including response objects, XHR,
   select state, timers and web storage. Large frameworks and pages that
@@ -325,8 +396,8 @@ the complete example with different catalogs and both response orders.
 | HTTP limits | 10 redirects, 10 s connection timeout, 30 s per request including DNS and body, 30 s per navigation including external scripts, 8 MiB body and decoded text limit, 256 KiB request body |
 | Sessions | 32 named tabs, 32 cached origin clients per tab, 256 cookie writes per tab lifetime, 4 KiB each including replacements |
 | Storage | Per origin per tab, in memory. Up to 256 keys and 128 KiB per storage area. Closing the tab clears both storage areas |
-| DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 classic scripts totaling up to 8 MiB, 32 MiB QuickJS heap, 512 KiB JS stack |
-| Scheduling | 300 ms interrupt deadline per JS turn including initial scripts, 512 scheduled tasks per page, 32 pending at a time |
+| DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 scripts including module dependencies totaling up to 8 MiB, 32 MiB QuickJS heap, 512 KiB JS stack |
+| Scheduling | 300 ms interrupt deadline per JS turn including initial scripts (excluding module fetch time), 512 scheduled tasks per page, 32 pending at a time |
 | Cancellation | MCP request cancellation interrupts waits and outstanding navigation. Closing a session cancels its outstanding operations. Replacing or dropping a page stops the worker and pending jobs |
 
 The script deadline is cooperative. Parsing, native callbacks and allocations
@@ -371,7 +442,7 @@ uses a disposable profile with no model request. Pass `--client-archive FILE.tgz
 to use a native Codex CLI 0.177.4 npm archive. The probe checks the pinned
 platform SHA-512 and extracts only the executable into the temporary
 directory. CI runs it separately after the independent package checks.
-It requires all 16 tools and checks a two-field form workflow, text search, network
+It requires all 18 tools and checks a two-field form workflow, text search, network
 requests, session cleanup and app server exit. The test client is excluded
 from the DashDOM package.
 

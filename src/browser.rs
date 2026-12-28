@@ -19,7 +19,6 @@ use crate::{
     security::{NetworkPolicy, UrlPolicyError},
 };
 
-const MAX_HISTORY_ENTRIES: usize = 50;
 const NAVIGATION_TIMEOUT: Duration = Duration::from_secs(30);
 // References must not become valid again after another tab or a reopened session navigates.
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -115,13 +114,14 @@ enum Gesture<'a> {
     Click,
     Link,
     Fill(&'a str),
+    Select(&'a [String]),
     Press(Key),
 }
 
 enum Load {
     Navigate(NavigationOptions),
     Follow,
-    History(usize),
+    History(usize, document::History),
 }
 
 /// A single isolated tab. Dropping it releases its document, VM and in-memory session.
@@ -131,8 +131,7 @@ pub struct Browser {
     stores: Arc<Mutex<Stores>>,
     page: Option<Page>,
     snapshots: Mutex<VecDeque<PageSnapshot>>,
-    history: Vec<Url>,
-    history_index: usize,
+    closed_history: document::History,
 }
 
 impl Browser {
@@ -143,8 +142,7 @@ impl Browser {
             stores: Arc::default(),
             page: None,
             snapshots: Mutex::default(),
-            history: Vec::new(),
-            history_index: 0,
+            closed_history: document::History::default(),
         }
     }
 
@@ -167,37 +165,52 @@ impl Browser {
     }
 
     pub async fn go_back(&mut self) -> Result<PageSnapshot, BrowserError> {
-        let target = self
-            .history_index
-            .checked_sub(1)
+        self.traverse(-1).await
+    }
+
+    pub async fn go_forward(&mut self) -> Result<PageSnapshot, BrowserError> {
+        self.traverse(1).await
+    }
+
+    fn history(&self) -> (document::History, u64) {
+        self.page
+            .as_ref()
+            .map(|page| page.state.history())
+            .unwrap_or_else(|| (self.closed_history.clone(), 0))
+    }
+
+    async fn traverse(&mut self, delta: i32) -> Result<PageSnapshot, BrowserError> {
+        let (history, revision) = self.history();
+        let (index, url, local) = history
+            .target(delta as isize)
             .ok_or(BrowserError::NoHistoryEntry)?;
+        if local && self.page.is_some() {
+            return self.route("traverse", delta, "", revision).await;
+        }
         self.load(
-            Request::get(self.history[target].as_str()),
+            Request::get(url.as_str()),
             None,
-            Load::History(target),
+            Load::History(index, history),
         )
         .await
     }
 
-    pub async fn go_forward(&mut self) -> Result<PageSnapshot, BrowserError> {
-        let target = self.history_index + 1;
-        let url = self
-            .history
-            .get(target)
-            .ok_or(BrowserError::NoHistoryEntry)?;
-        self.load(Request::get(url.as_str()), None, Load::History(target))
-            .await
-    }
-
-    fn record_history(&mut self, url: Url) {
-        if !self.history.is_empty() {
-            self.history.truncate(self.history_index + 1);
+    async fn route(
+        &self,
+        op: &str,
+        delta: i32,
+        url: &str,
+        revision: u64,
+    ) -> Result<PageSnapshot, BrowserError> {
+        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
+        if let Some(script) = &page.script {
+            script
+                .act(json!({"type":op, "delta":delta, "url":url}), revision)
+                .await?;
+        } else {
+            page.state.route(op, delta, url, revision)?;
         }
-        self.history.push(url);
-        if self.history.len() > MAX_HISTORY_ENTRIES {
-            self.history.remove(0);
-        }
-        self.history_index = self.history.len() - 1;
+        self.snapshot()
     }
 
     async fn load(
@@ -206,6 +219,24 @@ impl Browser {
         source: Option<Url>,
         load: Load,
     ) -> Result<PageSnapshot, BrowserError> {
+        let same_settings = match &load {
+            Load::Follow => true,
+            Load::Navigate(options) => {
+                options.javascript == self.javascript && options.language == self.network.language
+            }
+            Load::History(..) => false,
+        };
+        if same_settings && !request.form && !request.post && request.url.contains('#') {
+            if let (Some(page), Ok(target)) = (&self.page, Url::parse(&request.url)) {
+                let revision = page.state.read(|dom| {
+                    (target[..url::Position::AfterQuery] == dom.url[..url::Position::AfterQuery])
+                        .then_some(dom.revision)
+                })?;
+                if let Some(revision) = revision {
+                    return self.route("fragment", 0, target.as_str(), revision).await;
+                }
+            }
+        }
         // A document and its external scripts share a deadline. Each script
         // fetch must not restart a full navigation timeout.
         tokio::time::timeout(NAVIGATION_TIMEOUT, self.load_page(request, source, load))
@@ -228,15 +259,21 @@ impl Browser {
                 };
                 (network, options.javascript)
             }
-            Load::Follow | Load::History(_) => (self.network.clone(), self.javascript),
+            Load::Follow | Load::History(..) => (self.network.clone(), self.javascript),
         };
         let (url, status, html) = network.fetch(request, source.as_ref()).await?;
         if !(200..300).contains(&status) {
             return Err(BrowserError::Http(format!("server returned HTTP {status}")));
         }
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-        let dom =
+        let mut dom =
             Dom::new(url.clone(), status, &html, generation).map_err(BrowserError::Document)?;
+        let (mut history, at) = match load {
+            Load::History(index, history) => (history, Some(index)),
+            _ => (self.history().0, None),
+        };
+        history.load(url.clone(), generation, at);
+        dom.history = history;
         let scripts = if javascript {
             dom.scripts()
         } else {
@@ -246,25 +283,25 @@ impl Browser {
             return Err(BrowserError::Script("too many scripts".into()));
         }
         let state = State::new(dom);
-        let mut sources = Vec::new();
+        // Modules are deferred. QuickJS loads their roots and imports through
+        // the same checked transport, sharing a module map for this page.
+        let mut sources = scripts;
+        sources.sort_by_key(|script| script.module);
         let mut total = 0;
-        for (src, inline) in scripts {
-            let source = if let Some(src) = src {
-                let (_, status, code) = network.fetch(Request::get(&src), Some(&url)).await?;
+        for script in &mut sources {
+            if let Some(src) = script.src.as_deref().filter(|_| !script.module) {
+                let (_, status, code) = network.fetch(Request::get(src), Some(&url)).await?;
                 if !(200..300).contains(&status) {
                     return Err(BrowserError::Script(format!(
                         "script returned HTTP {status}"
                     )));
                 }
-                code
-            } else {
-                inline
-            };
-            total += source.len();
+                script.code = code;
+            }
+            total += script.code.len();
             if total > MAX_RESPONSE_BYTES {
                 return Err(BrowserError::Script("script size limit exceeded".into()));
             }
-            sources.push(source);
         }
         let script = if sources.is_empty() {
             None
@@ -284,11 +321,7 @@ impl Browser {
         let snapshot = state.read(Dom::snapshot)?;
         self.network = network;
         self.javascript = javascript;
-        if let Load::History(index) = load {
-            self.history_index = index
-        } else {
-            self.record_history(url)
-        }
+        self.closed_history = document::History::default();
         self.page = Some(Page { state, script });
         self.snapshots.lock().unwrap().clear();
         Ok(self.remember(snapshot))
@@ -477,6 +510,20 @@ impl Browser {
         self.activate(target, Gesture::Fill(value), revision).await
     }
 
+    /// Replace the selected option values in document order. An empty slice clears the field.
+    pub async fn select(
+        &mut self,
+        target: ControlTarget<'_>,
+        values: &[String],
+        revision: Option<u64>,
+    ) -> Result<PageSnapshot, BrowserError> {
+        if values.len() > 100 || values.iter().map(String::len).sum::<usize>() > 65536 {
+            return Err(BrowserError::Document("selection limit exceeded".into()));
+        }
+        self.activate(target, Gesture::Select(values), revision)
+            .await
+    }
+
     async fn activate(
         &mut self,
         target: ControlTarget<'_>,
@@ -484,7 +531,7 @@ impl Browser {
         revision: Option<u64>,
     ) -> Result<PageSnapshot, BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
-        let fill = matches!(gesture, Gesture::Fill(_));
+        let fill = matches!(gesture, Gesture::Fill(_) | Gesture::Select(_));
         let (index, url, href, inline_click, guard) = page.state.read(|d| {
             if revision.is_some_and(|v| v != d.revision) {
                 return Err(BrowserError::UnknownRevision);
@@ -502,6 +549,10 @@ impl Browser {
                     .resolve_control(role, name, fill)
                     .map_err(BrowserError::Document)?,
             };
+            if let Gesture::Select(values) = gesture {
+                d.validate_selection(index, values)
+                    .map_err(BrowserError::Document)?;
+            }
             let href = d.link(index);
             let inline = self.javascript
                 && page.script.is_none()
@@ -542,9 +593,11 @@ impl Browser {
         let event = match gesture {
             Gesture::Press(key) => json!({"type":"press", "index":index, "key":key}),
             Gesture::Fill(value) => json!({"type":"fill", "index":index, "value":value}),
+            Gesture::Select(values) => json!({"type":"select", "index":index, "values":values}),
             Gesture::Click | Gesture::Link => json!({"type":"click", "index":index}),
         };
         if let Some(mut request) = page.script.as_ref().unwrap().act(event, guard).await? {
+            let url = page.state.read(|dom| dom.url.clone())?;
             let target = url
                 .join(&request.url)
                 .map_err(|_| BrowserError::InvalidNavigationTarget)?;
@@ -581,7 +634,9 @@ impl Browser {
     }
 
     pub fn clear(&mut self) {
-        self.page = None;
+        if let Some(page) = self.page.take() {
+            self.closed_history = page.state.history().0;
+        }
         self.snapshots.lock().unwrap().clear();
     }
 }

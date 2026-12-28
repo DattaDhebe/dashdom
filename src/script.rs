@@ -1,7 +1,10 @@
 //! One QuickJS realm per scripted page. The VM stays on its own thread.
 //! Tokio handles concurrent I/O. A page observes one task and its microtasks
 //! as a single turn, including when inspected by a different MCP request.
-use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Runtime};
+mod modules;
+pub(crate) use modules::Source;
+
+use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -102,6 +105,31 @@ impl State {
         }
         Ok(f(&self.dom.lock().unwrap()))
     }
+
+    // History survives a failed script turn and an explicit page close.
+    pub fn history(&self) -> (crate::document::History, u64) {
+        let _turn = self.turn.lock().unwrap();
+        let dom = self.dom.lock().unwrap();
+        (dom.history.clone(), dom.revision)
+    }
+
+    pub fn route(
+        &self,
+        op: &str,
+        delta: i32,
+        url: &str,
+        revision: u64,
+    ) -> Result<(), BrowserError> {
+        let _turn = self.turn.lock().unwrap();
+        let mut dom = self.dom.lock().unwrap();
+        if revision != dom.revision {
+            return Err(BrowserError::UnknownRevision);
+        }
+        dom.call(op, delta, url, "")
+            .map_err(BrowserError::Document)?;
+        self.changed.notify_one();
+        Ok(())
+    }
 }
 
 #[derive(Deserialize)]
@@ -141,7 +169,7 @@ impl Drop for Script {
 impl Script {
     pub async fn start(
         state: Arc<State>,
-        sources: Vec<String>,
+        sources: Vec<Source>,
         network: Arc<Network>,
         stores: Arc<Mutex<Stores>>,
         javascript: bool,
@@ -208,7 +236,7 @@ struct PageLoop {
 }
 
 impl PageLoop {
-    fn run(mut self, handle: Handle, sources: Vec<String>, ready: Reply) -> Result<(), String> {
+    fn run(mut self, handle: Handle, sources: Vec<Source>, ready: Reply) -> Result<(), String> {
         let vm = Runtime::new().map_err(|_| "cannot initialize JavaScript")?;
         vm.set_memory_limit(HEAP_BYTES);
         vm.set_max_stack_size(512 * 1024);
@@ -220,6 +248,14 @@ impl PageLoop {
         })));
         let context = Context::full(&vm).map_err(|_| "cannot create script context")?;
         let url = self.state.dom.lock().unwrap().url.clone();
+        let modules = modules::Modules::install(
+            &vm,
+            url.clone(),
+            self.network.clone(),
+            self.token.clone(),
+            deadline.clone(),
+            &sources,
+        );
         context.with(|ctx| {
             let dispatch = self
                 .bind(&ctx, &url)
@@ -228,7 +264,8 @@ impl PageLoop {
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
-            let mut turn = |event: Value, initial: Vec<String>, tasks: &mut JoinSet<Value>, revision: Option<u64>| {
+            let mut pending_modules = Vec::new();
+            let mut turn = |event: Value, initial: Vec<Source>, tasks: &mut JoinSet<Value>, revision: Option<u64>| {
                 let _turn = self.state.turn.lock().unwrap();
                 // A timer may have changed the name, state or uniqueness of a
                 // previously resolved control while the action was queued.
@@ -236,8 +273,8 @@ impl PageLoop {
                     return Err(BrowserError::UnknownRevision.to_string());
                 }
                 deadline.set(Instant::now() + TURN_BUDGET);
-                let action = matches!(event["type"].as_str(), Some("click" | "fill" | "press"));
-                let result = dispatch_turn(&ctx, &dispatch, initial, event, &deadline)?;
+                let action = matches!(event["type"].as_str(), Some("click" | "fill" | "press" | "select"));
+                let result = dispatch_turn(&ctx, &dispatch, initial, event, &deadline, &modules, &mut pending_modules)?;
                 if !action && result.navigation.is_some() {
                     return Err(String::from("background navigation is unsupported"));
                 }
@@ -287,7 +324,6 @@ impl PageLoop {
         let origin = url.origin().ascii_serialization();
         let scope = origin.clone();
         let cookies = self.network.cookie_jar.clone();
-        let document_url = url.clone();
         let host = Function::new(
             ctx.clone(),
             move |op: String, index: i32, key: String, value: String| {
@@ -301,9 +337,9 @@ impl PageLoop {
                             Ok(json!(pairs))
                         }
                     }
-                    "getCookie" => Ok(json!(cookies.values(&document_url, true))),
+                    "getCookie" => Ok(json!(cookies.values(&state.dom.lock().unwrap().url, true))),
                     "setCookie" => {
-                        cookies.store(&document_url, &key, true);
+                        cookies.store(&state.dom.lock().unwrap().url, &key, true);
                         Ok(Value::Null)
                     }
                     "getItem" | "setItem" | "removeItem" | "clear" | "length" => stores
@@ -320,14 +356,7 @@ impl PageLoop {
             },
         )?;
         let install = browser_installer(ctx)?;
-        let location = json!({
-            "href":url.as_str(), "origin":origin, "protocol":format!("{}:",url.scheme()),
-            "host":&url[url::Position::BeforeHost..url::Position::AfterPort],
-            "hostname":url.host_str().unwrap_or_default(), "pathname":url.path(),
-            "port":url.port().map(|n|n.to_string()).unwrap_or_default(),
-            "search":url.query().map(|q|format!("?{q}")).unwrap_or_default(),
-            "hash":url.fragment().map(|s|format!("#{s}")).unwrap_or_default()
-        });
+        let location = crate::document::location_fields(url);
         install.call((
             host,
             location.to_string(),
@@ -360,9 +389,11 @@ fn browser_installer<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
 fn dispatch_turn<'js>(
     ctx: &Ctx<'js>,
     dispatch: &Function<'js>,
-    sources: Vec<String>,
+    sources: Vec<Source>,
     event: Value,
     deadline: &Cell<Instant>,
+    modules: &modules::Modules,
+    pending: &mut Vec<Promise<'js>>,
 ) -> Result<Effects, String> {
     let failure = || {
         if Instant::now() >= deadline.get() {
@@ -372,10 +403,15 @@ fn dispatch_turn<'js>(
         }
     };
     for (index, source) in sources.into_iter().enumerate() {
+        if source.module {
+            pending.push(modules.start(ctx, index, source)?);
+            ctx.drain_jobs().map_err(|_| failure())?;
+            continue;
+        }
         // Classic scripts opt into strict mode with their own directive.
         let mut options = EvalOptions::default();
         options.strict = false;
-        ctx.eval_with_options::<(), _>(source, options)
+        ctx.eval_with_options::<(), _>(source.code, options)
             .map_err(|_| {
                 // Exception messages and stacks may echo credentials and source code.
                 let exception = ctx.catch();
@@ -398,6 +434,16 @@ fn dispatch_turn<'js>(
         return Err(message);
     }
     ctx.drain_jobs().map_err(|_| failure())?;
+    // Top-level await may resume on a later fetch or timer turn.
+    for index in (0..pending.len()).rev() {
+        if let Some(result) = pending[index].result::<()>() {
+            pending.swap_remove(index);
+            if result.is_err() {
+                ctx.catch();
+                return Err(format!("module script: {}", failure()));
+            }
+        }
+    }
     let result: String = dispatch
         .call((r#"{"type":"flush"}"#,))
         .map_err(|_| failure())?;

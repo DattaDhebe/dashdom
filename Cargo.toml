@@ -1,6 +1,6 @@
 [package]
 name = "dashdom"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "A standalone headless browser for AI agents with embedded JavaScript, a JSON CLI and a local MCP server"
 license = "MIT"
@@ -37,7 +37,7 @@ ego-tree = "0.11"
 encoding_rs = "0.8"
 html5ever = "0.39"
 reqwest = { version = "0.12", default-features = false, features = ["cookies", "rustls-tls", "stream"] }
-rquickjs = "0.15"
+rquickjs = { version = "0.15", features = ["loader"] }
 rmcp = { version = "3.17", default-features = false, features = ["macros", "schemars", "server", "transport-io"] }
 scraper = { version = "0.27", features = ["atomic"] }
 schemars = "1"

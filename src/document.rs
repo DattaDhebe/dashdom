@@ -2,6 +2,9 @@
 //! never to offsets in the latest query results.
 mod article;
 mod forms;
+mod history;
+pub(crate) use history::{location_fields, History};
+mod select;
 mod semantics;
 mod table;
 mod text;
@@ -85,6 +88,7 @@ pub struct ExtractedElement {
 }
 
 pub(crate) struct Dom {
+    pub(crate) history: History,
     html: Html,
     nodes: Vec<NodeId>,
     indices: HashMap<NodeId, usize>,
@@ -93,6 +97,7 @@ pub(crate) struct Dom {
     budget: usize,
     forms: std::sync::OnceLock<forms::Forms>,
     checked: HashMap<usize, bool>,
+    selected: HashMap<usize, bool>,
     focused: Option<usize>,
     pub url: Url,
     pub status: u16,
@@ -116,6 +121,7 @@ impl Dom {
 
     fn from_tree(url: Url, status: u16, html: Html, generation: u64) -> Self {
         let mut dom = Self {
+            history: History::default(),
             html,
             nodes: Vec::new(),
             indices: HashMap::new(),
@@ -124,6 +130,7 @@ impl Dom {
             budget: MAX_WRITES,
             forms: Default::default(),
             checked: HashMap::new(),
+            selected: HashMap::new(),
             focused: None,
             url,
             status,
@@ -182,21 +189,36 @@ impl Dom {
         })
     }
 
-    pub fn scripts(&self) -> Vec<(Option<String>, String)> {
+    pub fn scripts(&self) -> Vec<crate::script::Source> {
         self.html
+            .root_element()
             .select(&SCRIPT)
-            .filter(|el| {
-                matches!(
-                    el.attr("type")
-                        .unwrap_or("")
-                        .trim()
-                        .to_ascii_lowercase()
-                        .as_str(),
-                    "" | "text/javascript" | "application/javascript"
-                )
+            .filter_map(|el| {
+                let kind = el.attr("type").unwrap_or("").trim().to_ascii_lowercase();
+                let module = match kind.as_str() {
+                    "module" => true,
+                    "" | "text/javascript" | "application/javascript" => false,
+                    _ => return None,
+                };
+                if !module && el.attr("nomodule").is_some() {
+                    return None;
+                }
+                if el
+                    .ancestors()
+                    .filter_map(ElementRef::wrap)
+                    .any(|e| e.value().name() == "template")
+                {
+                    return None;
+                }
+                let src = el.attr("src").map(str::to_owned);
+                let code = if src.is_none() {
+                    el.text().collect()
+                } else {
+                    String::new()
+                };
+                Some(crate::script::Source { module, src, code })
             })
             .take(65)
-            .map(|el| (el.attr("src").map(str::to_owned), el.text().collect()))
             .collect()
     }
 
@@ -242,12 +264,16 @@ impl Dom {
                         .iter()
                         .any(|a| el.attr(a).is_some_and(is_sensitive));
                 let editable = matches!(tag, "input" | "select" | "textarea");
-                let value = el
-                    .attr("value")
-                    .filter(|_| editable && !sensitive)
-                    .map(|v| truncate(v, 256));
+                let value = if !editable || sensitive {
+                    None
+                } else if tag == "select" {
+                    self.select_snapshot_value(el)
+                } else {
+                    el.attr("value").map(|v| truncate(v, 256))
+                };
                 let options = if tag == "select" && !sensitive {
                     el.select(&OPTION)
+                        .filter(|opt| !select::disabled(*opt))
                         .take(20)
                         .map(|opt| {
                             let label = visible_text(opt, 128);
@@ -328,6 +354,23 @@ impl Dom {
     // never select a different page or read the network/session registry.
     pub fn call(&mut self, op: &str, index: i32, key: &str, value: &str) -> Result<Value, String> {
         match op {
+            "historyState" => return Ok(json!(self.history.state())),
+            "historyLength" => return Ok(json!(self.history.len())),
+            "pushState" | "replaceState" => {
+                return self.change_state(key, value, op == "replaceState")
+            }
+            "traverse" => return self.traverse_history(index as isize),
+            "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
+            "resolveURL" => {
+                if key.len() > 16384 {
+                    return Err("URL too long".into());
+                }
+                return self
+                    .url
+                    .join(key)
+                    .map(|url| json!(url.as_str()))
+                    .map_err(|_| "invalid URL".into());
+            }
             "active" => return Ok(json!(self.active())),
             "query" | "all" => {
                 let selector = selector(key)?;
@@ -409,6 +452,21 @@ impl Dom {
             "checked" => return Ok(json!(self.is_checked(el))),
             "setChecked" => self.set_checked(index as usize, key == "true")?,
             "checkedPeer" => return Ok(json!(self.forms().selected(index as usize))),
+            "optionValue" => return Ok(json!(select::value(el))),
+            "selected" => return Ok(json!(self.option_selected(el)?)),
+            "setSelected" => self.set_option_selected(index as usize, key == "true")?,
+            "options" => return self.option_list(el, key),
+            "selectIndex" | "selectValue" => self.set_select(index as usize, op, key)?,
+            "canSelect" => {
+                return Ok(json!(self
+                    .validate_selection(index as usize, &[key.to_owned()])
+                    .is_ok()))
+            }
+            "select" => {
+                let values: Vec<String> =
+                    serde_json::from_str(key).map_err(|_| "invalid selection")?;
+                return Ok(json!(self.select_values(index as usize, &values)?));
+            }
             "focusable" => return Ok(json!(self.can_focus(el))),
             "fieldDisabled" => return Ok(json!(self.field_disabled(el)?)),
             "focus" => {

@@ -10,6 +10,8 @@ import { call, withBrowser } from "./client.mjs";
 if (!process.argv[2]) throw new Error("Supply the path to the DashDOM executable");
 const command = await realpath(process.argv[2]);
 const exercise = await readFile(new URL("../../docs/booking.html", import.meta.url));
+const routes = await readFile(new URL("../../docs/routes.html", import.meta.url));
+const timetable = await readFile(new URL("../../docs/routes.js", import.meta.url));
 const passage = "🌏".repeat(4300) + " 東京の時刻表 09:15";
 const requests = [];
 const submissions = [];
@@ -23,6 +25,11 @@ const server = createServer((request, response) => {
       <input id="city" name="q"><button>検索</button></form></html>`);
   } else if (request.url === "/article") {
     response.end(`<!doctype html><html lang="ja"><p>${passage}</p></html>`);
+  } else if (request.url === "/routes.html" || request.url === "/routes.html?lang=es") {
+    response.end(routes);
+  } else if (request.url === "/routes.js") {
+    response.setHeader("Content-Type", "text/javascript; charset=utf-8");
+    response.end(timetable);
   } else if (request.url.startsWith("/booking.html?")) {
     response.end(exercise);
   } else if (request.url === "/keyboard") {
@@ -64,7 +71,7 @@ await once(server, "listening");
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 try {
-  let supportsText, supportsContent, supportsPress;
+  let supportsText, supportsContent, supportsPress, supportsSelect;
   // Normal configuration must leave private destinations blocked.
   await withBrowser(command, async client => {
     const { tools } = await client.listTools();
@@ -76,6 +83,9 @@ try {
     supportsPress = !/^0\.[1-3]\.\d+$/.test(client.getServerVersion()?.version)
       || tools.some(t => t.name === "dashdom_press");
     if (supportsPress) expected.push("press");
+    supportsSelect = !/^0\.[1-4]\.\d+$/.test(client.getServerVersion()?.version)
+      || tools.some(t => t.name === "dashdom_select");
+    if (supportsSelect) expected.push("select");
     for (const name of expected) {
       const tool = tools.find(t => t.name === "dashdom_" + name);
       assert.equal(tool?.inputSchema.type, "object", name);
@@ -160,6 +170,47 @@ try {
     }, ["--allow-private-network", "mcp"]);
     assert.deepEqual(requests.splice(0), Array(3).fill(["GET", "/guide"]));
     console.log("Verified headings, links, table headers and row paging in the CLI and MCP");
+  }
+
+  if (supportsSelect) {
+    await withBrowser(command, async client => {
+      for (const [path, name, search, platform, empty] of [
+        ["routes.html", "Route features", "Find trains", "Platform 3", "No search yet."],
+        ["routes.html?lang=es", "Servicios de la ruta", "Buscar trenes", "Andén 3", "Aún no hay búsquedas."],
+      ]) {
+        const target = { role: "listbox", name };
+        const start = await call(client, "dashdom_navigate", { url: url + path });
+        const list = async () => (await call(client, "dashdom_controls", target)).controls[0];
+        const result = async () => (await call(client, "dashdom_extract", {
+          selector: "#result", text_only: true,
+        })).texts[0];
+        const initial = await list();
+        assert.equal(initial.multiple, true);
+        assert.equal(initial.selected_count, 0);
+        const selected = await call(client, "dashdom_select", {
+          target, revision: start.revision, values: ["step-free", "bike"], view: "summary",
+        });
+        assert.equal((await list()).selected_count, 2);
+        const found = await call(client, "dashdom_click", {
+          target: { role: "button", name: search }, revision: selected.revision,
+        });
+        assert.deepEqual(new URL(found.url).searchParams.getAll("features"), ["bike", "step-free"]);
+        const expected = "G24 · 08:15 → 08:45 · " + platform;
+        assert.equal(await result(), expected);
+        const back = await call(client, "dashdom_go_back");
+        assert.equal(back.url, start.url);
+        assert.equal(await result(), empty);
+        assert.equal((await list()).selected_count, 0);
+        const next = await call(client, "dashdom_go_forward");
+        assert.equal(next.url, found.url);
+        assert.equal(await result(), expected);
+        const restored = await list();
+        assert.equal(restored.reference, initial.reference);
+        assert.equal(restored.selected_count, 2);
+        assert.deepEqual(requests.splice(0), [["GET", "/" + path], ["GET", "/routes.js"]]);
+      }
+    }, ["--allow-private-network", "mcp"]);
+    console.log("Verified module imports, multi-select and in-page traversal in English and Spanish");
   }
 
   if (supportsPress) {

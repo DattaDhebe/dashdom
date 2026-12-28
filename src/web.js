@@ -3,7 +3,7 @@
 (host, locationJSON, language, javascript) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
-    const pageURL = parse(locationJSON).href;
+    let address = parse(locationJSON);
     function invoke(op, index = -1, key = "", value = "") {
         const reply = parse(host(op, index, String(key), String(value)));
         if ("error" in reply) throw new Error(reply.error);
@@ -194,16 +194,30 @@
         prepend(...children) { for (const child of children.reverse()) invoke("prepend", this.index, child.index); }
         insertAdjacentHTML(position, html) { invoke("adjacent", this.index, String(position).toLowerCase(), html); }
         remove() { invoke("remove", this.index); }
+        get options() { if (this.tagName === "SELECT") return invoke("options", this.index, "all").map(node); }
+        get selectedOptions() { if (this.tagName === "SELECT") return invoke("options", this.index, "selected").map(node); }
+        get selectedIndex() { if (this.tagName === "SELECT") return invoke("options", this.index, "index") ?? -1; }
+        set selectedIndex(index) { if (this.tagName === "SELECT") invoke("selectIndex", this.index, Number(index)); }
+        get selected() { if (this.tagName === "OPTION") return invoke("selected", this.index); }
+        set selected(value) { if (this.tagName === "OPTION") invoke("setSelected", this.index, !!value); }
+        get defaultSelected() { if (this.tagName === "OPTION") return this.hasAttribute("selected"); }
+        set defaultSelected(value) {
+            if (this.tagName !== "OPTION") return;
+            if (value) this.setAttribute("selected", ""); else this.removeAttribute("selected");
+        }
         get value() {
+            if (this.tagName === "SELECT") return invoke("options", this.index, "value");
+            if (this.tagName === "OPTION") return invoke("optionValue", this.index);
             const value = this.getAttribute("value");
             if (value != null) return value;
-            if (this.tagName === "SELECT")
-                return (this.querySelector("option[selected]") || this.querySelector("option"))?.value || "";
             if (this.tagName === "INPUT" && ["checkbox","radio"].includes(this.type.toLowerCase())) return "on";
-            if (["TEXTAREA", "OPTION"].includes(this.tagName)) return this.textContent;
+            if (this.tagName === "TEXTAREA") return this.textContent;
             return "";
         }
-        set value(v) { this.setAttribute("value", v); }
+        set value(v) {
+            if (this.tagName === "SELECT") invoke("selectValue", this.index, v);
+            else this.setAttribute("value", v);
+        }
         get form() { return node(invoke("form", this.index)); }
         get checked() { return invoke("checked", this.index); }
         set checked(value) { invoke("setChecked", this.index, !!value); }
@@ -225,7 +239,11 @@
                 return;
             }
             if (!this.isConnected) return;
-            if (this.tagName === "A" && this.hasAttribute("href")) navigation = {url:this.href};
+            if (this.tagName === "A" && this.hasAttribute("href")) {
+                const url = invoke("resolveURL", -1, this.href);
+                if (url.includes("#") && sameDocument(url)) changeFragment(url);
+                else navigation = {url};
+            }
             // A handler can already have submitted, including via requestSubmit().
             if (isSubmit(this) && !navigation && submissions === start && !invoke("fieldDisabled", this.index))
                 this.form?.requestSubmit(this);
@@ -247,7 +265,7 @@
             for (const [key, value] of new FormData(this, submitter))
                 params.append(normalize(key), normalize(value));
             const body = params.toString();
-            const action = this.getAttribute("action") || pageURL;
+            const action = invoke("resolveURL", -1, this.getAttribute("action") || address.href);
             const post = this.getAttribute("method")?.toLowerCase() === "post";
             navigation = {url:post ? action : action.split(/[?#]/)[0] + "?" + body,
                           post, body:post ? body : "", content_type:"application/x-www-form-urlencoded", form:true};
@@ -282,7 +300,10 @@
                 if (invoke("fieldDisabled", field.index) || !field.name || ["file","reset","button","image"].includes(type)) continue;
                 if ((field.tagName === "BUTTON" || type === "submit") && field !== submitter) continue;
                 if ((type === "checkbox" || type === "radio") && !field.checked) continue;
-                this.append(field.name, field.value);
+                if (field.tagName === "SELECT") {
+                    for (const index of invoke("options", field.index, "enabled"))
+                        this.append(field.name, node(index).value);
+                } else this.append(field.name, field.value);
             }
         }
     }
@@ -314,7 +335,7 @@
             set(v) { this.setAttribute(attr, v); }
         });
     }
-    for (const attr of ["disabled", "hidden", "selected", "required"]) {
+    for (const attr of ["disabled", "hidden", "multiple", "required"]) {
         Object.defineProperty(Element.prototype, attr, {
             get() { return this.hasAttribute(attr); },
             set(v) { if (v) this.setAttribute(attr,""); else this.removeAttribute(attr); }
@@ -344,7 +365,8 @@
         return image;
     }
     document.readyState = "loading";
-    document.URL = pageURL;
+    Object.defineProperty(document, "URL", {get: () => address.href});
+    Object.defineProperty(document, "documentURI", {get: () => address.href});
     document.referrer = "";
     const submitting = new Set();
     let submissions = 0;
@@ -378,7 +400,7 @@
             if (!["GET","POST"].includes(method)) throw new TypeError("unsupported method");
             if (options.body instanceof FormData) throw new TypeError("multipart forms unavailable");
             const encoding = options.body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "";
-            const request = {url:String(url), post:method === "POST", body:String(options.body ?? ""),
+            const request = {url:invoke("resolveURL", -1, url), post:method === "POST", body:String(options.body ?? ""),
                 content_type:String(options.headers?.["Content-Type"] || options.headers?.["content-type"] || encoding)};
             enqueue({request}, result => {
                 if (result.error) return reject(new TypeError(result.error));
@@ -392,7 +414,7 @@
         constructor() { super(); this.readyState = 0; this.status = 0; this.responseText = ""; this.headers = {}; }
         open(method, url, async = true) {
             if (!async) throw new Error("synchronous XHR unavailable");
-            this.method = method; this.url = url; this.readyState = 1;
+            this.method = method; this.url = invoke("resolveURL", -1, url); this.readyState = 1;
             this.dispatchEvent(new Event("readystatechange"));
         }
         setRequestHeader(key, value) { this.headers[key] = value; }
@@ -492,10 +514,66 @@
         if (down && up && key === " " && current() && (button || checkbox || (radio && !el.checked)))
             el.click();
     }
-    const location = Object.freeze({...parse(locationJSON), toString:() => pageURL});
-    document.location = location;
+    // The journal lives in the DOM. Keep one stable Location object in JS
+    // and replace its backing fields only after a successful history write.
+    const sameDocument = url => url.split("#")[0] === address.href.split("#")[0];
+    const readState = () => {
+        const state = invoke("historyState");
+        return state === null ? null : parse(state);
+    };
+    function moved(next) {
+        if (!next) return;
+        const oldURL = address.href, newURL = next.href;
+        address = next;
+        windowEvents.dispatchEvent(Object.assign(new Event("popstate"), {state:readState()}));
+        if (oldURL.split("#")[1] !== newURL.split("#")[1])
+            windowEvents.dispatchEvent(Object.assign(new Event("hashchange"), {oldURL, newURL}));
+    }
+    function changeFragment(url, replace = false) {
+        moved(invoke(replace ? "replaceFragment" : "fragment", -1, url));
+    }
+    function changeState(op, state, url) {
+        const value = stringify(state === undefined ? null : state, (_, v) => {
+            if (["function","symbol","undefined"].includes(typeof v) ||
+                (typeof v === "number" && !Number.isFinite(v)))
+                throw new TypeError("expected JSON history state");
+            return v;
+        });
+        address = invoke(op, -1, url == null ? "" : String(url), value);
+    }
+    function traverse(delta) {
+        if (Number.isInteger(delta) && delta !== 0 && Math.abs(delta) < 50)
+            moved(invoke("traverse", delta));
+    }
+    const history = {
+        get length() { return invoke("historyLength"); },
+        get state() { return readState(); },
+        pushState(state, unused, url) { changeState("pushState", state, url); },
+        replaceState(state, unused, url) { changeState("replaceState", state, url); },
+        back() { traverse(-1); },
+        forward() { traverse(1); },
+        go(delta) { traverse(Number(delta)); }
+    };
+    const location = {
+        toString() { return address.href; },
+        get href() { return address.href; },
+        set href(url) { changeFragment(String(url)); },
+        get hash() { return address.hash; },
+        set hash(value) {
+            const hash = String(value);
+            changeFragment(address.href.split("#")[0] + (hash && !hash.startsWith("#") ? "#" : "") + hash);
+        },
+        assign(url) { changeFragment(String(url)); },
+        replace(url) { changeFragment(String(url), true); }
+    };
+    for (const key of ["host","hostname","origin","pathname","port","protocol","search"])
+        Object.defineProperty(location, key, {get:() => address[key], enumerable:true});
+    for (const object of [globalThis, document])
+        Object.defineProperty(object, "location", {get:() => location, set:url => changeFragment(String(url))});
+    for (const key of ["onpopstate","onhashchange"])
+        Object.defineProperty(globalThis, key, { get:() => windowEvents[key], set:fn => { windowEvents[key] = fn; } });
     Object.assign(globalThis, {
-        window:globalThis, self:globalThis, document, location, Element, Event, EventTarget, KeyboardEvent, Image,
+        window:globalThis, self:globalThis, document, history, Element, Event, EventTarget, KeyboardEvent, Image,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
@@ -511,11 +589,15 @@
             document.readyState = "complete";
             windowEvents.dispatchEvent(new Event("load"));
             if (typeof globalThis.onload === "function") globalThis.onload(new Event("load"));
+        } else if (event.type === "traverse") {
+            traverse(event.delta);
+        } else if (event.type === "fragment") {
+            changeFragment(event.url);
         } else if (event.type === "task") {
             const callback = pending.get(event.id);
             pending.delete(event.id);
             callback?.(event);
-        } else if (event.type === "fill" || event.type === "click" || event.type === "press") {
+        } else if (event.type === "fill" || event.type === "select" || event.type === "click" || event.type === "press") {
             const el = node(event.index);
             if (!el.isConnected) return "element reference is stale";
             if (el.disabled) return "control is disabled";
@@ -524,7 +606,7 @@
                     el.hasAttribute("readonly") || (el.tagName === "INPUT" &&
                     ["file","button","submit","checkbox","radio","hidden"].includes(el.type.toLowerCase())))
                     return "expected an editable field";
-                if (el.tagName === "SELECT" && !el.querySelectorAll("option").some(o => !o.disabled && o.value === event.value))
+                if (el.tagName === "SELECT" && !invoke("canSelect", el.index, event.value))
                     return "select option unavailable";
             }
             if (invoke("focusable", el.index)) {
@@ -536,7 +618,11 @@
             else {
                 if (el.hasAttribute("readonly") || !el.isConnected || invoke("fieldDisabled", el.index))
                     return "field changed before dispatch";
-                el.value = event.value;
+                if (el.tagName === "SELECT") {
+                    const values = event.type === "select" ? event.values : [event.value];
+                    const changed = invoke("select", el.index, stringify(values));
+                    if (!changed && event.type === "select") return "";
+                } else el.value = event.value;
                 emitInput(el);
             }
         } else if (event.type === "flush") {

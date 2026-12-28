@@ -149,7 +149,7 @@ struct LinkArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ControlsArgs {
-    /// Exact native role such as button, link, textbox, checkbox, radio or combobox.
+    /// Exact native role such as button, link, textbox, checkbox, radio, combobox or listbox.
     role: Option<String>,
     /// Exact computed name after whitespace normalization. Case sensitive.
     name: Option<String>,
@@ -213,6 +213,16 @@ struct FillArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct SelectArgs {
+    #[serde(flatten)]
+    action: ActionArgs,
+    /// All values to select, up to 100 strings and 65536 UTF-8 bytes in total. Use [] to clear.
+    #[schemars(length(max = 100))]
+    values: Vec<String>,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct PressArgs {
     #[serde(flatten)]
     action: ActionArgs,
@@ -253,6 +263,7 @@ enum Action {
     Changes(u64),
     Extract(String, usize, bool),
     Fill(ActionArgs, String),
+    Select(ActionArgs, Vec<String>),
     Click(ActionArgs),
     Press(ActionArgs, Key),
     Link(String),
@@ -316,6 +327,12 @@ impl Action {
             Self::Fill(args, value) => (
                 browser
                     .fill_target(args.resolve()?, &value, args.revision)
+                    .await?,
+                args.view,
+            ),
+            Self::Select(args, values) => (
+                browser
+                    .select(args.resolve()?, &values, args.revision)
                     .await?,
                 args.view,
             ),
@@ -550,6 +567,22 @@ impl BrowserServer {
             args.session_id,
             context,
             Action::Fill(args.action, args.value),
+        )
+        .await
+    }
+
+    #[tool(
+        description = "Replace selected values in a native select. Multiple values require a multiple listbox. Use [] to clear. Changed selections dispatch input and change."
+    )]
+    async fn dashdom_select(
+        &self,
+        Parameters(args): Parameters<SelectArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(
+            args.session_id,
+            context,
+            Action::Select(args.action, args.values),
         )
         .await
     }
