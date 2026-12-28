@@ -2,13 +2,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { call, withBrowser } from "./client.mjs";
 
 if (!process.argv[2]) throw new Error("Supply the path to the DashDOM executable");
 const command = await realpath(process.argv[2]);
+const exercise = await readFile(new URL("../../docs/booking.html", import.meta.url));
 const passage = "🌏".repeat(4300) + " 東京の時刻表 09:15";
 const requests = [];
 const submissions = [];
@@ -22,6 +23,8 @@ const server = createServer((request, response) => {
       <input id="city" name="q"><button>検索</button></form></html>`);
   } else if (request.url === "/article") {
     response.end(`<!doctype html><html lang="ja"><p>${passage}</p></html>`);
+  } else if (request.url.startsWith("/booking.html?")) {
+    response.end(exercise);
   } else if (request.url === "/keyboard") {
     response.end(`<!doctype html><html lang="ja"><form method="post" action="/reserve">
       <label>駅 <input name="station" value="東京"></label>
@@ -184,6 +187,26 @@ try {
     assert.deepEqual(requests.splice(0), [["GET", "/keyboard"], ["POST", "/reserve"]]);
     assert.deepEqual(submissions, ["station=%E6%9D%B1%E4%BA%AC&service=express&action=book"]);
     console.log("Verified keyboard focus, radio selection and one form POST through MCP");
+    await withBrowser(command, async client => {
+      for (const [lang, field, seat, count] of [
+        ["en", "Passenger nickname", "Window", "Submissions"],
+        ["es", "Apodo del pasajero", "Ventana", "Envíos"],
+      ]) {
+        const path = "booking.html?lang=" + lang;
+        const target = { role: "textbox", name: field };
+        const page = await call(client, "dashdom_navigate", { url: url + path });
+        const name = await call(client, "dashdom_fill", { target, value: "Mira", revision: page.revision });
+        const tab = await call(client, "dashdom_press", { target, key: "Tab", revision: name.revision });
+        const choice = await call(client, "dashdom_click", {
+          target: { role: "radio", name: seat }, revision: tab.revision,
+        });
+        await call(client, "dashdom_press", { target, key: "Enter", revision: choice.revision });
+        const result = await call(client, "dashdom_extract", { selector: "#receipt", text_only: true });
+        assert.deepEqual(result.texts, [`G24 · Mira · ${seat} · ${count}: 1`]);
+        assert.deepEqual(requests.splice(0), [["GET", "/" + path]]);
+      }
+    }, ["--allow-private-network", "mcp"]);
+    console.log("Verified both languages of the seat exercise with no outbound submission");
   }
 
   await withBrowser(command, async client => {

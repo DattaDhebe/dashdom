@@ -178,6 +178,7 @@ footer {border-top:1px solid var(--rule)}
 <footer>
   <a href="./" id="tutorial" data-es="← Tutorial de selectores">← Selector tutorial</a>
   <a href="reading.html" id="reading" data-es="Reto de lectura y horarios">Read a timetable →</a>
+  <a href="booking.html" id="booking" data-es="Elige asiento con el teclado">Choose a seat by keyboard →</a>
   <a href="install.html" id="install" data-es="Instalar DashDOM">Install DashDOM</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Referencia MCP">MCP reference</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/tests/fixtures/releases.html" data-es="Ver el ejemplo de versiones">See the release fixture</a>
@@ -413,6 +414,7 @@ function render() {
   for (const [element,english] of labels) element.textContent = t(english,element.dataset.es);
   $('tutorial').href = document.querySelector('.brand').href = t('./','./?lang=es');
   $('reading').href = t('reading.html','reading.html?lang=es');
+  $('booking').href = t('booking.html','booking.html?lang=es');
   $('install').href = t('install.html','install.html?lang=es');
   $('steps').setAttribute('aria-label',t('Choose a challenge','Elige un reto'));
   $('steps').replaceChildren();

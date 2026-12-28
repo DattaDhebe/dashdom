@@ -6,24 +6,24 @@ import { delimiter, isAbsolute, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
-const version = '0.3.0'
+const version = '0.4.0'
 // Release target, SHA-256 of the archive, SHA-256 of its unmodified executable.
 const builds = {
   'win32-x64': ['x86_64-pc-windows-msvc',
-    'f6708bd5e76c0145616fe4982efa052de4a255279ae29ad6c8100cc9fd8c1b56',
-    '28b11d10e5ae5fca174cb179e3f2f1292bb09716b436a453e989b6e334153f85'],
+    '3968829fcdae7968e6ae5143114cc63331f196b955b93087e76d7296d2e20ccc',
+    'ec833d7a92b26906eff4f64b99be788db3f0544bfc130e8845efba50cdb4e050'],
   'linux-x64': ['x86_64-unknown-linux-gnu',
-    '31fdaf40cbeea0089ee530f653fe3373f28370c2df2619cfd516cbda503838a0',
-    '77a7af390d6aa281738cce0baac43a1f48dc1234f20072e9362c455598811482'],
+    '80ebc195473aab4dd76df79ac0b61f7ec2d169ce6ba63cfea51ebd59bedf3e9c',
+    '5d6a653acdf9f943d06064d79276934d670aa633119078985dde10a1bd4a39f2'],
   'linux-arm64': ['aarch64-unknown-linux-gnu',
-    '14242f051dbada713ba6e7fef5a97529271f2374fc299ca654601391ba0c8c59',
-    '89ac85d36381e6804d46fe35fcb5eadfeab1ac6e4bc3d738ab9577ef506a25e8'],
+    'bb7d27f66be3788cd07784332ee95239902132bcc963d241c2285b6143fd929d',
+    'a4c7b43b233a3c8b2432ae9c2ce333ee7f768121412099e6f6508e987c687b68'],
   'darwin-x64': ['x86_64-apple-darwin',
-    '56d617e52b980492a9abdc012d0ff1086dcaf7ca0d56225ea646076801faa274',
-    'cb0865e07bf26d56131c2e3acb8c22261685cd0b532595dc2e64881f6eeffc02'],
+    '8222fe430955a79638a68e27eaf129a8b82c9c09546f3390a9166c871c880c48',
+    '6a0e4555fc7eb1bc87913d729935499072fd6d804acf9f79f994c7e511532fee'],
   'darwin-arm64': ['aarch64-apple-darwin',
-    'd9a9de9b4f0592d431e43e30fe6ea1881c56a91cd2c4cbfc720227dfddaa860b',
-    'a2893cd75ba20a46769649be0540e5662a4b49a068808354a9f6f2b451a1085c']
+    'a105adb4d33d92daaa8d03e3da576ffce28cab58653c4474d4e9873db6977803',
+    '6322dcea6ad2cd570cecda60db5bf8bc713708d50b5774655f7e7b705697fd66']
 }
 const platform = `${process.platform}-${process.arch}`
 const windows = process.platform === 'win32'

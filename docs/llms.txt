@@ -22,6 +22,8 @@
 
 ## Examples and measurements
 
+- [Keyboard exercise](https://dattadhebe.github.io/dashdom/booking.html) lets a full browser session select a radio option and confirm a practice form with Enter. Check the receipt count before any further action.
+
 - [Developer challenges](https://dattadhebe.github.io/dashdom/challenges.html) simulate extraction, input and asynchronous selection locally.
 - [CLI and MCP examples](https://github.com/DattaDhebe/dashdom) show how to run the browser.
 - [Benchmark methods](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/docs/BENCHMARKS.md) explain the workloads, results and limitations.

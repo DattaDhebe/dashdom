@@ -166,8 +166,8 @@
         <p id="feedback" role="status"></p>
       </div>
       <div class="line" id="bundle" hidden>
-        <a id="download" class="download" href="https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0.mcpb" data-es="Descargar .mcpb">Download .mcpb</a>
-        <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/SHA256SUMS">SHA-256</a>
+        <a id="download" class="download" href="https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0.mcpb" data-es="Descargar .mcpb">Download .mcpb</a>
+        <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/SHA256SUMS">SHA-256</a>
       </div>
       <p id="check"></p>
       <div id="prompt" class="prompt">
@@ -175,6 +175,8 @@
         <p data-es="Usa dashdom_navigate para abrir https://example.com/ con JavaScript desactivado. Devuelve solo el título de la página.">Use dashdom_navigate to open https://example.com/ with JavaScript disabled. Return only the page title.</p>
       </div>
       <p><span data-es="Título esperado">Expected title</span> · <code>Example Domain</code></p>
+      <p><a href="booking.html" data-local data-es="Practica con el teclado">Try the keyboard exercise</a>
+        <span data-es="Elige un asiento en el G24 y confirma con Enter. El formulario de práctica no envía datos.">Choose a seat on G24 and confirm with Enter. This practice form keeps your entry on the page.</span></p>
       <div id="details" class="line">
         <a id="source"></a>
         <a href="https://github.com/DattaDhebe/dashdom/blob/main/integrations/README.md" data-es="Plugins, extensión y habilidad">Plugins, extension and skill</a>
@@ -221,7 +223,7 @@ const refresh = t('Keep existing servers when merging the JSON. Refresh the clie
                   'Al integrar el JSON, conserva los demás servidores. Actualiza el cliente y busca dashdom_navigate en las herramientas.');
 const clients = {
   desktop: {
-    name:'Claude Desktop', format:t('Bundle URL · v0.3.0','URL del paquete · v0.3.0'),
+    name:'Claude Desktop', format:t('Bundle URL · v0.4.0','URL del paquete · v0.4.0'),
     setup:t('The release bundle includes DashDOM. Download it if your organization allows local extensions.',
             'El paquete incluye DashDOM. Descárgalo si tu organización permite extensiones locales.'),
     command:byId('download').href,

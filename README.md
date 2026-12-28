@@ -101,16 +101,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.3.0 developer preview** download for the machine running your agent.
+Choose a **v0.4.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -133,21 +133,21 @@ python -m pip install --no-index --find-links https://dattadhebe.github.io/dashd
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.3.0/dashdom-0.3.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.4.0/dashdom-0.4.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.3.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.4.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -260,6 +260,20 @@ After connecting, try this request in a new session.
 > Read the transfer rule and the first table from the same revision.
 > Which train should I take for the 09:00 ferry? Give me the latest
 > departure time and platform, then close the session.
+
+### Use the keyboard to choose a seat
+
+Try the [G24 practice form](https://dattadhebe.github.io/dashdom/booking.html)
+with the full browser. Ask your agent to complete a keyboard-only task.
+
+> Open https://dattadhebe.github.io/dashdom/booking.html. Enter Mira as
+> the passenger nickname. Use Tab and ArrowRight to choose Window, then
+> press Enter once on the nickname field. Show me the receipt.
+
+[`dashdom_press`](docs/SPEC.md#keyboard-and-radio-controls) targets a
+control by reference or by role and name. Check `dashdom_controls` for
+focus and selection after each key. The exercise stays on the page.
+Real forms may submit on Enter.
 
 ### Find a field by its label
 

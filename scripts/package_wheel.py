@@ -10,8 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_npm import NOTICES, TARGETS, read_archives
 
-VERSION = "0.3.0"
-MANIFEST_SHA256 = "5a4f91a32edc89613a062d4019c327d89ac615556d7d1ca194859ec8bdf07498"
+VERSION = "0.4.0"
+MANIFEST_SHA256 = "18f7a0743beb3bd705e9ad653455658b39eb86659ef8adb89119686aeeae5cae"
 # Linux's highest required glibc symbol and macOS deployment targets in the release.
 TAGS = {
     "linux-x64": "manylinux_2_35_x86_64",
@@ -73,11 +73,18 @@ def build_wheel(output, platform, binary, notices, license_text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="directory with the five archives and SHA256SUMS")
-    parser.add_argument("platform", choices=TAGS)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("platform", nargs="?", choices=TAGS)
+    mode.add_argument("--verify-only", action="store_true",
+                      help="check all release hashes and archive contents without writing a wheel")
     parser.add_argument("--output", type=Path, default=Path("dist"))
     parser.add_argument("--staging", type=Path, default=Path("staging"))
     args = parser.parse_args()
     verify_release(args.source)
+    if args.verify_only:
+        for platform, _, _ in read_archives(args.source, VERSION):
+            print(f"Verified DashDOM {VERSION} for {platform}")
+        return
     license_text = (Path(__file__).resolve().parents[1] / "LICENSE").read_text(
         encoding="utf-8").encode()
     for platform, binary, notices in read_archives(args.source, VERSION):

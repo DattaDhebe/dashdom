@@ -153,6 +153,21 @@ await withBrowser("dashdom", async client => {
 The sample fits in one call per tool. For longer documents, use the
 [pagination rules](SPEC.md#read-articles-and-tables) for each result.
 
+### Test keyboard controls
+
+Start the full browser and look for `dashdom_press` in `tools/list`. Try
+this request against the [practice form](https://dattadhebe.github.io/dashdom/booking.html).
+
+> Open https://dattadhebe.github.io/dashdom/booking.html and enter Mira
+> as the passenger nickname. Press Tab to reach the seat group and
+> ArrowRight to choose Window. Verify the checked seat, press Enter
+> on the nickname field once, and read the receipt.
+
+The expected receipt is “G24 · Mira · Window · Submissions: 1”. Use
+[`dashdom_controls`](SPEC.md#keyboard-and-radio-controls) after each key
+to identify the newly focused control. When the outcome of a real form
+submission is unclear, inspect the page before deciding what to do next.
+
 ### Use the stdio protocol directly
 
 For a raw client using MCP 2025-11-25, follow the

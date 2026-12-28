@@ -59,8 +59,14 @@ arguments below use the current accessible name for `dashdom_fill`.
 ```
 
 Use a live `element_ref` when more than one element has the same name.
+If the server offers `dashdom_press`, send one key to an exact target.
+Use `Tab` or `Shift+Tab` to move focus, and arrow keys to change a radio
+choice. Read `dashdom_controls` to verify `focused` and `checked`.
+Use the latest `revision` because moving focus can change the page.
+Enter and Space can submit a form or follow a link.
+
 Refresh references after navigation or element replacement. Submit only
-within the user's authorization. If a click times out or the result is
+within the user's authorization. If a click or key press times out or the result is
 uncertain, inspect the resulting state before considering another action.
 Avoid duplicate submissions.
 

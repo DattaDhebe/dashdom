@@ -52,7 +52,7 @@ recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
 Discovery starts the local Node server. On the first read it checks for a
-matching DashDOM v0.3.0 executable. If needed, it downloads the release
+matching DashDOM v0.4.0 executable. If needed, it downloads the release
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).
@@ -114,6 +114,12 @@ default_tools_approval_mode = "writes"
 ```
 
 ## Full browser
+
+Use the full browser for keyboard actions. With v0.4.0, ask your agent to
+open the [practice form](https://dattadhebe.github.io/dashdom/booking.html),
+enter a fictional nickname, select Window and press Enter once. The page
+shows the selected seat and number of submissions. The automatic Reader
+keeps its single read-only tool.
 
 [Install DashDOM](../docs/DISTRIBUTION.md) on the machine running your agent.
 Check that `dashdom --version` works in the same environment. The integrations

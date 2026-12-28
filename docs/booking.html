@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Practice a keyboard and radio-button workflow with DashDOM. Choose a fictional train seat and check a local receipt.">
+<meta http-equiv="Content-Security-Policy" content="form-action 'none'; connect-src 'none'">
+<link rel="icon" href="icons/dashdom.svg">
+<title>Choose a seat on G24 · DashDOM</title>
+<style>
+:root {
+  --paper:#faf6ea; --card:#fffdf7; --ink:#092f35; --muted:#466365; --rule:#cfd9cf;
+  --accent:#08665f; --tint:#e1f1e9; --orange:#ff9c55;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--ink); background:var(--paper)
+}
+@media(prefers-color-scheme:dark) {
+  :root {
+    --paper:#061e26; --card:#0d3037; --ink:#fff5df; --muted:#bdd3cf; --rule:#34565b;
+    --accent:#78e0c8; --tint:#153f41
+  }
+}
+* {box-sizing:border-box}
+body {width:min(66rem,92%); margin:auto; padding-bottom:1rem; overflow-wrap:anywhere}
+h1,h2,p,ol,fieldset {margin:0}
+a {color:var(--accent); font-weight:650; text-underline-offset:.2em}
+:focus-visible {outline:3px solid var(--accent); outline-offset:3px}
+nav,footer,.brand,.route,.choice {display:flex; align-items:center; gap:.8rem; flex-wrap:wrap}
+nav,footer {font-size:.94rem; padding:1rem 0}
+nav {border-bottom:1px solid var(--rule)}
+.brand {margin-right:auto; gap:.5rem; font-size:1.3rem; font-weight:820; color:var(--ink); letter-spacing:-.045em; text-decoration:none}
+#language {padding:.55rem .85rem; color:var(--ink); border:1px solid var(--rule); border-radius:.65rem; text-decoration:none}
+#language:hover {background:var(--tint)}
+main {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:clamp(1.7rem,5vw,4.6rem); margin:clamp(1.8rem,5vw,3.4rem) 0}
+.intro {align-self:end}
+.steps {align-self:start}
+.label {color:var(--accent); font:700 .86rem/1.4 var(--mono); text-transform:uppercase; letter-spacing:.05em}
+h1 {font-size:clamp(2.6rem,5.7vw,4.35rem); line-height:1; letter-spacing:-.06em; margin:.7rem 0 1rem; text-wrap:balance}
+h2 {font-size:1.23rem; line-height:1.25; letter-spacing:-.03em; margin:1.5rem 0 .75rem}
+p,li {text-wrap:pretty}
+.task {font-size:1.12rem; font-weight:550}
+.note {color:var(--muted); margin-top:.85rem}
+ol {padding-left:1.35rem}
+li {margin:.72rem 0; padding-left:.28rem}
+li::marker,code {color:var(--accent); font:700 .94rem var(--mono)}
+kbd {font:600 .87rem var(--mono); background:var(--card); border:1px solid var(--rule); border-bottom-width:2px; border-radius:.3rem; padding:.1rem .32rem}
+.ticket {grid-area:1/2/3/3; align-self:center; background:var(--card); border:1px solid var(--rule); border-radius:1.1rem; box-shadow:0 .8rem 2rem #082f3509}
+.route {border-radius:1rem 1rem 0 0; background:#092f35; color:#fff6de; padding:1.25rem 1.5rem; font-weight:650; flex-wrap:nowrap}
+.route span:last-child {text-align:right}
+.route strong {display:block; font-size:1.65rem; line-height:1.25; font-variant-numeric:tabular-nums; letter-spacing:-.04em}
+.train {display:flex; align-items:center; gap:.6rem; flex:1; font:700 1.05rem var(--mono); color:var(--orange)}
+.train::before,.train::after {content:""; height:2px; background:currentColor; flex:1}
+fieldset {min-width:0; border:0; padding:0}
+#fields {padding:clamp(1rem,3vw,1.5rem)}
+label,legend,button {font-weight:680}
+legend {padding:0; margin-bottom:.6rem}
+input,button {font:inherit; color:inherit; accent-color:var(--accent)}
+#nickname,button,.choice {min-height:3rem; border-radius:.65rem; padding:.6rem .8rem}
+#nickname,.choice {border:1px solid var(--muted); background:var(--card)}
+#nickname {display:block; width:100%; margin:.45rem 0 1.1rem}
+.seats {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem}
+.choice {cursor:pointer; gap:.6rem; flex-wrap:nowrap}
+.choice:has(:checked) {background:var(--tint); border-color:var(--accent); color:var(--accent)}
+input[type=radio] {margin:0; width:1.1rem; height:1.1rem; flex:none; cursor:pointer}
+button {background:var(--orange); border:0; color:#092f35; width:100%; cursor:pointer; font-weight:730; margin-top:1.25rem}
+button:hover {background:#ffb67e}
+.focus {font-size:.9rem; text-align:center; color:var(--muted); margin-top:.7rem}
+.stub {border-top:2px dashed var(--rule); padding:1.2rem clamp(1rem,3vw,1.5rem)}
+#receipt {display:block; font-weight:650; margin-top:.32rem; font-variant-numeric:tabular-nums}
+footer {border-top:1px solid var(--rule); justify-content:space-between}
+@media(max-width:52rem) {
+  body {max-width:39rem}
+  main {grid-template-columns:minmax(0,1fr); gap:1.3rem}
+  .ticket {grid-area:auto}
+  h2 {margin-top:0}
+  nav .optional {display:none}
+}
+@media(max-width:26rem) {
+  .route {font-size:.88rem; gap:.5rem; padding:1rem}
+  .route strong {font-size:1.45rem}
+  .train {gap:.3rem}
+  .choice {font-size:.95rem; padding:.5rem; gap:.4rem}
+}
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="./" data-local><img src="icons/dashdom.svg" width="36" alt="">DashDOM</a>
+  <a class="optional" href="reading.html" data-local data-es="Ver el horario">See the timetable</a>
+  <a id="language" lang="es" href="?lang=es">Español</a>
+</nav>
+<main>
+  <section class="intro">
+    <p class="label" data-es="Reto de teclado · Tren ficticio">Keyboard challenge · Fictional train</p>
+    <h1 data-es="Elige asiento en el G24">Choose a seat on G24</h1>
+    <p class="task" data-es="Usa el apodo Mira. Cambia de Pasillo a Ventana y envía el formulario una sola vez con la tecla Intro.">Use the nickname Mira. Switch from Aisle to Window and submit exactly once with Enter.</p>
+    <p class="note" data-es="Todo ocurre en esta página. No se envían datos ni se reserva un asiento. Recarga la página para volver a empezar.">Everything happens on this page. No data is sent and no seat is booked. Reload to start over.</p>
+  </section>
+  <div class="ticket">
+    <div class="route">
+      <span>North Station<strong>08:15</strong></span>
+      <span class="train">G24</span>
+      <span>Harbor Pier<strong>08:45</strong></span>
+    </div>
+    <form id="booking" method="dialog" autocomplete="off">
+      <fieldset id="fields" disabled>
+        <label for="nickname" data-es="Apodo del pasajero">Passenger nickname</label>
+        <input id="nickname" name="nickname" type="text" required maxlength="32" autocomplete="off" spellcheck="false" dir="auto">
+        <fieldset>
+          <legend data-es="Preferencia de asiento">Seat preference</legend>
+          <div class="seats">
+            <label class="choice" for="aisle">
+              <input id="aisle" type="radio" name="seat" value="aisle" checked>
+              <span data-es="Pasillo">Aisle</span>
+            </label>
+            <label class="choice" for="window">
+              <input id="window" type="radio" name="seat" value="window">
+              <span data-es="Ventana">Window</span>
+            </label>
+          </div>
+        </fieldset>
+        <button type="submit" id="confirm" data-es="Confirmar asiento">Confirm seat</button>
+        <p class="focus"><span data-es="Foco">Focus</span> · <span id="focus">—</span></p>
+      </fieldset>
+      <noscript>Enable JavaScript for this local exercise. <span lang="es">Activa JavaScript para este ejercicio local.</span></noscript>
+      <div class="stub">
+        <p class="label" id="receipt-title" data-es="Recibo local">Local receipt</p>
+        <output id="receipt" aria-labelledby="receipt-title" aria-live="polite" aria-atomic="true" data-es="Aún no hay envíos.">No submissions yet.</output>
+      </div>
+    </form>
+  </div>
+  <section class="steps">
+    <h2 data-es="Pasos para tu agente">Steps for your agent</h2>
+    <ol>
+      <li><code>dashdom_fill</code> <span data-es="Escribe Mira en «Apodo del pasajero».">Fill the Passenger nickname textbox with Mira.</span></li>
+      <li><code>dashdom_press</code> <span data-es="En el mismo campo, usa">On that textbox, use</span> <kbd>Tab</kbd> <span data-es="para mover el foco a los asientos.">to move focus to the seat choices.</span></li>
+      <li><code>dashdom_click</code> <span data-es="Selecciona la opción Ventana.">Select the Window radio button.</span></li>
+      <li><code>dashdom_press</code> <span data-es="En «Apodo del pasajero», usa">Target Passenger nickname with</span> <kbd>Enter</kbd><span data-es=". Comprueba que el recibo indique un solo envío.">. Check the receipt for one submission.</span></li>
+    </ol>
+  </section>
+</main>
+<footer>
+  <a href="reading.html" data-local data-es="← Reto de lectura">← Timetable challenge</a>
+  <a href="challenges.html" data-local data-es="Retos de programación">Developer challenges</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Referencia de herramientas">Tool reference</a>
+</footer>
+<script>
+const es = new URLSearchParams(location.search).get('lang') === 'es';
+const byId = id => document.getElementById(id);
+if (es) {
+  document.documentElement.lang = 'es';
+  document.title = 'Elige asiento en el G24 · DashDOM';
+  for (const el of document.querySelectorAll('[data-es]')) el.textContent = el.dataset.es;
+  for (const link of document.querySelectorAll('[data-local]')) link.href = link.getAttribute('href') + '?lang=es';
+  byId('language').textContent = 'English';
+  byId('language').lang = 'en';
+  byId('language').href = 'booking.html';
+}
+for (const id of ['nickname','aisle','window','confirm']) {
+  const field = byId(id);
+  const label = document.querySelector('label[for="' + id + '"]') || field;
+  field.addEventListener('focus', () => { byId('focus').textContent = label.textContent.trim(); });
+  field.addEventListener('blur', () => { byId('focus').textContent = '—'; });
+}
+const booking = byId('booking');
+const receipt = byId('receipt');
+let count = 0;
+booking.addEventListener('submit', event => {
+  event.preventDefault();
+  const data = new FormData(booking);
+  const nickname = (data.get('nickname') || '').trim();
+  const seats = data.getAll('seat');
+  if (!nickname || nickname.length > 32) {
+    receipt.textContent = es ? 'Escribe un apodo de hasta 32 caracteres.' : 'Enter a nickname of up to 32 characters.';
+    byId('nickname').focus();
+    return;
+  }
+  if (seats.length !== 1 || !['aisle','window'].includes(seats[0])) {
+    receipt.textContent = es ? 'Elige un solo asiento.' : 'Choose exactly one seat.';
+    return;
+  }
+  const seat = document.querySelector('label[for="' + seats[0] + '"]').textContent.trim();
+  count += 1;
+  receipt.textContent = ['G24', nickname, seat, (es ? 'Envíos: ' : 'Submissions: ') + count].join(' · ');
+});
+byId('fields').removeAttribute('disabled');
+</script>
+</body>
+</html>

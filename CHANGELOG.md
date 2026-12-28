@@ -1,5 +1,31 @@
 # DashDOM releases
 
+## [0.4.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.4.0) · 2026-12-28
+
+### Keyboard input and radio buttons
+
+- The full server now has 17 tools. Use `dashdom_press` with a reference
+  or role and name to send Enter, Space, Tab, Shift+Tab, Escape or an arrow
+  key. Rust applications can call `Browser::press`.
+- `dashdom_controls` reports the focused control and the checked state
+  of native radios. Named radios belong to a single group within each form.
+  Canceling a click restores the previous choice.
+- Enter can submit a text field through the first submit button.
+  Forms include external fields linked by `form` and omit disabled fields.
+  Click and fill can now trigger focus handlers. Refresh the revision
+  after each action.
+- Reader remains read-only. Use the [full browser](https://dattadhebe.github.io/dashdom/agents.html)
+  for the [keyboard exercise](https://dattadhebe.github.io/dashdom/booking.html).
+  The [tool reference](docs/SPEC.md#keyboard-and-radio-controls) describes
+  the supported keys and current limitations.
+
+### Release checks
+
+The installer workflow fetches the five native archives and checksum
+manifest once. All five platform jobs verify those files again before
+building packages. This cuts public release file requests from 30 to 6
+per successful installer run, excluding retries.
+
 ## [0.3.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.3.0) · 2026-12-28
 
 ### Read articles and HTML tables
