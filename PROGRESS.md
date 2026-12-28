@@ -4,6 +4,38 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Version 0.5.0
+
+1. The [release build](https://github.com/DattaDhebe/dashdom/actions/runs/52275410312)
+   passed on Windows x64, Linux x64 and ARM64, Intel Mac and Apple silicon.
+   The local suite passed 54 library tests, 2 CLI tests, 78 MCP tests and
+   one documentation test. The [official SDK check](examples/mcp-client/check.mjs)
+   loaded the timetable module once and verified repeated form values in
+   document order, with no new requests on Back or Forward.
+2. On Windows the [route comparison](docs/CLIENTS.md#repeat-the-route-checks-locally)
+   matched Chrome for Testing 159.0.8154.112, Edge 159.0.4402.78 and
+   Playwright Firefox 162.0.1 at 29 checkpoints in each of two languages.
+   Each run included 13 history traversals and three explicit loads. Only
+   those loads fetched the HTML and module. This result applies to the
+   [train exercise](https://dattadhebe.github.io/dashdom/routes.html).
+3. In a disposable profile, Codex CLI 0.177.4 discovered 18 tools and
+   used the released Windows executable to complete the public exercise
+   in English and Spanish. Both runs restored G24, platform 3 and the
+   two selected filters after Back and Forward. The Claude plugin launch
+   command also returned all 18 tools in a direct stdio check.
+4. The [installer build](https://github.com/DattaDhebe/dashdom/actions/runs/52277320793),
+   [container build](https://github.com/DattaDhebe/dashdom/actions/runs/52277320613) and
+   [public installation checks](https://github.com/DattaDhebe/dashdom/actions/runs/52277320632) passed.
+   Homebrew, Scoop and the two Linux images passed their install checks.
+   Local Node and Python installs used the same Windows executable as
+   the native ZIP. The [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.5.0)
+   matched the published bundle metadata and digest.
+5. All 29 [release files](https://github.com/DattaDhebe/dashdom/releases/tag/v0.5.0)
+   matched their SHA-256 digests. The local integrity check reused 24
+   files built by Actions and downloaded 5 from the release. First-use
+   Reader and automated installation tests also request public archives.
+   Download totals include automation and do not count unique people.
+
 ## Version 0.4.0
 
 1. The [release build](https://github.com/DattaDhebe/dashdom/actions/runs/52268166720)
