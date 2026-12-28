@@ -538,7 +538,7 @@ impl Browser {
     ) -> Result<PageSnapshot, BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
         let fill = matches!(gesture, Gesture::Fill(_) | Gesture::Select(_));
-        let (index, url, href, inline_click, guard) = page.state.read(|d| {
+        let (index, base, href, inline_click, guard) = page.state.read(|d| {
             if revision.is_some_and(|v| v != d.revision) {
                 return Err(BrowserError::UnknownRevision);
             }
@@ -564,7 +564,7 @@ impl Browser {
                 && page.script.is_none()
                 && href.is_ok()
                 && d.has_click_handler(index);
-            Ok((index, d.url.clone(), href, inline, d.revision))
+            Ok((index, d.base_url().clone(), href, inline, d.revision))
         })??;
         if matches!(gesture, Gesture::Link) && href.is_err() {
             return Err(BrowserError::InvalidElementReference(
@@ -576,7 +576,7 @@ impl Browser {
             && !inline_click
         {
             if let Ok(href) = href {
-                let target = url
+                let target = base
                     .join(&href)
                     .map_err(|_| BrowserError::InvalidNavigationTarget)?;
                 return self

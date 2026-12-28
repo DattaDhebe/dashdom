@@ -35,6 +35,7 @@ impl Tab {
                 let doc = match path {
                     "/other" => "<title>Different page</title>",
                     "/trains/data" => "live data",
+                    "/buses/data" => "bus timetable",
                     _ => body,
                 };
                 let response = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html;charset=UTF-8\r\nConnection: close\r\n\r\n{doc}");
@@ -70,6 +71,78 @@ impl Tab {
         self.client.finish();
         assert_eq!(*self.requests.lock().unwrap(), expected);
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reported_and_followed_links_use_the_first_live_base_href() {
+    let body = r#"
+        <base href="trains/"><base href="/ignored/">
+        <article><p><a href="data">Timetable</a></p></article>
+        <button onclick="document.querySelector('base').href='buses/'">Switch</button>"#;
+    for (javascript, path, text) in [
+        (false, "/trains/data", "live data"),
+        (true, "/buses/data", "bus timetable"),
+    ] {
+        let mut tab = Tab::open(body, javascript).await;
+        let first = tab.client.call("dashdom_snapshot", json!({}));
+        assert_eq!(
+            first["elements"][0]["href"],
+            format!("{}/trains/data", tab.origin)
+        );
+        if javascript {
+            tab.click("Switch");
+        }
+        let expected = format!("{}{path}", tab.origin);
+        let snapshot = tab.client.call("dashdom_snapshot", json!({}));
+        let extracted = tab.client.call("dashdom_extract", json!({"selector":"a"}));
+        let article = tab.client.call("dashdom_article", json!({}));
+        assert_eq!(snapshot["url"], format!("{}/", tab.origin));
+        assert_eq!(snapshot["elements"][0]["href"], expected);
+        assert_eq!(extracted["elements"][0]["href"], expected);
+        assert_eq!(article["blocks"][0]["links"][0]["href"], expected);
+        let followed = tab.client.call(
+            "dashdom_click_link",
+            json!({"element_ref":extracted["elements"][0]["reference"]}),
+        );
+        assert_eq!(followed["url"], expected);
+        assert_eq!(followed["text"], text);
+        tab.finish(&["/", path]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn route_changes_preserve_the_base_until_the_page_edits_it() {
+    let mut tab = Tab::open(
+        r#"<base href="trains/"><a href="data">Timetable</a><output id="log"></output>
+        <script>
+        const link = document.querySelector('a');
+        const base = document.querySelector('base');
+        history.pushState({}, '', '/articles/page');
+        document.getElementById('log').textContent = [
+            document.baseURI, link.baseURI, link.href, link.getAttribute('href'), base.href
+        ].join(' ');
+        link.addEventListener('click', () => { base.href = '/buses/'; });
+        </script>"#,
+        true,
+    )
+    .await;
+    let origin = &tab.origin;
+    let expected = format!(
+        "{origin}/trains/ {origin}/trains/ {origin}/trains/data data {origin}/articles/trains/"
+    );
+    assert_eq!(tab.text(), expected);
+    let page = tab.client.call("dashdom_snapshot", json!({}));
+    assert_eq!(page["url"], format!("{}/articles/page", tab.origin));
+    assert_eq!(
+        page["elements"][0]["href"],
+        format!("{}/trains/data", tab.origin)
+    );
+    let followed = tab.client.call(
+        "dashdom_click",
+        json!({"element_ref":page["elements"][0]["reference"]}),
+    );
+    assert_eq!(followed["text"], "bus timetable");
+    tab.finish(&["/", "/buses/data"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

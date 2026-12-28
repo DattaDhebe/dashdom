@@ -51,6 +51,22 @@ and references from earlier documents are rejected. Changes compare up to
 eight distinct recently returned snapshots in the current document. An
 unknown revision requires a new snapshot. There is no full mutation log.
 
+### Relative links (source build)
+
+Snapshots, CSS extraction, article links and clicks use the first active
+`<base href>` in the document. For example, on `/docs/page` with
+`<base href="guides/">`, a link to `start` leads to `/docs/guides/start`.
+The page's own URL stays unchanged. DashDOM falls back to the page URL
+if the base is missing, invalid, outside HTTP(S) or longer than 16 KiB
+before or after resolution. A later base cannot override the first.
+
+JavaScript can read the resolved URL through `link.href`, the original
+attribute through `link.getAttribute("href")` and the base through
+`document.baseURI`. A history update keeps an existing base in effect.
+Changing or removing the base affects subsequent reads and clicks.
+This support covers links. Scripts, forms and requests still use their
+existing URL resolution rules.
+
 ### Read articles and tables
 
 Open the page with `dashdom_navigate` first. For JavaScript-driven pages,

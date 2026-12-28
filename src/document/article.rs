@@ -4,10 +4,6 @@ use super::{
     redact_url, semantics::hidden_by_markup, Dom, ElementRef, Node, NodeId, Serialize, Url,
 };
 use ego_tree::iter::Edge;
-use scraper::Selector;
-use std::sync::LazyLock;
-
-static BASE: LazyLock<Selector> = LazyLock::new(|| Selector::parse("base[href]").unwrap());
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct ArticlePage {
@@ -276,16 +272,7 @@ impl Dom {
             blocks: Vec::new(),
         };
         if let Some(root) = root {
-            // Resolve the first base on the current tree, even when the article
-            // is the only subtree we return. No link is followed by this read.
-            let base = self
-                .html
-                .root_element()
-                .select(&BASE)
-                .next()
-                .and_then(|el| self.url.join(el.attr("href")?).ok())
-                .filter(|url| matches!(url.scheme(), "http" | "https"));
-            page.collect(base.as_ref().unwrap_or(&self.url), root, limit);
+            page.collect(self.base_url(), root, limit);
         }
         if offset > page.total {
             return Err("article offset exceeds total".into());

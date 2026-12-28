@@ -76,6 +76,7 @@
     }
     class Node extends EventTarget {
         constructor(index) { super(); this.index = index; }
+        get baseURI() { return invoke("baseURI"); }
         get ownerDocument() { return this === document ? null : document; }
         get isConnected() { return this === document || invoke("connected", this.index); }
         get parentElement() { return this === document ? null : node(invoke("parent", this.index)); }
@@ -169,6 +170,8 @@
         });
     }
     class Element extends Parent {
+        get href() { return invoke("href", this.index); }
+        set href(value) { this.setAttribute("href", value); }
         get style() { return inlineStyle(this); }
         set style(value) { this.setAttribute("style",value); }
         get localName() { return invoke("tag", this.index); }
@@ -277,7 +280,7 @@
             }
             if (!this.isConnected) return;
             if (this.tagName === "A" && this.hasAttribute("href")) {
-                const url = invoke("resolveURL", -1, this.href);
+                const url = invoke("resolveLink", -1, this.getAttribute("href"));
                 if (url.includes("#") && sameDocument(url)) changeFragment(url);
                 else navigation = {url};
             }
@@ -368,7 +371,7 @@
             return this.pairs.map(([k, v]) => encode(k) + "=" + encode(v)).join("&");
         }
     }
-    for (const prop of ["id", "href", "src", "alt", "name", "type", "className", "lang", "dir", "title"]) {
+    for (const prop of ["id", "src", "alt", "name", "type", "className", "lang", "dir", "title"]) {
         const attr = prop === "className" ? "class" : prop;
         Object.defineProperty(Element.prototype, prop, {
             get() { return this.getAttribute(attr) ?? ""; },

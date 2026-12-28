@@ -42,6 +42,7 @@ const MAX_NODES: usize = 100_000;
 const MAX_WRITES: usize = 4 * 1024 * 1024;
 const MAX_INTERACTIVE_ELEMENTS: usize = 100;
 const MAX_EXTRACTED_ELEMENTS: usize = 100;
+const MAX_URL_BYTES: usize = 16 * 1024;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct PageSnapshot {
@@ -90,6 +91,10 @@ pub struct ExtractedElement {
 pub(crate) struct Dom {
     pub(crate) history: History,
     html: Html,
+    // A relative base stays resolved across same-document history changes.
+    base: Option<(NodeId, Url)>,
+    // Skip subtree scans on moves in documents that have never had a base.
+    has_base_elements: bool,
     nodes: Vec<NodeId>,
     indices: HashMap<NodeId, usize>,
     generation: u64,
@@ -123,6 +128,8 @@ impl Dom {
         let mut dom = Self {
             history: History::default(),
             html,
+            base: None,
+            has_base_elements: false,
             nodes: Vec::new(),
             indices: HashMap::new(),
             generation,
@@ -135,17 +142,22 @@ impl Dom {
             url,
             status,
         };
-        // Keep the public gN-e0 numbering for the first control. New slots
-        // are append-only, even after a subtree has been detached.
-        for el in dom
-            .html
-            .select(&INTERACTIVE)
-            .chain(dom.html.root_element().descendent_elements())
-        {
+        // Number controls first, but choose the first base in tree order.
+        let mut index = |el: ElementRef<'_>| {
             dom.indices.entry(el.id()).or_insert_with(|| {
                 dom.nodes.push(el.id());
                 dom.nodes.len() - 1
             });
+        };
+        dom.html.select(&INTERACTIVE).for_each(&mut index);
+        for el in dom.html.root_element().descendent_elements() {
+            index(el);
+            if el.value().name() == "base" {
+                dom.has_base_elements = true;
+                if dom.base.is_none() && Self::is_base(&el) {
+                    dom.base = Some(Self::resolve_base(&dom.url, el));
+                }
+            }
         }
         dom
     }
@@ -241,8 +253,70 @@ impl Dom {
             .collect()
     }
 
+    fn is_base(el: &ElementRef<'_>) -> bool {
+        el.value().name() == "base"
+            && el.value().name.ns == html5ever::ns!(html)
+            && el.attr("href").is_some()
+            && !el
+                .ancestors()
+                .filter_map(ElementRef::wrap)
+                .any(|a| a.value().name() == "template")
+    }
+
+    fn resolve_base(document: &Url, el: ElementRef<'_>) -> (NodeId, Url) {
+        // Even an invalid first href prevents later bases from taking effect.
+        let url = el
+            .attr("href")
+            .filter(|href| href.len() <= MAX_URL_BYTES)
+            .and_then(|href| document.join(href).ok())
+            .filter(|url| {
+                matches!(url.scheme(), "http" | "https") && url.as_str().len() <= MAX_URL_BYTES
+            })
+            .unwrap_or_else(|| document.clone());
+        (el.id(), url)
+    }
+
+    fn contains_base(&self, root: NodeId) -> bool {
+        self.base.as_ref().is_some_and(|(id, _)| {
+            *id == root
+                || self
+                    .html
+                    .tree
+                    .get(*id)
+                    .unwrap()
+                    .ancestors()
+                    .any(|a| a.id() == root)
+        })
+    }
+
+    fn refresh_base(&mut self, edited: Option<NodeId>) {
+        let first = self
+            .html
+            .root_element()
+            .descendent_elements()
+            .find(Self::is_base);
+        if let Some(el) = first {
+            if edited != Some(el.id()) && self.base.as_ref().is_some_and(|(id, _)| *id == el.id()) {
+                return;
+            }
+        }
+        self.base = first.map(|el| Self::resolve_base(&self.url, el));
+    }
+
+    pub(crate) fn base_url(&self) -> &Url {
+        self.base.as_ref().map_or(&self.url, |(_, url)| url)
+    }
+
+    fn href_base(&self, el: ElementRef<'_>) -> &Url {
+        if el.value().name() == "base" {
+            &self.url
+        } else {
+            self.base_url()
+        }
+    }
+
     fn href(&self, el: ElementRef<'_>) -> Option<String> {
-        Self::resolve_href(&self.url, el)
+        Self::resolve_href(self.href_base(el), el)
     }
 
     fn resolve_href(base: &Url, el: ElementRef<'_>) -> Option<String> {
@@ -380,12 +454,17 @@ impl Dom {
             }
             "traverse" => return self.traverse_history(index as isize),
             "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
-            "resolveURL" => {
-                if key.len() > 16384 {
+            "baseURI" => return Ok(json!(self.base_url().as_str())),
+            "resolveURL" | "resolveLink" => {
+                if key.len() > MAX_URL_BYTES {
                     return Err("URL too long".into());
                 }
-                return self
-                    .url
+                let base = if op == "resolveLink" {
+                    self.base_url()
+                } else {
+                    &self.url
+                };
+                return base
                     .join(key)
                     .map(|url| json!(url.as_str()))
                     .map_err(|_| "invalid URL".into());
@@ -461,6 +540,7 @@ impl Dom {
                     html5ever::ns!(html),
                     LocalName::from(key.to_ascii_lowercase()),
                 );
+                self.has_base_elements |= name.local.as_ref() == "base";
                 let id = self
                     .html
                     .tree
@@ -519,7 +599,11 @@ impl Dom {
                     return Err("cannot remove document root".into());
                 }
                 self.charge(0)?;
+                let removed_base = self.contains_base(id);
                 self.html.tree.get_mut(id).unwrap().detach();
+                if removed_base {
+                    self.refresh_base(None);
+                }
                 return Ok(Value::Null);
             }
             _ => {}
@@ -563,6 +647,17 @@ impl Dom {
             "text" => return Ok(json!(el.text().collect::<String>())),
             "html" => return Ok(json!(el.inner_html())),
             "attr" => return Ok(json!(el.attr(key))),
+            "href" => {
+                let raw = match (el.value().name(), el.attr("href")) {
+                    ("base", href) => href.unwrap_or_default(),
+                    ("a" | "area" | "link", Some(href)) => href,
+                    (_, href) => return Ok(json!(href.unwrap_or_default())),
+                };
+                return Ok(match self.href_base(el).join(raw) {
+                    Ok(url) => json!(url.as_str()),
+                    Err(_) => json!(raw),
+                });
+            }
             "namespace" => return Ok(json!(el.value().name.ns.as_ref())),
             "attributes" => return Ok(json!(el.value().attrs().collect::<Vec<_>>())),
             "matches" => return Ok(json!(selector(key)?.matches(&el))),
@@ -578,6 +673,9 @@ impl Dom {
                 }
                 // Rebuild the element to invalidate scraper's cached id/classes.
                 let name = el.value().name.clone();
+                let edits_base = key == "href"
+                    && name.local.as_ref() == "base"
+                    && el.ancestors().any(|node| node.value().is_document());
                 let mut attrs: Vec<_> = el
                     .value()
                     .attrs
@@ -597,16 +695,27 @@ impl Dom {
                 self.charge(key.len() + value.len())?;
                 *self.html.tree.get_mut(id).unwrap().value() =
                     Node::Element(Element::new(name, attrs));
+                if edits_base {
+                    self.refresh_base(Some(id));
+                }
             }
             "setText" | "setHtml" => {
                 self.charge(key.len())?;
+                let removed_base = self.contains_base(id);
                 let mut target = self.html.tree.get_mut(id).unwrap();
                 while let Some(mut child) = target.first_child() {
                     child.detach()
                 }
+                if removed_base {
+                    self.refresh_base(None);
+                }
                 if !key.is_empty() {
                     if op == "setText" {
-                        target.append(Node::Text(Text { text: key.into() }));
+                        self.html
+                            .tree
+                            .get_mut(id)
+                            .unwrap()
+                            .append(Node::Text(Text { text: key.into() }));
                     } else {
                         self.insert_fragment(id, "beforeend", key)?;
                     }
@@ -627,6 +736,15 @@ impl Dom {
                 {
                     return Err("invalid hierarchy".into());
                 }
+                let moves_base = self.has_base_elements
+                    && self
+                        .html
+                        .tree
+                        .get(child)
+                        .unwrap()
+                        .descendants()
+                        .filter_map(ElementRef::wrap)
+                        .any(|el| el.value().name() == "base" && el.attr("href").is_some());
                 if op == "before" {
                     let sibling = *self
                         .nodes
@@ -644,6 +762,9 @@ impl Dom {
                             .get_mut(sibling)
                             .unwrap()
                             .insert_id_before(child);
+                        if moves_base {
+                            self.refresh_base(None);
+                        }
                     }
                     return Ok(Value::Null);
                 }
@@ -653,6 +774,9 @@ impl Dom {
                     parent.prepend_id(child);
                 } else {
                     parent.append_id(child);
+                }
+                if moves_base {
+                    self.refresh_base(None);
                 }
             }
             _ => return Err("unknown operation".into()),
@@ -677,11 +801,13 @@ impl Dom {
         let mut root = self.html.tree.extend_tree(fragment.tree);
         let wrapper = root.as_ref().first_child().ok_or("empty fragment")?.id();
         let fragment = self.html.tree.get(wrapper).unwrap();
+        let mut adds_base = false;
         for node in fragment
             .descendants()
             .skip(1)
             .filter(|n| n.value().is_element())
         {
+            adds_base |= ElementRef::wrap(node).is_some_and(|el| el.value().name() == "base");
             self.indices.insert(node.id(), self.nodes.len());
             self.nodes.push(node.id());
         }
@@ -697,6 +823,10 @@ impl Dom {
                 "afterbegin" => target.prepend_id(child),
                 _ => target.append_id(child),
             };
+        }
+        if adds_base {
+            self.has_base_elements = true;
+            self.refresh_base(None);
         }
         Ok(())
     }
@@ -885,6 +1015,89 @@ mod tests {
             page.elements[0].href.as_deref(),
             Some("https://example.com/item/1")
         );
+    }
+
+    #[test]
+    fn first_base_controls_links_without_changing_the_source_or_exposing_secrets() {
+        let url = Url::parse("https://example.org/docs/page").unwrap();
+        let dom = Dom::new(
+            url.clone(),
+            200,
+            "<template><base href='/unused/'></template><base target='_blank'>
+             <base href='guides/'><base href='/ignored/'>
+             <a href='intro?token=secret'>Intro</a><a href='https://user@example.com/'>Hidden</a>",
+            7,
+        )
+        .unwrap();
+        let page = dom.snapshot();
+        let links = dom.extract("a", 10).unwrap();
+        assert_eq!(page.url, url.as_str());
+        assert_eq!(page.elements[0].href, links[0].href);
+        let first = links[0].href.as_deref().unwrap();
+        assert!(first.starts_with("https://example.org/docs/guides/intro?token="));
+        assert!(!first.contains("secret"));
+        assert!(links[1].href.is_none());
+        assert_eq!(dom.link(0).unwrap(), "intro?token=secret");
+        let base = dom.extract("base[href='guides/']", 1).unwrap();
+        assert_eq!(
+            base[0].href.as_deref(),
+            Some("https://example.org/docs/guides/")
+        );
+
+        let too_long = "x".repeat(MAX_URL_BYTES + 1);
+        let encoded_too_long = "é".repeat(MAX_URL_BYTES / 4);
+        for invalid in [
+            "http://[",
+            "javascript:ignored",
+            "data:text/plain,ignored",
+            &too_long,
+            &encoded_too_long,
+        ] {
+            let html =
+                format!("<base href='{invalid}'><base role='button' href='/wrong/'><a href='intro'>Read</a>");
+            assert_eq!(
+                snapshot(&url, 200, &html, 7).elements[1].href.as_deref(),
+                Some("https://example.org/docs/intro")
+            );
+        }
+    }
+
+    #[test]
+    fn inserting_moving_and_removing_bases_uses_live_tree_order() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org/start").unwrap(),
+            200,
+            "<head><base href='/first/'></head><body><a href='page'>Link</a></body>",
+            1,
+        )
+        .unwrap();
+        let head = dom.call("query", -1, "head", "").unwrap().as_i64().unwrap() as i32;
+        let first = dom.call("query", -1, "base", "").unwrap().as_i64().unwrap() as i32;
+        let other = dom
+            .call("create", -1, "base", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        dom.call("set", other, "href", "/second/").unwrap();
+        assert_eq!(dom.base_url().path(), "/first/");
+        dom.call("before", head, &other.to_string(), &first.to_string())
+            .unwrap();
+        assert_eq!(dom.base_url().path(), "/second/");
+        dom.call("append", head, &other.to_string(), "").unwrap();
+        assert_eq!(dom.base_url().path(), "/first/");
+        dom.call("unset", first, "href", "").unwrap();
+        assert_eq!(dom.base_url().path(), "/second/");
+        assert_eq!(
+            dom.call("href", first, "", "").unwrap(),
+            "https://example.org/start"
+        );
+        dom.call("remove", other, "", "").unwrap();
+        assert_eq!(dom.base_url(), &dom.url);
+        dom.call("setHtml", head, "<base href='/third/'>", "")
+            .unwrap();
+        assert_eq!(dom.base_url().path(), "/third/");
+        dom.call("setText", head, "", "").unwrap();
+        assert_eq!(dom.base_url(), &dom.url);
     }
 
     #[test]
