@@ -36,7 +36,7 @@ const MAX_TASKS: usize = 512;
 
 #[derive(Default)]
 pub(crate) struct Stores {
-    data: HashMap<String, [HashMap<String, String>; 2]>,
+    pub(crate) data: HashMap<String, [HashMap<String, String>; 2]>,
 }
 
 impl Stores {

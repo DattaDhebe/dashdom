@@ -17,7 +17,7 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 | --- | --- | --- |
 | Read a JavaScript app | `navigate URL --idle-ms 150 --overview` | A quiet interval is a heuristic. Add `--wait-for SELECTOR` for a known result. |
 | Read an article or product page | `navigate URL --markdown` | Use `--overview` for data, revision and continuation fields. |
-| Discover related documents | `crawl URL --max-pages 10 --concurrency 2 --delay-ms 500` | One origin, static HTML, bounded requests and robots rules. |
+| Discover related documents | `crawl URL --max-pages 10 --concurrency 2 --delay-ms 500` | Add `--javascript --overview` for dynamic links and data. [Save and resume a queue](CRAWLING.md). |
 | Diagnose a failed read | `--json-errors navigate URL` | Use the code and stage on stderr to decide what to do next. |
 | Keep several tabs open | `dashdom mcp` | Send a different `session_id` for each isolated tab. |
 
@@ -30,13 +30,17 @@ Use the [Rust library](../src/lib.rs) directly or connect through these clients.
   named tab profiles. Opening a profile explicitly loads each saved URL.
   Paths and tab names are plaintext. The clients leave out query strings,
   fragments, cookies, form entries and browser storage. This reopens pages
-  without restoring a login or replaying submissions.
+  without restoring a login or replaying submissions. For preferences
+  that survive a restart, use an [origin-bound profile](PROFILES.md).
 - The [HTTP bridge](../integrations/local-api/) accepts authenticated
   reads on loopback. Each read starts a fresh process.
 - The [CDP bridge](../integrations/cdp/) offers a small read-only subset
   over a local WebSocket. It cannot execute arbitrary client scripts.
-  Playwright drives the reference browsers in the comparison harness.
-  Connecting Playwright directly to DashDOM is still open work.
+  The separate [Playwright bridge](../integrations/cdp/PLAYWRIGHT.md)
+  connects a real client to DashDOM. It supports page navigation, title,
+  and typed actions via CDP. Native Playwright locators are unsupported.
+- [Linux resource limits](../integrations/limits/) bound reads and crawls.
+  [MCP Inspector](../integrations/hosts/) exercises a separate client.
 
 ## Reproduce compatibility checks
 
@@ -49,6 +53,7 @@ python -B benchmarks/compat/run.py --dashdom target/release/dashdom
 python -B scripts/compare_routes.py --dashdom target/release/dashdom
 python -B scripts/check_frameworks.py target/release/dashdom --dom-only
 python -B integrations/clients/test_clients.py target/release/dashdom
+python -B integrations/clients/test_storage.py target/release/dashdom
 python -B integrations/local-api/test_server.py
 ```
 
@@ -76,7 +81,8 @@ python -B scripts/check_spa_builds.py target/release/dashdom --build
 The [React and Vue check](../scripts/check_frameworks.py) tests mount,
 two button clicks, stable element identity across list updates, two Back
 steps and Forward. The [compiled Angular and Next.js checks](../tests/spa/)
-test a client-side update and history change. They deliberately return
+test a client-side update and history change. All four apps check event
+order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
 
@@ -93,9 +99,26 @@ can differ substantially from later starts. Keep all samples. The proposed
 targets are median startup below 20 ms, median idle memory below 20 MB
 and a binary below 15 MB, using decimal MB. `--enforce` returns an error
 on a missed target. A missing measurement is reported separately.
+On Linux and macOS, run `python -B benchmarks/compat/child_usage.py target/release/dashdom`
+in a fresh process for one child’s CPU time and peak resident memory.
 
 Longer-term targets are at least 90% success on representative websites
 and 95% on agent workflows. Count a workflow only if its final answer,
 state and request count are correct. Report skipped cases, first-attempt
 failures and the workload version. Do not infer either target from a few
 framework demos or treat unlike timing boundaries as speedups.
+
+## Release criteria
+
+1. Require a successful native build and package check on every distributed
+   platform. Test the packaged binary, the 20 automation tasks and the 48
+   multilingual variants with no retry. Keep the frozen MCP replay unchanged.
+2. Run the framework, profile and client tests. Review any new mismatch
+   in the [URL constructor corpus](../benchmarks/compat/#url-constructor-tests).
+   CI compares individual case IDs and fails on new DashDOM errors.
+3. Report the five process samples per platform. Investigate any missed
+   performance target on a dedicated machine before making a speed claim.
+4. For a broad compatibility claim, freeze representative pages and agent
+   workflows before testing. Separate unreachable sources from incorrect
+   answers and record all attempts. The static replay, scripted examples
+   and local automation suite answer different questions.

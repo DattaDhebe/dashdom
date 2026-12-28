@@ -52,9 +52,16 @@ export class DashDOM {
   #closed;
   #idle;
 
-  static async open(binary = "dashdom", {allowPrivateNetwork = false} = {}) {
+  static async open(binary = "dashdom", {allowPrivateNetwork = false, profileDir, profileOrigin, persistKeys = []} = {}) {
     const browser = new DashDOM();
-    const args = allowPrivateNetwork === true ? ["--allow-private-network", "mcp"] : ["mcp"];
+    const args = allowPrivateNetwork === true ? ["--allow-private-network"] : [];
+    if (profileDir !== undefined || profileOrigin !== undefined || persistKeys.length) {
+      if (!profileDir || !profileOrigin || !Array.isArray(persistKeys) || !persistKeys.length)
+        throw new TypeError("Expected a profile directory, origin and storage keys");
+      args.push("--profile-dir", profileDir, "--profile-origin", profileOrigin);
+      for (const key of persistKeys) args.push("--persist-key", tabName(key));
+    }
+    args.push("mcp");
     const child = browser.#child = spawn(binary, args, {
       stdio: ["pipe", "pipe", "inherit"], windowsHide: true, shell: false
     });

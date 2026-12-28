@@ -8,7 +8,7 @@ import re
 import socket
 import time
 from urllib.parse import quote, urlsplit
-from urllib.robotparser import RobotFileParser
+from math import isfinite
 
 MANIFEST = Path(__file__).with_name("sites.csv")
 AGENT = "DashDOMCompatibility/1.0 (+https://github.com/DattaDhebe/dashdom)"
@@ -18,6 +18,95 @@ ROBOTS_LIMIT = 512 * 1024
 
 class Unavailable(Exception):
     """A fixed reason code safe to record in public results."""
+
+
+def normalize_path(path):
+    # Escaped reserved characters must not acquire wildcard or separator semantics.
+    def decode(match):
+        ch = chr(int(match[1], 16))
+        if ch.isascii() and (ch.isalnum() or ch in "-._~"):
+            return ch
+        return match[0].upper()
+
+    return re.sub(r"%([0-9a-fA-F]{2})", decode, quote(path, safe="/%:*?+=&;,@!$'()[]"))
+
+
+def matches(pattern, path):
+    """Match a robots prefix, with '*' and a possible final '$', without backtracking."""
+    exact = pattern.endswith("$")
+    head, *parts = pattern.removesuffix("$").split("*")
+    if not path.startswith(head):
+        return False
+    start, end = len(head), len(path)
+    if exact:
+        if not parts:
+            return start == end
+        suffix = parts.pop()
+        if not path.endswith(suffix):
+            return False
+        end -= len(suffix)
+        if end < start:
+            return False
+    for part in parts:
+        at = path.find(part, start, end)
+        if at == -1:
+            return False
+        start = at + len(part)
+    return True
+
+
+def robots_delay(body, path):
+    """Merge applicable groups. Refuse unclear instructions without a page request."""
+    agent = AGENT.partition("/")[0].lower()
+    rank, best, rules, in_rules = 0, 0, [], False
+    for line in body.decode("utf-8-sig").splitlines():
+        name, sep, value = line.partition("#")[0].partition(":")
+        name, value = name.strip().lower(), value.strip()
+        if not sep:
+            continue
+        if name == "user-agent":
+            if in_rules:
+                rank, in_rules = 0, False
+            product = value.partition("/")[0].strip().lower()
+            if product == "*":
+                rank = max(rank, 1)
+            elif product and product in agent:
+                rank = max(rank, len(product) + 1)
+        elif name in {"allow", "disallow", "crawl-delay", "request-rate"}:
+            in_rules = True
+            if rank:
+                best = max(best, rank)
+                if value:
+                    rules.append((rank, name, value))
+    if len(rules) > 8192:
+        raise Unavailable("robots_too_many_rules")
+    path = normalize_path(path)
+    delay, winner = 2, (-1, True)
+    for rank, name, value in rules:
+        if rank != best:
+            continue
+        if name in {"allow", "disallow"}:
+            if not value.startswith(("/", "*")) or "$" in value[:-1]:
+                raise Unavailable("robots_unsupported_pattern")
+            pattern = normalize_path(value)
+            if matches(pattern, path):
+                winner = max(winner, (len(pattern), name == "allow"))
+        else:
+            if name == "request-rate":
+                # Conservatively wait the entire declared window before the only page GET.
+                rate = re.fullmatch(r"[1-9][0-9]*\s*/\s*([0-9]+)", value)
+                if not rate:
+                    raise Unavailable("robots_invalid_delay")
+                value = rate[1]
+            if not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)", value):
+                raise Unavailable("robots_invalid_delay")
+            seconds = float(value)
+            if not isfinite(seconds) or seconds > 30:
+                raise Unavailable("robots_long_delay")
+            delay = max(delay, seconds)
+    if not winner[1]:
+        raise Unavailable("robots_denied")
+    return delay
 
 
 def sites():
@@ -87,23 +176,7 @@ def collect(row):
         if status == 200:
             if mime.split(";")[0] != "text/plain":
                 raise Unavailable("robots_not_plain_text")
-            lines = body.decode("utf-8-sig").splitlines()
-            # robotparser's pattern support varies across Python versions.
-            # Skip ambiguous sites instead of guessing that a wildcard allows us.
-            for line in lines:
-                name, _, value = line.partition("#")[0].partition(":")
-                if name.strip().lower() in ("allow", "disallow") and ("*" in value or "$" in value):
-                    raise Unavailable("robots_unsupported_pattern")
-            rules = RobotFileParser()
-            rules.parse(lines)
-            if not rules.can_fetch(AGENT, row["url"]):
-                raise Unavailable("robots_denied")
-            delay = max(delay, rules.crawl_delay(AGENT) or 0)
-            rate = rules.request_rate(AGENT)
-            if rate:
-                delay = max(delay, rate.seconds)
-            if delay > 30:
-                raise Unavailable("robots_long_delay")
+            delay = robots_delay(body, url.path)
         elif status not in (404, 410):
             raise Unavailable(f"robots_http_{status}")
         time.sleep(delay)

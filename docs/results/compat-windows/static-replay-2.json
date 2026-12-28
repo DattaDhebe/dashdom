@@ -1,0 +1,1969 @@
+{
+  "mode": "public_static_replay",
+  "started_utc": "2026-12-28T18:08:42.559395+00:00",
+  "manifest_sha256": "ea6f353646552946aed4e2ad8b2b568ff215f2099485db4d51f571d7bc80badf",
+  "versions": {
+    "dashdom": "dashdom 0.6.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "summary": {
+    "dashdom": {
+      "selected": 100,
+      "source_unavailable": 27,
+      "results": {
+        "pass": 62,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 104.245
+    },
+    "chrome": {
+      "selected": 100,
+      "source_unavailable": 27,
+      "results": {
+        "pass": 62,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 551.825
+    },
+    "edge": {
+      "selected": 100,
+      "source_unavailable": 27,
+      "results": {
+        "pass": 62,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 484.03999999999996
+    },
+    "firefox": {
+      "selected": 100,
+      "source_unavailable": 27,
+      "results": {
+        "pass": 62,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 1064.685
+    }
+  },
+  "cases": [
+    {
+      "id": "www.python.org",
+      "group": "language",
+      "collection_ms": 3028.94,
+      "sha256": "00a315d6c8b955549e54191c5ec305a8ba94cbe05dcbe0b51a5bec4cd2059eec",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 56.54
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 3180.62
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 4509.29
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1939.78
+        }
+      }
+    },
+    {
+      "id": "doc.rust-lang.org",
+      "group": "language",
+      "collection_ms": 2685.93,
+      "sha256": "0d8aa459c58914357d89b659ace9b5c5654ae0407c1d592c81ffd0b121c87cea",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 56.93
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 410.68
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 442.04
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1131.9
+        }
+      }
+    },
+    {
+      "id": "go.dev",
+      "group": "language",
+      "collection_ms": 3418.98,
+      "sha256": "63b6d9acdfd3759cbd0ed7547f1c44fd62a5aeb8fd70ad9cf7ea0c70c1d0a509",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 138.72
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 433.4
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 575.53
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 874.64
+        }
+      }
+    },
+    {
+      "id": "www.ruby-lang.org",
+      "group": "language",
+      "collection_ms": 3238.88,
+      "sha256": "b14300cc128bcb1197fbc01adb0bc6cae660d8f64b55a4e5afa0ace7a0437816",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 36.13
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 956.16
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 450.01
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 821.13
+        }
+      }
+    },
+    {
+      "id": "www.php.net",
+      "group": "language",
+      "collection_ms": 3109.91,
+      "sha256": "441953ff5bf8df65383b43edeb731b0fc6e97bf95688cc6a531ff79eb584f86f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 61.37
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 356.5
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 316.94
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 505.68
+        }
+      }
+    },
+    {
+      "id": "kotlinlang.org",
+      "group": "language",
+      "collection_ms": 4053.26,
+      "sha256": "7260fa8e856409da0076dbab84784800989334790e9b4769d88212f99d7f76f4",
+      "engines": {
+        "dashdom": {
+          "result": "no_match",
+          "elapsed_ms": 27.95
+        },
+        "chrome": {
+          "result": "no_match",
+          "elapsed_ms": 223.85
+        },
+        "edge": {
+          "result": "no_match",
+          "elapsed_ms": 235.74
+        },
+        "firefox": {
+          "result": "no_match",
+          "elapsed_ms": 692.73
+        }
+      }
+    },
+    {
+      "id": "www.scala-lang.org",
+      "group": "language",
+      "collection_ms": 5933.59,
+      "sha256": "5fc38c8ea23ffc647addbc3b3d726c4447ec19cda8ad781ccf02c4d4723e270a",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 94.15
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 316.85
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 330.36
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 736.37
+        }
+      }
+    },
+    {
+      "id": "www.haskell.org",
+      "group": "language",
+      "collection_ms": 9518.54,
+      "sha256": "4f6ca84ade3c6fad05f86154ec0e3e417941469f46cc10f17f54ac622448a103",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 183.84
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 568.61
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 375.98
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 938.99
+        }
+      }
+    },
+    {
+      "id": "julialang.org",
+      "group": "language",
+      "collection_ms": 3161.32,
+      "sha256": "5e05a1209338ac5f5116a887f1bcc6c1e230f03cec56c06ffe65850a4cef3e05",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 114.01
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1158.27
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 413.67
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 959.64
+        }
+      }
+    },
+    {
+      "id": "dart.dev",
+      "group": "language",
+      "collection_ms": 2747.64,
+      "sha256": "c3c5e8612144738b2240fd9a8c85f2af1638b90491598502a26bfa7298e52211",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 199.96
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1609.41
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 625.55
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2604.36
+        }
+      }
+    },
+    {
+      "id": "developer.mozilla.org",
+      "group": "web",
+      "collection_ms": 4836.16,
+      "sha256": "34753e3479c986f1b04b6a9020f3f409c7543889a6e6e2ea696732c17b396a0d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 113.27
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 527.07
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 509.95
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1246.69
+        }
+      }
+    },
+    {
+      "id": "www.w3.org",
+      "group": "web",
+      "collection_ms": 2772.66,
+      "sha256": "6e3c5fe397257cae509a2fb4752b73062cf8cbeb92c2cec618989b17e4cf7057",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 69.98
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 516.25
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 517.12
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 711.85
+        }
+      }
+    },
+    {
+      "id": "html.spec.whatwg.org",
+      "group": "web",
+      "collection_ms": 6609.44,
+      "sha256": "1151bc897378f62b907e1a86e8b329ea2b4b5d8b935a597601f244dc59327781",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 27.81
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 352.42
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 351.93
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 590.31
+        }
+      }
+    },
+    {
+      "id": "web.dev",
+      "group": "web",
+      "collection_ms": 4086.24,
+      "sha256": "cd96efdcaa300fc443ef49205aae3339d36db57d50520e892fcbf2730f8648e4",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 39.7
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 300.3
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 293.97
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 748.04
+        }
+      }
+    },
+    {
+      "id": "www.typescriptlang.org",
+      "group": "web",
+      "collection_ms": 3140.33,
+      "sha256": "0f4240ccc8b4aa2e72d8dc2a917af75c7a7695a1188e5100da29fc494d0d7bb8",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 24.42
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 383.96
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 291.26
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 814.4
+        }
+      }
+    },
+    {
+      "id": "react.dev",
+      "group": "web",
+      "collection_ms": 2996.43,
+      "sha256": "f6798027a1ff0ecbb4fc3d741b6d4263865e0a42a3dd97f39b06174d39e01839",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 187.13
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 557.96
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 535.52
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1454.12
+        }
+      }
+    },
+    {
+      "id": "vuejs.org",
+      "group": "web",
+      "collection_ms": 3692.68,
+      "sha256": "2d980ebdac5847ee07b0d94368762a3e6894ce677e05ed5c1cffc3d284b2cbe6",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 63.4
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 489.73
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 458.44
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 982.15
+        }
+      }
+    },
+    {
+      "id": "angular.dev",
+      "group": "web",
+      "unavailable": "robots_not_plain_text",
+      "collection_ms": 542.59
+    },
+    {
+      "id": "nextjs.org",
+      "group": "web",
+      "collection_ms": 2922.85,
+      "sha256": "2c5ee551bd5ac1b5c0638bd31e4155a62c52870a252802d86fb06675e10173f4",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 193.01
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 533.63
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 347.94
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 841.68
+        }
+      }
+    },
+    {
+      "id": "preactjs.com",
+      "group": "web",
+      "collection_ms": 5987.79,
+      "sha256": "973e02c47ac376ad441cf22c2709cad6d4ee32fedc1a1cd65857f2466cbf6d70",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 79.56
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 482.64
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 821.58
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1280.68
+        }
+      }
+    },
+    {
+      "id": "git-scm.com",
+      "group": "infra",
+      "collection_ms": 3103.37,
+      "sha256": "fc21d7babb450e7cb740e91b1c0c5d47693bca2f10d52b093199da85020c19df",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 130.22
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 438.23
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 313.92
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1339.35
+        }
+      }
+    },
+    {
+      "id": "docs.docker.com",
+      "group": "infra",
+      "unavailable": "document_http_301",
+      "collection_ms": 4240.11
+    },
+    {
+      "id": "kubernetes.io",
+      "group": "infra",
+      "collection_ms": 2800.07,
+      "sha256": "196a12d2be79afbc43069df78c3f3eda1eb3a32757d5d5a60f004fbcf901fb5d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 64.6
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 601.23
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 419.97
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 709.77
+        }
+      }
+    },
+    {
+      "id": "www.postgresql.org",
+      "group": "infra",
+      "collection_ms": 5925.9,
+      "sha256": "a61739cf9f76f642c3a0783c2ea7bdc541b456d10caea65dc44188e2db740104",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 105.37
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 575.16
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 494.37
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 835.06
+        }
+      }
+    },
+    {
+      "id": "www.sqlite.org",
+      "group": "infra",
+      "collection_ms": 5602.21,
+      "sha256": "553c24101f0d975f1af72161806475ed71b1401363794f0a67dfdd500a1c2737",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 96.32
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 659.81
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 379.57
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1679.42
+        }
+      }
+    },
+    {
+      "id": "redis.io",
+      "group": "infra",
+      "collection_ms": 3178.99,
+      "sha256": "aaae12783d5e3310013852864d8fa381ce068f87ee0ec241970dd4dbe45fd1b6",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 228.79
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 447.16
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 505.4
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1127.25
+        }
+      }
+    },
+    {
+      "id": "nginx.org",
+      "group": "infra",
+      "collection_ms": 4931.16,
+      "sha256": "f8789ca9bf6a6b3a7297487441b47c5973cae4cd252873ea909f5cf22c66f6c7",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 219.08
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 439.77
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 506.65
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1193.0
+        }
+      }
+    },
+    {
+      "id": "httpd.apache.org",
+      "group": "infra",
+      "collection_ms": 2737.18,
+      "sha256": "ee9c200301875659f3a5727968521d85a216197535747c904f277e4429623b54",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 33.67
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 248.87
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 267.77
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 535.33
+        }
+      }
+    },
+    {
+      "id": "curl.se",
+      "group": "infra",
+      "collection_ms": 3447.36,
+      "sha256": "410c9e8c5d55a488e1e77cf4975a2a4077412c51a640e41e8817187754c3e8d5",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 60.57
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 410.66
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 534.44
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 972.02
+        }
+      }
+    },
+    {
+      "id": "www.gnu.org",
+      "group": "infra",
+      "collection_ms": 9121.33,
+      "sha256": "78d0eefbe60cfe7345ffdafede7294f055b04e53bd520360ff699b24f81e2b4b",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 274.36
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 779.95
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 876.42
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1232.98
+        }
+      }
+    },
+    {
+      "id": "www.debian.org",
+      "group": "community",
+      "collection_ms": 7187.78,
+      "sha256": "1a650e8a64144cb9b7a66876d865ce1311b95176b8a05c3b42f6e0832083a047",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 21.43
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 346.63
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 354.42
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 697.48
+        }
+      }
+    },
+    {
+      "id": "ubuntu.com",
+      "group": "community",
+      "collection_ms": 4721.58,
+      "sha256": "6cebc100f84fff24dd1800bedc5fb11e117b9d9f049dc1c769e8e1932ad80fa2",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 103.12
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 578.01
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 385.87
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2045.06
+        }
+      }
+    },
+    {
+      "id": "fedoraproject.org",
+      "group": "community",
+      "collection_ms": 2794.68,
+      "sha256": "6f359faf0a13537ed9e1ead0ea9bd69d2be14eea7479243fbe748973c79468ba",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 32.88
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 400.55
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 405.9
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 656.19
+        }
+      }
+    },
+    {
+      "id": "archlinux.org",
+      "group": "community",
+      "collection_ms": 4439.36,
+      "sha256": "cdb7a986898d5b0622834adbc162212adf315dfd22b7859fc864a62f03ee1c85",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 30.73
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 356.31
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 372.49
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 534.29
+        }
+      }
+    },
+    {
+      "id": "www.freebsd.org",
+      "group": "community",
+      "collection_ms": 3733.27,
+      "sha256": "04ece829a04fdb8cd8247e2dc2befc4883854c55172565f7b62731dda5efeebd",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 31.49
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 314.84
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 562.64
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 777.31
+        }
+      }
+    },
+    {
+      "id": "www.openbsd.org",
+      "group": "community",
+      "collection_ms": 5186.12,
+      "sha256": "55e1b9d199f87d9d457601045614a18857ddd0c9b0c50a110a5244f466b6f341",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 26.54
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 342.28
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 288.88
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 609.18
+        }
+      }
+    },
+    {
+      "id": "www.kernel.org",
+      "group": "community",
+      "collection_ms": 4029.55,
+      "sha256": "d5234ffb96133f75a4abdc0e2dfaacb78d77988d46aa19986e237b0d7c5c2227",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 19.64
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 209.82
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 287.91
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 491.2
+        }
+      }
+    },
+    {
+      "id": "www.libreoffice.org",
+      "group": "community",
+      "collection_ms": 4510.62,
+      "sha256": "d96fffecf68dc9dc6121012cb97701eeba5ad07b846ec159b7400435f3342641",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 20.79
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 185.42
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 266.29
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 606.69
+        }
+      }
+    },
+    {
+      "id": "www.blender.org",
+      "group": "community",
+      "unavailable": "document_http_403",
+      "collection_ms": 2620.57
+    },
+    {
+      "id": "www.videolan.org",
+      "group": "community",
+      "unavailable": "robots_unsupported_pattern",
+      "collection_ms": 1367.1
+    },
+    {
+      "id": "www.rfc-editor.org",
+      "group": "standards",
+      "collection_ms": 3566.7,
+      "sha256": "d431760660ea44e130f6e919dab216df2d0b3a490567a98089267523368fe1e5",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 222.47
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1193.5
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1296.25
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2409.76
+        }
+      }
+    },
+    {
+      "id": "www.ietf.org",
+      "group": "standards",
+      "collection_ms": 2602.11,
+      "sha256": "f5dddcc5a8494be8dce519e3ff6b38d4c86113b47c319b262cad10345b605e75",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 70.18
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 450.76
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 439.56
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 886.04
+        }
+      }
+    },
+    {
+      "id": "www.iana.org",
+      "group": "standards",
+      "collection_ms": 2487.45,
+      "sha256": "90365b3e1cba9c15ddaf7ffe4336afcc5b78f7a5131817dc4f33186999246d9f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 50.3
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 338.4
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 336.77
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 806.53
+        }
+      }
+    },
+    {
+      "id": "www.icann.org",
+      "group": "standards",
+      "collection_ms": 11864.05,
+      "sha256": "9e74b565a294690e6e14482433ea71949aef843dbf04ff4e63ee0b880cdd2f41",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 35.08
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 412.17
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 404.17
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1462.93
+        }
+      }
+    },
+    {
+      "id": "www.unicode.org",
+      "group": "standards",
+      "collection_ms": 3607.91,
+      "sha256": "7edc0fe3078d1279cfd23ea3d6ff434c0a5a5be5aef35228f358078af25f54da",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 26.53
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 238.2
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 298.38
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 611.89
+        }
+      }
+    },
+    {
+      "id": "www.iso.org",
+      "group": "standards",
+      "unavailable": "robots_http_403",
+      "collection_ms": 426.91
+    },
+    {
+      "id": "www.ecma-international.org",
+      "group": "standards",
+      "unavailable": "document_http_301",
+      "collection_ms": 12983.69
+    },
+    {
+      "id": "www.w3schools.com",
+      "group": "standards",
+      "unavailable": "robots_http_403",
+      "collection_ms": 724.9
+    },
+    {
+      "id": "www.json.org",
+      "group": "standards",
+      "collection_ms": 5067.67,
+      "sha256": "6cd6be9ab71894d6b35153517f8ac9339664c1d6ecd4736aa3eb0535abf09213",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 126.7
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 445.32
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 420.2
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 740.66
+        }
+      }
+    },
+    {
+      "id": "yaml.org",
+      "group": "standards",
+      "collection_ms": 3154.52,
+      "sha256": "a7b3d2cbecebaabc31fbba493b8e92d10fa8959853652c370d47fe0539d5d61a",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 106.62
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 2139.69
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 998.58
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 662.12
+        }
+      }
+    },
+    {
+      "id": "www.nasa.gov",
+      "group": "science",
+      "collection_ms": 3916.88,
+      "sha256": "7882b0d870a9dc53b368b154395c8ba18a582e8dbef5a7347fee225bfee842bc",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 58.17
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 497.6
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 522.04
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1210.9
+        }
+      }
+    },
+    {
+      "id": "www.esa.int",
+      "group": "science",
+      "collection_ms": 7327.49,
+      "sha256": "235b9ab321d396ec236cc09384359fd5d38c87eee85f5c99d382630619200dbf",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 126.82
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 596.17
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 611.38
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1054.79
+        }
+      }
+    },
+    {
+      "id": "home.cern",
+      "group": "science",
+      "collection_ms": 8763.56,
+      "sha256": "93269c5c1a4a585d71619ab63f4e9c42c111dcafd6c7ca9980dc2f8bacf181fc",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 131.1
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 473.78
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 473.71
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1065.45
+        }
+      }
+    },
+    {
+      "id": "www.nature.com",
+      "group": "science",
+      "unavailable": "robots_http_503",
+      "collection_ms": 1019.77
+    },
+    {
+      "id": "arxiv.org",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 296.05
+    },
+    {
+      "id": "www.noaa.gov",
+      "group": "science",
+      "unavailable": "document_http_403",
+      "collection_ms": 5803.92
+    },
+    {
+      "id": "www.usgs.gov",
+      "group": "science",
+      "unavailable": "robots_http_202",
+      "collection_ms": 1462.08
+    },
+    {
+      "id": "www.nist.gov",
+      "group": "science",
+      "collection_ms": 4552.56,
+      "sha256": "b4c6d986fb016a56a6207b1404b1f2165ab836c3d4e210309ee714e2a97f4afc",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 496.16
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 624.48
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 501.31
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1015.57
+        }
+      }
+    },
+    {
+      "id": "www.eumetsat.int",
+      "group": "science",
+      "collection_ms": 4224.74,
+      "sha256": "cb5007dc8eab427db03cb7464549b1d5e6efc0d5a38bcbb2796ba68b193a8ef0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 408.74
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 605.77
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 610.35
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1371.9
+        }
+      }
+    },
+    {
+      "id": "www.isro.gov.in",
+      "group": "science",
+      "collection_ms": 3078.92,
+      "sha256": "4af4115815484e31c26ba5606b969db01352bc511f04f4444539e295cfe92211",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 87.89
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 566.8
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 637.85
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1359.43
+        }
+      }
+    },
+    {
+      "id": "www.khanacademy.org",
+      "group": "education",
+      "unavailable": "robots_not_plain_text",
+      "collection_ms": 1111.83
+    },
+    {
+      "id": "ocw.mit.edu",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 305.97
+    },
+    {
+      "id": "www.edx.org",
+      "group": "education",
+      "collection_ms": 12812.78,
+      "sha256": "c50817e51ccf38bc41cf538aa7a2cc2cc35eefaf69202755c03eb4f3e862c14d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 74.11
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 591.5
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 623.79
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2586.09
+        }
+      }
+    },
+    {
+      "id": "www.coursera.org",
+      "group": "education",
+      "collection_ms": 7708.38,
+      "sha256": "0601330621f85467c78426fc6aec4c3af194365638312b728d8f290fc0f58ff4",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 171.12
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 998.44
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 623.18
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1536.11
+        }
+      }
+    },
+    {
+      "id": "openstax.org",
+      "group": "education",
+      "collection_ms": 5669.24,
+      "sha256": "37af6502dfef78c98b1cd999c3fc9850b85b764e2128f59f66b5acd90fda245e",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 381.36
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 521.3
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 516.49
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1657.35
+        }
+      }
+    },
+    {
+      "id": "www.gutenberg.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 736.85
+    },
+    {
+      "id": "openlibrary.org",
+      "group": "education",
+      "collection_ms": 6083.2,
+      "sha256": "b67c190da076f38383facb1aae08299db2354847a3752d0991e22d7f86ab4eba",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 60.72
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 545.69
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 440.21
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 733.94
+        }
+      }
+    },
+    {
+      "id": "www.wikibooks.org",
+      "group": "education",
+      "unavailable": "robots_http_301",
+      "collection_ms": 863.86
+    },
+    {
+      "id": "www.wikiversity.org",
+      "group": "education",
+      "unavailable": "robots_http_301",
+      "collection_ms": 915.06
+    },
+    {
+      "id": "www.wiktionary.org",
+      "group": "education",
+      "unavailable": "robots_http_301",
+      "collection_ms": 1091.76
+    },
+    {
+      "id": "www.gov.uk",
+      "group": "public",
+      "collection_ms": 4517.06,
+      "sha256": "80655f87baf7797a01367964ecee31e2963d2daf73c02f60b1e77688765858f6",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 40.3
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 426.06
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 512.03
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1072.16
+        }
+      }
+    },
+    {
+      "id": "www.usa.gov",
+      "group": "public",
+      "collection_ms": 12063.58,
+      "sha256": "59a04f36f3a85d5aeafca0e5816da50b1a43dc6f2b21d52c869f3c7802b1fde0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 206.2
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1002.11
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 552.33
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1301.77
+        }
+      }
+    },
+    {
+      "id": "www.canada.ca",
+      "group": "public",
+      "collection_ms": 8807.23,
+      "sha256": "fdea374444cfb413b36be79db950287462c35462405323869e9180c4f9fb6a8f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 208.74
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 881.79
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 510.58
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1736.77
+        }
+      }
+    },
+    {
+      "id": "www.india.gov.in",
+      "group": "public",
+      "unavailable": "robots_not_plain_text",
+      "collection_ms": 1006.21
+    },
+    {
+      "id": "www.gov.br",
+      "group": "public",
+      "collection_ms": 6323.88,
+      "sha256": "1b5f375e30640369d269c53ca02c9fdeb5277fb34cd58ece2072ea9658c6b350",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 328.94
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 785.72
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 981.66
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1317.61
+        }
+      }
+    },
+    {
+      "id": "www.bundesregierung.de",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 1044.27
+    },
+    {
+      "id": "www.government.nl",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 655.25
+    },
+    {
+      "id": "www.govt.nz",
+      "group": "public",
+      "unavailable": "robots_http_403",
+      "collection_ms": 1348.08
+    },
+    {
+      "id": "www.gob.mx",
+      "group": "public",
+      "collection_ms": 4545.41,
+      "sha256": "5626205f222245b83c7c2b5b3cdfb2069dd7283daaf4dc7d849bf41d0acbe800",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 58.65
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 384.13
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 417.1
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 790.88
+        }
+      }
+    },
+    {
+      "id": "www.government.se",
+      "group": "public",
+      "unavailable": "document_http_403",
+      "collection_ms": 4141.33
+    },
+    {
+      "id": "www.un.org",
+      "group": "world",
+      "collection_ms": 12959.43,
+      "sha256": "169c9355640cfcb66c1c861e67758ee8ebadc5ad233bb6be8d25064ed5244f45",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 47.27
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 849.56
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1160.67
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2991.02
+        }
+      }
+    },
+    {
+      "id": "www.who.int",
+      "group": "world",
+      "collection_ms": 3067.78,
+      "sha256": "9bd96fb9cb4963c4207e8ea6eb9314bc7f5160553407bc002e2eade026d118ca",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 258.3
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 727.61
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 879.59
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 3379.87
+        }
+      }
+    },
+    {
+      "id": "www.unicef.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 155.32
+    },
+    {
+      "id": "www.worldbank.org",
+      "group": "world",
+      "unavailable": "document_http_301",
+      "collection_ms": 2765.78
+    },
+    {
+      "id": "www.imf.org",
+      "group": "world",
+      "collection_ms": 3896.56,
+      "sha256": "6c6b66e8c7313105cabf69c536bf8b0caed0fc3c45e5ff333ac31dda9413e0f8",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 501.38
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 583.08
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 384.61
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1497.37
+        }
+      }
+    },
+    {
+      "id": "www.oecd.org",
+      "group": "world",
+      "unavailable": "document_http_403",
+      "collection_ms": 2841.56
+    },
+    {
+      "id": "www.unesco.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 2483.73
+    },
+    {
+      "id": "www.icrc.org",
+      "group": "world",
+      "collection_ms": 4300.42,
+      "sha256": "1c8cf497960de538a3921255f2b5e1242566149407e5de27ddc77a96e378caf5",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 397.51
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 706.34
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 745.85
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1629.47
+        }
+      }
+    },
+    {
+      "id": "www.fao.org",
+      "group": "world",
+      "collection_ms": 3265.27,
+      "sha256": "dd523c0e8eb4219e6788f92595693eab145352139cffd2cea938741ef6f1b60a",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 295.22
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 871.34
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 647.96
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 2211.96
+        }
+      }
+    },
+    {
+      "id": "www.wto.org",
+      "group": "world",
+      "collection_ms": 3050.6,
+      "sha256": "7a6bbd3bd08e8eddb952bc6f4fa7455be9840924561cdf78e80a07acdc46ef79",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 329.42
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 538.43
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 723.8
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1129.25
+        }
+      }
+    },
+    {
+      "id": "hi.wikipedia.org",
+      "group": "multilingual",
+      "collection_ms": 3882.8,
+      "sha256": "08cd07e19068de72b5c8b130527356740804eccbc31af73956a0510ded824340",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 397.24
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1779.97
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1155.79
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1503.32
+        }
+      }
+    },
+    {
+      "id": "www.nhk.or.jp",
+      "group": "multilingual",
+      "collection_ms": 4205.97,
+      "sha256": "1762631bec617c69ec8101c3770912b38a0bb9d94f5ed5dd303772a1cd7b44b1",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 354.15
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 737.32
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 457.48
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1444.16
+        }
+      }
+    },
+    {
+      "id": "www.spiegel.de",
+      "group": "multilingual",
+      "collection_ms": 4620.71,
+      "sha256": "b2acfbb28f70a708f0762f47d6306ea7ddfbdfd70600f810343a1f3ae8282747",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 541.18
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1741.18
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1267.0
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 3153.51
+        }
+      }
+    },
+    {
+      "id": "www.lemonde.fr",
+      "group": "multilingual",
+      "collection_ms": 5756.58,
+      "sha256": "48e71112d79f767d3112d14794f21bfc317bdbc52e4b46b8d82dcc04ea81e4b8",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 159.65
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 999.6
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 851.59
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2343.5
+        }
+      }
+    },
+    {
+      "id": "elpais.com",
+      "group": "multilingual",
+      "unavailable": "document_http_403",
+      "collection_ms": 4146.61
+    },
+    {
+      "id": "www.corriere.it",
+      "group": "multilingual",
+      "collection_ms": 7861.04,
+      "sha256": "87d3001ad595b381373aa64b7a4c600a828f367d7c3e7b7017fc084810ab829f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 199.03
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1015.92
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1042.88
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2749.69
+        }
+      }
+    },
+    {
+      "id": "www.uol.com.br",
+      "group": "multilingual",
+      "collection_ms": 8113.18,
+      "sha256": "acf8b6fd8b8a429976be132233984c01d1c93d5272b2b83aa29ca7a8f6d8e05c",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 207.04
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1512.6
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 687.65
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 4497.2
+        }
+      }
+    },
+    {
+      "id": "www.aljazeera.net",
+      "group": "multilingual",
+      "collection_ms": 4186.11,
+      "sha256": "907ae7e3c9ae2f5a70c619fbc21f581dc12aba878009a092d888c37132f23aaf",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 236.56
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 793.42
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 874.71
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1817.0
+        }
+      }
+    },
+    {
+      "id": "www.yna.co.kr",
+      "group": "multilingual",
+      "collection_ms": 4523.87,
+      "sha256": "428ae41d84d504941c57e3de17d0df1565e13394f33bbe03bd602d304e5df058",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 86.63
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 805.8
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 996.15
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1036.03
+        }
+      }
+    },
+    {
+      "id": "www.bbc.com",
+      "group": "multilingual",
+      "collection_ms": 7149.67,
+      "sha256": "b30ba2bbceb45b14310a81ffe667ba6e28a8025b24e7d08c1ddc8939fb16d095",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 125.46
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 883.91
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 782.34
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1063.92
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "status": "measured",
+  "started_utc": "2026-12-28T18:24:46.344918+00:00",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "build_label": "release",
+  "version": "0.6.0",
+  "executable_sha256": "95f5134e7defd70d0492b4525640fd97b9e78653b1e0f798359e3cfa8258e009",
+  "startup_scope": "process launch through MCP initialize and tools/list",
+  "idle_metric": "working set",
+  "idle_delay_ms": 200,
+  "pages_loaded": 0,
+  "samples": [
+    {
+      "startup_ns": 39237300,
+      "idle_resident_bytes": 8323072
+    },
+    {
+      "startup_ns": 27865400,
+      "idle_resident_bytes": 8351744
+    },
+    {
+      "startup_ns": 29258700,
+      "idle_resident_bytes": 8335360
+    },
+    {
+      "startup_ns": 23974600,
+      "idle_resident_bytes": 8355840
+    },
+    {
+      "startup_ns": 39438700,
+      "idle_resident_bytes": 8355840
+    }
+  ],
+  "metrics": {
+    "startup_median_ms": 29.2587,
+    "idle_resident_median_bytes": 8351744,
+    "executable_bytes": 13699584
+  },
+  "targets_strictly_below": {
+    "startup_median_ms": 20,
+    "idle_resident_median_bytes": 20000000,
+    "executable_bytes": 15000000
+  },
+  "met": {
+    "startup_median_ms": false,
+    "idle_resident_median_bytes": true,
+    "executable_bytes": true
+  }
+}

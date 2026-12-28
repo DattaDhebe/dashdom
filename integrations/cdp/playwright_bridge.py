@@ -1,0 +1,338 @@
+"""Connect Playwright to a local DashDOM MCP process over a limited CDP endpoint."""
+
+import argparse
+import asyncio
+from contextlib import asynccontextmanager
+import json
+from pathlib import Path
+import secrets
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
+import bridge
+from dashdom import DashDOM, DashDOMError
+
+
+# These initialization requests set up domains with no rendering or downloads.
+# They cannot grant permissions, intercept traffic, run client code or write files.
+INITIALIZERS = {
+    "Page.enable", "Page.setLifecycleEventsEnabled", "Page.setFontFamilies",
+    "Log.enable", "Network.enable", "Runtime.runIfWaitingForDebugger",
+    "Inspector.enable", "Emulation.setFocusEmulationEnabled",
+    "Emulation.setEmulatedMedia", "Emulation.setDeviceMetricsOverride",
+    "Emulation.setVisibleSize", "Target.setAutoAttach",
+}
+PAGING = {"offset", "limit", "revision"}
+CONTROL = {"target", "element_ref", "revision"}
+TOOLS = {
+    "DashDOM.text": ("dashdom_text", PAGING | {"query"}, {}),
+    "DashDOM.article": ("dashdom_article", PAGING, {}),
+    "DashDOM.table": ("dashdom_table", PAGING | {"index"}, {}),
+    "DashDOM.controls": ("dashdom_controls", PAGING | {"role", "name"}, {}),
+    "DashDOM.extract": ("dashdom_extract", {"selector", "limit"}, {"text_only": True}),
+    "DashDOM.wait": ("dashdom_wait", {"selector", "text", "timeout_ms", "idle_ms"}, {"view": "text"}),
+    "DashDOM.click": ("dashdom_click", CONTROL, {"view": "text"}),
+    "DashDOM.fill": ("dashdom_fill", CONTROL | {"value"}, {"view": "text"}),
+    "DashDOM.select": ("dashdom_select", CONTROL | {"values"}, {"view": "text"}),
+    "DashDOM.press": ("dashdom_press", CONTROL | {"key"}, {"view": "text"}),
+    "DashDOM.back": ("dashdom_go_back", set(), {}),
+    "DashDOM.forward": ("dashdom_go_forward", set(), {}),
+}
+
+
+class ProtocolError(Exception):
+    """Only fixed, non-sensitive messages may cross the protocol boundary."""
+
+
+def require(condition):
+    if not condition:
+        raise ProtocolError("Unsupported parameters")
+
+
+def identifier():
+    return secrets.token_hex(12)
+
+
+def read_expression(declaration):
+    # Playwright 1.66 wraps title() and evaluate() in a utility function.
+    # Decode only the serialized expression. Never execute any part of the wrapper.
+    prefix = "(utilityScript, ...handles) => utilityScript.evaluate("
+    require(isinstance(declaration, str) and declaration.startswith(prefix))
+    mode, returns, rest = declaration[len(prefix):].split(", ", 2)
+    require(mode in ("true", "false", "undefined") and returns == "true")
+    expression, end = json.JSONDecoder().raw_decode(rest)
+    require(isinstance(expression, str) and rest[end:] in (
+        ", [], handles)", ', [{"v":"undefined"}], handles)', ', [{"v":"null"}], handles)'))
+    return expression.removeprefix("() => ")
+
+
+class Document:
+    """One flat CDP page session owns exactly one isolated MCP tab."""
+
+    def __init__(self, browser, context):
+        self.target = identifier()
+        self.session = identifier()
+        self.context = context
+        self.tab = browser.engine.tab(self.target)
+        self.browser = browser
+        self.url = "about:blank"
+        self.loader = identifier()
+        self.world = None
+        self.epoch = 1
+        self.javascript = True
+
+    def info(self):
+        return dict(type="page", targetId=self.target, title="", url=self.url, attached=True,
+                    canAccessOpener=False, browserContextId=self.context)
+
+    def frame(self):
+        return dict(id=self.target, loaderId=self.loader, url=self.url, mimeType="text/html")
+
+    async def emit(self, method, **params):
+        await self.browser.send(sessionId=self.session, method=method, params=params)
+
+    async def execution_context(self, main):
+        number = self.epoch if main else self.epoch + 1
+        context = dict(id=number, origin="", name="" if main else self.world,
+                       auxData=dict(frameId=self.target, isDefault=main))
+        await self.emit("Runtime.executionContextCreated", context=context)
+        return number
+
+    async def call(self, name, **params):
+        return await asyncio.to_thread(self.tab.call, name, **params)
+
+    async def navigate(self, params):
+        require(params.keys() <= {"url", "frameId", "referrer", "referrerPolicy"})
+        require(bridge.valid_url(params.get("url")) and not params.get("referrer"))
+        require(params.get("frameId", self.target) == self.target)
+        started, wall_time = time.monotonic(), time.time()
+        try:
+            data = await self.call("dashdom_navigate", url=params["url"], javascript=self.javascript)
+        except (DashDOMError, ValueError, TimeoutError):
+            return dict(frameId=self.target, errorText="Navigation blocked or failed")
+        self.url, self.loader = data["url"], identifier()
+        self.epoch += 2
+        # Playwright associates goto() with the document via matching loader
+        # and request IDs. Only expose the engine's final redacted URL and
+        # actual HTTP status. No request headers, redirect chain or body.
+        document = dict(requestId=self.loader, loaderId=self.loader,
+                        frameId=self.target, type="Document")
+        await self.emit("Network.requestWillBeSent", **document, timestamp=started, wallTime=wall_time,
+                        documentURL=self.url, initiator=dict(type="other"),
+                        request=dict(url=self.url, method="GET", headers={}))
+        await self.emit("Network.responseReceived", **document, timestamp=time.monotonic(),
+                        hasExtraInfo=False, response=dict(url=self.url, status=data["status"],
+                                                          statusText="", headers={}))
+        await self.emit("Runtime.executionContextsCleared")
+        await self.emit("Page.frameNavigated", frame=self.frame(), type="Navigation")
+        await self.emit("Network.loadingFinished", requestId=self.loader,
+                        timestamp=time.monotonic(), encodedDataLength=0)
+        await self.execution_context(True)
+        if self.world:
+            await self.execution_context(False)
+        for name in ("DOMContentLoaded", "load"):
+            await self.emit("Page.lifecycleEvent", name=name, frameId=self.target,
+                            loaderId=self.loader, timestamp=time.monotonic())
+        return dict(frameId=self.target, loaderId=self.loader)
+
+    async def read(self, expression):
+        if not isinstance(expression, str) or expression not in bridge.READS:
+            raise ProtocolError("Only bounded document reads are supported")
+        if self.url == "about:blank":
+            data = dict(title="", text="", url=self.url)
+        else:
+            data = await self.call("dashdom_snapshot")
+            await self.update_url(data["url"])
+        return dict(result=dict(type="string", value=data[bridge.READS[expression]]))
+
+    async def update_url(self, url):
+        if url != self.url:
+            self.url = url
+            await self.emit("Page.navigatedWithinDocument", frameId=self.target, url=url)
+
+    async def handle(self, method, params):
+        if method in INITIALIZERS:
+            return {}
+        if method == "Page.getFrameTree":
+            return dict(frameTree=dict(frame=self.frame()))
+        if method == "Page.navigate":
+            return await self.navigate(params)
+        if method == "Emulation.setScriptExecutionDisabled":
+            require(type(params.get("value")) is bool)
+            self.javascript = not params["value"]
+            return {}
+        if method == "Runtime.enable":
+            await self.execution_context(True)
+            return {}
+        if method == "Page.addScriptToEvaluateOnNewDocument":
+            require(params.get("source") == "" and isinstance(params.get("worldName"), str))
+            self.world = params["worldName"]
+            return dict(identifier="utility")
+        if method == "Page.createIsolatedWorld":
+            require(params.get("frameId") == self.target and params.get("worldName") == self.world)
+            return dict(executionContextId=await self.execution_context(False))
+        if method == "Runtime.evaluate":
+            expression = params.get("expression")
+            if (isinstance(expression, str) and "new (module.exports.UtilityScript())" in expression
+                    and params.get("contextId") in (self.epoch, self.epoch + 1)):
+                # Opaque marker only. Playwright's injected JavaScript never runs.
+                return dict(result=dict(type="object", objectId=self.loader))
+            return await self.read(expression)
+        if method == "Runtime.callFunctionOn":
+            require(params.get("objectId") == self.loader and params.get("returnByValue") is True
+                    and params.get("arguments") == [{"objectId": self.loader}])
+            return await self.read(read_expression(params.get("functionDeclaration")))
+        if method in TOOLS:
+            tool, fields, options = TOOLS[method]
+            require(params.keys() <= fields)
+            data = await self.call(tool, **params, **options)
+            await self.update_url(data["url"])
+            if method in ("DashDOM.back", "DashDOM.forward"):
+                # Native history tools return full snapshots including editable controls.
+                return {key: data[key] for key in ("url", "title", "revision", "text")}
+            return data
+        raise ProtocolError("Unsupported page method")
+
+
+class Browser:
+    def __init__(self, engine, version, ws):
+        self.engine = engine
+        self.product = f"DashDOM/{version}"
+        self.ws = ws
+        self.contexts = {"default"}
+        self.pages = {}
+        self.sessions = {}
+        self.parents = {}
+
+    async def send(self, **fields):
+        await self.ws.send(json.dumps(fields))
+
+    async def close_page(self, page):
+        await asyncio.to_thread(page.tab.close)
+        del self.pages[page.target]
+        for session, owner in list(self.sessions.items()):
+            if owner is page:
+                del self.sessions[session]
+                parent = self.parents.pop(session, None)
+                await self.send(method="Target.detachedFromTarget",
+                                params=dict(sessionId=session, targetId=page.target),
+                                **({"sessionId": parent} if parent else {}))
+
+    async def handle(self, method, params, session):
+        if session is not None:
+            require(session in self.sessions)
+            page = self.sessions[session]
+            if page is not None:
+                return await page.handle(method, params)
+        if method == "Browser.getVersion":
+            return dict(protocolVersion="1.3", product=self.product, userAgent="Headless " + self.product,
+                        revision="unknown", jsVersion="QuickJS")
+        if method in ("Target.setAutoAttach", "Browser.setDownloadBehavior"):
+            return {}
+        if method == "Target.getTargetInfo":
+            if "targetId" in params:
+                return dict(targetInfo=self.pages[params["targetId"]].info())
+            return dict(targetInfo=dict(type="browser", targetId="browser", url="", title=self.product,
+                                        attached=True, canAccessOpener=False))
+        if method == "Target.getTargets":
+            return dict(targetInfos=[page.info() for page in self.pages.values()])
+        if method == "Target.createBrowserContext":
+            require(len(self.contexts) <= 32 and params.keys() <= {"disposeOnDetach"})
+            context = identifier()
+            self.contexts.add(context)
+            return dict(browserContextId=context)
+        if method == "Target.disposeBrowserContext":
+            context = params["browserContextId"]
+            require(context in self.contexts and context != "default")
+            for page in list(self.pages.values()):
+                if page.context == context:
+                    await self.close_page(page)
+            self.contexts.remove(context)
+            return {}
+        if method == "Target.createTarget":
+            context = params.get("browserContextId", "default")
+            require(params.get("url") == "about:blank" and context in self.contexts
+                    and len(self.pages) < 32)
+            page = Document(self, context)
+            self.pages[page.target] = page
+            self.sessions[page.session] = page
+            await self.send(method="Target.attachedToTarget",
+                            params=dict(sessionId=page.session, targetInfo=page.info(), waitingForDebugger=False))
+            return dict(targetId=page.target)
+        if method == "Target.closeTarget":
+            await self.close_page(self.pages[params["targetId"]])
+            return dict(success=True)
+        if method in ("Target.attachToBrowserTarget", "Target.attachToTarget"):
+            require(len(self.parents) < 64)
+            page = self.pages[params["targetId"]] if method == "Target.attachToTarget" else None
+            sid = identifier()
+            self.parents[sid] = session
+            self.sessions[sid] = page
+            return dict(sessionId=sid)
+        if method == "Target.detachFromTarget":
+            sid = params["sessionId"]
+            require(sid in self.parents and self.parents[sid] == session)
+            del self.sessions[sid], self.parents[sid]
+            return {}
+        raise ProtocolError("Unsupported browser method")
+
+    async def dispatch(self, message):
+        reply = {"id": None}
+        try:
+            request = json.loads(message)
+            require(isinstance(request, dict) and type(request.get("id")) is int
+                    and 0 <= request["id"] <= 2147483647)
+            reply["id"] = request["id"]
+            session = request.get("sessionId")
+            if session is not None:
+                require(isinstance(session, str) and len(session) <= 128)
+                reply["sessionId"] = session
+            method, params = request["method"], request.get("params", {})
+            require(isinstance(method, str) and isinstance(params, dict))
+            reply["result"] = await self.handle(method, params, session)
+        except ProtocolError as error:
+            reply["error"] = dict(code=-32601, message=str(error))
+        except (ValueError, KeyError, TypeError, RecursionError):
+            reply["error"] = dict(code=-32602, message="Invalid request")
+        except (DashDOMError, OSError):
+            reply["error"] = dict(code=-32000, message="DashDOM operation failed")
+        await self.send(**reply)
+
+
+@asynccontextmanager
+async def endpoint(binary, *, allow_private_network=False):
+    version = (await bridge.cli(binary, "--version")).strip().removeprefix("dashdom ")
+
+    async def connection(ws):
+        engine = await asyncio.to_thread(DashDOM, binary, allow_private_network=allow_private_network)
+        try:
+            browser = Browser(engine, version, ws)
+            while True:
+                message = await asyncio.wait_for(ws.recv(), timeout=120)
+                if not isinstance(message, str):
+                    await ws.close(1003, "Expected JSON text")
+                    return
+                await browser.dispatch(message)
+        finally:
+            await asyncio.to_thread(engine.close)
+
+    async with bridge.socket_endpoint("browser", connection, 131072) as address:
+        yield address
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dashdom", required=True, type=Path)
+    args = parser.parse_args()
+    async with endpoint(args.dashdom.resolve(strict=True)) as address:
+        print(address, flush=True)
+        await asyncio.Event().wait()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

@@ -13,6 +13,22 @@ import run
 
 
 class CorpusTests(unittest.TestCase):
+    def test_wildcards_and_merged_groups(self):
+        policy = (b"User-agent: *\nDisallow: /\nUser-agent: DashDOMCompatibility\n"
+                  b"Disallow: /media/*/raw$\nDisallow: /~guest\nCrawl-delay: 2.5\n"
+                  b"User-agent: dashdomcompatibility\nDisallow: /a*b*c\n"
+                  b"Allow: /media/public/raw$\nRequest-rate: 2/4\n")
+        for path in ["/media/internal/raw", "/%7Eguest", "/abxcdef"]:
+            with self.assertRaisesRegex(collect.Unavailable, "robots_denied"):
+                collect.robots_delay(policy, path)
+        for path in ["/media/public/raw", "/media/test/raws", "/a", "/"]:
+            self.assertEqual(collect.robots_delay(policy, path), 4)
+        for pattern, path in [("/a*aa$", "/aa"), ("/~", "/"), ("/*a*b$", "/abx")]:
+            self.assertFalse(collect.matches(pattern, path))
+        self.assertEqual(collect.robots_delay(b"User-agent: *\nDisallow: /*.php$\n", "/"), 2)
+        with self.assertRaises(collect.Unavailable):
+            collect.robots_delay(b"User-agent: *\nCrawl-delay: NaN", "/")
+
     def test_inventory_has_distinct_hosts_and_real_checks(self):
         rows = collect.sites()
         self.assertEqual(len({r["id"] for r in rows}), 100)

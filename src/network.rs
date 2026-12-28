@@ -40,9 +40,38 @@ impl Cookies {
             return;
         };
         let tls = url.scheme() == "https";
+        let name = cookie.name().to_ascii_lowercase();
+        let host = name.starts_with("__host-");
+        let http = name.starts_with("__http-") || name.starts_with("__host-http-");
+        let secure = cookie.secure().unwrap_or(false);
+        // Attribute presence matters for __Host-. The default path/domain
+        // computed by the jar alone cannot demonstrate an explicit Path=/.
+        let mut root_path = false;
+        for attribute in text.split(';').skip(1) {
+            let (key, value) = attribute.split_once('=').unwrap_or((attribute, ""));
+            let key = key.trim();
+            if host && key.eq_ignore_ascii_case("domain") {
+                return;
+            }
+            if key.eq_ignore_ascii_case("path") {
+                root_path = value.trim() == "/";
+            }
+            // There is no partitioned cookie store. Never downgrade to an
+            // ordinary cookie, or accept SameSite=None without Secure.
+            if key.eq_ignore_ascii_case("partitioned")
+                || (!secure
+                    && key.eq_ignore_ascii_case("samesite")
+                    && value.trim().eq_ignore_ascii_case("none"))
+            {
+                return;
+            }
+        }
         if !cookie.domain.host_is_identical(url)
             || (from_script && cookie.http_only().unwrap_or(false))
-            || (!tls && cookie.secure().unwrap_or(false))
+            || (!tls && secure)
+            || ((host || http || name.starts_with("__secure-")) && !secure)
+            || (host && !root_path)
+            || (http && !cookie.http_only().unwrap_or(false))
         {
             return;
         }
@@ -105,6 +134,7 @@ impl CookieStore for Cookies {
 #[derive(Clone)]
 pub(crate) struct Network {
     policy: NetworkPolicy,
+    crawl: Option<Arc<crate::crawl::Access>>,
     clients: Arc<Mutex<HashMap<String, Client>>>,
     pub(crate) cookie_jar: Arc<Cookies>,
     pub language: String,
@@ -139,9 +169,20 @@ impl Network {
     pub fn new(policy: NetworkPolicy) -> Self {
         Self {
             policy,
+            crawl: None,
             clients: Arc::default(),
             cookie_jar: Arc::default(),
             language: "en".to_owned(),
+        }
+    }
+
+    // Share the pinned transport, never a crawler page's script-visible cookies.
+    pub(crate) fn for_crawl(&self, access: Arc<crate::crawl::Access>) -> Self {
+        Self {
+            policy: self.policy.with_cross_origin_modules(false),
+            cookie_jar: Arc::default(),
+            crawl: Some(access),
+            ..self.clone()
         }
     }
 
@@ -180,11 +221,11 @@ impl Network {
     // separately so it has to pass robots, rate and page limits again.
     pub(crate) async fn crawl_get(
         &self,
-        origin: &Url,
+        origin: &url::Origin,
         target: &Url,
     ) -> Result<reqwest::Response, BrowserError> {
         let target = self.policy.parse_url(target.as_str())?;
-        if target.origin() != origin.origin() {
+        if target.origin() != *origin {
             return Err(BrowserError::CrossOrigin);
         }
         let client = tokio::time::timeout(REQUEST_TIMEOUT, self.client_for(&target))
@@ -236,6 +277,9 @@ impl Network {
         source: Option<&Url>,
         module: bool,
     ) -> Result<(Url, u16, String), BrowserError> {
+        if self.crawl.is_some() && (request.post || request.form || !request.body.is_empty()) {
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
         if request.url.len() > 16384 || request.body.len() > 256 * 1024 {
             return Err(BrowserError::InvalidNavigationTarget);
         }
@@ -256,6 +300,11 @@ impl Network {
                 }
                 None
             };
+            // The guard covers the response body and is reacquired on every redirect.
+            let _permit = match &self.crawl {
+                Some(access) => Some(access.subrequest(&target).await?),
+                None => None,
+            };
             let client = self.client_for(&target).await?;
             let mut builder = if request.post {
                 let content_type = match request.content_type.as_str() {
@@ -274,9 +323,11 @@ impl Network {
             // Reuse the pinned DNS answers even when a tab visits a prior module host.
             if let Some(origin) = &cors_origin {
                 builder = builder.header(header::ORIGIN, origin);
-            } else if let Some(mut cookies) = self.cookie_jar.cookies(&target) {
-                cookies.set_sensitive(true);
-                builder = builder.header(header::COOKIE, cookies);
+            } else if self.crawl.is_none() {
+                if let Some(mut cookies) = self.cookie_jar.cookies(&target) {
+                    cookies.set_sensitive(true);
+                    builder = builder.header(header::COOKIE, cookies);
+                }
             }
             let response = builder
                 .header(reqwest::header::ACCEPT_LANGUAGE, &self.language)
@@ -296,7 +347,7 @@ impl Network {
                         "cross-origin module CORS check failed".into(),
                     ));
                 }
-            } else {
+            } else if self.crawl.is_none() {
                 self.cookie_jar.set_cookies(
                     &mut response.headers().get_all(header::SET_COOKIE).iter(),
                     &target,
@@ -668,6 +719,29 @@ mod tests {
                 Err(BrowserError::InvalidNavigationTarget)
             ));
         }
+    }
+
+    #[test]
+    fn cookie_prefixes_require_explicit_attributes_and_partitioning_is_not_downgraded() {
+        let jar = Cookies::default();
+        let url = Url::parse("https://example.org/").unwrap();
+        for input in [
+            "__Secure-a=1",
+            "__host-b=2; Secure",
+            "__Host-b=3; Path=/; Secure; Domain=example.org",
+            "__Host-c=4; Secure; Path=/a",
+            "__Http-d=5; Secure",
+            "__Host-Http-e=6; Secure; Path=/",
+            "a=1; SameSite=None",
+            "b=2; Secure; Partitioned",
+        ] {
+            jar.store(&url, input, false);
+        }
+        assert_eq!(jar.values(&url.join("/a").unwrap(), false), "");
+        jar.store(&url, "__Host-theme=dark; Secure; Path=/", false);
+        jar.store(&url, "__Http-view=full; Secure; HttpOnly", false);
+        assert_eq!(jar.values(&url, true), "__Host-theme=dark");
+        assert!(jar.values(&url, false).contains("__Http-view=full"));
     }
 
     #[test]

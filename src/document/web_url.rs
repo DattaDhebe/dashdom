@@ -46,6 +46,20 @@ pub(super) fn operation(op: &str, key: &str, value: &str) -> Result<Value, Strin
         }
         _ => return Err("unknown URL operation".into()),
     };
+    // The URL Standard encodes just the last opaque-path space before a
+    // query or fragment. Do this after the parser removes ASCII tabs/newlines.
+    // A literal space elsewhere in the opaque path remains literal.
+    let url = if url.cannot_be_a_base()
+        && url.path().ends_with(' ')
+        && (url.query().is_some() || url.fragment().is_some())
+    {
+        let mut serialized = url.as_str().to_owned();
+        let end = url[..url::Position::AfterPath].len();
+        serialized.replace_range(end - 1..end, "%20");
+        Url::parse(&serialized).map_err(|_| "invalid URL")?
+    } else {
+        url
+    };
     bounded(url.as_str())?;
     let mut fields = location_fields(&url);
     fields["username"] = quirks::username(&url).into();
@@ -57,6 +71,16 @@ pub(super) fn operation(op: &str, key: &str, value: &str) -> Result<Value, Strin
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn opaque_paths_keep_internal_spaces_and_encode_the_last_one() {
+        for tail in ["?q", "#anchor", "?"] {
+            let value = format!("example:two words  \t{tail}");
+            let parsed = operation("parseURL", &value, "").unwrap();
+            assert_eq!(parsed["href"], format!("example:two words %20{tail}"));
+            assert_eq!(parsed["pathname"], "two words %20");
+        }
+    }
 
     #[test]
     fn relative_urls_use_the_explicit_base_and_preserve_encoded_components() {

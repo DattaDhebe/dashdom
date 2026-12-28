@@ -5,11 +5,17 @@
 - Wait for network and DOM activity to settle, inspect structured errors,
   and read compact page summaries or Markdown.
 - Crawl static pages on one origin with request limits, robots rules,
-  deduplication and controlled concurrency.
+  deduplication and controlled concurrency. Opt into JavaScript discovery,
+  structured previews and resumable queue files.
 - Extend JavaScript URL handling and HTML element interfaces. Exercise
   React, Vue, Angular and Next.js in local client-side navigation tests.
 - Add Python and Node.js clients, named tab profiles, a local HTTP reader
-  and a limited read-only CDP bridge. See the [source build guide](docs/DEVELOPMENT.md)
+  and two CDP endpoints including a [Playwright bridge](integrations/cdp/PLAYWRIGHT.md).
+  Allow the operator to persist selected Web Storage preferences.
+- Test event ordering and recovery after a missing dynamic module in four
+  apps. Support Next.js history changes with zero-offset scroll APIs.
+- Add optional Linux process limits and enforce cookie prefix requirements.
+  See the [source build guide](docs/DEVELOPMENT.md)
   for compatibility tests, measurements and remaining limits.
 
 ## [0.6.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.6.0) · 2026-12-28

@@ -87,7 +87,9 @@ Never automatically resubmit a form on timeout.
 `dashdom crawl URL` uses the same network policy as navigation. It follows
 links on a single origin, ignores fragments, skips `rel=nofollow` and
 template links, deduplicates destinations and sends no cookies. It runs
-no JavaScript. A redirect is a separate request subject to the same checks.
+no JavaScript by default. Use [scripted crawling and checkpoints](CRAWLING.md)
+for dynamic links, structured results and resumable queues. A redirect is
+a separate request subject to the same checks.
 The Rust entry point is `dashdom::crawl::crawl`.
 
 | CLI option | Default | Limits |
@@ -527,7 +529,8 @@ the complete example with different catalogs and both response orders.
   Pass an explicit absolute base for a relative input. Parsing and editing a
   URL do not issue a request or change the document address. Network rules
   still apply when a script uses the result.
-- **Interaction.** Supports basic event listeners and bubbling, preventDefault,
+- **Interaction.** Supports capture, target and bubble phases, one-shot and
+  passive listeners, propagation controls, preventDefault,
   editable inputs, textareas, native selects, checkboxes, radios, links,
   submit buttons and simple URL-encoded GET/POST forms. Element attributes
   for click, input, change, submit, focus and blur run with `this` and

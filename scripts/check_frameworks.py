@@ -22,7 +22,9 @@ import threading
 from time import perf_counter_ns
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mcp_client import Worker
+import spa_events
 
 
 # Only extract the named member of the matching immutable tarball, in memory.
@@ -114,7 +116,15 @@ def routes_for(name, directory):
         routes[path] = ("text/javascript", script)
         page += f'<script src="{path}"></script>'
     routes["/"] = ("text/html", (page + "<script>" + VIEW + MOUNT[name] + "</script>").encode())
+    spa_events.instrument(routes)
     return routes
+
+
+HOME = ("home", "/", "Choose a train", "Departures", "G24", "N80", "B51")
+FIRST = ("G24", "/train/G24", "Train G24", "Platform 4", "N80", "B51", "G24")
+SECOND = ("N80", "/train/N80", "Train N80", "Platform 7", "G24", "B51", "N80")
+STEPS = [(None, HOME), ("Take G24", FIRST), ("Take N80", SECOND),
+         ("back", FIRST), ("back", HOME), ("forward", FIRST)]
 
 
 def exercise(browser, base, name):
@@ -125,9 +135,6 @@ def exercise(browser, base, name):
             raise RuntimeError(f"DOM interface checks failed: {result['texts']}")
         return
 
-    home = ("home", "/", "Choose a train", "Departures", "G24", "N80", "B51")
-    first = ("G24", "/train/G24", "Train G24", "Platform 4", "N80", "B51", "G24")
-    second = ("N80", "/train/N80", "Train N80", "Platform 7", "G24", "B51", "N80")
     refs = {}
 
     def check(train, path, title, info, *order):
@@ -141,16 +148,17 @@ def exercise(browser, base, name):
             if refs.setdefault(label, ref) != ref:
                 raise RuntimeError(f"{name} replaced keyed button {label} while reordering")
 
-    check(*home)
-    for state in [first, second]:
-        browser.call("dashdom_click", target={"role": "button", "name": "Take " + state[0]})
+    for action, state in STEPS:
+        if action in ("back", "forward"):
+            browser.call("dashdom_go_" + action)
+        elif action:
+            browser.call("dashdom_click", target={"role": "button", "name": action})
         check(*state)
-    for direction, state in [("back", first), ("back", home), ("forward", first)]:
-        browser.call("dashdom_go_" + direction)
-        check(*state)
+        if action:
+            spa_events.check_trace(browser)
 
 
-def run(binary, name, routes):
+def run(args, name, routes):
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -172,22 +180,30 @@ def run(binary, name, routes):
         thread = threading.Thread(target=site.serve_forever, daemon=True)
         thread.start()
         try:
-            browser = Worker("dashdom", binary.resolve(), sys.stderr)
+            base = f"http://127.0.0.1:{site.server_port}"
+            if name != "dom":
+                spa_events.reference(args, name, base + "/", requests, [
+                    (action, base + state[1], state[2]) for action, state in STEPS
+                ])
+            browser = Worker("dashdom", args.binary.resolve(), sys.stderr)
             try:
                 # A fresh debug executable can take over 15 seconds to start
                 # on Windows. Keep that cost outside the workflow deadline.
                 browser.deadline = perf_counter_ns() + 60_000_000_000
                 browser.handshake()
                 browser.deadline = perf_counter_ns() + 15_000_000_000
-                exercise(browser, f"http://127.0.0.1:{site.server_port}", name)
+                exercise(browser, base, name)
             finally:
                 clean = browser.close()
         finally:
             site.shutdown()
             thread.join()
-    if not clean or requests != list(routes):
+    if name != "dom":
+        spa_events.verify_requests(requests)
+    if not clean or [p for p in requests if p != spa_events.MISSING] != list(routes):
         raise RuntimeError(f"{name} unexpected requests or unclean shutdown, {requests!r}")
-    check = "element interfaces" if name == "dom" else "mount, two keyed updates, back twice and forward"
+    check = ("element interfaces" if name == "dom" else
+             "mount, click propagation, lazy import recovery, two keyed updates, back twice and forward")
     print(f"{name} passed {check} ({len(requests)} GETs).")
 
 
@@ -195,6 +211,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("archives", type=Path, nargs="?")
+    spa_events.add_reference_flags(parser)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dom-only", action="store_true", help="Run without third-party archives")
     mode.add_argument("--framework", choices=RUNTIMES, help="Run only the specified framework")
@@ -203,7 +220,7 @@ def main():
         parser.error("supply an archive directory or use --dom-only")
     names = ["dom"] if args.dom_only else [args.framework] if args.framework else ["dom", *RUNTIMES]
     for name in names:
-        run(args.binary, name, routes_for(name, args.archives))
+        run(args, name, routes_for(name, args.archives))
 
 
 if __name__ == "__main__":

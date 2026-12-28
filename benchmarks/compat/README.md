@@ -57,9 +57,34 @@ The collector fetches `robots.txt` and at most one public document per site
 over HTTPS. It checks all DNS answers, connects to a checked numeric address
 with hostname verification, sends no cookies and follows no redirects. It
 waits at least two seconds between requests. Collection skips denied paths,
-unsupported wildcard rules, long crawl delays, non-HTML responses and
+malformed patterns, long crawl delays, non-HTML responses and
 errors. Missing robots files (HTTP 404 or 410) permit a page request.
 The maximum sizes are 512 KiB for robots and 2 MiB for HTML.
+The collector supports `*` and a final `$`, combines matching groups
+and treats unrecognized delay instructions conservatively. The collector
+and crawler each enforce their own rules. See [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309).
+
+## URL constructor tests
+
+[Download the pinned WPT JSON file](https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/url/resources/urltestdata.json)
+as `target/urltestdata.json`. The driver checks its SHA-256 before
+reading the vectors. It runs the same constructor and field comparisons in
+each engine. The URLs under test are parsed in memory and never requested.
+
+```sh
+python -B benchmarks/compat/wpt_urls.py target/urltestdata.json --dashdom target/release/dashdom \
+  --browser chrome --browser edge --browser firefox --baseline docs/results/compat-windows/urls.json
+```
+
+The report identifies each failure by its zero-based index in the upstream
+JSON array, including comment entries in the numbering. It records the first
+mismatching field or a constructor error. Only objects count as tests.
+Omit the reference flags to test just DashDOM. With a baseline, a new
+failure returns a nonzero exit code. Without one, any DashDOM failure
+does. This exercises the constructor vectors only. It does not run the
+full Web Platform Tests suite.
+
+## Interpret the site comparison
 
 Each browser receives the same bytes at an ephemeral loopback URL. DashDOM
 needs its private-network flag to read that local fixture. Public HTML runs
@@ -67,8 +92,6 @@ with scripts off and no form submissions. Playwright routing blocks outside
 requests. This compares **static extraction**. It does not measure an
 engine's access to the remote origin, live JavaScript compatibility or page
 load speed on the public internet. No captured HTML is saved.
-
-## Interpret results
 
 The JSON report includes engine versions, a corpus digest, selected and
 unavailable counts, each document's SHA-256 digest, per-case outcomes and

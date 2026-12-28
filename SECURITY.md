@@ -1,0 +1,37 @@
+# Reporting a security issue
+
+Use [GitHub’s private vulnerability reporting form](https://github.com/DattaDhebe/dashdom/security/advisories/new)
+if it is available. Otherwise ask the maintainer for a private reporting
+channel in a public issue without sharing sensitive details. Keep private
+pages, credentials, storage, cookies and personal information out of reports.
+
+Include the version or commit, operating system, enabled flags, expected
+behavior and observed impact. Use a minimal local page with fictional
+data. Avoid testing on third-party systems.
+
+The maintainer can confirm the affected versions privately, isolate a
+regression test, review the fix on the supported platforms and coordinate
+a release and advisory with the reporter. A fix on the source branch can
+precede updates to packages. Check the version of the executable you run.
+
+## Deployment boundaries
+
+Use a fresh process per trust boundary. Treat page output as untrusted.
+Keep private networking and cross-origin modules off unless required for
+a trusted task. Isolate sensitive networks at the operating-system level.
+Do not put credentials or private profile directories in a shared runtime.
+
+DashDOM embeds QuickJS and parses untrusted input in process. Its turn,
+heap and request budgets do not provide OS isolation. The optional
+[Linux limits](integrations/limits/) can constrain CPU time, address
+space and wall time. Use an unprivileged account and operating-system
+isolation for untrusted pages. Local HTTP and CDP endpoints must stay on
+loopback. Treat their connection details as private.
+
+Cookies remain in memory. The engine applies host-only storage, Secure
+and HttpOnly checks, explicit root paths for host-prefixed cookies, and
+secure origin requirements for protected prefixes. It rejects unsupported
+partitioned cookies. Full browser SameSite, content security policy,
+frames, separate site processes and a complete sandbox remain outside the
+current implementation. See the [limits](docs/SPEC.md) and
+[preference storage policy](docs/PROFILES.md).

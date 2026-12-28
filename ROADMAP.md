@@ -11,10 +11,10 @@ The version numbers below are planning milestones. See the
 
 | Milestone | Working in source | Remaining evidence |
 | --- | --- | --- |
-| 0.7 · Web apps | Quiet waits, failure categories, HTML element interfaces, React and Vue exercises, compiled Angular and Next.js tests | Compare broader DOM behavior, expand event and error coverage |
-| 0.8 · Crawling and data | Bounded static crawler, article and table previews, JSON-LD products, Markdown and named client tabs | JavaScript crawl scheduling, resumable queues and richer extraction |
-| 0.9 · Clients | Python, Node.js, loopback HTTP, a limited CDP page endpoint and manual tab reopening | Playwright control of DashDOM, richer CDP sessions and a reviewed design for durable browser state |
-| 1.0 · Quality | 100-site manifest, opt-in static replay, independent browser fixtures, process measurements | Repeated representative measurements, failure analysis and documented release gates |
+| 0.7 · Web apps | Quiet waits, event phases, lazy import recovery, React, Vue, Angular and Next.js exercises | More framework routing and chunk loaders, URL parser edge cases |
+| 0.8 · Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs, queue recovery from worker failures |
+| 0.9 · Clients | Python, Node.js, loopback HTTP, [Playwright via CDP](integrations/cdp/PLAYWRIGHT.md), [selected Web Storage](docs/PROFILES.md) | Native Playwright locators, broader browser events |
+| 1.0 · Quality | Two public static comparisons, URL constructor tests, [acceptance criteria](docs/DEVELOPMENT.md#release-criteria), process measurements | Independent site and workflow samples, dedicated hardware |
 
 ## Multilingual agent workflows
 
@@ -28,8 +28,8 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   reply bytes by at least half in both [matched trials](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
 - [x] Verify the new controls and replies on hosted Linux, Windows MSVC
   and macOS runners.
-- [ ] Compare a pinned set of upstream Web Platform Tests with a reference
-  browser and report missing APIs, skipped cases and regressions.
+- [x] Compare [pinned URL constructor tests](benchmarks/compat/#url-constructor-tests)
+  from Web Platform Tests with Chrome, Edge and Firefox. Record mismatches and skips.
 
 ## Foundation and interaction
 
@@ -55,8 +55,8 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Run [React and Vue](scripts/check_frameworks.py) through list updates
   and history traversal. Check a client-side navigation in compiled
   [Angular and Next.js](tests/spa/) apps.
-- [ ] Compare event order and recovery after lazy module failures with
-  independent browsers on those apps.
+- [x] Compare event order and recovery after a failed page-level dynamic
+  import on all four apps with independent browsers. [How to run](tests/spa/)
 - [x] Let clients diagnose a failed step from a bounded, redacted description
   of navigation, script and network errors.
 - [x] Share HTTP(S), cookie, redirect, document and history state across the
@@ -67,8 +67,9 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Exercise real stdio tools on generated multilingual pages and verify
   failures, cancellation, isolation and session cleanup.
 - [x] Add language selection, legacy encoding support and scripts-off inspection.
-- [ ] Harden isolation for high-risk pages with process-level resource limits,
-  more complete cookie and content policies, and a documented security response process.
+- [x] Add [Linux process limits](integrations/limits/), cookie prefix checks
+  and a [private reporting and response process](SECURITY.md).
+- [ ] Expand content security policy support and browser process isolation.
 
 ## Clients and distribution
 
@@ -81,7 +82,8 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   Linux x64 and ARM64 GNU, Intel Mac and Apple silicon, including the
   extracted executables.
 - [x] Prepare checksummed packages with embedded license notices.
-- [ ] Verify more end-user hosts with real workflows and document their versions.
+- [x] Verify [MCP Inspector](integrations/hosts/) and [Playwright](integrations/cdp/PLAYWRIGHT.md)
+  with real workflows and document the tested versions.
 - [ ] Check Windows on ARM.
 - [ ] Measure child process CPU time and peak memory on macOS.
 

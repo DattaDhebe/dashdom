@@ -3,6 +3,35 @@
 These were development builds on Windows x86-64 GNU. Both identify
 themselves as 0.6.0. The distributed v0.6.0 executable predates these changes.
 
+## Follow-up checks
+
+The [second static collection](static-replay-2.json) used the release build
+from the first local fixture run, the corrected reference adapter and a
+collector that understands wildcard robots rules. All 100 sources were
+attempted. The collector obtained 73 documents. The remaining 27 had
+transport, robots, redirect or response errors. All four engines agreed
+on all 73 outcomes. Each found the expected text on 62 (84.9%), found
+different text on ten and lacked a matching element on one. This includes
+a common mismatch for the NASA link. The checks measure static text
+extraction only. A shared mismatch warrants reviewing the page and the
+expectation before diagnosing an engine problem.
+
+The [first URL run](urls-before.json) exercised all 987 constructor vectors
+from the [pinned Web Platform Tests data](../../../benchmarks/compat/#url-constructor-tests).
+DashDOM passed 928. The report records Chrome, Edge and Firefox on the
+same machine. These are URL parsing results, not browser speed rankings.
+
+The [updated engine](urls.json) passed 933 of 987 with zero skips and no
+new failures. Five improvements involved a space before the query or
+fragment of an opaque URL. See the [URL Standard](https://url.spec.whatwg.org/#opaque-path-state).
+Of the remaining 54 failures, 36 involve a file URL or file base. The
+constructor parses addresses in memory. Navigation remains HTTP(S) only.
+
+The [new release build samples](health-2.json) measured 29.26 ms median
+startup, 8.35 MB idle and 13.70 MB on disk. This local run missed the
+20 ms startup goal. The samples are separate from the previous build
+below. Hosted CI records the same metrics for each native runner.
+
 ## Release build on local fixtures
 
 [All seven cases](offline.json) passed in DashDOM, Chrome for Testing,
@@ -39,8 +68,8 @@ A follow-up found the label in hidden links, but the document hash had
 changed. The cause of the original mismatch remains unconfirmed.
 
 The local run above uses a corrected adapter and a regression case
-with hidden text between visible spans. The public collection has
-not been repeated. Its original scores are preserved here.
+with hidden text between visible spans. The initial scores are preserved
+here separately from the follow-up collection.
 
 This earlier run used a debug executable with SHA-256
 `a6105d45a802efbdc99935ba0a0601611a0fb58f447d3e330f13afdab9237a03`.

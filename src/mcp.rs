@@ -12,7 +12,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    browser::{Browser, BrowserError, ControlTarget, Key, NavigationOptions},
+    browser::{Browser, BrowserError, ControlTarget, Key, NavigationOptions, StorageProfile},
     document::PageSnapshot,
     security::NetworkPolicy,
 };
@@ -421,6 +421,7 @@ impl Action {
 #[derive(Clone)]
 pub struct BrowserServer {
     policy: NetworkPolicy,
+    profile: Option<Arc<StorageProfile>>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
     tool_router: rmcp::handler::server::router::tool::ToolRouter<Self>,
 }
@@ -430,6 +431,7 @@ impl BrowserServer {
     pub fn new(policy: NetworkPolicy) -> Self {
         Self {
             policy,
+            profile: None,
             sessions: Arc::new(Mutex::new(HashMap::new())),
             tool_router: Self::tool_router(),
         }
@@ -452,8 +454,14 @@ impl BrowserServer {
                 None,
             ));
         }
+        let tab = match &self.profile {
+            Some(p) => p
+                .browser(self.policy, &session_id)
+                .map_err(|_| McpError::internal_error("cannot restore preference profile", None))?,
+            None => Browser::new(self.policy),
+        };
         let browser = Arc::new(Session {
-            browser: Mutex::new(Browser::new(self.policy)),
+            browser: Mutex::new(tab),
             closed: CancellationToken::new(),
         });
         sessions.insert(session_id.clone(), Arc::clone(&browser));
@@ -466,7 +474,7 @@ impl BrowserServer {
         context: RequestContext<RoleServer>,
         action: Action,
     ) -> Result<CallToolResult, McpError> {
-        let (_, session) = self.session_browser(session_id).await?;
+        let (id, session) = self.session_browser(session_id).await?;
         let cancelled = || {
             CallToolResult::structured_error(
                 json!({"error":"operation cancelled or session closed"}),
@@ -480,7 +488,11 @@ impl BrowserServer {
             _=session.closed.cancelled()=>cancelled(),
             result=async {
                 let mut browser=session.browser.lock().await;
-                action.run(&mut browser).await
+                let response = action.run(&mut browser).await?;
+                if let Some(p) = &self.profile {
+                    p.save(&id, Some(&browser))?;
+                }
+                Ok::<_, BrowserError>(response)
             }=>match result {
                 Ok(value)=>CallToolResult::structured(value),
                 Err(e)=>CallToolResult::structured_error(json!({"error":e.to_string(), "diagnostic":e.diagnostic()})),
@@ -716,10 +728,18 @@ impl BrowserServer {
             .session_id
             .unwrap_or_else(|| DEFAULT_SESSION_ID.to_owned());
         validate_session_id(&session_id)?;
-        let browser = self.sessions.lock().await.remove(&session_id);
+        let mut sessions = self.sessions.lock().await;
+        let browser = sessions.remove(&session_id);
+        if self.profile.is_none() {
+            drop(sessions);
+        }
         if let Some(browser) = browser {
             browser.closed.cancel();
             browser.browser.lock().await.clear();
+        }
+        if let Some(p) = &self.profile {
+            p.save(&session_id, None)
+                .map_err(|_| McpError::internal_error("cannot forget preference profile", None))?;
         }
         Ok(CallToolResult::structured(
             serde_json::json!({"closed": true, "session_id": session_id}),
@@ -750,7 +770,17 @@ fn validate_session_id(session_id: &str) -> Result<(), McpError> {
 impl ServerHandler for BrowserServer {}
 
 pub async fn serve_stdio(policy: NetworkPolicy) -> Result<(), Box<dyn std::error::Error>> {
-    let service = BrowserServer::new(policy).serve(stdio()).await?;
+    serve_with_profile(policy, None).await
+}
+
+/// Host-selected persistence. No page or MCP argument can select a file or a key.
+pub async fn serve_with_profile(
+    policy: NetworkPolicy,
+    profile: Option<StorageProfile>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut server = BrowserServer::new(policy);
+    server.profile = profile.map(Arc::new);
+    let service = server.serve(stdio()).await?;
     service.waiting().await?;
     Ok(())
 }

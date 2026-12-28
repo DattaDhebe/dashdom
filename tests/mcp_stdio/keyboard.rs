@@ -40,6 +40,76 @@ fn log(client: &mut Client) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn captures_on_the_original_path_even_when_target_moves() {
+    let mut client = page(r#"
+        <section><button>Go</button></section>
+        <script>
+        const button = document.querySelector('button'), parent = button.parentNode;
+        const steps = [];
+        const record = name => function(e) {
+            if (this !== e.currentTarget || e.composedPath()[0] !== button ||
+                (name === 'window' && e.composedPath().at(-1) !== window)) throw Error('event path');
+            steps.push(name + e.eventPhase);
+        };
+        window.addEventListener('train', record('window'), true);
+        document.addEventListener('train', record('document'), {capture:true});
+        parent.addEventListener('train', () => button.remove(), true);
+        button.addEventListener('train', record('bubble'));
+        button.addEventListener('train', record('capture'), true);
+        parent.addEventListener('train', record('parent'));
+        window.addEventListener('train', record('window'));
+        const event = new Event('train', {bubbles:true});
+        button.dispatchEvent(event);
+        if (event.currentTarget !== null || event.eventPhase !== Event.NONE ||
+            event.composedPath().length) throw Error('after dispatch');
+        button.dispatchEvent(new Event('train', {bubbles:true}));
+        document.querySelector('#log').textContent = steps.join(' ');
+        </script>"#).await;
+    assert_eq!(
+        log(&mut client),
+        "window1 document1 capture2 bubble2 parent3 window3 capture2 bubble2"
+    );
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn respects_listener_identity_once_passive_and_cancellation() {
+    let mut client = page(
+        r#"
+        <button>Go</button><script>
+        const button = document.querySelector('button'), steps = [];
+        const listener = {handleEvent(e) { steps.push('target'); e.preventDefault(); }};
+        button.addEventListener('go', listener, {capture:true, passive:true});
+        button.addEventListener('go', listener, {capture:true, once:true});
+        button.addEventListener('go', listener);
+        button.removeEventListener('go', listener, false);
+        const fail = () => steps.push('unexpected');
+        button.addEventListener('go', e => {
+            button.removeEventListener('go', fail);
+            e.stopPropagation();
+        }, {once:true});
+        button.addEventListener('go', fail);
+        button.addEventListener('go', () => steps.push('sibling'));
+        document.addEventListener('go', e => {
+            steps.push('parent');
+            e.stopImmediatePropagation();
+            e.preventDefault();
+        });
+        document.addEventListener('go', fail);
+        const event = new Event('go', {bubbles:true, cancelable:true});
+        steps.push(button.dispatchEvent(event), button.dispatchEvent(event));
+        document.querySelector('#log').textContent = steps.join(' ');
+        </script>"#,
+    )
+    .await;
+    assert_eq!(
+        log(&mut client),
+        "target sibling target sibling parent true false"
+    );
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn enter_uses_first_submitter_and_honors_each_cancellation_point() {
     let mut client = page(r#"
         <form><input aria-label="City"><button id="go">Go</button><button>Later</button></form>

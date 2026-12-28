@@ -52,12 +52,19 @@ def _profile(data):
 
 
 class DashDOM:
-    def __init__(self, binary="dashdom", *, allow_private_network=False):
+    def __init__(self, binary="dashdom", *, allow_private_network=False,
+                 profile_dir=None, profile_origin=None, persist_keys=()):
         self._saved = {}
         self._ids = 0
         self._lock = Lock()
         self._messages = Queue()
         flags = ["--allow-private-network"] if allow_private_network is True else []
+        if profile_dir is not None or profile_origin is not None or persist_keys:
+            if not (profile_dir and profile_origin and isinstance(persist_keys, (list, tuple)) and persist_keys):
+                raise ValueError("Expected a profile directory, origin and storage keys")
+            flags.extend(["--profile-dir", os.fspath(profile_dir), "--profile-origin", profile_origin])
+            for key in persist_keys:
+                flags.extend(["--persist-key", _name(key)])
         self._proc = Popen([os.fspath(binary), *flags, "mcp"], stdin=PIPE, stdout=PIPE,
                            shell=False)
         self._thread = Thread(target=self._listen, daemon=True)

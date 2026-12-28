@@ -1,4 +1,4 @@
-"""Mount compiled Angular and Next.js client fixtures and check one in-page navigation."""
+"""Check compiled Angular and Next.js navigation and Next.js history traversal."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
@@ -13,7 +13,9 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "target" / "spa-builds"
 sys.path.insert(0, str(ROOT / "benchmarks"))
+sys.path.insert(0, str(ROOT / "scripts"))
 from mcp_client import Worker
+import spa_events
 
 
 def build(names):
@@ -43,50 +45,35 @@ def assets(name):
     return {route: (types[path.suffix], path.read_bytes()) for route, path in paths.items()}
 
 
-def check(binary, url, stage):
+def check(binary, url, stage, steps):
     client = Worker("dashdom", binary, sys.stderr)
     try:
         client.deadline = perf_counter_ns() + 60_000_000_000
         client.handshake()
         stage[0] = "navigate"
         client.call("dashdom_navigate", url=url)
-        for title, target in (("Choose a train", url), ("Train G24", url + "?train=G24")):
-            stage[0] = "mount" if target == url else "update"
+        for action, target, title in steps:
+            stage[0] = action or "mount"
+            if action in ("back", "forward"):
+                client.call("dashdom_go_" + action)
+            elif action:
+                client.call("dashdom_click", target={"role": "button", "name": action})
             client.call("dashdom_wait", selector="h1", text=title, timeout_ms=5000)
             result = client.call("dashdom_extract", selector="h1, button", text_only=True)
             if result["url"] != target or result["texts"] != [title, "Take G24"]:
                 raise RuntimeError(f"expected {target} and {title}, received {result}")
-            if target == url:
-                stage[0] = "click"
-                client.call("dashdom_click", target={"role": "button", "name": "Take G24"})
+            if action:
+                stage[0] = "click propagation and recovery"
+                spa_events.check_trace(client)
     finally:
         clean = client.close()
     if not clean:
         raise RuntimeError("unclean MCP shutdown")
 
 
-def reference(url):
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as api:
-        browser = api.chromium.launch(channel="msedge", headless=True, chromium_sandbox=True)
-        try:
-            page = browser.new_page()
-            page.set_default_timeout(8000)
-            page.goto(url)
-            page.get_by_role("heading", name="Choose a train", exact=True).wait_for()
-            if page.url != url:
-                raise RuntimeError(f"unexpected initial URL {page.url}")
-            page.get_by_role("button", name="Take G24", exact=True).click()
-            page.get_by_role("heading", name="Train G24", exact=True).wait_for()
-            if page.url != url + "?train=G24":
-                raise RuntimeError(f"unexpected final URL {page.url}")
-            print(f"Edge {browser.version} passed mount, click and route.")
-        finally:
-            browser.close()
-
-
 def run(name, args):
     routes = assets(name)
+    spa_events.instrument(routes)
     requests = []
 
     class Page(BaseHTTPRequestHandler):
@@ -111,13 +98,17 @@ def run(name, args):
         url = f"http://127.0.0.1:{server.server_port}/"
         stage = ["startup"]
         try:
-            if args.edge:
-                reference(url)
-                requests.clear()
-            check(args.binary.resolve(strict=True), url, stage)
-            if requests.count("/") != 1:
-                raise RuntimeError("expected a single document load")
-            print(f"{name}: DashDOM passed mount, click and route ({len(requests)} GETs).")
+            selected = url + "?train=G24"
+            steps = [(None, url, "Choose a train"), ("Take G24", selected, "Train G24")]
+            # Angular's fixture uses a component signal with no popstate
+            # listener. Only the Next.js fixture owns a history-aware router.
+            if name == "next":
+                steps.extend([("back", url, "Choose a train"), ("forward", selected, "Train G24")])
+            spa_events.reference(args, name, url, requests, steps)
+            check(args.binary.resolve(strict=True), url, stage, steps)
+            spa_events.verify_requests(requests)
+            navigation = "route, Back and Forward" if name == "next" else "route"
+            print(f"{name}: DashDOM passed mount, click propagation, lazy import recovery and {navigation} ({len(requests)} GETs).")
             return True
         except (RuntimeError, TimeoutError, ValueError, KeyError) as error:
             print(f"{name}: failed at {stage[0]} after {len(requests)} GETs: {error}", file=sys.stderr)
@@ -132,7 +123,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("--framework", choices=["angular", "next"])
     parser.add_argument("--build", action="store_true", help="Install locked dependencies and compile into target/spa-builds")
-    parser.add_argument("--edge", action="store_true", help="Also check in installed Edge using Python Playwright")
+    spa_events.add_reference_flags(parser)
     args = parser.parse_args()
     names = [args.framework] if args.framework else ["angular", "next"]
     if args.build:

@@ -1,7 +1,7 @@
 use clap::{Args, Parser, Subcommand};
 use dashdom::{
-    browser::{Browser, BrowserError, NavigationOptions},
-    crawl::{crawl, CrawlOptions},
+    browser::{Browser, BrowserError, NavigationOptions, StorageProfile},
+    crawl::{crawl_with, CrawlOptions, CrawlSettings, ScriptOptions},
     mcp,
     security::NetworkPolicy,
 };
@@ -25,6 +25,15 @@ struct Cli {
     /// Emit a bounded machine-readable diagnostic on stderr for runtime errors.
     #[arg(long, global = true)]
     json_errors: bool,
+    /// Private directory for selected Web Storage preferences. Requires an origin and keys.
+    #[arg(long, global = true)]
+    profile_dir: Option<std::path::PathBuf>,
+    /// Exact HTTP(S) origin for the selected preferences.
+    #[arg(long, global = true)]
+    profile_origin: Option<String>,
+    /// Non-sensitive localStorage and sessionStorage key to retain. Repeat for multiple keys.
+    #[arg(long, global = true)]
+    persist_key: Vec<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -35,7 +44,7 @@ enum Command {
     Mcp,
     /// Load a page and print its JSON snapshot or matching elements.
     Navigate(NavigateArgs),
-    /// Crawl static HTML on one origin with robots rules and request limits.
+    /// Crawl one origin under robots rules and request limits. Static by default.
     Crawl(CrawlArgs),
 }
 
@@ -54,6 +63,27 @@ struct CrawlArgs {
     /// Minimum time between request starts in milliseconds (0–60000).
     #[arg(long, default_value_t = 500)]
     delay_ms: u64,
+    /// Run page scripts in fresh tabs. Only anonymous same-origin GETs are allowed.
+    #[arg(long)]
+    javascript: bool,
+    /// Include a structured overview for each HTML page.
+    #[arg(long)]
+    overview: bool,
+    /// Maximum script GETs across this invocation (0–128, default 32).
+    #[arg(long, requires = "javascript")]
+    max_subrequests: Option<usize>,
+    /// DOM and network quiet interval per page (1–5000 ms, default 150).
+    #[arg(long, requires = "javascript")]
+    idle_ms: Option<u64>,
+    /// Require this CSS selector on each HTML page before collecting links.
+    #[arg(long, requires = "javascript", value_name = "CSS")]
+    wait_for: Option<String>,
+    /// Save query-free queue files after each completed batch.
+    #[arg(long, value_name = "NEW_DIR")]
+    checkpoint: Option<std::path::PathBuf>,
+    /// Resume a trusted queue from the same seed, depth and JavaScript mode.
+    #[arg(long, value_name = "FILE")]
+    resume: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Args)]
@@ -106,6 +136,7 @@ struct NavigateArgs {
 async fn navigate(
     policy: NetworkPolicy,
     args: NavigateArgs,
+    profile: Option<StorageProfile>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if (args.article || args.table.is_some()) && args.limit.is_some_and(|n| n > 20) {
         return Err("article and table limits must be between 1 and 20".into());
@@ -115,7 +146,10 @@ async fn navigate(
     }
     let offset = args.offset.unwrap_or(0);
     let limit = usize::from(args.limit.unwrap_or(10));
-    let mut browser = Browser::new(policy);
+    let mut browser = match &profile {
+        Some(p) => p.browser(policy, "default")?,
+        None => Browser::new(policy),
+    };
     let options = NavigationOptions {
         language: args.language,
         javascript: !args.no_js,
@@ -130,6 +164,9 @@ async fn navigate(
                 std::time::Duration::from_millis(args.timeout_ms),
             )
             .await?;
+    }
+    if let Some(p) = profile {
+        p.save("default", Some(&browser))?;
     }
     if args.markdown {
         print!("{}", browser.overview(Some(page.revision))?.markdown());
@@ -163,17 +200,38 @@ async fn main() {
     let cli = Cli::parse();
     let policy = NetworkPolicy::new(cli.allow_private_network)
         .with_cross_origin_modules(cli.allow_cross_origin_modules);
-    let result = match cli.command {
-        Command::Mcp => mcp::serve_stdio(policy).await,
-        Command::Navigate(args) => navigate(policy, args).await,
-        Command::Crawl(args) => {
+    let profile = match (&cli.profile_dir, &cli.profile_origin, &cli.persist_key) {
+        (None, None, keys) if keys.is_empty() => Ok(None),
+        (Some(path), Some(origin), keys) if !matches!(cli.command, Command::Crawl(_)) => {
+            StorageProfile::open(path, origin, keys, policy).map(Some)
+        }
+        _ => Err(BrowserError::Profile),
+    };
+    let result = match (cli.command, profile) {
+        (_, Err(e)) => Err(e.into()),
+        (Command::Mcp, Ok(profile)) => mcp::serve_with_profile(policy, profile).await,
+        (Command::Navigate(args), Ok(profile)) => navigate(policy, args, profile).await,
+        (Command::Crawl(args), _) => {
             let options = CrawlOptions {
                 max_pages: args.max_pages,
                 max_depth: args.max_depth,
                 concurrency: args.concurrency,
                 delay_ms: args.delay_ms,
             };
-            crawl(&args.url, policy, options)
+            let settings = CrawlSettings {
+                overview: args.overview,
+                javascript: args.javascript.then(|| {
+                    let defaults = ScriptOptions::default();
+                    ScriptOptions {
+                        idle_ms: args.idle_ms.unwrap_or(defaults.idle_ms),
+                        max_subrequests: args.max_subrequests.unwrap_or(defaults.max_subrequests),
+                        wait_for: args.wait_for,
+                    }
+                }),
+                checkpoint: args.checkpoint,
+                resume: args.resume,
+            };
+            crawl_with(&args.url, policy, options, settings)
                 .await
                 .map(|report| {
                     println!(

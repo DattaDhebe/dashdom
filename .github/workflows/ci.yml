@@ -57,11 +57,23 @@ jobs:
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --locked --release
-      - name: Test the optional read-only CDP bridge
+      - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
         run: |
-          python -m pip install -r integrations/cdp/requirements.txt
+          python -m pip install -r integrations/cdp/requirements.txt playwright==1.66.1
           python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
+          python -B integrations/limits/test_limits.py --dashdom target/release/dashdom -v
+      - name: Check independent MCP Inspector client and pinned URL corpus
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          npm install --prefix target/host-inspector --ignore-scripts --no-package-lock --no-audit --no-fund --no-save @modelcontextprotocol/inspector@2.21.0
+          python -B integrations/hosts/check_inspector.py target/release/dashdom
+          curl --fail --location --silent --show-error --retry 3 \
+            https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/url/resources/urltestdata.json \
+            -o "$RUNNER_TEMP/urltestdata.json"
+          python -B benchmarks/compat/wpt_urls.py --dashdom target/release/dashdom \
+            "$RUNNER_TEMP/urltestdata.json" --baseline docs/results/compat-windows/urls.json
       - name: Test the read-only agent plugin through the official MCP client
         run: >-
           node examples/mcp-client/check-reader.mjs
@@ -120,6 +132,11 @@ jobs:
           python -B scripts/check_frameworks.py $env:DASHDOM_BIN --dom-only
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_clients.py $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/clients/test_storage.py $env:DASHDOM_BIN -v
+      - name: Record child CPU time and peak memory for one MCP launch
+        if: runner.os != 'Windows'
+        run: python -B benchmarks/compat/child_usage.py target/release/dashdom
       - name: Record startup, idle memory and executable size
         run: >-
           python -B benchmarks/compat/engine_health.py --build release
@@ -169,8 +186,40 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  windows-arm:
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_TARGET: aarch64-pc-windows-msvc
+      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: cargo build --locked --release
+      - name: Exercise Windows ARM64 from a native runner
+        shell: pwsh
+        run: |
+          $exe = 'target/aarch64-pc-windows-msvc/release/dashdom.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
+          if ([BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4) -ne 0xaa64) {
+            throw 'Expected an ARM64 PE executable'
+          }
+          python -B benchmarks/compat/run.py --dashdom $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/engine_health.py --dashdom $exe --build release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/run.py smoke --dashdom $exe --out "$env:RUNNER_TEMP/arm-smoke"
+
   bundle:
-    needs: test
+    needs: [test, windows-arm]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

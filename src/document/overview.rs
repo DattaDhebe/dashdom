@@ -10,6 +10,12 @@ pub struct Overview {
     pub url: String,
     pub revision: u64,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub canonical: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
     pub blocks: Vec<ArticleBlock>,
     pub next_block: Option<usize>,
     pub forms: usize,
@@ -26,6 +32,16 @@ pub struct Product {
     pub name: String,
     pub price: Option<String>,
     pub currency: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brand: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sku: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub availability: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub low_price: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub high_price: Option<String>,
 }
 
 fn scalar(value: &Value) -> Option<String> {
@@ -59,6 +75,11 @@ fn products(json: &Value, out: &mut Vec<Product>) -> bool {
                 name,
                 price: scalar(&offer["price"]),
                 currency: scalar(&offer["priceCurrency"]),
+                brand: scalar(&json["brand"]["name"]).or_else(|| scalar(&json["brand"])),
+                sku: scalar(&json["sku"]),
+                availability: scalar(&offer["availability"]),
+                low_price: scalar(&offer["lowPrice"]),
+                high_price: scalar(&offer["highPrice"]),
             });
         }
     }
@@ -79,9 +100,10 @@ impl Dom {
         let mut truncated = false;
         let mut budget = 64 * 1024;
         let mut forms = 0;
+        let (mut author, mut description, mut canonical) = (None, None, None);
         for el in root.descendent_elements() {
             let tag = el.value().name();
-            if tag != "form"
+            if !matches!(tag, "form" | "meta" | "link")
                 && (truncated
                     || tag != "script"
                     || !el
@@ -95,6 +117,29 @@ impl Dom {
                 .filter_map(ElementRef::wrap)
                 .any(|a| a.value().name() == "template")
             {
+                continue;
+            }
+            if tag == "link" {
+                if canonical.is_none()
+                    && el.attr("rel").is_some_and(|r| {
+                        r.split_ascii_whitespace()
+                            .any(|s| s.eq_ignore_ascii_case("canonical"))
+                    })
+                {
+                    canonical = self.href(el);
+                }
+                continue;
+            }
+            if tag == "meta" {
+                let name = el.attr("name").unwrap_or("");
+                if let Some(content) = el.attr("content").map(str::trim).filter(|s| !s.is_empty()) {
+                    if author.is_none() && name.eq_ignore_ascii_case("author") {
+                        author = Some(truncate(content, 160));
+                    }
+                    if description.is_none() && name.eq_ignore_ascii_case("description") {
+                        description = Some(truncate(content, 512));
+                    }
+                }
                 continue;
             }
             if tag == "form" {
@@ -117,6 +162,9 @@ impl Dom {
             }
         }
         Ok(Overview {
+            canonical,
+            description,
+            author,
             url: redact_url(&self.url),
             revision: self.revision,
             title: root
@@ -227,6 +275,26 @@ mod tests {
             .unwrap()
             .overview()
             .unwrap()
+    }
+
+    #[test]
+    fn metadata_and_aggregate_offers_are_structured_and_bounded() {
+        let page = inspect(
+            r#"<base href="/goods/"><link rel="canonical" href="green?token=private">
+          <meta name="author" content="Tea Desk"><meta name="DESCRIPTION" content="Spring list">
+          <script type="application/ld+json">{"@type":"Product","name":"Tea","sku":"G",
+             "brand":{"name":"Tea Farm"},"offers":{"lowPrice":3,"highPrice":"7.99","priceCurrency":"INR"}}</script>"#,
+        );
+        let canonical = page.canonical.unwrap();
+        assert!(
+            canonical.starts_with("https://example.org/goods/green?")
+                && !canonical.contains("private")
+        );
+        assert_eq!(page.author.as_deref(), Some("Tea Desk"));
+        assert_eq!(page.description.as_deref(), Some("Spring list"));
+        assert_eq!(page.products[0].brand.as_deref(), Some("Tea Farm"));
+        assert_eq!(page.products[0].low_price.as_deref(), Some("3"));
+        assert_eq!(page.products[0].high_price.as_deref(), Some("7.99"));
     }
 
     #[test]

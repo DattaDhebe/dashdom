@@ -10,16 +10,37 @@
         return reply.result;
     }
 
+    const eventState = new WeakMap();
     class Event {
         constructor(type, init = {}) {
-            this.type = type;
+            this.type = String(type);
             this.bubbles = !!init.bubbles;
             this.cancelable = !!init.cancelable;
-            this.defaultPrevented = false;
+            this.composed = !!init.composed;
+            this.isTrusted = false;
+            this.target = this.currentTarget = null;
+            this.eventPhase = 0;
+            eventState.set(this, {path:null, stopped:false, immediate:false, passive:false, canceled:false});
         }
-        preventDefault() { if (this.cancelable) this.defaultPrevented = true; }
-        stopPropagation() { this.stopped = true; }
+        composedPath() { return eventState.get(this).path?.slice() ?? []; }
+        get defaultPrevented() { return eventState.get(this).canceled; }
+        get returnValue() { return !this.defaultPrevented; }
+        set returnValue(value) { if (!value) this.preventDefault(); }
+        get cancelBubble() { return eventState.get(this).stopped; }
+        set cancelBubble(value) { if (value) this.stopPropagation(); }
+        preventDefault() {
+            const state = eventState.get(this);
+            if (this.cancelable && !state.passive) state.canceled = true;
+        }
+        stopPropagation() { eventState.get(this).stopped = true; }
+        stopImmediatePropagation() {
+            this.stopPropagation();
+            eventState.get(this).immediate = true;
+        }
     }
+    for (const target of [Event, Event.prototype])
+        for (const [key, value] of Object.entries({NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}))
+            Object.defineProperty(target, key, {value, enumerable:true});
     class KeyboardEvent extends Event {
         constructor(type, init = {}) {
             super(type, init);
@@ -32,36 +53,83 @@
     }
     const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onfocus", "onblur",
         "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"];
-    class EventTarget {
-        constructor() { this.listeners = new Map(); }
-        addEventListener(type, fn, options = {}) {
-            if (!this.listeners.has(type)) this.listeners.set(type, new Map());
-            this.listeners.get(type).set(fn, !!options.once);
+    const listeners = new WeakMap();
+    function captures(options) {
+        return typeof options === "boolean" ? options : !!options?.capture;
+    }
+    function notify(current, event, capture, phase, state) {
+        event.eventPhase = phase;
+        event.currentTarget = current;
+        // Each phase takes a new snapshot. Removals still affect this snapshot.
+        const list = listeners.get(current === globalThis ? windowEvents : current).get(event.type);
+        const pending = list ? [...list] : [];
+        if (!capture) {
+            const name = "on" + event.type;
+            let handler = current[name];
+            if (javascript && handler === undefined && current instanceof Element &&
+                handlerNames.includes(name)) {
+                const source = current.getAttribute(name);
+                // Compile in the page's global scope, outside the host closure.
+                if (source) handler = new Function("event", source);
+            }
+            if (typeof handler === "function" && handler.call(current, event) === false)
+                event.preventDefault();
         }
-        removeEventListener(type, fn) { this.listeners.get(type)?.delete(fn); }
+        for (const entry of pending) {
+            if (state.immediate) break;
+            if (entry.capture !== capture || !list.has(entry)) continue;
+            if (entry.once) list.delete(entry);
+            state.passive = entry.passive;
+            const fn = entry.fn;
+            if (typeof fn === "function") fn.call(current, event);
+            else fn.handleEvent(event);
+            state.passive = false;
+        }
+    }
+    class EventTarget {
+        constructor() { listeners.set(this, new Map()); }
+        addEventListener(type, fn, options) {
+            if (fn == null) return;
+            type = String(type);
+            const map = listeners.get(this), capture = captures(options);
+            if (!map.has(type)) map.set(type, new Set());
+            const list = map.get(type);
+            for (const entry of list)
+                if (entry.fn === fn && entry.capture === capture) return;
+            list.add({fn, capture, once:!!options?.once, passive:!!options?.passive});
+        }
+        removeEventListener(type, fn, options) {
+            const list = listeners.get(this).get(String(type)), capture = captures(options);
+            for (const entry of list ?? [])
+                if (entry.fn === fn && entry.capture === capture) list.delete(entry);
+        }
         dispatchEvent(event) {
-            event.target = this;
-            let current = this;
-            do {
-                event.currentTarget = current;
-                const name = "on" + event.type;
-                let handler = current[name];
-                if (javascript && handler === undefined && current instanceof Element &&
-                    handlerNames.includes(name)) {
-                    const source = current.getAttribute(name);
-                    // Compile in the page's global scope, outside the host closure.
-                    if (source) handler = new Function("event", source);
+            const state = eventState.get(event);
+            if (!state) throw new TypeError("expected Event");
+            if (state.path) throw new Error("event already being dispatched");
+            event.target = this === windowEvents ? globalThis : this;
+            // Capture the route before any listener can detach or move its target.
+            const path = state.path = [event.target];
+            try {
+                for (let current = this; current instanceof Node;) {
+                    if (current === document) {
+                        path.push(globalThis);
+                        break;
+                    }
+                    current = current.parentNode;
+                    if (current) path.push(current);
                 }
-                if (typeof handler === "function" && handler.call(current, event) === false)
-                    event.preventDefault();
-                for (const [fn, once] of [...(current.listeners.get(event.type) || [])]) {
-                    if (once) current.removeEventListener(event.type, fn);
-                    fn.call(current, event);
-                }
-                current = current.parentElement || (current instanceof Element ? document :
-                    current === document ? windowEvents : null);
-            } while (event.bubbles && !event.stopped && current);
-            return !event.defaultPrevented;
+                for (let i = path.length - 1; i >= 0 && !state.stopped; --i)
+                    notify(path[i], event, true, i ? 1 : 2, state);
+                for (let i = 0; i < path.length && !state.stopped && (!i || event.bubbles); ++i)
+                    notify(path[i], event, false, i ? 3 : 2, state);
+                return !event.defaultPrevented;
+            } finally {
+                event.currentTarget = null;
+                event.eventPhase = 0;
+                state.path = null;
+                state.stopped = state.immediate = state.passive = false;
+            }
         }
     }
     const nodes = new Map();
@@ -170,6 +238,16 @@
         });
     }
     class Element extends Parent {
+        // The engine has no layout viewport. A scroll request cannot move
+        // an element or generate a scroll event.
+        scrollIntoView() {}
+        scroll() {}
+        scrollTo() {}
+        scrollBy() {}
+        get scrollTop() { return 0; }
+        set scrollTop(value) {}
+        get scrollLeft() { return 0; }
+        set scrollLeft(value) {}
         get href() { return invoke("href", this.index); }
         set href(value) { this.setAttribute("href", value); }
         get src() { return invoke("src", this.index); }
@@ -731,12 +809,17 @@
         Object.defineProperty(object, "location", {get:() => location, set:url => changeFragment(String(url))});
     for (const key of ["onpopstate","onhashchange"])
         Object.defineProperty(globalThis, key, { get:() => windowEvents[key], set:fn => { windowEvents[key] = fn; } });
+    // SPA routers may reset the scroll position on Back and Forward.
+    for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
+        Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
         Document, HTMLElement, HTMLIFrameElement, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
+        dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
+        scroll(){}, scrollTo(){}, scrollBy(){},
         localStorage:storage(0), sessionStorage:storage(1), fetch, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout:id => pending.delete(id),
         console:{log(){},warn(){},error(){},info(){},debug(){}}
@@ -745,10 +828,9 @@
         const event = parse(message);
         if (event.type === "ready") {
             document.readyState = "interactive";
-            document.dispatchEvent(new Event("DOMContentLoaded"));
+            document.dispatchEvent(new Event("DOMContentLoaded", {bubbles:true}));
             document.readyState = "complete";
             windowEvents.dispatchEvent(new Event("load"));
-            if (typeof globalThis.onload === "function") globalThis.onload(new Event("load"));
         } else if (event.type === "traverse") {
             traverse(event.delta);
         } else if (event.type === "fragment") {

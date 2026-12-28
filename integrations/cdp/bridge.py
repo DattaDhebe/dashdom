@@ -104,8 +104,9 @@ class Page:
 
 
 @asynccontextmanager
-async def endpoint(version, load):
-    path = "/devtools/page/" + secrets.token_urlsafe(32)
+async def socket_endpoint(kind, connection, max_size):
+    """Serve one trusted client at a time at a fresh, private loopback URL."""
+    path = f"/devtools/{kind}/" + secrets.token_urlsafe(32)
     busy = False
 
     def check(ws, request):
@@ -119,26 +120,35 @@ async def endpoint(version, load):
             await ws.close(1013, "Another client is connected")
             return
         busy = True
-        page = Page(version, load)
         try:
-            while True:
-                request = await asyncio.wait_for(ws.recv(), timeout=120)
-                if not isinstance(request, str):
-                    await ws.close(1003, "Expected JSON text")
-                    return
-                reply = await page.handle(request)
-                await ws.send(json.dumps(reply))
-                if page.enabled and "loaderId" in reply.get("result", {}):
-                    await ws.send(json.dumps({"method": "Page.loadEventFired",
-                                              "params": {"timestamp": time.monotonic()}}))
+            await connection(ws)
         except (ConnectionClosed, asyncio.TimeoutError):
             pass
         finally:
             busy = False
 
     async with serve(handle, "127.0.0.1", 0, process_request=check, origins=[None],
-                     max_size=32768, max_queue=4, compression=None, server_header=None) as server:
+                     max_size=max_size, max_queue=4, compression=None, server_header=None) as server:
         yield f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}{path}"
+
+
+@asynccontextmanager
+async def endpoint(version, load):
+    async def connection(ws):
+        page = Page(version, load)
+        while True:
+            request = await asyncio.wait_for(ws.recv(), timeout=120)
+            if not isinstance(request, str):
+                await ws.close(1003, "Expected JSON text")
+                return
+            reply = await page.handle(request)
+            await ws.send(json.dumps(reply))
+            if page.enabled and "loaderId" in reply.get("result", {}):
+                await ws.send(json.dumps({"method": "Page.loadEventFired",
+                                          "params": {"timestamp": time.monotonic()}}))
+
+    async with socket_endpoint("page", connection, 32768) as address:
+        yield address
 
 
 async def start(binary):

@@ -197,10 +197,12 @@ cargo build --locked --release
 target/release/dashdom navigate https://dattadhebe.github.io/dashdom/routes.html --idle-ms 150 --overview
 target/release/dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --markdown
 target/release/dashdom crawl https://example.org/ --max-pages 5 --max-depth 1 --delay-ms 1000
+target/release/dashdom crawl https://example.org/ --javascript --overview --max-pages 3 --checkpoint my-queue
 ```
 
 See [source build features and tests](docs/DEVELOPMENT.md) for the
-[Python and Node.js clients](integrations/clients/), local adapters,
+[Python and Node.js clients](integrations/clients/), [Playwright bridge](integrations/cdp/PLAYWRIGHT.md),
+[preference profiles](docs/PROFILES.md), [resumable crawls](docs/CRAWLING.md),
 framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 ### Read an article and compare table rows

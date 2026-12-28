@@ -1,23 +1,30 @@
-//! Bounded, anonymous same-origin crawling of static HTML. Each invocation
-//! has its own DNS-pinned client pool. No cookies or page scripts are used.
+//! Bounded, anonymous same-origin crawling. Static by default. Scripted pages
+//! share the crawler's request limits, never its neighbors' browser state.
+mod checkpoint;
 mod robots;
 #[cfg(test)]
 mod tests;
 
 use crate::{
-    browser::BrowserError,
-    document::Dom,
+    browser::{Browser, BrowserError},
+    document::{Dom, Overview},
     network::{is_redirect, read_bounded_body, Network},
     security::{redact_url, NetworkPolicy},
 };
+use checkpoint::Frontier;
 use reqwest::{header, Response, StatusCode};
 use robots::Robots;
 use serde::Serialize;
 use std::{
-    collections::{HashSet, VecDeque},
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
     time::Duration,
 };
 use tokio::{
+    sync::{Mutex as AsyncMutex, OwnedSemaphorePermit, Semaphore},
     task::JoinSet,
     time::{sleep_until, Instant},
 };
@@ -25,6 +32,7 @@ use url::Url;
 
 const MAX_URL: usize = 4096;
 const MAX_LINKS: usize = 256;
+const MAX_PAGES: usize = 100;
 
 /// Request limits apply to the entire crawl, not to each worker.
 #[derive(Clone, Copy, Debug)]
@@ -50,6 +58,54 @@ impl Default for CrawlOptions {
     }
 }
 
+/// Optional features for [crawl_with]. Without these the crawl stays static.
+#[derive(Clone, Debug, Default)]
+pub struct CrawlSettings {
+    /// Include the engine's bounded, structured preview for each HTML page.
+    pub overview: bool,
+    /// Execute JS in a fresh, anonymous tab for each HTML document.
+    pub javascript: Option<ScriptOptions>,
+    /// Save a new immutable queue file after every completed batch.
+    pub checkpoint: Option<PathBuf>,
+    /// Read one trusted queue file from an earlier invocation.
+    pub resume: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ScriptOptions {
+    /// Maximum total GETs by page scripts, including assets and redirect hops.
+    pub max_subrequests: usize,
+    /// Required DOM and network quiet interval before collecting links.
+    pub idle_ms: u64,
+    /// Optional CSS selector required in addition to the quiet interval.
+    pub wait_for: Option<String>,
+}
+
+impl Default for ScriptOptions {
+    fn default() -> Self {
+        Self {
+            max_subrequests: 32,
+            idle_ms: 150,
+            wait_for: None,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct ScriptStats {
+    pub subrequests: usize,
+    pub blocked_by_robots: usize,
+    pub over_budget: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Progress {
+    pub pending: usize,
+    pub skipped_queries: usize,
+    /// Last complete queue file in the requested directory, if written.
+    pub last_checkpoint: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct CrawlReport {
     pub robots_status: u16,
@@ -59,6 +115,10 @@ pub struct CrawlReport {
     /// A page or per-document link limit cut short discovery.
     pub truncated: bool,
     pub pages: Vec<CrawledPage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub javascript: Option<ScriptStats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<Progress>,
 }
 
 #[derive(Debug, Serialize)]
@@ -71,6 +131,8 @@ pub struct CrawledPage {
     /// The same bounded visible-text preview as a browser snapshot.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overview: Option<Overview>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<&'static str>,
 }
@@ -93,7 +155,7 @@ fn redirect(response: &Response) -> Result<Url, BrowserError> {
     if url.as_str().len() > MAX_URL || !url.username().is_empty() || url.password().is_some() {
         return Err(BrowserError::InvalidRedirectLocation);
     }
-    if url.origin() != response.url().origin() {
+    if url.scheme() != response.url().scheme() || url.origin() != response.url().origin() {
         return Err(BrowserError::CrossOrigin);
     }
     Ok(url)
@@ -114,6 +176,55 @@ impl Pace {
     }
 }
 
+// Waiting for the next start holds a slot. Return it after the body is
+// consumed and *before* executing scripts, even at concurrency one.
+pub(crate) struct Access {
+    origin: url::Origin,
+    overview: bool,
+    rules: Robots,
+    pace: AsyncMutex<Pace>,
+    slots: Arc<Semaphore>,
+    scripts: Option<ScriptOptions>,
+    requests: AtomicUsize,
+    denied: AtomicUsize,
+    excess: AtomicUsize,
+}
+
+impl Access {
+    async fn start(&self) -> Result<OwnedSemaphorePermit, BrowserError> {
+        let permit = self
+            .slots
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| BrowserError::Timeout)?;
+        self.pace.lock().await.wait().await;
+        Ok(permit)
+    }
+
+    pub(crate) async fn subrequest(&self, url: &Url) -> Result<OwnedSemaphorePermit, BrowserError> {
+        if url.origin() != self.origin || url.as_str().len() > MAX_URL {
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
+        if !self.rules.allows(url) {
+            self.denied.fetch_add(1, Ordering::Relaxed);
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
+        let limit = self.scripts.as_ref().map_or(0, |js| js.max_subrequests);
+        if self
+            .requests
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+                (count < limit).then_some(count + 1)
+            })
+            .is_err()
+        {
+            self.excess.fetch_add(1, Ordering::Relaxed);
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
+        self.start().await
+    }
+}
+
 async fn permissions(
     network: &Network,
     seed: &Url,
@@ -124,7 +235,7 @@ async fn permissions(
         .map_err(|_| BrowserError::InvalidNavigationTarget)?;
     for _ in 0..=5 {
         pace.wait().await;
-        let response = network.crawl_get(seed, &url).await?;
+        let response = network.crawl_get(&seed.origin(), &url).await?;
         let status = response.status();
         if is_redirect(status) {
             url = redirect(&response)?;
@@ -158,12 +269,13 @@ struct Discovery {
 
 async fn visit(
     network: &Network,
-    seed: &Url,
+    access: &Arc<Access>,
+    permit: OwnedSemaphorePermit,
     url: Url,
     page: &mut CrawledPage,
     follow_links: bool,
 ) -> Result<Discovery, BrowserError> {
-    let response = network.crawl_get(seed, &url).await?;
+    let response = network.crawl_get(&access.origin, &url).await?;
     let status = response.status();
     page.status = Some(status.as_u16());
     if is_redirect(status) {
@@ -193,10 +305,44 @@ async fn visit(
         }
     }
     let html = read_bounded_body(response, true).await?;
+    drop(permit);
+    if let Some(js) = &access.scripts {
+        let tab = Browser::from_crawl(
+            network.for_crawl(access.clone()),
+            url,
+            status.as_u16(),
+            html,
+        )
+        .await?;
+        let ready = tab
+            .wait_for(
+                js.wait_for.as_deref(),
+                None,
+                Some(Duration::from_millis(js.idle_ms)),
+                Duration::from_secs(10),
+            )
+            .await?;
+        // Use one revision for the content and its discovered links.
+        return tab.read_page(0, Some(ready.revision), |dom| {
+            page.title = ready.title;
+            page.text = ready.text;
+            if access.overview {
+                page.overview = Some(dom.overview()?);
+            }
+            Ok(discover(dom, &access.origin, follow_links))
+        });
+    }
     let dom = Dom::new(url, status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
     let snapshot = dom.snapshot();
     page.title = snapshot.title;
     page.text = snapshot.text;
+    if access.overview {
+        page.overview = Some(dom.overview().map_err(BrowserError::Document)?);
+    }
+    Ok(discover(&dom, &access.origin, follow_links))
+}
+
+fn discover(dom: &Dom, origin: &url::Origin, follow_links: bool) -> Discovery {
     let mut found = Discovery::default();
     if follow_links {
         for (index, href) in dom.crawl_links().enumerate() {
@@ -208,7 +354,8 @@ async fn visit(
                 continue;
             };
             next.set_fragment(None);
-            if next.origin() == seed.origin()
+            if matches!(next.scheme(), "http" | "https")
+                && next.origin() == *origin
                 && next.username().is_empty()
                 && next.password().is_none()
                 && next.as_str().len() <= MAX_URL
@@ -217,7 +364,7 @@ async fn visit(
             }
         }
     }
-    Ok(found)
+    found
 }
 
 /// Crawl one origin in bounded breadth-first batches, following the first
@@ -230,7 +377,18 @@ pub async fn crawl(
     policy: NetworkPolicy,
     options: CrawlOptions,
 ) -> Result<CrawlReport, BrowserError> {
-    if !(1..=100).contains(&options.max_pages)
+    crawl_with(seed, policy, options, CrawlSettings::default()).await
+}
+
+/// Opt in to JavaScript, checkpoints, or both. When saving a queue, max_pages
+/// is a per-run limit. At most 100 distinct page URLs can enter one queue.
+pub async fn crawl_with(
+    seed: &str,
+    policy: NetworkPolicy,
+    options: CrawlOptions,
+    settings: CrawlSettings,
+) -> Result<CrawlReport, BrowserError> {
+    if !(1..=MAX_PAGES).contains(&options.max_pages)
         || options.max_depth > 10
         || !(1..=8).contains(&options.concurrency)
         || options.delay_ms > 60_000
@@ -244,6 +402,17 @@ pub async fn crawl(
     if seed.as_str().len() > MAX_URL {
         return Err(BrowserError::InvalidNavigationTarget);
     }
+    if let Some(js) = &settings.javascript {
+        if js.max_subrequests > 128 || !(1..=5000).contains(&js.idle_ms) {
+            return Err(invalid(
+                "expected 0–128 subrequests and idle_ms between 1 and 5000",
+            ));
+        }
+        if let Some(selector) = &js.wait_for {
+            crate::document::selector(selector).map_err(BrowserError::InvalidSelector)?;
+        }
+    }
+    let mut frontier = Frontier::new(&seed, options, &settings)?;
     let network = Network::new(policy);
     let mut pace = Pace {
         last: None,
@@ -256,21 +425,43 @@ pub async fn crawl(
         blocked: 0,
         truncated: false,
         pages: Vec::new(),
+        javascript: None,
+        progress: None,
     };
     if !rules.allows(&seed) {
         report.blocked = 1;
         return Ok(report);
     }
-    let mut seen = HashSet::from([seed.clone()]);
-    let mut queue = VecDeque::from([(seed.clone(), 0usize)]);
-    while let Some((_, depth)) = queue.front() {
+    let access = Arc::new(Access {
+        origin: seed.origin(),
+        overview: settings.overview,
+        rules,
+        pace: AsyncMutex::new(pace),
+        slots: Arc::new(Semaphore::new(options.concurrency)),
+        scripts: settings.javascript,
+        requests: AtomicUsize::new(0),
+        denied: AtomicUsize::new(0),
+        excess: AtomicUsize::new(0),
+    });
+    // Old permissions never transfer to a resumed invocation.
+    let queued = frontier.queue.len();
+    frontier.queue.retain(|(url, _)| access.rules.allows(url));
+    report.blocked += queued - frontier.queue.len();
+    while let Some((_, depth)) = frontier.queue.front() {
+        if report.pages.len() == options.max_pages {
+            report.truncated = true;
+            break;
+        }
         let depth = *depth;
         let mut batch = JoinSet::new();
-        while batch.len() < options.concurrency && queue.front().is_some_and(|(_, d)| *d == depth) {
-            let (url, _) = queue.pop_front().unwrap();
-            let (network, origin) = (network.clone(), seed.clone());
+        while batch.len() < options.concurrency
+            && report.pages.len() + batch.len() < options.max_pages
+            && frontier.queue.front().is_some_and(|(_, d)| *d == depth)
+        {
+            let (url, _) = frontier.queue.pop_front().unwrap();
+            let (network, access) = (network.clone(), access.clone());
             let index = batch.len();
-            pace.wait().await;
+            let permit = access.start().await?;
             batch.spawn(async move {
                 let mut page = CrawledPage {
                     url: redact_url(&url),
@@ -278,20 +469,30 @@ pub async fn crawl(
                     status: None,
                     title: String::new(),
                     text: String::new(),
+                    overview: None,
                     error: None,
                 };
-                let found = visit(&network, &origin, url, &mut page, depth < options.max_depth)
-                    .await
-                    .unwrap_or_else(|err| {
-                        page.error = Some(match err {
-                            BrowserError::CrossOrigin => "cross_origin_redirect",
-                            BrowserError::ResponseTooLarge => "response_too_large",
-                            BrowserError::Document(_) => "document",
-                            BrowserError::Timeout => "timeout",
-                            _ => "request_failed",
-                        });
-                        Discovery::default()
+                let found = visit(
+                    &network,
+                    &access,
+                    permit,
+                    url,
+                    &mut page,
+                    depth < options.max_depth,
+                )
+                .await
+                .unwrap_or_else(|err| {
+                    page.error = Some(match err {
+                        BrowserError::CrossOrigin => "cross_origin_redirect",
+                        BrowserError::ResponseTooLarge => "response_too_large",
+                        BrowserError::Document(_) => "document",
+                        BrowserError::Script(_) => "javascript",
+                        BrowserError::UnknownRevision => "page_changed",
+                        BrowserError::Timeout => "timeout",
+                        _ => "request_failed",
                     });
+                    Discovery::default()
+                });
                 (index, page, found)
             });
         }
@@ -305,25 +506,41 @@ pub async fn crawl(
             report.pages.push(page);
             report.truncated |= found.truncated;
             for link in found.links {
-                if seen.contains(&link) {
+                if frontier.seen.contains(&link) {
                     continue;
                 }
-                if seen.len() >= options.max_pages {
+                if frontier.seen.len() >= frontier.limit {
                     report.truncated = true;
                     break;
                 }
-                if !rules.allows(&link) {
+                if !access.rules.allows(&link) {
                     report.blocked += 1;
                     continue;
                 }
-                seen.insert(link.clone());
+                if frontier.resumable() && link.query().is_some() {
+                    frontier.skipped_queries += 1;
+                    report.truncated = true;
+                    continue;
+                }
+                frontier.seen.insert(link.clone());
                 if found.redirect {
-                    queue.push_front((link, depth));
+                    frontier.queue.push_front((link, depth));
                 } else {
-                    queue.push_back((link, depth + 1));
+                    frontier.queue.push_back((link, depth + 1));
                 }
             }
         }
+        frontier.save()?;
     }
+    if access.scripts.is_some() {
+        let over_budget = access.excess.load(Ordering::Relaxed);
+        report.truncated |= over_budget > 0;
+        report.javascript = Some(ScriptStats {
+            subrequests: access.requests.load(Ordering::Relaxed),
+            blocked_by_robots: access.denied.load(Ordering::Relaxed),
+            over_budget,
+        });
+    }
+    report.progress = frontier.progress();
     Ok(report)
 }

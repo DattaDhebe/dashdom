@@ -1,10 +1,18 @@
-# DashDOM read-only CDP preview
+# DashDOM CDP previews
+
+Use the [Playwright endpoint](PLAYWRIGHT.md) for isolated tabs, navigation,
+bounded reads and semantic actions through `chromium.connect_over_cdp`.
+For a single read-only page, use the smaller endpoint below. The two
+programs use different WebSocket paths, capabilities and script policies.
+
+## Read-only page endpoint
 
 This optional Python bridge exposes a **single page** over the Chrome DevTools
 Protocol message format. Use a direct WebSocket client. It implements a small
-subset of commands. Playwright's `connectOverCDP`, Puppeteer, browser discovery,
+subset of commands. This page endpoint does not implement Playwright's
+`connectOverCDP` or Puppeteer. Browser discovery,
 arbitrary script evaluation, screenshots, input and target management are
-unsupported. Use the [MCP client](../../examples/mcp-client/) for interaction.
+unsupported here. Use the [MCP client](../../examples/mcp-client/) for interaction.
 
 ## Start a local endpoint
 
@@ -51,7 +59,7 @@ strings in the snapshot. It accepts `document.title` (up to 512 characters),
 contain personal information. The bridge does not execute expression strings.
 It rejects unsupported methods and parameters with protocol errors.
 
-## Playwright comparison and direct clients
+## Comparing engines and reading a single page
 
 The [compatibility runner](../../benchmarks/compat/) uses Playwright to
 control separate Chrome, Edge and Firefox processes. For its reference

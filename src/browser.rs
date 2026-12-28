@@ -1,3 +1,5 @@
+mod profile;
+pub use profile::StorageProfile;
 use serde_json::{json, Value};
 use std::{
     collections::VecDeque,
@@ -25,6 +27,8 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Error)]
 pub enum BrowserError {
+    #[error("profile unavailable, locked, mismatched or over budget")]
+    Profile,
     #[error(transparent)]
     UrlPolicy(#[from] UrlPolicyError),
     #[error("DNS lookup failed: {0}")]
@@ -68,6 +72,7 @@ impl BrowserError {
     /// script exception or submitted value into this description.
     pub fn diagnostic(&self) -> Value {
         let (code, stage, hint) = match self {
+            Self::Profile => ("profile","storage","Check profile settings and file permissions. A page action may have completed. Do not repeat it automatically."),
             Self::UrlPolicy(_) | Self::CrossOrigin => (
                 "policy",
                 "request",
@@ -187,8 +192,12 @@ pub struct Browser {
 
 impl Browser {
     pub fn new(policy: NetworkPolicy) -> Self {
+        Self::with_network(Network::new(policy))
+    }
+
+    fn with_network(network: Network) -> Self {
         Self {
-            network: Arc::new(Network::new(policy)),
+            network: Arc::new(network),
             javascript: true,
             stores: Arc::default(),
             page: None,
@@ -313,6 +322,37 @@ impl Browser {
             Load::Follow | Load::History(..) => (self.network.clone(), self.javascript),
         };
         let (url, status, html) = network.fetch(request, source.as_ref()).await?;
+        self.install_document(network, javascript, url, status, html, load)
+            .await
+    }
+
+    // Crawls have already scheduled the document GET and every redirect.
+    // Reuse that exact response and the ordinary script loader in a fresh tab.
+    pub(crate) async fn from_crawl(
+        network: Network,
+        url: Url,
+        status: u16,
+        html: String,
+    ) -> Result<Self, BrowserError> {
+        let mut tab = Self::with_network(network);
+        tokio::time::timeout(
+            NAVIGATION_TIMEOUT,
+            tab.install_document(tab.network.clone(), true, url, status, html, Load::Follow),
+        )
+        .await
+        .map_err(|_| BrowserError::Timeout)??;
+        Ok(tab)
+    }
+
+    async fn install_document(
+        &mut self,
+        network: Arc<Network>,
+        javascript: bool,
+        url: Url,
+        status: u16,
+        html: String,
+        load: Load,
+    ) -> Result<PageSnapshot, BrowserError> {
         if !(200..300).contains(&status) {
             return Err(BrowserError::Http(format!("server returned HTTP {status}")));
         }
@@ -467,7 +507,7 @@ impl Browser {
     }
 
     // Check the revision under the same DOM lock that produces the result.
-    fn read_page<T>(
+    pub(crate) fn read_page<T>(
         &self,
         offset: usize,
         revision: Option<u64>,
