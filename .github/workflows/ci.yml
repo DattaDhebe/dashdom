@@ -120,6 +120,10 @@ jobs:
           python -B scripts/check_frameworks.py $env:DASHDOM_BIN --dom-only
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_clients.py $env:DASHDOM_BIN -v
+      - name: Record startup, idle memory and executable size
+        run: >-
+          python -B benchmarks/compat/engine_health.py --build release
+          --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
       - name: Verify React and Vue against pinned package hashes
         if: matrix.os == 'ubuntu-24.04'
         shell: bash

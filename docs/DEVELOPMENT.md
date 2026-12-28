@@ -83,7 +83,7 @@ also covers lazy imports. Each is a small app, with no graphical rendering.
 ## Measure the engine
 
 ```sh
-python -B benchmarks/engine_health.py --dashdom target/release/dashdom --build release
+python -B benchmarks/compat/engine_health.py --dashdom target/release/dashdom --build release
 ```
 
 Use a release build and record the executable hash, OS and architecture.

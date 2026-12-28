@@ -12,7 +12,8 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# Keep all new measuring code outside the frozen top-level v1 harness.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mcp_client import Worker
 
 RUNS = 5
@@ -24,8 +25,18 @@ TARGETS = {"startup_median_ms": 20, "idle_resident_median_bytes": 20_000_000,
 
 def resident_bytes(pid):
     if sys.platform == "win32":
-        from windows_usage import working_set_bytes
-        return working_set_bytes(pid)
+        import ctypes as ct
+        from windows_usage import kernel, MemoryCounters, PROCESS_QUERY_LIMITED_INFORMATION
+        handle = kernel.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return None
+        try:
+            counters = MemoryCounters(cb=ct.sizeof(MemoryCounters))
+            if kernel.K32GetProcessMemoryInfo(handle, counters, counters.cb):
+                return counters.WorkingSetSize
+            return None
+        finally:
+            kernel.CloseHandle(handle)
     if sys.platform == "linux":
         status = Path(f"/proc/{pid}/status").read_bytes()
         match = re.search(rb"^VmRSS:[ \t]+(\d+)[ \t]+kB$", status, re.MULTILINE)
