@@ -171,8 +171,8 @@ submission is unclear, inspect the page before deciding what to do next.
 ### Test selection and single-page navigation
 
 Open the [route search](https://dattadhebe.github.io/dashdom/routes.html)
-in a full browser session with JavaScript enabled. The page uses one local
-timetable module and has no booking endpoint.
+in a full browser session with JavaScript enabled. The page loads the
+timetable at startup and the stops on demand. It has no booking endpoint.
 
 1. Find `Route features` with `dashdom_controls` and role `listbox`.
    Confirm `multiple` is true. Pass its reference as `element_ref` to
@@ -181,7 +181,10 @@ timetable module and has no booking endpoint.
    `#result`. Expect G24 departing at 08:15 from platform 3.
 3. Run `dashdom_go_back`. The initial message should return. Run
    `dashdom_go_forward` and verify the same train and two selected options.
-   Close the session.
+4. With v0.6.0 or newer, click `Show stops` and call `dashdom_wait` with
+   `{"selector":"#stops","text":"River Square"}`. The button loads a
+   module using an inline import map. Verify the same stop on a second
+   click, then close the session.
 
 See the [complete call sequence](SPEC.md#multi-select-controls) and the
 [SDK integration test](../examples/mcp-client/check.mjs) for both languages.
@@ -199,12 +202,26 @@ python -B scripts/compare_routes.py --dashdom target/release/dashdom
 python -B scripts/compare_routes.py --dashdom target/release/dashdom --browser chrome --browser edge --browser firefox
 ```
 
-The script serves the two exercise files on loopback and enables private
+The script serves the three exercise files on loopback and enables private
 network access only for its disposable DashDOM process. Each language has
-29 checkpoints covering drafts, repeated searches, no matches, Back and
-Forward, new history branches and direct links. Each checkpoint verifies
+31 checkpoints covering lazy imports, cache reuse, drafts, repeated searches,
+no matches, Back and Forward, new history branches and direct links.
+Each checkpoint verifies
 the URL, selected indices, translated text and exact request sequence.
 The results describe behavior on this exercise only.
+
+### Enable third-party modules for a trusted page
+
+The default full server loads JavaScript from the document origin.
+For an approved site that depends on a CDN, use the server command
+`dashdom --allow-cross-origin-modules mcp`. In JSON the arguments are
+`["--allow-cross-origin-modules","mcp"]`. Keep other browsing sessions
+on the default server. The flag covers all tabs in the process.
+
+The request sends the page origin and omits cookies. The remote response
+must grant CORS permission before its code runs in the page. Read the
+[limits](SPEC.md#cross-origin-modules) before enabling this setting.
+Reader always leaves scripts disabled.
 
 ### Use the stdio protocol directly
 

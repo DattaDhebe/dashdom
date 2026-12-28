@@ -1,5 +1,24 @@
 # DashDOM releases
 
+## [0.6.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.6.0) · 2026-12-28
+
+### Lazy loading and single-page apps
+
+- Load JavaScript with `import()` from an event handler, timer or script.
+  Concurrent requests for a module share the download and namespace.
+  Catch a failed import and continue using the current page.
+- Use inline [import maps](docs/SPEC.md#javascript-modules) for named
+  dependencies, path prefixes and scoped overrides.
+- Start the full browser with `--allow-cross-origin-modules` to enable
+  anonymous module requests to sites that allow the page origin via CORS.
+  This is off by default. Imported code runs with page privileges.
+- A [Preact 10.26.4 test](scripts/check_preact.py) renders and updates a
+  small HTML app with static or dynamic imports. DashDOM now exposes text
+  nodes, siblings, HTML namespace creation and attribute snapshots.
+- Choose **Show stops** in the [train challenge](https://dattadhebe.github.io/dashdom/routes.html).
+  The module downloads on the first request. The exercise works in English
+  and Spanish. Reader continues to load public pages with scripts disabled.
+
 ## [0.5.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.5.0) · 2026-12-28
 
 ### Multi-select forms, single-page navigation and JavaScript modules

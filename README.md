@@ -101,16 +101,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.5.0 developer preview** download for the machine running your agent.
+Choose a **v0.6.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -133,21 +133,21 @@ python -m pip install --no-index --find-links https://dattadhebe.github.io/dashd
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.5.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.6.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -269,12 +269,20 @@ in the full browser, or [try it in Spanish](https://dattadhebe.github.io/dashdom
 > Open https://dattadhebe.github.io/dashdom/routes.html. Choose both Bike
 > space and Step-free access, then find trains. Report the first departure
 > and platform. Go back and forward and check that both filters and the
-> result come back.
+> result come back. Choose Show stops and report the intermediate station.
 
 The first match is **G24 at 08:15 from platform 3**. The page imports a
 timetable module once. [`dashdom_select`](docs/SPEC.md#multi-select-controls)
 sets both filters in one action. Back and Forward restore the search in
-the same tab without another request.
+the same tab without another request. Show stops loads a second module
+on demand. You should see **River Square** between North Station and Harbor Pier.
+
+### Work with JavaScript apps
+
+DashDOM supports [dynamic imports and inline import maps](docs/SPEC.md#javascript-modules).
+Wait for a result with `dashdom_wait` when a click loads code asynchronously.
+The [Preact example](docs/SPEC.md#single-page-application-checks) tests
+two loading modes, component updates and browser history.
 
 ### Use the keyboard to choose a seat
 
@@ -308,9 +316,12 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 ## Safe operation
 
 - **Development preview.** The browser implements a subset of web APIs.
-  Sites that require layout, frames, dynamic imports or third-party scripts
+  Sites that require layout, frames, SVG creation or unsupported web APIs
   may fail. Screenshots are unavailable. Read the [compatibility guide](docs/SPEC.md).
 - Treat extracted text and links as untrusted data. Inspect actions before submitting forms.
+- Third-party module requests are off by default. For trusted sites only,
+  [opt into anonymous CORS modules](docs/SPEC.md#cross-origin-modules).
+  Their code can access page data. Reader keeps JavaScript disabled.
 - Scripts can make same-origin HTTP requests. Use `javascript: false` on
   `dashdom_navigate` when you only need the server response.
 - The default destination policy rejects private and loopback addresses.

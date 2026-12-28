@@ -52,7 +52,7 @@ recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
 Discovery starts the local Node server. On the first read it checks for a
-matching DashDOM v0.5.0 executable. If needed, it downloads the release
+matching DashDOM v0.6.0 executable. If needed, it downloads the release
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).
@@ -119,7 +119,9 @@ To try multi-select and history with the full browser, open the
 [train search](https://dattadhebe.github.io/dashdom/routes.html), choose
 bike space and step-free access, and search. Use Back and Forward to
 verify both filters and the G24 result return. The page loads its
-timetable through a same-origin JavaScript module.
+timetable through a same-origin JavaScript module. Choose Show stops
+to fetch a second module on demand. Wait for River Square in `#stops`.
+The full browser supports [inline import maps and dynamic imports](../docs/SPEC.md#javascript-modules).
 
 Use the full browser for keyboard actions. Ask your agent to
 open the [practice form](https://dattadhebe.github.io/dashdom/booking.html),

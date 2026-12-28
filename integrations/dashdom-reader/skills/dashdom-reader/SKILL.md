@@ -53,5 +53,5 @@ access private networks, click controls or submit forms. If a page needs
 those capabilities, explain the limitation and respect the user's scope.
 
 The local server requires Node.js 20+. On the first read, if needed, it
-downloads and verifies DashDOM v0.5.0 and uses system `tar` to unpack it
+downloads and verifies DashDOM v0.6.0 and uses system `tar` to unpack it
 into the user's cache. Later reads reuse that copy.

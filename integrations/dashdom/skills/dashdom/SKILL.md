@@ -74,8 +74,11 @@ replace the previous choice.
 For single-page routes, keep the same session. Use `dashdom_go_back`
 or `dashdom_go_forward` to traverse existing entries. Check both the URL
 and the result content after traversal. If content depends on a script,
-wait for a meaningful result. Static same-origin imports are supported.
-Report failures when an application requires an unsupported module.
+wait for a meaningful result with `dashdom_wait` after each action.
+DashDOM v0.6.0 supports dynamic imports and inline import maps. Modules
+are same-origin by default. If an application needs a third-party module,
+report the dependency and the current network settings. Keep the host's
+network policy in place.
 
 Refresh references after navigation or element replacement. Submit only
 within the user's authorization. If a click or key press times out or the result is

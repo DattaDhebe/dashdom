@@ -1,28 +1,28 @@
 class Dashdom < Formula
   desc "Standalone headless browser for AI agents with a local MCP server"
   homepage "https://github.com/DattaDhebe/dashdom"
-  version "0.5.0"
+  version "0.6.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-aarch64-apple-darwin.tar.gz"
-      sha256 "2aaca49b3001f32f7671ec66ddc040bdf5c0f901aaa33f3d066b9ecd669257d9"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-aarch64-apple-darwin.tar.gz"
+      sha256 "fe28e9b7b43bc43b3ded85339f21db2bd373e004f5c74a6cc12277d88ee258fb"
     end
     on_intel do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-x86_64-apple-darwin.tar.gz"
-      sha256 "6d4bb66bd44d0ec2e8d95ed98551d5c44ab9bcb827dac87e28d51a3133d37bb4"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-apple-darwin.tar.gz"
+      sha256 "77b66bd13927223671c819bbda5360263679948fcb4066a0297c42c0fc12b0e5"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "6df86c4563715534d3f4367a06f511bd5518c3f27c716f53f6609d5ed984d54b"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "5043cc198f8c1889923f81884ba83e31fdbc78af4e485535ec54820eddfe5a47"
     end
     on_intel do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.5.0/dashdom-0.5.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "b89fe763f3b7dfe1c69588538d7719709513b3e3aef92b63a038b1bf433f5722"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "fcfa990f8d26c487c72f8147b28b5c62322714c3cd97715213368e5039533591"
     end
   end
 
