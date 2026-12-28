@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Compare median and 95th percentile times for six warm browser automation workflows on Windows. Explore whole rounds or individual task groups.">
+<meta name="description" content="Compare warm automation times and DashDOM speedups across six browsers on Windows. Explore median and 95th percentile times by task group or full round.">
 <title>Browser task times · DashDOM</title>
 <style>
   :root {
@@ -19,17 +19,17 @@
   a:hover {text-decoration-thickness:2px}
   :focus-visible {outline:3px solid currentColor; outline-offset:4px}
   h1,h2,p,ul {margin:0}
-  header,.intro,.controls,.caption,footer {display:flex; align-items:center; justify-content:space-between; gap:1rem}
+  header,.intro,.controls,footer {display:flex; align-items:center; justify-content:space-between; gap:1rem}
   header {padding:1rem 0; border-bottom:1px solid var(--line); font-size:.93rem; font-weight:650}
   .brand {display:flex; align-items:center; gap:.6rem; text-decoration:none; font-size:1.3rem; letter-spacing:-.05em; font-weight:850}
-  .brand svg {width:2.3rem}
+  .brand img {width:2.3rem}
   .intro {margin:clamp(1.3rem,3vw,2rem) 0; flex-wrap:wrap}
   h1 {font-size:clamp(2rem,5vw,3.65rem); line-height:1.06; letter-spacing:-.055em; font-weight:780; margin-bottom:.45rem}
   .intro p,.notes p {color:var(--secondary)}
   #verified {border-left:2px solid #df6926; padding-left:1rem; font-size:.9rem}
   #verified strong {display:block; font-size:1.32rem; letter-spacing:-.035em; color:var(--ink)}
   .panel {
-    --name:13rem; --number:8rem; --gap:1rem;
+    --name:13rem; --number:7.5rem; --speedup:10rem; --gap:1rem;
     padding:clamp(1rem,3.2vw,2.1rem); border-radius:1.35rem;
     background:radial-gradient(ellipse at 5% 0,#134a4e,transparent 68%),var(--teal);
     color:var(--cream); color-scheme:dark;
@@ -40,19 +40,23 @@
   select,.choices {border:1px solid #709390; border-radius:.7rem; background:#092b32; color:var(--cream)}
   select {font:inherit; padding:0 .8rem; min-width:0; min-height:2.8rem; cursor:pointer}
   .choices {display:flex; padding:.2rem; gap:.2rem}
-  .choices label {position:relative; flex:1}
+  .choices label {position:relative; flex:1 1 auto}
   .choices input {position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer}
   .choices span {display:block; text-align:center; padding:.48rem 1.05rem; border-radius:.48rem}
   .choices input:hover+span {background:#1e484d}
   .choices input:checked+span {background:var(--cream); color:var(--ink)}
   .choices input:focus-visible+span {outline:3px solid var(--orange); outline-offset:3px}
-  .caption {margin:1.1rem 0 .55rem; flex-wrap:wrap; gap:.25rem 1rem}
+  .caption {display:grid; grid-template-columns:minmax(0,1fr) auto var(--speedup); align-items:center;
+            margin:1.1rem 0 .55rem; gap:.25rem var(--gap)}
   h2 {font-size:1.06rem; line-height:1.36; letter-spacing:-.015em}
   .caption p {font-size:.85rem; color:var(--muted)}
   .caption span {color:var(--mint)}
+  .caption strong {font-size:.95rem; color:var(--orange); text-align:right}
   ul {list-style:none; padding:0}
-  li,.scale {display:grid; grid-template-columns:var(--name) minmax(0,1fr) var(--number); column-gap:var(--gap); align-items:center}
-  .browser {font-weight:680; line-height:1.25; overflow-wrap:anywhere}
+  li,.scale {display:grid; grid-template-columns:var(--name) minmax(0,1fr) var(--number) var(--speedup);
+             column-gap:var(--gap); align-items:center}
+  .browser {display:flex; align-items:center; gap:.65rem; font-weight:680; line-height:1.25; overflow-wrap:anywhere}
+  .browser img {flex:none; width:2rem; height:2rem; object-fit:contain}
   .browser small {display:block; font:400 .78rem/1.4 var(--mono); color:var(--muted); margin-top:.12rem}
   .plot {
     display:flex; align-items:center; min-height:3.45rem; height:100%;
@@ -62,6 +66,10 @@
   .bar {height:1.04rem; background:var(--mint); border-radius:0 3px 3px 0}
   .time {text-align:right; font-size:1.15rem; font-weight:700; letter-spacing:-.025em; font-variant-numeric:tabular-nums}
   .time small {font-size:.82rem; font-weight:500}
+  .speedup {text-align:right; border-left:1px solid #527072; line-height:1.2; color:var(--orange)}
+  .ratio {font-size:1.65rem; font-weight:780; letter-spacing:-.045em; font-variant-numeric:tabular-nums}
+  .ratio-label {font-size:.82rem; color:var(--muted); margin-right:.5rem}
+  .dashdom .ratio {font-size:1.25rem; color:var(--cream)}
   .dashdom .bar {background:var(--orange)}
   .dashdom .browser,.dashdom .time {color:var(--orange)}
   .ticks {grid-column:2; display:flex; justify-content:space-between; padding-top:.48rem; border-top:1px solid #608084;
@@ -69,7 +77,9 @@
   .ticks span {width:0; display:flex; justify-content:center}
   .ticks span:first-child {justify-content:flex-start}
   .ticks span:last-child {justify-content:flex-end}
-  #sample {margin-top:1.1rem; color:var(--muted); font-size:.88rem}
+  #formula,#sample {color:var(--muted); font-size:.88rem}
+  #formula {margin:1.1rem 0 .2rem}
+  #formula strong {color:var(--orange)}
   .notes {display:grid; grid-template-columns:1fr 1fr; gap:1.8rem; margin:1.7rem 0}
   .notes p {margin-top:.4rem; font-size:.94rem}
   footer {flex-wrap:wrap; padding-top:1rem; border-top:1px solid var(--line); color:var(--secondary); font-size:.9rem}
@@ -77,10 +87,15 @@
   #loading:empty {display:none}
   @media (prefers-reduced-motion:no-preference) {.bar {transition:width .28s ease}}
   @media (max-width:52rem) {
-    .panel {--name:10.6rem; --number:6.6rem; --gap:.7rem}
+    .panel {--name:11.8rem; --number:6.6rem; --speedup:9rem; --gap:.7rem}
+    .browser {font-size:.93rem; gap:.5rem}
+    .browser img {width:1.7rem; height:1.7rem}
     .controls>label,fieldset {flex-direction:column; align-items:stretch; gap:.35rem}
     #verified {border:0; padding:0}
     #verified strong {display:inline; margin-right:.35rem; font-size:1rem}
+  }
+  @media (min-width:42.001rem) {
+    li:not(.dashdom) .ratio-label {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
   }
   @media (max-width:42rem) {
     .intro {gap:.55rem}
@@ -89,20 +104,29 @@
     .controls>label,fieldset {font-size:.86rem}
     select,.choices span {padding-inline:.6rem}
     .choices span {padding-block:.55rem}
-    li {grid-template-columns:minmax(0,1fr) auto; row-gap:.4rem; padding:.55rem 0}
-    .browser,.time {font-size:1rem}
-    .browser small {display:inline; font-size:.72rem; margin-left:.5rem; overflow-wrap:anywhere}
-    .plot {grid-row:2; grid-column:1/-1; min-height:0; height:.75rem; background-color:#20494c}
+    .caption {display:flex; justify-content:space-between; flex-wrap:wrap}
+    .caption strong {display:none}
+    li,.scale {grid-template-columns:minmax(0,1fr) 7rem}
+    li {row-gap:.25rem; padding:.65rem 0}
+    li+li {border-top:1px solid #375860}
+    .browser {font-size:1rem}
+    .browser small {font-size:.74rem}
+    .speedup {grid-area:1/2; display:flex; flex-direction:column-reverse; border:0}
+    .ratio-label {margin:0; font-size:.73rem}
+    .ratio,.dashdom .ratio {font-size:1.43rem}
+    .plot {grid-area:2/1; min-height:0; height:.75rem; background-color:#20494c}
+    .time {grid-area:2/2; font-size:1rem}
     .bar {height:100%}
-    .scale {display:block}
-    .ticks {font-size:.71rem}
+    .ticks {grid-column:1; font-size:.7rem}
     .notes {grid-template-columns:1fr; gap:1rem}
     footer {gap:.6rem}
   }
   @media (max-width:27rem) {
     .controls {grid-template-columns:1fr}
     .controls>label,fieldset {display:grid; grid-template-columns:4.6rem minmax(0,1fr); align-items:center}
-    .browser small {display:block; margin:0}
+  }
+  @media (max-width:27rem), (min-width:42rem) and (max-width:55rem) {
+    .ticks span:nth-child(even) {visibility:hidden}
   }
   @media (forced-colors:active) {
     .bar {background:CanvasText; forced-color-adjust:none}
@@ -113,7 +137,7 @@
 <body>
 <header>
   <a href="./" class="brand">
-    <svg viewBox="0 0 44 28" aria-hidden="true"><path fill="#f27b30" d="M0 1l25 3 9 6 10 0-14 5-20 13 8-13L0 20l15-9Z"/><path fill="#b94716" d="M0 1l29 11-11 3Z"/><path fill="#ffb55e" d="M10 28l19-16 5-2Z"/></svg>
+    <img src="icons/dashdom.svg" alt="">
     DashDOM
   </a>
   <a href="https://github.com/DattaDhebe/dashdom">Back to GitHub <span aria-hidden="true">↗</span></a>
@@ -153,10 +177,12 @@
       </div>
       <div class="caption">
         <h2 id="title" aria-live="polite" aria-atomic="true"></h2>
-        <p><span aria-hidden="true">←</span> Lower is better</p>
+        <p><span aria-hidden="true">←</span> Lower times are better</p>
+        <strong aria-hidden="true">DashDOM speedup</strong>
       </div>
-      <ul id="rows" aria-labelledby="title" aria-describedby="sample" role="list"></ul>
+      <ul id="rows" aria-labelledby="title" aria-describedby="formula sample" role="list"></ul>
       <div class="scale" aria-hidden="true"><div class="ticks" id="ticks"></div></div>
+      <p id="formula"><strong>DashDOM speedup</strong> is the other browser’s time divided by DashDOM’s time, before rounding.</p>
       <p id="sample"></p>
     </div>
   </section>
@@ -179,6 +205,7 @@
   <span id="host">Windows benchmark</span>
   <a href="results/desktop-windows/report.json">Source data (JSON)</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/scripts/browser_bench.py">Benchmark code</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/BENCHMARKS.md#browser-logos">Logo credits</a>
 </footer>
 <script>
   const byId = id => document.getElementById(id);
@@ -231,7 +258,11 @@
     const rows = Object.entries(names).map(([id, name]) => {
       const info = browsers[id];
       const item = add(byId('rows'), 'li', id);
-      const label = add(item, 'div', 'browser', name);
+      const identity = add(item, 'div', 'browser');
+      const logo = add(identity, 'img', '');
+      logo.alt = '';
+      logo.src = 'icons/' + id + (id === 'dashdom' ? '.svg' : '.png');
+      const label = add(identity, 'span', '', name);
       add(label, 'small', '', info.product_version || info.version);
       const plot = add(item, 'div', 'plot');
       plot.setAttribute('aria-hidden', 'true');
@@ -239,7 +270,10 @@
       const time = add(item, 'div', 'time');
       const number = add(time, 'span', '');
       add(time, 'small', '', ' ms');
-      return {id, bar, number};
+      const speedup = add(item, 'div', 'speedup');
+      add(speedup, 'span', 'ratio-label', id === 'dashdom' ? 'Baseline ' : 'DashDOM speedup ');
+      const ratio = add(speedup, 'strong', 'ratio');
+      return {id, bar, number, ratio};
     });
     const ticks = Array.from({length: 5}, () => add(byId('ticks'), 'span', ''));
 
@@ -247,6 +281,7 @@
       const part = scope.value;
       const metric = metrics.find(input => input.checked).value;
       const values = rows.map(({id}) => series(results[id], part)[metric]);
+      const baseline = series(results.dashdom, part)[metric];
       // Four equally sized intervals. Every series shares a true zero baseline.
       const interval = Math.max(...values) / 4;
       const unit = 10 ** Math.floor(Math.log10(interval));
@@ -259,9 +294,10 @@
         ? rounds + ' measured rounds per browser across two trials. Each round sums the times for all ' + tasks + ' tasks.'
         : count(rounds * tasks / groups.length) + ' individual timings per browser. Each group has ' +
           tasks / groups.length + ' tasks in each of the ' + rounds + ' measured rounds.';
-      rows.forEach(({bar, number}, i) => {
+      rows.forEach(({bar, number, ratio}, i) => {
         bar.style.width = values[i] / (step * 4) * 100 + '%';
         number.textContent = fmt.format(values[i]);
+        ratio.textContent = (values[i] / baseline).toFixed(1) + '×';
       });
       ticks.forEach((tick, i) => {
         tick.textContent = (i * step).toLocaleString('en-US', {maximumFractionDigits: 3});

@@ -8,19 +8,21 @@
 
 All six browsers returned the correct answers and request sequences for
 all 1,600 measured tasks each. These are milliseconds per **20-task round**.
-The trial columns are medians over 40 rounds each. The last two columns
-pool all 80 rounds. Lower is faster.
+Each trial column gives the median of 40 rounds. Median and P95 pool all
+80 rounds. The final column divides each browser’s unrounded median by
+DashDOM’s unrounded median (102.46795 ms). A larger multiple means a
+greater speedup for DashDOM.
 
-| Browser | Version | Correct tasks | Trial 1 | Trial 2 | Median | P95 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| DashDOM | 0.1.0 | 1,600 / 1,600 | 113.5 | 94.3 | 102.5 | 167.7 |
-| Chrome for Testing | 159.0.8154.112 | 1,600 / 1,600 | 1,554.8 | 1,347.7 | 1,407.8 | 2,255.7 |
-| Microsoft Edge | 159.0.4402.78 | 1,600 / 1,600 | 1,972.2 | 1,828.8 | 1,912.3 | 2,462.4 |
-| Brave | 159.1.101.68 | 1,600 / 1,600 | 2,007.2 | 1,689.3 | 1,837.0 | 2,710.5 |
-| Playwright Firefox | 162.0.1 | 1,600 / 1,600 | 2,563.1 | 2,373.4 | 2,505.8 | 4,586.4 |
-| Playwright WebKit | 27.2 | 1,600 / 1,600 | 1,237.9 | 1,145.4 | 1,202.7 | 1,882.4 |
+| Browser | Version | Correct tasks | Trial 1 | Trial 2 | Median | P95 | DashDOM speedup |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DashDOM | 0.1.0 | 1,600 / 1,600 | 113.5 | 94.3 | 102.5 | 167.7 | **1.0×** |
+| Chrome for Testing | 159.0.8154.112 | 1,600 / 1,600 | 1,554.8 | 1,347.7 | 1,407.8 | 2,255.7 | **13.7×** |
+| Microsoft Edge | 159.0.4402.78 | 1,600 / 1,600 | 1,972.2 | 1,828.8 | 1,912.3 | 2,462.4 | **18.7×** |
+| Brave | 159.1.101.68 | 1,600 / 1,600 | 2,007.2 | 1,689.3 | 1,837.0 | 2,710.5 | **17.9×** |
+| Playwright Firefox | 162.0.1 | 1,600 / 1,600 | 2,563.1 | 2,373.4 | 2,505.8 | 4,586.4 | **24.5×** |
+| Playwright WebKit | 27.2 | 1,600 / 1,600 | 1,237.9 | 1,145.4 | 1,202.7 | 1,882.4 | **11.7×** |
 
-![Median time per 20-task round on Windows in milliseconds. DashDOM 102.5, Chrome for Testing 1,407.8, Microsoft Edge 1,912.3, Brave 1,837.0, Playwright Firefox 2,505.8, Playwright WebKit 1,202.7. Lower is faster.](../assets/browser-times.svg)
+![DashDOM speedup for a 20-task Windows round using median times. 13.7× versus Chrome for Testing, 18.7× versus Edge, 17.9× versus Brave, 24.5× versus Playwright Firefox and 11.7× versus Playwright WebKit.](../assets/browser-times.svg)
 
 ### Individual task times
 
@@ -111,6 +113,52 @@ python -B scripts/browser_bench.py --replay target/browser-run
 
 Only the private test process enables `--allow-private-network` to reach
 the local fixture. Leave it out of normal agent configurations.
+
+## Private memory on Windows
+
+DashDOM’s largest observed private commit was **5.7 MiB**. Chrome for
+Testing reached **631.6 MiB**, or **110.2×** as much. DashDOM’s figure was
+**99.1% lower** using the unrounded byte counts. These are the largest
+task-end samples across both trials. A higher value between samples could
+go unobserved.
+
+| Trial | DashDOM maximum | Chrome maximum | Chrome processes per sample |
+| --- | ---: | ---: | ---: |
+| 1 | 5.3 MiB | 595.1 MiB | 8–10 |
+| 2 | 5.7 MiB | 631.6 MiB | 8–10 |
+
+The [memory driver](../scripts/browser_memory.py) reran the same Windows
+binaries and local task schedules separately from the timing study.
+It used Python 3.13.11, Playwright 1.66.1 and psutil 7.2.2.
+Each trial gave each browser a fresh profile or process, one 20-task
+warm-up and 40 measured rounds of 20 tasks. Only one browser ran at a
+time. DashDOM went first in trial 1 and Chrome went first in trial 2.
+The driver verified the expected answers and HTTP requests for all
+1,600 scored tasks per browser. Warm-up samples are excluded.
+
+After each task, the driver summed Windows [private committed bytes](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex)
+for the browser process and its live descendants. This excludes the
+Python fixture, Playwright driver and other applications. Private commit
+can include memory outside physical RAM. It differs from the resident
+memory measured in the Linux study. The process counters are read
+sequentially, so short-lived child processes may be missed.
+DashDOM ran as one process. No enumerated child exited during a scored sample.
+
+[Raw measurements](results/memory-windows/samples.jsonl.gz) · [Memory report](results/memory-windows/report.json)
+
+To collect a new run from the same executable versions, follow the
+[Windows setup](#reproduce-the-browser-chart) above and install psutil.
+The script checks both browser identities and executable hashes against
+the timing report.
+
+```powershell
+python -m pip install psutil==7.2.2
+python -B scripts/browser_memory.py --dashdom "$dashdom" --chrome "$chrome" --out target/memory-run
+```
+
+To verify the saved samples and regenerate the graphics offline, run
+`python -B scripts/render_browsers.py`. Use `--check` to detect differences
+without writing files.
 
 ## Compact MCP replies on Windows
 
@@ -461,3 +509,15 @@ null. The first Windows debug smoke predates resource sampling.
 Cold start spans process launch through discovery. Parallel throughput is
 measured separately with two new warmed workers per engine and two full
 concurrent suites. Neither contributes to the paired latency ratios.
+
+## Browser logos
+
+The charts use the DashDOM swift and local copies of the
+[Chrome for Testing](https://github.com/alrra/browser-logos/tree/main/src/chrome-test),
+[Microsoft Edge](https://github.com/alrra/browser-logos/tree/main/src/edge),
+[Firefox](https://github.com/alrra/browser-logos/tree/main/src/firefox),
+[Brave](https://github.com/alrra/browser-logos/tree/main/src/brave) and
+[WebKit](https://github.com/alrra/browser-logos/tree/main/src/webkit)
+icons from Browser Logos, plus [Lightpanda’s site icon](https://cdn.lightpanda.io/website/assets/images/favicon/favicon-96x96.png).
+The marks belong to their respective owners and identify the software in
+the comparison. The Firefox and WebKit rows use Playwright builds.

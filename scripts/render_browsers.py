@@ -10,8 +10,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from browser_bench import replay
+from browser_memory import replay_memory
+import render_benchmark
 
 RESULTS = ROOT / "docs/results/desktop-windows"
+MEMORY = ROOT / "docs/results/memory-windows"
 CHART = ROOT / "assets/browser-times.svg"
 LABELS = {
     "dashdom": "DashDOM",
@@ -23,11 +26,62 @@ LABELS = {
 }
 INK, PAPER, FADED = "#082f35", "#fffaeb", "#b5d2ca"
 ORANGE, MINT = "#ff9a54", "#77dacc"
-LEFT, WIDTH = 331, 553
+LEFT, WIDTH = 315, 395
+
+
+def panel(title, subtitle, values, unit, difference):
+    """A two-browser, zero-based bar chart for the top of the README."""
+    names = ("dashdom", "chrome")
+    left, width = 250, 158
+    scale = width / max(values.values())
+    desc = ". ".join(f"{LABELS[k]} {values[k]:,.1f} {unit}" for k in names)
+    svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 230" '
+        'role="img" aria-labelledby="title desc">',
+        f'<title id="title">{title} · DashDOM {difference}</title>',
+        f'<desc id="desc">{subtitle}. {desc}.</desc>',
+        f'<rect width="560" height="230" rx="18" fill="{INK}"/>',
+        '<g font-family="Arial, Liberation Sans, sans-serif">',
+        f'<text x="24" y="48" fill="{PAPER}" font-size="29" font-weight="700">{title}</text>',
+        f'<text x="536" y="48" fill="{ORANGE}" font-size="33" font-weight="700" '
+        f'text-anchor="end">{difference}</text>',
+        f'<text x="25" y="81" fill="{FADED}" font-size="20">{subtitle}</text>',
+        '<path d="M25 99H535" stroke="#3a6062" stroke-width="1.5"/>',
+        f'<path d="M{left} 113V211" stroke="#83a6a3" stroke-width="1.5"/>',
+    ]
+    for i in range(1, 5):
+        x = left + width * i / 4
+        svg.append(f'<path d="M{x} 113V211" stroke="#527477" stroke-dasharray="3 5"/>')
+    for i, key in enumerate(names):
+        y = 138 + i * 49
+        color = MINT if i else ORANGE
+        svg.extend([
+            render_benchmark.icon(key, 21, y - 15, 30),
+            f'<text x="60" y="{y+7}" fill="{PAPER}" font-size="19" '
+            f'font-weight="700">{LABELS[key]}</text>',
+            f'<path d="M{left} {y}h{values[key] * scale:.2f}" stroke="{color}" stroke-width="16"/>',
+            f'<text x="536" y="{y+7}" fill="{color}" font-size="21" font-weight="700" '
+            f'text-anchor="end">{values[key]:,.1f} {unit}</text>',
+        ])
+    return "\n".join([*svg, "</g></svg>", ""])
+
+
+def highlights(report, memory):
+    times = {k: report["results"][k]["block"]["median_ms"] for k in ("dashdom", "chrome")}
+    sizes = {k: v / 2**20 for k, v in memory["peak_private_bytes"].items()}
+    speedup = times["chrome"] / times["dashdom"]
+    saving = 1 - sizes["dashdom"] / sizes["chrome"]
+    return {
+        "chrome-time.svg": panel("Execution time", "Median per 20-task round", times, "ms",
+                                 f"{speedup:.1f}× faster"),
+        "chrome-memory.svg": panel("Private memory", "Highest sample after a task", sizes, "MiB",
+                                   f"{saving:.1%} less"),
+    }
 
 
 def render(report):
     rows = report["results"]
+    baseline = rows["dashdom"]["block"]["median_ms"]
     order = sorted(LABELS, key=lambda key: rows[key]["block"]["median_ms"])
     rounds = report["measured_blocks"]
     tasks = report["tasks_per_block"]
@@ -36,7 +90,8 @@ def render(report):
     tick = math.ceil(peak / 4 / unit * 4) / 4 * unit
     title = f"Time to finish {tasks} browser tasks"
     desc = "Median and 95th percentile in milliseconds per warm round on Windows. " + ". ".join(
-        f'{LABELS[key]} {rows[key]["block"]["median_ms"]:.1f} and {rows[key]["block"]["p95_ms"]:.1f}'
+        f'{LABELS[key]} {rows[key]["block"]["median_ms"]:.1f} and {rows[key]["block"]["p95_ms"]:.1f}, '
+        f'DashDOM speedup {rows[key]["block"]["median_ms"] / baseline:.1f}×'
         for key in order
     ) + ". DashDOM used MCP and the other browsers used Playwright. Lower is faster."
     parts = [
@@ -67,15 +122,17 @@ def render(report):
         '<path fill="#d86234" d="M1090 56l-22 44 4-38z"/>')
     text(44, 45, "WINDOWS 11    /    HEADLESS AUTOMATION", 18, MINT, 700, spacing=2.5)
     text(42, 101, title, 47, weight=700, spacing=-1.5)
-    text(44, 143, f"{rounds} warm rounds per browser   ·   Local pages   ·   Shorter is faster", 25, FADED)
+    text(44, 143, f"{rounds} warm rounds per browser   ·   Local pages   ·   Shorter bars mean less time", 24, FADED)
 
     line(44, 171, 1156, 171, "#38565b", 2)
     text(44, 209, "Browser", 21, weight=700)
     text(LEFT, 209, "Elapsed time in milliseconds", 21, weight=700)
-    line(937, 202, 956, 202, MINT, 11)
-    text(1036, 209, "Median", 21, weight=700, anchor="end")
-    dot(1085, 202, INK, MINT, 6)
-    text(1156, 209, "P95", 21, weight=700, anchor="end")
+    line(741, 202, 760, 202, MINT, 11)
+    text(842, 209, "Median", 21, weight=700, anchor="end")
+    dot(891, 202, INK, MINT, 6)
+    text(956, 209, "P95", 21, weight=700, anchor="end")
+    add('<rect x="975" y="181" width="200" height="410" rx="15" fill="#153f41"/>')
+    text(1075, 209, "DashDOM speedup", 20, ORANGE, 700, "middle")
 
     for i in range(5):
         x = LEFT + i * WIDTH / 4
@@ -89,13 +146,17 @@ def render(report):
         mid, tail = stats["median_ms"], stats["p95_ms"]
         m = LEFT + WIDTH * mid / (4 * tick)
         p = LEFT + WIDTH * tail / (4 * tick)
-        text(44, y + 9, LABELS[key], 26, label, 700 if key == "dashdom" else 400, spacing=-.45)
+        add(render_benchmark.icon(key, 38, y - 19, 38))
+        text(87, y + 8, LABELS[key], 24, label, 700 if key == "dashdom" else 400, spacing=-.45)
         line(LEFT, y, m, y, color, 13)
         line(m, y, p, y, color, 2.5)
-        dot(p, y, INK, color, 5.5)
-        text(1036, y + 9, f"{mid:,.1f}", 26, label, 700, "end")
-        text(1156, y + 9, f"{tail:,.1f}", 25, label, 400, "end")
+        dot(p, y, INK, color, 5)
+        text(842, y + 9, f"{mid:,.1f}", 26, label, 700, "end")
+        text(956, y + 9, f"{tail:,.1f}", 25, label, 400, "end")
+        text(1075, y + 10, f"{mid / baseline:.1f}×", 32,
+             FADED if key == "dashdom" else ORANGE, 700, "middle")
 
+    text(1075, 616, "Based on medians", 18, FADED, anchor="middle")
     line(44, 636, 1156, 636, "#38565b", 2)
     text(44, 675, f"Every browser completed {rounds * tasks:,} of {rounds * tasks:,} tasks correctly.",
          24, PAPER, 700)
@@ -111,12 +172,19 @@ def main():
     report = replay(RESULTS)
     if json.loads((RESULTS / "report.json").read_bytes()) != report:
         raise SystemExit("Saved report differs from the raw benchmark")
-    svg = render(report)
-    if args.check:
-        if CHART.read_text(encoding="utf-8") != svg:
-            raise SystemExit("README chart is stale")
-    else:
-        CHART.write_text(svg, encoding="utf-8", newline="\n")
+    memory = replay_memory(MEMORY)
+    if json.loads((MEMORY / "report.json").read_bytes()) != memory:
+        raise SystemExit("Memory report differs from the raw samples")
+    charts = highlights(report, memory)
+    charts[CHART.name] = render(report)
+    charts["flight-data.svg"] = render_benchmark.render(json.loads(render_benchmark.REPORT.read_bytes()))
+    for name, svg in charts.items():
+        path = CHART.parent / name
+        if args.check:
+            if path.read_text(encoding="utf-8") != svg:
+                raise SystemExit(f"README chart is stale: {name}")
+        else:
+            path.write_text(svg, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

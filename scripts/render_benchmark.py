@@ -1,5 +1,6 @@
 """Draw the README chart with Python's standard library and the packaged VM report."""
 
+import base64
 import json
 import math
 from html import escape
@@ -10,6 +11,20 @@ REPORT = ROOT / "docs/results/linux-whpx/packaged/report.json"
 SKY, CREAM = "#072c36", "#fff2d2"
 COLORS = ("#ff9650", "#67e4cf")
 START, SPAN = 290, 825
+
+
+def icon(engine, x, y, size):
+    """Embed each local logo so charts also work as standalone README images."""
+    folder = ROOT / "docs/icons"
+    if engine == "dashdom":
+        data = (folder / "dashdom.svg").read_text(encoding="utf-8").encode("utf-8")
+        mime = "image/svg+xml"
+    else:
+        data = (folder / f"{engine}.png").read_bytes()
+        mime = "image/png"
+    payload = base64.b64encode(data).decode("ascii")
+    return (f'<image x="{x}" y="{y}" width="{size}" height="{size}" '
+            f'href="data:{mime};base64,{payload}"/>')
 
 
 def swarm(ratios, gap=15):
@@ -39,12 +54,14 @@ def render(report):
     title = "DashDOM time relative to Lightpanda"
     subtitle = f"{tasks} local MCP tasks in a Linux VM  ·  Each dot is one of {blocks} paired blocks per trial"
     medians = " and ".join(f"{t['median_ratio']:.1%}" for t in trials)
+    speedups = " and ".join(f"{1 / t['median_ratio']:.1f}×" for t in trials)
     svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" '
         'viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">',
         f'<title id="title">{title}</title>',
         f'<desc id="desc">{subtitle}. Stars mark median elapsed times of {medians} '
-        f'of Lightpanda {escape(version)} on a common scale from 0% to 100%.</desc>',
+        f'of Lightpanda {escape(version)} on a common scale from 0% to 100%. '
+        f'The corresponding DashDOM speedups were {speedups}.</desc>',
         f'<rect width="1200" height="600" fill="{SKY}"/>',
         '<path fill="#10424b" d="M0 485l44 49 17-16 36 30 32-16 52 42 46-6 89 24 '
         '72-21 58 12 68-24 145 39 88-29 78 14 80-34 23 13 34-17 25 16 54-43 '
@@ -63,13 +80,15 @@ def render(report):
         add(f'<path transform="translate({x:.2f} {y}) scale({size})" '
             'd="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z"/>')
 
-    text(54, 67, title, 44, 700, spacing=-1.3)
+    add(icon("dashdom", 53, 25, 54))
+    text(121, 67, title, 44, 700, spacing=-1.3)
     text(56, 113, subtitle, 23)
     for x, y, size in [(914, 54, .6), (971, 83, .42), (1041, 46, 1.2), (1137, 79, .8)]:
         star(x, y, size)
 
     text(950, 158, "Target", 21, 700, "middle")
-    text(1115, 158, "Lightpanda", 21, 700, "middle")
+    add(icon("lightpanda", 1019, 130, 35))
+    text(1118, 158, "Lightpanda", 21, 700, "middle")
     for tick in range(0, 101, 20):
         x = START + SPAN * tick // 100
         opacity = ".65" if tick >= 80 else ".16"
@@ -85,8 +104,9 @@ def render(report):
         color = COLORS[i]
         ratio = trial["median_ratio"]
         median = START + SPAN * ratio
-        text(56, y - 20, f"TRIAL {i+1} MEDIAN", 19, 700, spacing=1.8)
-        text(53, y + 45, f"{ratio:.1%}", 66, 700, color=color, spacing=-2)
+        text(56, y - 38, f"TRIAL {i+1} MEDIAN", 19, 700, spacing=1.8)
+        text(53, y + 26, f"{ratio:.1%}", 66, 700, color=color, spacing=-2)
+        text(56, y + 65, f"{1 / ratio:.1f}× speedup", 27, 700, color=color)
         add(f'<path d="M{START} {y}h{SPAN}" stroke="{CREAM}" stroke-opacity=".28" '
             'stroke-dasharray="3 6" stroke-width="2"/>')
         add(f'<path d="M{median:.2f} {y-70}v144" stroke="{CREAM}" stroke-width="2"/>')
