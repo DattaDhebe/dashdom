@@ -39,10 +39,11 @@ def main():
     if not (ROOT / plugin / "skills/dashdom/SKILL.md").is_file():
         raise ValueError("Missing DashDOM skill")
     reader = Path("integrations/dashdom-reader")
+    reader_version = read(reader / "plugin.json")["version"]
     for folder, config, variable in [(".", "mcp.json", "PLUGIN_ROOT"),
                                      (".claude-plugin", ".mcp.json", "CLAUDE_PLUGIN_ROOT")]:
         manifest = read(reader / folder / "plugin.json")
-        if manifest["name"] != reader.name or manifest["version"] != release["version"]:
+        if manifest["name"] != reader.name or manifest["version"] != reader_version:
             raise ValueError(f"Incorrect plugin identity in {folder}")
         expected = {"command": "node", "args": ["${" + variable + "}/server.mjs"]}
         if config == "mcp.json":
@@ -53,8 +54,8 @@ def main():
                  "skills/dashdom-reader/SKILL.md"]:
         if not (ROOT / reader / path).is_file():
             raise ValueError(f"Missing reader file {path}")
-    for path in ["lib/browser.mjs", "lib/read.mjs", "lib/stdio.mjs"]:
-        if f"'{release['version']}'" not in (ROOT / reader / path).read_text(encoding="utf-8"):
+    for path, version in [("lib/browser.mjs", release["version"]), ("lib/read.mjs", reader_version)]:
+        if f"'{version}'" not in (ROOT / reader / path).read_text(encoding="utf-8"):
             raise ValueError(f"Outdated reader version in {path}")
     print("Verified marketplace, plugin manifests, skills, launch commands and AI catalog")
 

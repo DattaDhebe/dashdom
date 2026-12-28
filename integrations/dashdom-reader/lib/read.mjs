@@ -1,5 +1,7 @@
 import { createInterface } from 'node:readline';
 
+export const readerVersion = '0.2.1';
+
 export const tool = {
   name: 'dashdom_read',
   description: 'Read a public HTTP(S) page or find a phrase in its body text. Returns URL, status, title, text, headings, links and optional CSS matches. Each call loads the URL afresh, so text positions can change. No login, profile cookies, JavaScript, clicks or form submissions.',
@@ -115,7 +117,7 @@ export async function readPage(open, args, signal) {
   try {
     await request('initialize', {
       protocolVersion: '2025-11-25', capabilities: {},
-      clientInfo: { name: 'dashdom-reader', version: '0.2.0' },
+      clientInfo: { name: 'dashdom-reader', version: readerVersion },
     });
     send({ method: 'notifications/initialized' });
     const target = new URL(args.url);

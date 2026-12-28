@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dashdom-reader",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Read public HTML pages without JavaScript or sign-in. Requires Node.js 20+ and system tar for setup.",
   "author": {
     "name": "Datta Dhebe",

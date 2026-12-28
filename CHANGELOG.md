@@ -1,5 +1,12 @@
 # DashDOM releases
 
+## Reader plugin 0.2.1 · 2026-12-28
+
+On Windows, the first read can encounter a temporary lock while caching
+the browser. Reader now retries that file operation for up to 2.52 seconds.
+It checks the executable before use and never repeats the page request
+in response to a file lock. The browser remains at v0.2.0.
+
 ## [0.2.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.2.0) · 2026-12-28
 
 ### Find details on long pages

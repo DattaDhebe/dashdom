@@ -4,6 +4,30 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Version 0.2.0
+
+1. [Source verification](https://github.com/DattaDhebe/dashdom/actions/runs/52253929613)
+   covered the Rust API, CLI, MCP clients, packaged binaries and the 20-task
+   smoke test on Linux x64 and ARM64, Windows x64 and both Mac architectures.
+2. The [tag build](https://github.com/DattaDhebe/dashdom/actions/runs/52255167130)
+   repeated the platform checks, published the [v0.2.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.2.0)
+   and registered the [MCP bundle](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.2.0).
+   Its registry entry matched the downloaded `server.json`.
+3. The [native installer build](https://github.com/DattaDhebe/dashdom/actions/runs/52257017291)
+   published five Python wheels, two Debian packages, two RPMs and
+   local WinGet manifests. The [container build](https://github.com/DattaDhebe/dashdom/actions/runs/52257017237)
+   published Linux x64 and ARM64 images and offline Docker archives.
+   [Installation checks](https://github.com/DattaDhebe/dashdom/actions/runs/52257017221)
+   passed for Homebrew, Scoop and both Docker architectures.
+4. All 29 downloaded assets matched their GitHub SHA-256 digests. The MCP
+   and npm bundles and Python wheels contained the same executable bytes
+   and third-party notices as their native archives. On Windows, an empty
+   reader cache populated on first use, then a second request returned
+   the requested text range using the cached executable.
+
+See the [changelog](CHANGELOG.md) for upgrade instructions. The v0.1.0
+measurements and original release assets remain separate.
+
 ## Agent reading
 
 The [automatic reader](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)
@@ -16,8 +40,8 @@ using the verified cache. [Five-platform CI](https://github.com/DattaDhebe/dashd
 passed, including the reader's network policy and isolation tests. Client
 trust and tool selection still depend on the host. No model turn was used.
 
-The full browser now includes [long-page reading and search](docs/SPEC.md#read-and-search-long-pages)
-in source builds. The published v0.1.0 binaries remain unchanged. On Windows,
+The full browser includes [long-page reading and search](docs/SPEC.md#read-and-search-long-pages)
+as of v0.2.0. The published v0.1.0 binaries remain unchanged. On Windows,
 the official SDK reconstructed a multilingual article in two sections
 and found a phrase beyond character 4,000 without refetching the page.
 The one-shot CLI located the same passage. Codex CLI 0.177.4 discovered

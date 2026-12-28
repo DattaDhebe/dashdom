@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { access, constants, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
 const version = '0.2.0'
@@ -65,6 +66,28 @@ async function download(signal) {
   return data
 }
 
+// Windows can hold a new executable briefly after tar exits. Only retry
+// publication of the verified directory. Never repeat the download or page read.
+export async function publishBrowser(temp, destination, signal, move = rename) {
+  const file = join(destination, executable)
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted()
+    try {
+      await move(temp, destination)
+      return
+    } catch (error) {
+      // A concurrent installer may already have published a complete copy.
+      if (await verified(file, signal).catch(() => false)) return
+      signal.throwIfAborted()
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error
+      if (attempt === 6) {
+        throw new Error('Could not cache the verified browser. Check that the DashDOM Reader cache is writable and retry.')
+      }
+      await delay(40 * 2 ** attempt, undefined, { signal })
+    }
+  }
+}
+
 async function findOrInstall(root, destination, signal) {
   // Do not run a version probe or accept arbitrary binaries or command shims.
   for (const dir of (process.env.PATH || '').split(delimiter)) {
@@ -85,12 +108,7 @@ async function findOrInstall(root, destination, signal) {
       { cwd: temp, env, signal, windowsHide: true })
     await unlink(archive)
     if (!await verified(join(temp, executable), signal)) throw new Error('DashDOM executable SHA-256 mismatch')
-    // Only publish a complete directory. Another process can win this rename.
-    try {
-      await rename(temp, destination)
-    } catch (error) {
-      if (!await verified(join(destination, executable), signal).catch(() => false)) throw error
-    }
+    await publishBrowser(temp, destination, signal)
     return join(destination, executable)
   } finally {
     await rm(temp, { recursive: true, force: true, maxRetries: 3 })

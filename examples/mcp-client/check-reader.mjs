@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { realpath } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { call, withBrowser } from "./client.mjs";
+import { publishBrowser } from "../../integrations/dashdom-reader/lib/browser.mjs";
 import { serve } from "../../integrations/dashdom-reader/lib/stdio.mjs";
 
 const binary = await realpath(process.argv[2]);
@@ -19,6 +20,27 @@ if (process.argv[3] === "fixture") {
     process.argv[4] === "loopback" ? ["--allow-private-network", "mcp"] : ["mcp"],
     { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] }));
 } else {
+  // Simulate Windows sharing violations without touching a real browser cache.
+  const controller = new AbortController();
+  const locked = Object.assign(new Error("locked"), { code: "EPERM" });
+  let attempts = 0;
+  const missing = self + ".not-an-install";
+  await publishBrowser("", missing, controller.signal, async () => {
+    if (++attempts < 3) throw locked;
+  });
+  assert.equal(attempts, 3);
+  await assert.rejects(publishBrowser("", missing, controller.signal, async () => {
+    attempts++;
+    throw new Error("permanent error");
+  }), /permanent error/);
+  assert.equal(attempts, 4);
+  await assert.rejects(publishBrowser("", missing, controller.signal, async () => {
+    attempts++;
+    controller.abort();
+    throw locked;
+  }), { name: "AbortError" });
+  assert.equal(attempts, 5);
+
   await withBrowser(process.execPath, async client => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map(t => t.name), ["dashdom_read"]);
