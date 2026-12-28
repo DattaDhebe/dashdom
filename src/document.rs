@@ -1,6 +1,7 @@
 //! A page owns a single mutable html5ever tree. References point to nodes,
 //! never to offsets in the latest query results.
 mod article;
+mod forms;
 mod semantics;
 mod table;
 mod text;
@@ -90,6 +91,9 @@ pub(crate) struct Dom {
     generation: u64,
     pub revision: u64,
     budget: usize,
+    forms: std::sync::OnceLock<forms::Forms>,
+    checked: HashMap<usize, bool>,
+    focused: Option<usize>,
     pub url: Url,
     pub status: u16,
 }
@@ -118,6 +122,9 @@ impl Dom {
             generation,
             revision: generation.saturating_mul(1_000_000),
             budget: MAX_WRITES,
+            forms: Default::default(),
+            checked: HashMap::new(),
+            focused: None,
             url,
             status,
         };
@@ -313,6 +320,7 @@ impl Dom {
             .checked_sub(cost + 128)
             .ok_or("document mutation limit exceeded")?;
         self.revision = self.revision.saturating_add(1);
+        self.forms.take();
         Ok(())
     }
 
@@ -320,6 +328,7 @@ impl Dom {
     // never select a different page or read the network/session registry.
     pub fn call(&mut self, op: &str, index: i32, key: &str, value: &str) -> Result<Value, String> {
         match op {
+            "active" => return Ok(json!(self.active())),
             "query" | "all" => {
                 let selector = selector(key)?;
                 let root = if index < 0 {
@@ -395,6 +404,24 @@ impl Dom {
         let el = self.element(index as usize)?;
         let id = el.id();
         match op {
+            "form" => return Ok(json!(self.forms().owner(index as usize))),
+            "fields" => return Ok(json!(self.forms().fields(index as usize)?)),
+            "checked" => return Ok(json!(self.is_checked(el))),
+            "setChecked" => self.set_checked(index as usize, key == "true")?,
+            "checkedPeer" => return Ok(json!(self.forms().selected(index as usize))),
+            "focusable" => return Ok(json!(self.can_focus(el))),
+            "fieldDisabled" => return Ok(json!(self.field_disabled(el)?)),
+            "focus" => {
+                let next = (key == "true").then_some(index as usize);
+                if next.is_some() && !self.can_focus(el) {
+                    return Err("control cannot be focused".into());
+                }
+                if self.focused != next {
+                    self.charge(0)?;
+                    self.focused = next;
+                }
+            }
+            "step" => return Ok(json!(self.focus_step(el, key)?)),
             "tag" => return Ok(json!(el.value().name())),
             "text" => return Ok(json!(el.text().collect::<String>())),
             "html" => return Ok(json!(el.inner_html())),

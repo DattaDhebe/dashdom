@@ -181,14 +181,14 @@ jobs:
         run: |
           (cd dist && sha256sum -c --strict SHA256SUMS)
           cat > notes.md <<'NOTES'
-          DashDOM is a local headless browser for AI agents. This developer preview includes 16 MCP tools, a JSON CLI, a Rust library and QuickJS.
+          DashDOM is a local headless browser for AI agents. This developer preview includes 17 MCP tools, a JSON CLI, a Rust library and QuickJS.
 
-          ## New in 0.3.0
+          ## New in 0.4.0
 
-          * `dashdom_article` returns ordered headings, paragraphs and source links. Try `dashdom navigate https://example.com/ --no-js --article`.
-          * `dashdom_table` returns an HTML table's caption, column labels and aligned rows. Use `--table 0` to read the first visible table from the CLI.
-          * Both read-only tools support pagination on the loaded document. Pass back the revision to detect changes between reads.
-          * Rust applications can call `Browser::article` and `Browser::table`. The existing 14 tools keep their original interfaces.
+          * `dashdom_press` focuses one live control and sends Enter, Space, Tab, Shift+Tab, Escape or an arrow key. Enter can submit a form.
+          * `dashdom_controls` reports focus and native radio selection. Arrow keys move within the current group, and a canceled click restores the previous choice.
+          * Form submissions include associated controls outside the form and exclude disabled fields. The MCP client test verifies exactly one POST after a keyboard selection.
+          * Rust applications can use `Browser::press` with a `ControlTarget` and `Key`.
 
           ## Install
 

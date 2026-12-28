@@ -236,7 +236,7 @@ impl PageLoop {
                     return Err(BrowserError::UnknownRevision.to_string());
                 }
                 deadline.set(Instant::now() + TURN_BUDGET);
-                let action = matches!(event["type"].as_str(), Some("click" | "fill"));
+                let action = matches!(event["type"].as_str(), Some("click" | "fill" | "press"));
                 let result = dispatch_turn(&ctx, &dispatch, initial, event, &deadline)?;
                 if !action && result.navigation.is_some() {
                     return Err(String::from("background navigation is unsupported"));

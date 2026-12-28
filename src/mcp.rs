@@ -12,7 +12,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    browser::{Browser, BrowserError, ControlTarget, NavigationOptions},
+    browser::{Browser, BrowserError, ControlTarget, Key, NavigationOptions},
     document::PageSnapshot,
     security::NetworkPolicy,
 };
@@ -149,7 +149,7 @@ struct LinkArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ControlsArgs {
-    /// Exact native role such as button, link, textbox, checkbox or combobox.
+    /// Exact native role such as button, link, textbox, checkbox, radio or combobox.
     role: Option<String>,
     /// Exact computed name after whitespace normalization. Case sensitive.
     name: Option<String>,
@@ -213,6 +213,15 @@ struct FillArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct PressArgs {
+    #[serde(flatten)]
+    action: ActionArgs,
+    /// One key gesture. Use dashdom_fill to enter text.
+    key: Key,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ChangesArgs {
     since: u64,
     session_id: Option<String>,
@@ -245,6 +254,7 @@ enum Action {
     Extract(String, usize, bool),
     Fill(ActionArgs, String),
     Click(ActionArgs),
+    Press(ActionArgs, Key),
     Link(String),
     Wait(String, Option<String>, u64, View),
     Back,
@@ -311,6 +321,10 @@ impl Action {
             ),
             Self::Click(args) => (
                 browser.click_target(args.resolve()?, args.revision).await?,
+                args.view,
+            ),
+            Self::Press(args, key) => (
+                browser.press(args.resolve()?, key, args.revision).await?,
                 args.view,
             ),
             Self::Link(reference) => (browser.click_link(&reference).await?, View::Full),
@@ -550,6 +564,22 @@ impl BrowserServer {
     ) -> Result<CallToolResult, McpError> {
         self.perform(args.session_id, context, Action::Click(args.action))
             .await
+    }
+
+    #[tool(
+        description = "Focus a control and press one key. Tab and Shift+Tab move focus, arrows move within radio groups. Enter or Space may activate a control, navigate or submit a form. Check dashdom_controls for focused and checked state."
+    )]
+    async fn dashdom_press(
+        &self,
+        Parameters(args): Parameters<PressArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(
+            args.session_id,
+            context,
+            Action::Press(args.action, args.key),
+        )
+        .await
     }
 
     #[tool(description = "Follow a current page link by reference. Reject stale references.")]

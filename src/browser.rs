@@ -95,6 +95,29 @@ pub enum ControlTarget<'a> {
     Named { role: &'a str, name: &'a str },
 }
 
+/// A single keyboard gesture in the active tab. Printable text uses fill.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub enum Key {
+    Enter,
+    Space,
+    Tab,
+    #[serde(rename = "Shift+Tab")]
+    ShiftTab,
+    ArrowDown,
+    ArrowUp,
+    ArrowLeft,
+    ArrowRight,
+    Escape,
+}
+
+enum Gesture<'a> {
+    Click,
+    Link,
+    Fill(&'a str),
+    Press(Key),
+}
+
 enum Load {
     Navigate(NavigationOptions),
     Follow,
@@ -403,7 +426,7 @@ impl Browser {
     }
 
     pub async fn click_link(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {
-        self.activate(ControlTarget::Reference(reference), None, true, None)
+        self.activate(ControlTarget::Reference(reference), Gesture::Link, None)
             .await
     }
 
@@ -418,7 +441,18 @@ impl Browser {
         target: ControlTarget<'_>,
         revision: Option<u64>,
     ) -> Result<PageSnapshot, BrowserError> {
-        self.activate(target, None, false, revision).await
+        self.activate(target, Gesture::Click, revision).await
+    }
+
+    /// Focus a live control and send a single key, including its default action.
+    /// Enter can submit a form. A failed or stale action is never retried.
+    pub async fn press(
+        &mut self,
+        target: ControlTarget<'_>,
+        key: Key,
+        revision: Option<u64>,
+    ) -> Result<PageSnapshot, BrowserError> {
+        self.activate(target, Gesture::Press(key), revision).await
     }
 
     pub async fn fill(
@@ -440,17 +474,17 @@ impl Browser {
         if value.len() > 65536 {
             return Err(BrowserError::Document("field length limit exceeded".into()));
         }
-        self.activate(target, Some(value), false, revision).await
+        self.activate(target, Gesture::Fill(value), revision).await
     }
 
     async fn activate(
         &mut self,
         target: ControlTarget<'_>,
-        value: Option<&str>,
-        link_only: bool,
+        gesture: Gesture<'_>,
         revision: Option<u64>,
     ) -> Result<PageSnapshot, BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
+        let fill = matches!(gesture, Gesture::Fill(_));
         let (index, url, href, inline_click, guard) = page.state.read(|d| {
             if revision.is_some_and(|v| v != d.revision) {
                 return Err(BrowserError::UnknownRevision);
@@ -460,12 +494,12 @@ impl Browser {
                     let index = d
                         .reference(reference)
                         .map_err(BrowserError::InvalidElementReference)?;
-                    d.check_control_state(index, value.is_some())
+                    d.check_control_state(index, fill)
                         .map_err(BrowserError::Document)?;
                     index
                 }
                 ControlTarget::Named { role, name } => d
-                    .resolve_control(role, name, value.is_some())
+                    .resolve_control(role, name, fill)
                     .map_err(BrowserError::Document)?,
             };
             let href = d.link(index);
@@ -475,12 +509,15 @@ impl Browser {
                 && d.has_click_handler(index);
             Ok((index, d.url.clone(), href, inline, d.revision))
         })??;
-        if link_only && href.is_err() {
+        if matches!(gesture, Gesture::Link) && href.is_err() {
             return Err(BrowserError::InvalidElementReference(
                 "expected a link".into(),
             ));
         }
-        if value.is_none() && page.script.is_none() && !inline_click {
+        if matches!(gesture, Gesture::Click | Gesture::Link)
+            && page.script.is_none()
+            && !inline_click
+        {
             if let Ok(href) = href {
                 let target = url
                     .join(&href)
@@ -502,8 +539,11 @@ impl Browser {
                 .await?,
             );
         }
-        let event =
-            json!({"type":if value.is_some(){"fill"}else{"click"},"index":index,"value":value});
+        let event = match gesture {
+            Gesture::Press(key) => json!({"type":"press", "index":index, "key":key}),
+            Gesture::Fill(value) => json!({"type":"fill", "index":index, "value":value}),
+            Gesture::Click | Gesture::Link => json!({"type":"click", "index":index}),
+        };
         if let Some(mut request) = page.script.as_ref().unwrap().act(event, guard).await? {
             let target = url
                 .join(&request.url)

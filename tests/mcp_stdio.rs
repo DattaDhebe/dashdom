@@ -2,6 +2,8 @@
 #[path = "mcp_stdio/content.rs"]
 mod content;
 mod fixtures;
+#[path = "mcp_stdio/keyboard.rs"]
+mod keyboard;
 #[path = "mcp_stdio/multilingual.rs"]
 mod multilingual;
 #[path = "mcp_stdio/text.rs"]
@@ -395,6 +397,7 @@ async fn releases_via_stdio() {
         "table",
         "controls",
         "fill",
+        "press",
         "click",
         "wait",
         "extract",

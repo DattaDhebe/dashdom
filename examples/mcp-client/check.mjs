@@ -11,6 +11,7 @@ if (!process.argv[2]) throw new Error("Supply the path to the DashDOM executable
 const command = await realpath(process.argv[2]);
 const passage = "🌏".repeat(4300) + " 東京の時刻表 09:15";
 const requests = [];
+const submissions = [];
 const server = createServer((request, response) => {
   requests.push([request.method, request.url]);
   response.setHeader("Connection", "close");
@@ -21,6 +22,21 @@ const server = createServer((request, response) => {
       <input id="city" name="q"><button>検索</button></form></html>`);
   } else if (request.url === "/article") {
     response.end(`<!doctype html><html lang="ja"><p>${passage}</p></html>`);
+  } else if (request.url === "/keyboard") {
+    response.end(`<!doctype html><html lang="ja"><form method="post" action="/reserve">
+      <label>駅 <input name="station" value="東京"></label>
+      <label><input type="radio" name="service" value="local" checked>普通</label>
+      <label><input type="radio" name="service" value="express">急行</label>
+      <button type="submit" name="action" value="book">予約</button>
+    </form></html>`);
+  } else if (request.url === "/reserve") {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", chunk => { body += chunk; });
+    request.on("end", () => {
+      submissions.push(body);
+      response.end("<!doctype html><p>予約完了</p>");
+    });
   } else if (request.url === "/guide") {
     response.end(`<!doctype html><html lang="fr"><nav>Menu</nav>
       <article><h1>Départs</h1><p>Consultez <a href="/plan">le plan</a></p>
@@ -45,7 +61,7 @@ await once(server, "listening");
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 try {
-  let supportsText, supportsContent;
+  let supportsText, supportsContent, supportsPress;
   // Normal configuration must leave private destinations blocked.
   await withBrowser(command, async client => {
     const { tools } = await client.listTools();
@@ -53,6 +69,10 @@ try {
       "navigate", "snapshot", "controls", "changes", "extract", "fill", "click",
       "click_link", "wait", "go_back", "go_forward", "close_page", "close_session",
     ];
+    // Keep historical archives testable while requiring keyboard support from v0.4.
+    supportsPress = !/^0\.[1-3]\.\d+$/.test(client.getServerVersion()?.version)
+      || tools.some(t => t.name === "dashdom_press");
+    if (supportsPress) expected.push("press");
     for (const name of expected) {
       const tool = tools.find(t => t.name === "dashdom_" + name);
       assert.equal(tool?.inputSchema.type, "object", name);
@@ -137,6 +157,33 @@ try {
     }, ["--allow-private-network", "mcp"]);
     assert.deepEqual(requests.splice(0), Array(3).fill(["GET", "/guide"]));
     console.log("Verified headings, links, table headers and row paging in the CLI and MCP");
+  }
+
+  if (supportsPress) {
+    await withBrowser(command, async client => {
+      const start = await call(client, "dashdom_navigate", { url: url + "keyboard" });
+      const press = (key, args) => call(client, "dashdom_press", { key, ...args });
+      async function focused(page, name, checked) {
+        const { controls, revision } = await call(client, "dashdom_controls");
+        assert.equal(revision, page.revision);
+        const radios = controls.filter(c => c.role === "radio");
+        assert.deepEqual(radios.map(c => c.name), ["普通", "急行"]);
+        assert.deepEqual(radios.map(c => c.checked), checked);
+        const active = controls.filter(c => c.focused);
+        assert.deepEqual(active.map(c => c.name), [name]);
+        return { element_ref: active[0].reference, revision };
+      }
+      const tab = await press("Tab", { target: { role: "textbox", name: "駅" }, revision: start.revision });
+      const first = await focused(tab, "普通", [true, false]);
+      const second = await focused(await press("ArrowRight", first), "急行", [false, true]);
+      const submit = await focused(await press("Tab", second), "予約", [false, true]);
+      const confirmation = await press("Enter", submit);
+      assert.equal(confirmation.url, url + "reserve");
+      assert.equal(confirmation.text, "予約完了");
+    }, ["--allow-private-network", "mcp"]);
+    assert.deepEqual(requests.splice(0), [["GET", "/keyboard"], ["POST", "/reserve"]]);
+    assert.deepEqual(submissions, ["station=%E6%9D%B1%E4%BA%AC&service=express&action=book"]);
+    console.log("Verified keyboard focus, radio selection and one form POST through MCP");
   }
 
   await withBrowser(command, async client => {

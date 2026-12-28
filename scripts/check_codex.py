@@ -31,7 +31,7 @@ CLIENTS = {
     ("darwin", "x86_64"): "bOV0V5q7fUYrZngA2WTbhifGigA1OR4ihub5oBkiokG8uBtoeBoZm7cg4icYQPhqpcB/tuR2doKMa9xZKSFpuQ==",
 }
 EXPECTED = {"dashdom_" + name for name in (
-    "article", "table",
+    "article", "table", "press",
     "navigate", "snapshot", "controls", "changes", "extract", "text", "fill", "click", "click_link",
     "wait", "go_back", "go_forward", "close_page", "close_session",
 )}

@@ -24,8 +24,9 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   Unicode offsets and revision checks. [Source build guide](docs/SPEC.md#read-and-search-long-pages)
 - [x] Give agents [structured articles and tables](docs/SPEC.md#read-articles-and-tables)
   with headings, column names, source links and explicit truncation indicators.
-- [ ] Support keyboard-driven forms, radio groups and multi-select fields.
+- [x] Support [keyboard-driven forms and radio groups](docs/SPEC.md#keyboard-and-radio-controls).
   Verify event order, focus changes and exactly one submission.
+- [ ] Support multi-select fields, listbox discovery and repeated form values.
 - [ ] Handle same-document routes and module scripts. Test navigation,
   history and asynchronous rendering against independent browser fixtures.
 - [ ] Let clients diagnose a failed step from a bounded, redacted description

@@ -4,7 +4,7 @@
 use super::{redact_url, Dom, ElementRef, HashMap, NodeId, Serialize};
 use ego_tree::iter::Edge;
 
-const ROLES: [&str; 5] = ["button", "link", "textbox", "combobox", "checkbox"];
+const ROLES: [&str; 6] = ["button", "link", "textbox", "combobox", "checkbox", "radio"];
 const NAME_BYTES: usize = 1024;
 const SCAN_BUDGET: usize = 32 * 1024 * 1024;
 
@@ -24,6 +24,8 @@ pub struct Control {
     pub name: String,
     pub disabled: bool,
     pub readonly: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub focused: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -73,6 +75,8 @@ fn role_of(el: ElementRef<'_>) -> Option<&'static str> {
             let kind = el.attr("type").unwrap_or("");
             if kind.eq_ignore_ascii_case("checkbox") {
                 Some("checkbox")
+            } else if kind.eq_ignore_ascii_case("radio") {
+                Some("radio")
             } else if ["submit", "button", "reset"]
                 .iter()
                 .any(|s| kind.eq_ignore_ascii_case(s))
@@ -130,13 +134,21 @@ struct State<'a> {
 }
 
 fn state<'a>(el: ElementRef<'a>, budget: &mut Budget) -> Result<Option<State<'a>>, String> {
+    scan_state(el, budget, false)
+}
+
+fn scan_state<'a>(
+    el: ElementRef<'a>,
+    budget: &mut Budget,
+    include_hidden: bool,
+) -> Result<Option<State<'a>>, String> {
     let mut state = State {
         disabled: el.attr("disabled").is_some(),
         ..State::default()
     };
     let mut child = el;
     for node in std::iter::once(el).chain(el.ancestors().filter_map(ElementRef::wrap)) {
-        if hidden(node, budget)? {
+        if hidden(node, budget)? && !include_hidden {
             return Ok(None);
         }
         state.lang = state.lang.or_else(|| node.attr("lang"));
@@ -369,6 +381,97 @@ fn options(el: ElementRef<'_>, budget: &mut Budget) -> Result<(usize, Option<usi
 }
 
 impl Dom {
+    pub(super) fn field_disabled(&self, el: ElementRef<'_>) -> Result<bool, String> {
+        Ok(scan_state(el, &mut Budget(SCAN_BUDGET), true)?.is_none_or(|s| s.disabled))
+    }
+
+    pub(super) fn can_focus(&self, el: ElementRef<'_>) -> bool {
+        (role_of(el).is_some()
+            || el.attr("tabindex").is_some()
+            || matches!(el.value().name(), "input" | "select"))
+            && !el
+                .attr("type")
+                .is_some_and(|s| s.eq_ignore_ascii_case("hidden"))
+            && el.ancestors().any(|n| n.value().is_document())
+            && self
+                .check_control_state(self.indices[&el.id()], false)
+                .is_ok()
+    }
+
+    pub(super) fn active(&self) -> Option<usize> {
+        self.focused
+            .filter(|&i| self.element(i).is_ok_and(|el| self.can_focus(el)))
+    }
+
+    /// Cycle through native tab stops in this document. A radio group has
+    /// one stop, preferring its checked member. Arrows stay within a group.
+    pub(super) fn focus_step(
+        &self,
+        current: ElementRef<'_>,
+        key: &str,
+    ) -> Result<Option<usize>, String> {
+        let index = self.indices[&current.id()];
+        let forms = self.forms();
+        let group = forms.group(index);
+        let tab = matches!(key, "Tab" | "Shift+Tab");
+        if !tab && group.is_none() {
+            return Ok(None);
+        }
+        let mut reverse = matches!(key, "Shift+Tab" | "ArrowLeft" | "ArrowUp");
+        let mut budget = Budget(SCAN_BUDGET);
+        if matches!(key, "ArrowLeft" | "ArrowRight")
+            && state(current, &mut budget)?
+                .and_then(|s| s.dir)
+                .is_some_and(|d| d.eq_ignore_ascii_case("rtl"))
+        {
+            reverse = !reverse;
+        }
+        let mut order = Vec::new();
+        for el in self.html.root_element().descendent_elements() {
+            if role_of(el).is_none() {
+                continue;
+            }
+            let i = self.indices[&el.id()];
+            if !tab && forms.group(i) != group {
+                continue;
+            }
+            let priority = el
+                .attr("tabindex")
+                .and_then(|s| s.trim().parse::<i32>().ok())
+                .unwrap_or(0);
+            if tab && priority < 0 && i != index {
+                continue;
+            }
+            if state(el, &mut budget)?.is_none_or(|s| s.disabled) {
+                continue;
+            }
+            order.push((if priority > 0 { priority } else { i32::MAX }, i));
+        }
+        if tab {
+            order.sort_by_key(|&(priority, _)| priority);
+        }
+        if reverse {
+            order.reverse();
+        }
+        let Some(start) = order.iter().position(|&(_, i)| i == index) else {
+            return Ok(None);
+        };
+        let available: std::collections::HashSet<_> = order.iter().map(|&(_, i)| i).collect();
+        for &(_, i) in order.iter().cycle().skip(start + 1).take(order.len()) {
+            if tab
+                && forms.group(i).is_some()
+                && (forms.group(i) == group
+                    || forms
+                        .selected(i)
+                        .is_some_and(|s| s != i && available.contains(&s)))
+            {
+                continue;
+            }
+            return Ok(Some(i));
+        }
+        Ok(None)
+    }
+
     // A reference may come from the legacy snapshot, or from before an
     // ancestor became hidden or disabled. Recheck the live node at dispatch.
     pub(crate) fn check_control_state(&self, index: usize, fill: bool) -> Result<(), String> {
@@ -438,7 +541,8 @@ impl Dom {
                 name: label,
                 disabled: state.disabled,
                 readonly: el.attr("readonly").is_some() || flag(el, "aria-readonly"),
-                checked: (kind == "checkbox").then(|| el.attr("checked").is_some()),
+                focused: self.focused == Some(self.indices[&el.id()]) && !state.disabled,
+                checked: matches!(kind, "checkbox" | "radio").then(|| self.is_checked(el)),
                 lang: state.lang.map(str::to_owned),
                 dir: state.dir.map(str::to_ascii_lowercase),
                 option_count,

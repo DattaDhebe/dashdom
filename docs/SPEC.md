@@ -34,6 +34,7 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
 | `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |
 | `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `view` | Set a field or select an enabled option by value and dispatch input and change |
+| `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
 | `dashdom_click` | `element_ref` or `target`, optional `revision`, `view` | Dispatch click and run supported default actions including link or form navigation |
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
 | `dashdom_wait` | `selector`, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Snapshot when a matching element exists and contains the requested normalized text |
@@ -164,7 +165,7 @@ The controls result includes `url`, `revision`, `total`, `controls` and
 on a revision error. The Rust API exposes `Browser::controls`,
 `Browser::fill_target`, `Browser::click_target` and `ControlTarget`.
 
-- Roles cover native buttons, links, textboxes, checkboxes and single-select
+- Roles cover native buttons, links, textboxes, checkboxes, radios and single-select
   comboboxes. Each record provides a reference, role, name, disabled and
   read-only state. Applicable records include checked state, option count,
   selected index and nearest declared language and direction. A declared
@@ -184,9 +185,47 @@ on a revision error. The Rust API exposes `Browser::controls`,
   A limit violation fails the scan. Limits include 1,024 UTF-8 bytes per
   normalized name, 32 referenced label IDs and a shared traversal budget.
 
+### Keyboard and radio controls
+
+Use the full MCP server or Rust API. Each press targets one current control
+by reference or exact role and name. Pass the most recent `revision` to
+reject a changed page. Moving focus changes the revision. Inspect
+`dashdom_controls` for `focused: true` and the `checked` state on each
+radio or checkbox. The Rust call is `Browser::press(target, key, revision)`
+with `browser::Key`, including `Key::ShiftTab` for `Shift+Tab`.
+
+| Key | Default behavior |
+| --- | --- |
+| `Tab`, `Shift+Tab` | Move forward or backward through supported native controls in the document. A radio group contributes one stop, preferring the checked member. |
+| `ArrowRight`, `ArrowDown`, `ArrowLeft`, `ArrowUp` | Move and select within a named radio group. Hidden and disabled choices are skipped. Horizontal direction reverses under an explicit RTL direction. |
+| `Enter` | Activate a link or button, insert a line break in a textarea or attempt implicit form submission from a text input. |
+| `Space` | Activate a button, radio or checkbox on key release. Append a space to an editable text field. |
+| `Escape` | Deliver key events for a page handler. |
+
+For example, after opening a form, select a radio option and submit from
+the text field. Confirm authorization before sending a real form.
+
+```json
+[
+  {"name":"dashdom_click","arguments":{"target":{"role":"radio","name":"Window"}}},
+  {"name":"dashdom_press","arguments":{"target":{"role":"textbox","name":"Passenger nickname"},"key":"Enter"}}
+]
+```
+
+The first submit button owns the default action, even if disabled. With
+no button, multiple text inputs prevent implicit submission. A page can
+cancel a keydown, click or submit. Check the resulting page before
+attempting another action. Radio grouping uses form ownership and a
+nonempty, case-sensitive name. Form serialization respects explicit
+`form` attributes and stops with an error above 4,096 controls.
+
+These gestures cover a subset of browser defaults. Text editing appends
+at the end. There is no caret or selection model, native validation UI,
+IME composition, general shortcut simulation or multi-select support.
+
 ### Choose how much to return
 
-| `view` | Result for navigation, fill, click and wait |
+| `view` | Result for navigation, fill, press, click and wait |
 | --- | --- |
 | `full` or omitted | Existing bounded snapshot |
 | `summary` | URL and revision |
@@ -257,7 +296,7 @@ the complete example with different catalogs and both response orders.
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
 - **Interaction.** Supports basic event listeners and bubbling, preventDefault,
-  editable inputs, textareas, single-value selects, checkbox toggles, links,
+  editable inputs, textareas, single-value selects, checkboxes, radios, links,
   submit buttons and simple URL-encoded GET/POST forms. Element attributes
   for click, input, change, submit, focus and blur run with `this` and
   `event` when scripts are enabled. String entries in `FormData` and
@@ -268,8 +307,8 @@ the complete example with different catalogs and both response orders.
   does not resubmit.
 - **Limits of compatibility.** No complete DOM, browser event ordering, CSS
   rendering, frames, ES module loader, service workers, arbitrary headers,
-  keyboard simulation, full history API or JavaScript location navigation.
-  A click or fill can trigger navigation within the same turn. Navigation
+  full history API or JavaScript location navigation.
+  A click, press or fill can trigger navigation within the same turn. Navigation
   from page startup, timers or network callbacks produces an explicit error.
   Unsupported scripts may
   stop a load. Some APIs are partial, including response objects, XHR,

@@ -20,6 +20,16 @@
         preventDefault() { if (this.cancelable) this.defaultPrevented = true; }
         stopPropagation() { this.stopped = true; }
     }
+    class KeyboardEvent extends Event {
+        constructor(type, init = {}) {
+            super(type, init);
+            this.key = init.key ?? "";
+            this.code = init.code ?? "";
+            this.shiftKey = !!init.shiftKey;
+            this.altKey = this.ctrlKey = this.metaKey = this.repeat = false;
+            this.keyCode = this.which = init.keyCode ?? 0;
+        }
+    }
     class EventTarget {
         constructor() { this.listeners = new Map(); }
         addEventListener(type, fn, options = {}) {
@@ -35,7 +45,8 @@
                 const name = "on" + event.type;
                 let handler = current[name];
                 if (javascript && handler === undefined && current instanceof Element &&
-                    ["onclick", "oninput", "onchange", "onsubmit", "onfocus", "onblur"].includes(name)) {
+                    ["onclick", "oninput", "onchange", "onsubmit", "onfocus", "onblur",
+                     "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"].includes(name)) {
                     const source = current.getAttribute(name);
                     // Compile in the page's global scope, outside the host closure.
                     if (source) handler = new Function("event", source);
@@ -46,7 +57,8 @@
                     if (once) current.removeEventListener(event.type, fn);
                     fn.call(current, event);
                 }
-                current = current.parentElement || (current instanceof Element ? document : null);
+                current = current.parentElement || (current instanceof Element ? document :
+                    current === document ? windowEvents : null);
             } while (event.bubbles && !event.stopped && current);
             return !event.defaultPrevented;
         }
@@ -176,8 +188,8 @@
             child.remove();
             return child;
         }
-        focus() { document.activeElement = this; this.dispatchEvent(new Event("focus")); }
-        blur() { document.activeElement = document.body; this.dispatchEvent(new Event("blur")); }
+        focus() { moveFocus(this); }
+        blur() { if (document.activeElement === this) moveFocus(null); }
         append(...children) { for (const child of children) this.appendChild(child); }
         prepend(...children) { for (const child of children.reverse()) invoke("prepend", this.index, child.index); }
         insertAdjacentHTML(position, html) { invoke("adjacent", this.index, String(position).toLowerCase(), html); }
@@ -192,26 +204,42 @@
             return "";
         }
         set value(v) { this.setAttribute("value", v); }
-        get form() {
-            for (let p = this.parentElement; p; p = p.parentElement)
-                if (p.tagName === "FORM") return p;
-            return null;
-        }
+        get form() { return node(invoke("form", this.index)); }
+        get checked() { return invoke("checked", this.index); }
+        set checked(value) { invoke("setChecked", this.index, !!value); }
         click() {
-            if (this.disabled) return;
-            if (!this.dispatchEvent(new Event("click", {bubbles:true, cancelable:true}))) return;
-            if (this.tagName === "A") navigation = {url:this.href};
+            if (invoke("fieldDisabled", this.index)) return;
+            const start = submissions;
             const type = this.type.toLowerCase();
-            if (type === "submit" || (this.tagName === "BUTTON" && !type)) this.form?.requestSubmit(this);
-            if (this.tagName === "INPUT" && ["checkbox","radio"].includes(type)) {
-                this.checked = type === "radio" || !this.checked;
-                emitInput(this);
+            const choice = this.tagName === "INPUT" && ["checkbox","radio"].includes(type);
+            const checked = choice && this.checked;
+            const previous = choice && type === "radio" && node(invoke("checkedPeer", this.index));
+            const changed = choice && (type === "checkbox" || !checked);
+            // Click listeners observe the proposed state. Cancellation restores it.
+            if (changed) this.checked = !checked;
+            if (!this.dispatchEvent(new Event("click", {bubbles:true, cancelable:true}))) {
+                if (changed) {
+                    this.checked = checked;
+                    if (previous && previous.isConnected) previous.checked = true;
+                }
+                return;
             }
+            if (!this.isConnected) return;
+            if (this.tagName === "A" && this.hasAttribute("href")) navigation = {url:this.href};
+            // A handler can already have submitted, including via requestSubmit().
+            if (isSubmit(this) && !navigation && submissions === start && !invoke("fieldDisabled", this.index))
+                this.form?.requestSubmit(this);
+            if (changed) emitInput(this);
         }
-        requestSubmit(submitter) {
+        requestSubmit(submitter = null) {
+            if (submitting.has(this)) return;
+            submissions++;
+            submitting.add(this);
             const event = new Event("submit", {bubbles:true, cancelable:true});
             event.submitter = submitter;
-            if (this.dispatchEvent(event)) this.submit(submitter);
+            try {
+                if (this.dispatchEvent(event) && this.isConnected) this.submit(submitter);
+            } finally { submitting.delete(this); }
         }
         submit(submitter) {
             const params = new URLSearchParams();
@@ -249,9 +277,9 @@
             super();
             if (form === undefined) return;
             if (form.tagName !== "FORM") throw new TypeError("expected a form");
-            for (const field of form.querySelectorAll("input,textarea,select,button")) {
+            for (const field of invoke("fields", form.index).map(node)) {
                 const type = field.type.toLowerCase();
-                if (field.disabled || !field.name || ["file","reset","button","image"].includes(type)) continue;
+                if (invoke("fieldDisabled", field.index) || !field.name || ["file","reset","button","image"].includes(type)) continue;
                 if ((field.tagName === "BUTTON" || type === "submit") && field !== submitter) continue;
                 if ((type === "checkbox" || type === "radio") && !field.checked) continue;
                 this.append(field.name, field.value);
@@ -286,13 +314,14 @@
             set(v) { this.setAttribute(attr, v); }
         });
     }
-    for (const attr of ["checked", "disabled", "hidden", "selected", "required"]) {
+    for (const attr of ["disabled", "hidden", "selected", "required"]) {
         Object.defineProperty(Element.prototype, attr, {
             get() { return this.hasAttribute(attr); },
             set(v) { if (v) this.setAttribute(attr,""); else this.removeAttribute(attr); }
         });
     }
     class Document extends Parent {
+        get activeElement() { return node(invoke("active")) || this.body; }
         get cookie() { return invoke("getCookie"); }
         set cookie(value) { invoke("setCookie", -1, value); }
         createElement(name) { return node(invoke("create", -1, name)); }
@@ -317,7 +346,8 @@
     document.readyState = "loading";
     document.URL = pageURL;
     document.referrer = "";
-    document.activeElement = document.body;
+    const submitting = new Set();
+    let submissions = 0;
     const windowEvents = new EventTarget();
     function storage(index) {
         return {
@@ -382,10 +412,90 @@
     function emitInput(el) {
         for (const name of ["input","change"]) el.dispatchEvent(new Event(name, {bubbles:true}));
     }
+    function moveFocus(next) {
+        const old = node(invoke("active"));
+        if (old === next || (next && !invoke("focusable", next.index))) return;
+        function notify(el, type, relatedTarget, bubbles = false) {
+            const event = new Event(type, {bubbles});
+            event.relatedTarget = relatedTarget;
+            el.dispatchEvent(event);
+        }
+        if (old) {
+            invoke("focus", old.index, false);
+            notify(old, "blur", next);
+            notify(old, "focusout", next, true);
+        }
+        // A blur handler may have moved focus or removed the destination.
+        if (!next || invoke("active") != null || !invoke("focusable", next.index)) return;
+        invoke("focus", next.index, true);
+        notify(next, "focus", old);
+        if (document.activeElement === next) notify(next, "focusin", old, true);
+    }
+    function isSubmit(el) {
+        const type = el.type.toLowerCase();
+        return (el.tagName === "BUTTON" && !["button", "reset"].includes(type)) ||
+            (el.tagName === "INPUT" && type === "submit");
+    }
+    const blockingTypes = new Set(["", "text", "search", "url", "tel", "email", "password",
+        "date", "month", "week", "time", "datetime-local", "number"]);
+    function implicitSubmit(el) {
+        const form = el.form;
+        if (!form) return;
+        const fields = invoke("fields", form.index).map(node);
+        // A disabled first submitter blocks the action, including any later button.
+        const first = fields.find(isSubmit);
+        if (first) first.click();
+        else if (fields.filter(f => f.tagName === "INPUT" && blockingTypes.has(f.type.toLowerCase())).length <= 1)
+            form.requestSubmit();
+    }
+    const keyCodes = {Tab:9, Enter:13, Escape:27, Space:32, ArrowLeft:37, ArrowUp:38, ArrowRight:39, ArrowDown:40};
+    function press(el, gesture) {
+        const shiftKey = gesture === "Shift+Tab";
+        const code = shiftKey ? "Tab" : gesture;
+        const key = code === "Space" ? " " : code;
+        const dispatch = (target, type) => target.dispatchEvent(new KeyboardEvent(type, {
+            key, code, shiftKey, keyCode:keyCodes[code], bubbles:true, cancelable:true
+        }));
+        const start = submissions;
+        const current = () => document.activeElement === el && !navigation && submissions === start;
+        const down = dispatch(el, "keydown");
+        const type = el.type.toLowerCase();
+        const button = el.tagName === "BUTTON" || (el.tagName === "INPUT" && ["button","submit","reset"].includes(type));
+        const radio = el.tagName === "INPUT" && type === "radio";
+        const checkbox = el.tagName === "INPUT" && type === "checkbox";
+        if (down && current()) {
+            if (key === "Tab" || (radio && key.startsWith("Arrow"))) {
+                const next = node(invoke("step", el.index, gesture));
+                if (next && next !== el) {
+                    next.focus();
+                    if (key !== "Tab" && document.activeElement === next && !next.checked) next.click();
+                }
+            } else if ((key === "Enter" || key === " ") && dispatch(el, "keypress") && current()) {
+                const line = key === "Enter";
+                const text = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && blockingTypes.has(type));
+                if (text && !el.hasAttribute("readonly")) {
+                    const inputType = line ? "insertLineBreak" : "insertText";
+                    const data = line ? null : " ";
+                    const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
+                    if (el.dispatchEvent(before) && current()) {
+                        if (line && el.tagName === "INPUT") implicitSubmit(el);
+                        else {
+                            el.value += line ? "\n" : " ";
+                            el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
+                        }
+                    }
+                } else if (line && (button || el.tagName === "A")) el.click();
+                else if (line && (radio || checkbox || text)) implicitSubmit(el);
+            }
+        }
+        const up = dispatch(document.activeElement || document, "keyup");
+        if (down && up && key === " " && current() && (button || checkbox || (radio && !el.checked)))
+            el.click();
+    }
     const location = Object.freeze({...parse(locationJSON), toString:() => pageURL});
     document.location = location;
     Object.assign(globalThis, {
-        window:globalThis, self:globalThis, document, location, Element, Event, EventTarget, Image,
+        window:globalThis, self:globalThis, document, location, Element, Event, EventTarget, KeyboardEvent, Image,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
@@ -405,18 +515,27 @@
             const callback = pending.get(event.id);
             pending.delete(event.id);
             callback?.(event);
-        } else if (event.type === "fill" || event.type === "click") {
+        } else if (event.type === "fill" || event.type === "click" || event.type === "press") {
             const el = node(event.index);
             if (!el.isConnected) return "element reference is stale";
             if (el.disabled) return "control is disabled";
-            if (event.type === "click") el.click();
-            else {
+            if (event.type === "fill") {
                 if (!["INPUT","TEXTAREA","SELECT"].includes(el.tagName) ||
                     el.hasAttribute("readonly") || (el.tagName === "INPUT" &&
                     ["file","button","submit","checkbox","radio","hidden"].includes(el.type.toLowerCase())))
                     return "expected an editable field";
                 if (el.tagName === "SELECT" && !el.querySelectorAll("option").some(o => !o.disabled && o.value === event.value))
                     return "select option unavailable";
+            }
+            if (invoke("focusable", el.index)) {
+                el.focus();
+                if (document.activeElement !== el) return "control lost focus before dispatch";
+            } else if (event.type === "press") return "control cannot be focused";
+            if (event.type === "click") el.click();
+            else if (event.type === "press") press(el, event.key);
+            else {
+                if (el.hasAttribute("readonly") || !el.isConnected || invoke("fieldDisabled", el.index))
+                    return "field changed before dispatch";
                 el.value = event.value;
                 emitInput(el);
             }
