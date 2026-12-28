@@ -96,6 +96,10 @@ jobs:
             $binary = Join-Path $install 'dashdom'
           }
           python -B scripts/check_codex.py $binary --client-archive $client
+      - name: Verify multi-select, module requests and history in both languages
+        run: >-
+          python -B scripts/compare_routes.py
+          --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
       - name: Run the 20-task correctness smoke test
         id: smoke
         run: >-

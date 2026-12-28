@@ -1,5 +1,24 @@
 # DashDOM releases
 
+## [0.5.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.5.0) · 2026-12-28
+
+### Multi-select forms, single-page navigation and JavaScript modules
+
+- The full server now has 18 MCP tools. Use `dashdom_select` or Rust
+  `Browser::select` to replace a set of options or clear it. Listboxes
+  expose selection counts and indices. Form submissions preserve repeated
+  values in document order.
+- Back and Forward restore routes within the current document, including
+  JSON history state. Page scripts can use `pushState`, `replaceState`,
+  fragment navigation, `popstate` and `hashchange`. Traversal to another
+  document still loads it with GET.
+- QuickJS runs inline and external modules with static same-origin imports,
+  shared dependencies and `import.meta.url`. Dynamic imports and import
+  maps remain unsupported. See the [compatibility notes](docs/SPEC.md#javascript-modules).
+- Try all three features in the [train search](https://dattadhebe.github.io/dashdom/routes.html)
+  or [in Spanish](https://dattadhebe.github.io/dashdom/routes.html?lang=es).
+  Use the full browser for this task. Reader keeps JavaScript disabled.
+
 ## [0.4.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.4.0) · 2026-12-28
 
 ### Keyboard input and radio buttons

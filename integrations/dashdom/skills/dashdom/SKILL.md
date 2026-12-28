@@ -65,6 +65,18 @@ choice. Read `dashdom_controls` to verify `focused` and `checked`.
 Use the latest `revision` because moving focus can change the page.
 Enter and Space can submit a form or follow a link.
 
+For a native listbox, check `multiple` before selecting several options.
+If available, use `dashdom_select` with the complete set of desired
+`values` and the current `revision`. Use `[]` only to clear the selection.
+Check `selected_count` and `selected_indices` afterward. Repeated fills
+replace the previous choice.
+
+For single-page routes, keep the same session. Use `dashdom_go_back`
+or `dashdom_go_forward` to traverse existing entries. Check both the URL
+and the result content after traversal. If content depends on a script,
+wait for a meaningful result. Static same-origin imports are supported.
+Report failures when an application requires an unsupported module.
+
 Refresh references after navigation or element replacement. Submit only
 within the user's authorization. If a click or key press times out or the result is
 uncertain, inspect the resulting state before considering another action.

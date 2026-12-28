@@ -168,6 +168,44 @@ The expected receipt is “G24 · Mira · Window · Submissions: 1”. Use
 to identify the newly focused control. When the outcome of a real form
 submission is unclear, inspect the page before deciding what to do next.
 
+### Test selection and single-page navigation
+
+Open the [route search](https://dattadhebe.github.io/dashdom/routes.html)
+in a full browser session with JavaScript enabled. The page uses one local
+timetable module and has no booking endpoint.
+
+1. Find `Route features` with `dashdom_controls` and role `listbox`.
+   Confirm `multiple` is true. Pass its reference as `element_ref` to
+   `dashdom_select` with `"values":["bike","step-free"]` and its revision.
+2. Check `selected_count` is 2. Click the `Find trains` button and extract
+   `#result`. Expect G24 departing at 08:15 from platform 3.
+3. Run `dashdom_go_back`. The initial message should return. Run
+   `dashdom_go_forward` and verify the same train and two selected options.
+   Close the session.
+
+See the [complete call sequence](SPEC.md#multi-select-controls) and the
+[SDK integration test](../examples/mcp-client/check.mjs) for both languages.
+
+#### Repeat the route checks locally
+
+From a source checkout, run the [comparison script](../scripts/compare_routes.py)
+with Python 3.11 or newer. On Windows append `.exe` to the binary path.
+The first command needs only Python and DashDOM. The second also requires
+Python Playwright, its Firefox build and installed Chrome and Edge.
+Omit any `--browser` argument for a browser you don't have.
+
+```sh
+python -B scripts/compare_routes.py --dashdom target/release/dashdom
+python -B scripts/compare_routes.py --dashdom target/release/dashdom --browser chrome --browser edge --browser firefox
+```
+
+The script serves the two exercise files on loopback and enables private
+network access only for its disposable DashDOM process. Each language has
+29 checkpoints covering drafts, repeated searches, no matches, Back and
+Forward, new history branches and direct links. Each checkpoint verifies
+the URL, selected indices, translated text and exact request sequence.
+The results describe behavior on this exercise only.
+
 ### Use the stdio protocol directly
 
 For a raw client using MCP 2025-11-25, follow the

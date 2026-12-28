@@ -22,6 +22,7 @@
 
 ## Examples and measurements
 
+- [Train search](https://dattadhebe.github.io/dashdom/routes.html) uses static same-origin JavaScript imports. In a full browser session use dashdom_select on the Route features listbox with values ["bike","step-free"], click Find trains and check #result. Use dashdom_go_back and dashdom_go_forward to restore both filters and the result.
 - [Keyboard exercise](https://dattadhebe.github.io/dashdom/booking.html) lets a full browser session select a radio option and confirm a practice form with Enter. Check the receipt count before any further action.
 
 - [Developer challenges](https://dattadhebe.github.io/dashdom/challenges.html) simulate extraction, input and asynchronous selection locally.
