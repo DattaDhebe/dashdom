@@ -62,7 +62,10 @@ enum Entry {
 }
 
 struct Graph {
+    // A base element can change where modules resolve, never the origin
+    // that enforces network policy and supplies the CORS Origin header.
     document: Url,
+    script_base: Url,
     imports: ImportMap,
     network: Arc<Network>,
     cancel: CancellationToken,
@@ -79,6 +82,7 @@ impl Modules {
     pub(super) fn install(
         vm: &Runtime,
         document: Url,
+        script_base: Url,
         network: Arc<Network>,
         cancel: CancellationToken,
         deadline: Rc<Cell<Instant>>,
@@ -86,7 +90,7 @@ impl Modules {
     ) -> std::result::Result<Self, String> {
         let mut imports = ImportMap::default();
         for source in sources.iter().filter(|s| s.kind == Kind::ImportMap) {
-            imports.merge(&document, &source.code)?;
+            imports.merge(&script_base, &source.code)?;
         }
         let count = sources
             .iter()
@@ -94,6 +98,7 @@ impl Modules {
             .count();
         let loader = Self(Rc::new(Graph {
             document,
+            script_base,
             imports,
             network,
             cancel,
@@ -120,7 +125,7 @@ impl Modules {
                 return Err("invalid module URL".into());
             }
             let target = graph
-                .document
+                .script_base
                 .join(&src)
                 .map_err(|_| "invalid module URL")?;
             // The src attribute itself is a URL, never an import-map key.
@@ -134,7 +139,7 @@ impl Modules {
         graph.failure.take();
         Module::declare(ctx.clone(), id, source)
             .and_then(|module| {
-                module.meta()?.set("url", graph.document.as_str())?;
+                module.meta()?.set("url", graph.script_base.as_str())?;
                 module.eval().map(|(_, promise)| promise)
             })
             .map_err(|_| {
@@ -164,7 +169,7 @@ impl Modules {
                         .ok()
                         .filter(|u| matches!(u.scheme(), "http" | "https"))
                 })
-                .unwrap_or_else(|| graph.document.clone());
+                .unwrap_or_else(|| graph.script_base.clone());
             graph.imports.resolve(&url, name)?
         };
         graph

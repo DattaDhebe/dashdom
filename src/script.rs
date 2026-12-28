@@ -249,10 +249,14 @@ impl PageLoop {
             stop.is_cancelled() || Instant::now() >= clock.get()
         })));
         let context = Context::full(&vm).map_err(|_| "cannot create script context")?;
-        let url = self.state.dom.lock().unwrap().url.clone();
+        let (url, script_base) = {
+            let dom = self.state.dom.lock().unwrap();
+            (dom.url.clone(), dom.base_url().clone())
+        };
         let modules = match modules::Modules::install(
             &vm,
             url.clone(),
+            script_base,
             self.network.clone(),
             self.token.clone(),
             deadline.clone(),

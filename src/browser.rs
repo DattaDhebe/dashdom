@@ -282,7 +282,6 @@ impl Browser {
         if scripts.len() > 64 {
             return Err(BrowserError::Script("too many scripts".into()));
         }
-        let state = State::new(dom);
         // Modules are deferred. QuickJS loads their roots and imports through
         // the same checked transport, sharing a module map for this page.
         let mut sources = scripts;
@@ -294,8 +293,13 @@ impl Browser {
                 .as_deref()
                 .filter(|_| script.kind == Kind::Classic)
             {
-                let (response_url, status, code) =
-                    network.fetch(Request::get(src), Some(&url)).await?;
+                // The base determines the destination, never the allowed origin.
+                let target = dom
+                    .resolve_url(src)
+                    .map_err(|_| BrowserError::InvalidNavigationTarget)?;
+                let (response_url, status, code) = network
+                    .fetch(Request::get(target.as_str()), Some(&url))
+                    .await?;
                 if !(200..300).contains(&status) {
                     return Err(BrowserError::Script(format!(
                         "script returned HTTP {status}"
@@ -309,6 +313,7 @@ impl Browser {
                 return Err(BrowserError::Script("script size limit exceeded".into()));
             }
         }
+        let state = State::new(dom);
         let script = if sources.is_empty() {
             None
         } else {

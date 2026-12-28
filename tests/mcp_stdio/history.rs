@@ -36,6 +36,7 @@ impl Tab {
                     "/other" => "<title>Different page</title>",
                     "/trains/data" => "live data",
                     "/buses/data" => "bus timetable",
+                    "/buses/book?line=B" | "/?line=B" => "booked",
                     _ => body,
                 };
                 let response = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html;charset=UTF-8\r\nConnection: close\r\n\r\n{doc}");
@@ -143,6 +144,86 @@ async fn route_changes_preserve_the_base_until_the_page_edits_it() {
     );
     assert_eq!(followed["text"], "bus timetable");
     tab.finish(&["/", "/buses/data"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn relative_requests_and_history_observe_the_base_at_the_time_of_use() {
+    let mut tab = Tab::open(
+        r#"<base href="/trains/"><output id="log"></output>
+        <form action="book"><input name="line" value="B"><button>Book</button></form>
+        <form action=""></form><script>
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', 'data');
+        document.querySelector('base').href = '/buses/';
+        history.pushState({}, '', 'list');
+        history.replaceState({}, '', '');
+        location.hash = 'late';
+        xhr.onload = async () => {
+            const response = await fetch('data');
+            document.getElementById('log').textContent = [
+                xhr.responseText, await response.text(), location.pathname, location.hash,
+                document.forms[0].action, document.forms[1].action
+            ].join('|');
+        };
+        xhr.send();
+        </script>"#,
+        true,
+    )
+    .await;
+    tab.client.call(
+        "dashdom_wait",
+        json!({"selector":"#log","text":"bus timetable","timeout_ms":3000}),
+    );
+    let expected = format!(
+        "live data|bus timetable|/buses/list|#late|{0}/buses/book|{0}/buses/list#late",
+        tab.origin
+    );
+    assert_eq!(tab.text(), expected);
+    assert_eq!(tab.click("Book")["text"], "booked");
+    tab.finish(&["/", "/trains/data", "/buses/data", "/buses/book?line=B"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn static_forms_use_the_base_only_for_nonempty_actions() {
+    for (body, path) in [
+        (
+            r#"<base href="/buses/"><form action="book"><input name="line" value="B"><button>Book</button></form>"#,
+            "/buses/book?line=B",
+        ),
+        (
+            r#"<base href="/buses/"><form><input name="line" value="B"><button>Book</button></form>"#,
+            "/?line=B",
+        ),
+    ] {
+        let mut tab = Tab::open(body, false).await;
+        assert_eq!(tab.click("Book")["text"], "booked");
+        tab.finish(&["/", path]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn changing_the_base_never_changes_the_origin_for_history_fetch_or_forms() {
+    let mut tab = Tab::open(
+        r#"<base href="http://127.0.0.1:1/other/"><output id="log"></output>
+        <form action="book"><button>Book</button></form><script>
+        const log = document.getElementById('log');
+        try { history.replaceState({}, '', 'route'); } catch { log.textContent = 'blocked '; }
+        fetch('data').catch(error => { log.textContent += error.message; });
+        </script>"#,
+        true,
+    )
+    .await;
+    let page = tab.client.call(
+        "dashdom_wait",
+        json!({"selector":"#log","text":"blocked cross-origin","timeout_ms":3000}),
+    );
+    assert_eq!(page["url"], format!("{}/", tab.origin));
+    let error = tab.client.error(
+        "dashdom_click",
+        json!({"target":{"role":"button","name":"Book"}}),
+    );
+    assert!(error.contains("cross-origin"), "{error}");
+    tab.finish(&["/"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

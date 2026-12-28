@@ -67,6 +67,21 @@ impl Site {
 
 fn route(path: &str) -> &'static str {
     match path {
+        "/pages/start" => {
+            r#"<base href="../shop/"><output>pending</output>
+            <script type=importmap>{"imports":{"title":"./global.js"}}</script>
+            <script src="./boot.js"></script>
+            <script type=module src="./app/start.js"></script>
+            <script type=module>
+                import {label} from "./local.js";
+                const chunk = await import("./lazy.js");
+                const out = document.querySelector("output");
+                out.textContent = [...trace, label, chunk.default, import.meta.url].join("|");
+                out.id = "done";
+            </script>"#
+        }
+        "/shop/boot.js" => "globalThis.trace = ['classic'];",
+        "/shop/app/start.js" => "import {label} from '../global.js'; trace.push(label);",
         "/shop/view" => {
             r#"
             <output>pending</output>
@@ -138,6 +153,35 @@ fn route(path: &str) -> &'static str {
         }
         _ => "",
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn document_base_resolves_scripts_maps_and_imports_without_changing_the_page_url() {
+    let site = Site::start().await;
+    let mut client = Client::start(true);
+    let url = format!("{}/pages/start", site.origin);
+    client.call("dashdom_navigate", json!({"url":url}));
+    let page = client.call(
+        "dashdom_wait",
+        json!({"selector":"#done","timeout_ms":3000}),
+    );
+    assert_eq!(page["url"], url);
+    assert_eq!(
+        page["text"],
+        format!("classic|global|scoped|lazy-global|{}/shop/", site.origin)
+    );
+    client.finish();
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        [
+            "/pages/start",
+            "/shop/boot.js",
+            "/shop/app/start.js",
+            "/shop/global.js",
+            "/shop/local.js",
+            "/shop/lazy.js"
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

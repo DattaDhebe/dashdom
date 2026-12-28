@@ -21,7 +21,7 @@ pub(super) struct ImportMap {
 }
 
 impl ImportMap {
-    pub(super) fn merge(&mut self, document: &Url, json: &str) -> Result<(), String> {
+    pub(super) fn merge(&mut self, base: &Url, json: &str) -> Result<(), String> {
         if json.len() > MAX_JSON_BYTES - self.bytes {
             return Err("import map size limit exceeded".into());
         }
@@ -47,14 +47,14 @@ impl ImportMap {
         if entries > MAX_ENTRIES {
             return Err("import map entry limit exceeded".into());
         }
-        let imports = normalize(document, imports)?;
+        let imports = normalize(base, imports)?;
         let mut scoped = BTreeMap::new();
         for (scope, value) in scopes {
-            let Ok(url) = document.join(scope) else {
+            let Ok(url) = base.join(scope) else {
                 continue;
             };
             let rules = value.as_object().ok_or("invalid import map scope")?;
-            scoped.insert(bounded(url)?.to_string(), normalize(document, rules)?);
+            scoped.insert(bounded(url)?.to_string(), normalize(base, rules)?);
         }
 
         extend(&mut self.imports, imports);
@@ -125,19 +125,19 @@ fn url_like(base: &Url, name: &str) -> Option<Url> {
     }
 }
 
-fn normalize(document: &Url, input: &Map<String, Value>) -> Result<Specifiers, String> {
+fn normalize(base: &Url, input: &Map<String, Value>) -> Result<Specifiers, String> {
     let mut rules = Specifiers::new();
     for (key, value) in input {
         if key.is_empty() {
             continue;
         }
-        let name = match url_like(document, key) {
+        let name = match url_like(base, key) {
             Some(url) => bounded(url)?.to_string(),
             None => key.clone(),
         };
         let target = value
             .as_str()
-            .and_then(|s| url_like(document, s))
+            .and_then(|s| url_like(base, s))
             .filter(|url| !key.ends_with('/') || url.as_str().ends_with('/'))
             .map(bounded)
             .transpose()?;
@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[test]
-    fn normalize_keys_and_targets_at_document_but_imports_at_referrer() {
+    fn normalize_keys_and_targets_at_map_base_but_imports_at_referrer() {
         let map = map(r#"{"imports":{
             "./lib/../lib.js":"./published.js",
             "./assets/":"../dist/",

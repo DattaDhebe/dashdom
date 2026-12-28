@@ -95,7 +95,10 @@ impl Dom {
         if input.len() > MAX_URL {
             return Err("history URL too long".into());
         }
-        let url = self.url.join(input).map_err(|_| "invalid history URL")?;
+        let url = self
+            .base_url()
+            .join(input)
+            .map_err(|_| "invalid history URL")?;
         if url.as_str().len() > MAX_URL
             || url.origin() != self.url.origin()
             || !matches!(url.scheme(), "http" | "https")

@@ -157,6 +157,14 @@ impl Modules {
                         "<script type=module>import 'http://localhost:{}/forbidden'</script>",
                         address.port()
                     ),
+                    "/cross-base" => format!(
+                        "<base href='http://localhost:{}/'><script type=module src='forbidden'></script>",
+                        address.port()
+                    ),
+                    "/cross-classic" => format!(
+                        "<base href='http://localhost:{}/'><script src='forbidden'></script>",
+                        address.port()
+                    ),
                     "/bare" => "<script type=module>import 'secret-package'</script>".into(),
                     "/missing" => "<script type=module>import './404.js'</script>".into(),
                     "/error" => "<script type=module>throw Error('secret-message')</script>".into(),
@@ -345,6 +353,8 @@ async fn module_failures_do_not_replace_the_page_or_expose_source() {
     for (path, expected) in [
         ("/bad-mime", "mime"),
         ("/cross", "cross-origin"),
+        ("/cross-base", "cross-origin"),
+        ("/cross-classic", "cross-origin"),
         ("/redirect", "cross-origin"),
         ("/bare", "bare module"),
         ("/missing", "http 404"),
@@ -369,6 +379,8 @@ async fn module_failures_do_not_replace_the_page_or_expose_source() {
             "/bad-mime",
             "/html",
             "/cross",
+            "/cross-base",
+            "/cross-classic",
             "/redirect",
             "/escape",
             "/bare",

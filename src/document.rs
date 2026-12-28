@@ -307,6 +307,17 @@ impl Dom {
         self.base.as_ref().map_or(&self.url, |(_, url)| url)
     }
 
+    pub(crate) fn resolve_url(&self, input: &str) -> Result<Url, &'static str> {
+        if input.len() > MAX_URL_BYTES {
+            return Err("URL too long");
+        }
+        let url = self.base_url().join(input).map_err(|_| "invalid URL")?;
+        if url.as_str().len() > MAX_URL_BYTES {
+            return Err("URL too long");
+        }
+        Ok(url)
+    }
+
     fn href_base(&self, el: ElementRef<'_>) -> &Url {
         if el.value().name() == "base" {
             &self.url
@@ -455,20 +466,7 @@ impl Dom {
             "traverse" => return self.traverse_history(index as isize),
             "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
             "baseURI" => return Ok(json!(self.base_url().as_str())),
-            "resolveURL" | "resolveLink" => {
-                if key.len() > MAX_URL_BYTES {
-                    return Err("URL too long".into());
-                }
-                let base = if op == "resolveLink" {
-                    self.base_url()
-                } else {
-                    &self.url
-                };
-                return base
-                    .join(key)
-                    .map(|url| json!(url.as_str()))
-                    .map_err(|_| "invalid URL".into());
-            }
+            "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
             "query" | "all" => {
                 let selector = selector(key)?;
@@ -647,6 +645,17 @@ impl Dom {
             "text" => return Ok(json!(el.text().collect::<String>())),
             "html" => return Ok(json!(el.inner_html())),
             "attr" => return Ok(json!(el.attr(key))),
+            "src" | "action" => {
+                let raw = el.attr(op);
+                if op == "action" && el.value().name() == "form" && raw.is_none_or(str::is_empty) {
+                    return Ok(json!(self.url.as_str()));
+                }
+                let Some(raw) = raw else { return Ok(json!("")) };
+                return Ok(match self.resolve_url(raw) {
+                    Ok(url) => json!(url.as_str()),
+                    Err(_) => json!(raw),
+                });
+            }
             "href" => {
                 let raw = match (el.value().name(), el.attr("href")) {
                     ("base", href) => href.unwrap_or_default(),

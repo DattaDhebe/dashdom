@@ -51,7 +51,7 @@ and references from earlier documents are rejected. Changes compare up to
 eight distinct recently returned snapshots in the current document. An
 unknown revision requires a new snapshot. There is no full mutation log.
 
-### Relative links (source build)
+### Relative URLs (source build)
 
 Snapshots, CSS extraction, article links and clicks use the first active
 `<base href>` in the document. For example, on `/docs/page` with
@@ -63,9 +63,15 @@ before or after resolution. A later base cannot override the first.
 JavaScript can read the resolved URL through `link.href`, the original
 attribute through `link.getAttribute("href")` and the base through
 `document.baseURI`. A history update keeps an existing base in effect.
-Changing or removing the base affects subsequent reads and clicks.
-This support covers links. Scripts, forms and requests still use their
-existing URL resolution rules.
+Changing or removing the base affects subsequent reads, clicks, `fetch`
+calls, XHR opens, relative history updates and form actions. A missing or
+empty form action still submits to the current page. An XHR keeps the
+destination it resolved at `open()` even if the base changes before `send()`.
+
+Script sources, inline imports and import maps use the base captured
+when DashDOM prepares the page's scripts. Changing the base does not
+rewrite those imports. The page URL still determines the origin for
+storage, cookies, history checks, form submissions and network policy.
 
 ### Read articles and tables
 
@@ -278,7 +284,8 @@ The option collection is limited to 4,096 entries.
 Scripts can call `history.pushState` and `history.replaceState` with
 JSON-compatible state up to 64 KiB and a same-origin HTTP(S) URL up to
 16 KiB. State is serialized as JSON. Read it with `history.state`.
-The current URL also drives `document.URL`, `location` and relative requests.
+The current URL drives `document.URL` and `location`. It also resolves
+relative requests unless the page supplies a [base URL](#relative-urls-source-build).
 A push after going back discards the forward branch. Replacing a route
 keeps the current position.
 
@@ -313,8 +320,9 @@ application output because imports can finish after the initial snapshot.
 QuickJS shares the page's module cache across static imports, dynamic
 imports and external module entries. Relative paths resolve against the
 importing script's final response URL, including after redirects. Inline
-scripts use the document URL. External modules must return a successful
-response and a JavaScript media type. `import.meta.url` exposes the final URL.
+scripts use the document's base URL. External modules must return a successful
+response and a JavaScript media type. `import.meta.url` exposes the final URL
+for external modules and the captured base for inline modules.
 
 Place inline maps before the first module script. `imports` supports exact
 keys and slash-terminated prefixes. `scopes` selects mappings by importer
@@ -323,8 +331,8 @@ Targets must be URL-like. A null or invalid target blocks the matching
 specifier. Unmapped bare names fail. Map limits per document are 256 KiB
 of JSON and 1,024 entries including scope keys. Malformed map JSON or
 nonempty integrity metadata fails page initialization. External and late
-maps are ignored. Import attributes, HTML `<base>` resolution and
-non-JavaScript module formats are unsupported.
+maps are ignored. Import attributes and non-JavaScript module formats
+are unsupported.
 
 Module sources, inline maps and classic scripts share the count and source
 size limits. Static dependencies link on the page thread. Deep graphs can
