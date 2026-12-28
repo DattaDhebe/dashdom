@@ -173,6 +173,21 @@ your result is complete. Use `--timeout-ms 10000` to change the five-second
 selector deadline. Use `--no-js` to inspect the original document when page
 scripts require unsupported APIs.
 
+### Find a passage on a long page
+
+In a [source build](#install), find a phrase even if it occurs after the
+first 4,000 characters. For example, read the text around “documentation”
+without sending an entire page to the agent.
+
+```sh
+dashdom navigate https://example.com/ --no-js --find "documentation" --limit 120
+```
+
+In a persistent session, [`dashdom_text`](docs/SPEC.md#read-and-search-long-pages)
+searches the loaded tab or returns successive sections without another
+request. Check `tools/list` first. The v0.1.0 downloads and the automatic
+reader still use the original snapshot limits.
+
 ## Connect your agent
 
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)

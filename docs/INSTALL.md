@@ -91,6 +91,12 @@ An agent with terminal access can instead run the `navigate` command
 above and read stdout as JSON. Each CLI invocation starts a fresh browser.
 Use a persistent MCP connection for a multi-step task.
 
+If `tools/list` includes `dashdom_text`, use it on a loaded page to read
+beyond the snapshot. Ask for `{"query":"Total","limit":160}` to find a
+literal phrase with context, or omit the query to read from the start.
+Continue with the returned `revision` and `next_offset` as `offset` until
+`next_offset` is null. Restart from zero if the page changes.
+
 Use `dashdom_controls` for translated field labels and button names.
 When several controls match, inspect their references before choosing.
 Use the original reference to act on a specific node, or a fresh

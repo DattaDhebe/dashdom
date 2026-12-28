@@ -4,6 +4,28 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Agent reading
+
+The [automatic reader](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)
+installed from the public GitHub marketplace in isolated Claude Code,
+Codex CLI and Copilot CLI profiles on Windows. Claude Code and Codex
+connected to the local server. Copilot listed it as a plugin server.
+The official MCP client discovered only `dashdom_read` before any browser
+download, then read the public installation page and repeated the request
+using the verified cache. [Five-platform CI](https://github.com/DattaDhebe/dashdom/actions/runs/52252388179)
+passed, including the reader's network policy and isolation tests. Client
+trust and tool selection still depend on the host. No model turn was used.
+
+The full browser now includes [long-page reading and search](docs/SPEC.md#read-and-search-long-pages)
+in source builds. The published v0.1.0 binaries remain unchanged. On Windows,
+the official SDK reconstructed a multilingual article in two sections
+and found a phrase beyond character 4,000 without refetching the page.
+The one-shot CLI located the same passage. Codex CLI 0.177.4 discovered
+14 tools and verified the result of a form submission with `dashdom_text`.
+Reproduce with `node examples/mcp-client/check.mjs target/release/dashdom.exe`
+and `python -B scripts/check_codex.py target/release/dashdom.exe` after
+[building and installing the test clients](docs/SPEC.md#developer-checks).
+
 ## Distribution
 
 The [five-platform preflight](https://github.com/DattaDhebe/dashdom/actions/runs/52217160412)

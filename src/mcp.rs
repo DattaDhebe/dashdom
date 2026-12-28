@@ -84,6 +84,21 @@ struct SessionArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TextArgs {
+    /// Optional case-sensitive literal phrase (up to 1024 UTF-8 bytes). Whitespace is normalized.
+    query: Option<String>,
+    /// First character to read or search, starting at zero. Continue with next_offset.
+    offset: Option<usize>,
+    /// Maximum characters of text, including a complete match. Defaults to 4000.
+    #[schemars(range(min = 1, max = 4000))]
+    limit: Option<usize>,
+    /// Required at nonzero offsets. Copy from the previous result.
+    revision: Option<u64>,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ExtractArgs {
     #[schemars(description = "A CSS selector such as h1, a[href], or .product")]
     selector: String,
@@ -194,6 +209,7 @@ struct Session {
 enum Action {
     Navigate(String, NavigationOptions, View),
     Snapshot,
+    Text(TextArgs),
     Controls(ControlsArgs),
     Changes(u64),
     Extract(String, usize, bool),
@@ -213,6 +229,14 @@ impl Action {
                 (browser.navigate_with_options(&url, options).await?, view)
             }
             Self::Snapshot => (browser.snapshot()?, View::Full),
+            Self::Text(args) => {
+                return Ok(json!(browser.read_text(
+                    args.query.as_deref(),
+                    args.offset.unwrap_or(0),
+                    args.limit.unwrap_or(4000),
+                    args.revision,
+                )?))
+            }
             Self::Controls(args) => {
                 return Ok(json!(browser.controls(
                     args.role.as_deref(),
@@ -361,7 +385,8 @@ impl BrowserServer {
     }
 
     #[tool(
-        description = "Get a bounded snapshot of the current page with a revision and stable control references."
+        description = "Get a bounded snapshot of the current page with a revision and stable control references.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn dashdom_snapshot(
         &self,
@@ -373,7 +398,21 @@ impl BrowserServer {
     }
 
     #[tool(
-        description = "List native controls with role, computed name, state and reference. Use next_offset with the same filters and revision for more results."
+        description = "Read the current page beyond the snapshot or find a literal phrase with context. No network requests. Repeat with the same query, revision and next_offset as offset until next_offset is null.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn dashdom_text(
+        &self,
+        Parameters(mut args): Parameters<TextArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Text(args))
+            .await
+    }
+
+    #[tool(
+        description = "List native controls with role, computed name, state and reference. Use next_offset with the same filters and revision for more results.",
+        annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn dashdom_controls(
         &self,
@@ -384,7 +423,10 @@ impl BrowserServer {
             .await
     }
 
-    #[tool(description = "Get changes since a recent snapshot revision in the current page.")]
+    #[tool(
+        description = "Get changes since a recent snapshot revision in the current page.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
     async fn dashdom_changes(
         &self,
         Parameters(args): Parameters<ChangesArgs>,
@@ -394,7 +436,10 @@ impl BrowserServer {
             .await
     }
 
-    #[tool(description = "Extract text, links and references matching a CSS selector.")]
+    #[tool(
+        description = "Extract text, links and references matching a CSS selector.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
     async fn dashdom_extract(
         &self,
         Parameters(args): Parameters<ExtractArgs>,

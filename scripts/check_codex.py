@@ -31,7 +31,7 @@ CLIENTS = {
     ("darwin", "x86_64"): "bOV0V5q7fUYrZngA2WTbhifGigA1OR4ihub5oBkiokG8uBtoeBoZm7cg4icYQPhqpcB/tuR2doKMa9xZKSFpuQ==",
 }
 EXPECTED = {"dashdom_" + name for name in (
-    "navigate", "snapshot", "controls", "changes", "extract", "fill", "click", "click_link",
+    "navigate", "snapshot", "controls", "changes", "extract", "text", "fill", "click", "click_link",
     "wait", "go_back", "go_forward", "close_page", "close_session",
 )}
 
@@ -118,6 +118,9 @@ def check(process):
         call("click", target=target, revision=matches["revision"], view="summary")
         call("wait", selector="#ready", timeout_ms=5000, view="summary")
         answer, = call("extract", selector="#ready", text_only=True)["texts"]
+        found = call("text", query=answer, limit=len(answer))
+        if found["match_offset"] is None or found["text"] != answer:
+            raise RuntimeError("Codex could not find the asynchronous result in the page text")
         if not call("close_session")["closed"]:
             raise RuntimeError("Session cleanup failed")
         if not task.correct(answer, site.requests):

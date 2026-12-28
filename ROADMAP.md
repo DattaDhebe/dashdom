@@ -20,6 +20,16 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 
 ## Foundation and interaction
 
+- [x] Read beyond the snapshot and find a phrase in a live tab with
+  Unicode offsets and revision checks. [Source build guide](docs/SPEC.md#read-and-search-long-pages)
+- [ ] Give agents structured answers from articles and tables. Preserve
+  headings, column names, source links and explicit truncation indicators.
+- [ ] Support keyboard-driven forms, radio groups and multi-select fields.
+  Verify event order, focus changes and exactly one submission.
+- [ ] Handle same-document routes and module scripts. Test navigation,
+  history and asynchronous rendering against independent browser fixtures.
+- [ ] Let clients diagnose a failed step from a bounded, redacted description
+  of navigation, script and network errors.
 - [x] Share HTTP(S), cookie, redirect, document and history state across the
   Rust library, CLI and stdio MCP server.
 - [x] Support isolated tabs, live CSS inspection, stable controls and changes.
@@ -28,8 +38,6 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Exercise real stdio tools on generated multilingual pages and verify
   failures, cancellation, isolation and session cleanup.
 - [x] Add language selection, legacy encoding support and scripts-off inspection.
-- [ ] Expand compatibility for modern applications. Priorities include module
-  scripts, history routing, keyboard input, more form controls and DOM conformance.
 - [ ] Harden isolation for high-risk pages with process-level resource limits,
   more complete cookie and content policies, and a documented security response process.
 

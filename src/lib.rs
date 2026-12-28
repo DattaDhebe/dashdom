@@ -9,6 +9,10 @@
 //! let page = tab.navigate_with_options("https://example.com/", options).await?;
 //! let links = tab.extract("a[href]", 10)?;
 //! println!("{} links at {}", links.len(), page.url);
+//! let found = tab.read_text(Some("documentation"), 0, 160, Some(page.revision))?;
+//! if let Some(position) = found.match_offset {
+//!     println!("Found at character {position}: {}", found.text);
+//! }
 //! # Ok(())
 //! # }
 //! ```

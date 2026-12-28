@@ -1,8 +1,10 @@
 //! A page owns a single mutable html5ever tree. References point to nodes,
 //! never to offsets in the latest query results.
 mod semantics;
+mod text;
 
 pub use semantics::{Control, ControlPage};
+pub use text::TextPage;
 
 use ego_tree::NodeId;
 use html5ever::{Attribute, LocalName, QualName};

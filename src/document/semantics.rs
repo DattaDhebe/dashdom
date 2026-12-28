@@ -97,15 +97,20 @@ fn flag(el: ElementRef<'_>, attr: &str) -> bool {
 }
 
 fn hidden(el: ElementRef<'_>, budget: &mut Budget) -> Result<bool, String> {
-    let style = el.attr("style").unwrap_or("");
-    budget.charge(style.len())?;
-    Ok(matches!(
+    budget.charge(el.attr("style").unwrap_or("").len())?;
+    Ok(hidden_by_markup(el))
+}
+
+pub(super) fn hidden_by_markup(el: ElementRef<'_>) -> bool {
+    matches!(
         el.value().name(),
         "template" | "script" | "style" | "noscript" | "head"
     ) || el.attr("hidden").is_some()
         || el.attr("inert").is_some()
         || flag(el, "aria-hidden")
-        || style
+        || el
+            .attr("style")
+            .unwrap_or("")
             .split(';')
             .filter_map(|s| s.split_once(':'))
             .any(|(property, value)| {
@@ -114,7 +119,7 @@ fn hidden(el: ElementRef<'_>, budget: &mut Budget) -> Result<bool, String> {
                     && value.eq_ignore_ascii_case("none"))
                     || (property.trim().eq_ignore_ascii_case("visibility")
                         && value.eq_ignore_ascii_case("hidden"))
-            }))
+            })
 }
 
 #[derive(Default)]

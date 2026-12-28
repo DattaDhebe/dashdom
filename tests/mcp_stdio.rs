@@ -2,6 +2,8 @@
 mod fixtures;
 #[path = "mcp_stdio/multilingual.rs"]
 mod multilingual;
+#[path = "mcp_stdio/text.rs"]
+mod text;
 
 use std::{
     env,
@@ -386,6 +388,7 @@ async fn releases_via_stdio() {
     for name in [
         "navigate",
         "snapshot",
+        "text",
         "controls",
         "fill",
         "click",

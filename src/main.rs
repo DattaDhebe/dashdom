@@ -46,8 +46,20 @@ struct NavigateArgs {
     #[arg(long, default_value_t = 5000, value_parser = clap::value_parser!(u64).range(1..=30000))]
     timeout_ms: u64,
     /// Return matching elements with the source URL.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "text_output")]
     extract: Option<String>,
+    /// Read normalized body text with character offsets, including beyond the snapshot.
+    #[arg(long, group = "text_output")]
+    text: bool,
+    /// Find the first literal, case-sensitive phrase and return its surrounding text.
+    #[arg(long, group = "text_output", value_name = "PHRASE")]
+    find: Option<String>,
+    /// Start reading or searching at this Unicode character offset.
+    #[arg(long, requires = "text_output")]
+    offset: Option<usize>,
+    /// Maximum number of characters to return for --text or --find (default 4000).
+    #[arg(long, requires = "text_output", value_parser = clap::value_parser!(u16).range(1..=4000))]
+    limit: Option<u16>,
 }
 
 async fn navigate(
@@ -71,6 +83,12 @@ async fn navigate(
     }
     let result = match args.extract {
         Some(css) => serde_json::json!({"url":page.url,"elements":browser.extract(&css,100)?}),
+        None if args.text || args.find.is_some() => serde_json::to_value(browser.read_text(
+            args.find.as_deref(),
+            args.offset.unwrap_or(0),
+            usize::from(args.limit.unwrap_or(4000)),
+            Some(page.revision),
+        )?)?,
         None => serde_json::to_value(page)?,
     };
     println!("{}", serde_json::to_string_pretty(&result)?);
@@ -94,6 +112,28 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_flags_require_one_output_mode_and_a_bounded_limit() {
+        let parse = |flags: &[&str]| {
+            Cli::try_parse_from(
+                ["dashdom", "navigate", "https://example.com"]
+                    .iter()
+                    .chain(flags),
+            )
+        };
+        assert!(parse(&["--text", "--offset", "4000"]).is_ok());
+        assert!(parse(&["--find", "東京", "--limit", "40"]).is_ok());
+        for flags in [
+            &["--offset", "0"][..],
+            &["--text", "--limit", "4001"],
+            &["--find", "東京", "--limit", "0"],
+            &["--find", "東京", "--text"],
+            &["--text", "--extract", "body"],
+        ] {
+            assert!(parse(flags).is_err(), "{flags:?}");
+        }
+    }
 
     #[test]
     fn navigation_flags_default_to_english_with_scripts() {

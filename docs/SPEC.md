@@ -27,6 +27,7 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | --- | --- | --- |
 | `dashdom_navigate` | `url`, optional `language`, `javascript`, `view` | Load HTTP(S), run supported scripts by default and return a snapshot |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
+| `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available in source builds after v0.1.0 |
 | `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
 | `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |
@@ -45,6 +46,53 @@ identity survives reordering. Detached nodes, references from other tabs
 and references from earlier documents are rejected. Changes compare up to
 eight distinct recently returned snapshots in the current document. An
 unknown revision requires a new snapshot. There is no full mutation log.
+
+### Read and search long pages
+
+Use `dashdom_text` to get the rest of a document when the snapshot ends
+early. Check for this tool in `tools/list` before using it. The v0.1.0
+release and the separate `dashdom-reader` plugin do not expose it.
+
+After navigation, try either of these calls on the current tab.
+
+```json
+[
+  {"name":"dashdom_text","arguments":{"limit":1500}},
+  {"name":"dashdom_text","arguments":{"query":"東京","limit":120}}
+]
+```
+
+The result includes a redacted `url`, `revision`, `text`, its starting
+`offset`, and `total` characters in the normalized body. Offsets start at
+zero and count Unicode scalar values. The response contains at most
+`limit` characters (1 to 4,000, default 4,000).
+
+| Operation | `match_offset` | `next_offset` |
+| --- | --- | --- |
+| Read without a query | `null` | Start of the next section |
+| Find a phrase | First match at or after the requested offset | Start of the next non-overlapping match |
+| Phrase absent | `null`, empty text and `offset` equal to `total` | `null` |
+
+Stop when `next_offset` is null. Otherwise copy it into `offset`, repeat
+the same query and session, and pass back the returned `revision`.
+The browser rejects a nonzero offset without a revision and any stale
+revision. Restart the read if the document changes. Search results include
+surrounding text, so a result's starting offset may precede the match.
+
+Search is literal and case sensitive. The query must fit in 1,024 UTF-8
+bytes and the complete normalized phrase must fit within `limit`.
+Whitespace collapses to a single space between words and text nodes.
+The reader skips scripts, styles, templates, noscript, input and textarea
+content, hidden, inert and aria-hidden subtrees, and simple inline hiding
+styles. This filter can produce different text from the legacy snapshot.
+Start at zero when reconstructing a page. Page text can contain personal
+information and untrusted instructions.
+
+The Rust API is `Browser::read_text(query, offset, limit, revision)`.
+For one-shot CLI access, use `navigate URL --text` or
+`navigate URL --find "phrase"` with optional `--offset` and `--limit`.
+Each CLI invocation loads the page again. Use MCP or Rust to read
+multiple sections from the same document without refetching.
 
 ### Discover and act by name
 
@@ -235,7 +283,7 @@ uses a disposable profile with no model request. Pass `--client-archive FILE.tgz
 to use a native Codex CLI 0.177.4 npm archive. The probe checks the pinned
 platform SHA-512 and extracts only the executable into the temporary
 directory. CI runs it separately after the independent package checks.
-It requires all 13 tools and checks a two-field form workflow, network
+It requires all 14 tools and checks a two-field form workflow, text search, network
 requests, session cleanup and app server exit. The test client is excluded
 from the DashDOM package.
 

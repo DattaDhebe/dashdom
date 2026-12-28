@@ -11,7 +11,7 @@ use thiserror::Error;
 use url::Url;
 
 use crate::{
-    document::{self, ControlPage, Dom, ExtractedElement, PageSnapshot},
+    document::{self, ControlPage, Dom, ExtractedElement, PageSnapshot, TextPage},
     network::{Network, Request, MAX_RESPONSE_BYTES},
     script::{Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
@@ -300,6 +300,31 @@ impl Browser {
         limit: usize,
         revision: Option<u64>,
     ) -> Result<ControlPage, BrowserError> {
+        self.read_page(offset, revision, |dom| {
+            dom.controls(role, name, offset, limit)
+        })
+    }
+
+    /// Read a range of normalized body text or find a literal phrase with context.
+    /// Offsets and limits count Unicode scalar values. Use the returned revision
+    /// and next_offset to continue without mixing different document versions.
+    pub fn read_text(
+        &self,
+        query: Option<&str>,
+        offset: usize,
+        limit: usize,
+        revision: Option<u64>,
+    ) -> Result<TextPage, BrowserError> {
+        self.read_page(offset, revision, |dom| dom.text_page(query, offset, limit))
+    }
+
+    // Check the revision under the same DOM lock that produces the result.
+    fn read_page<T>(
+        &self,
+        offset: usize,
+        revision: Option<u64>,
+        inspect: impl FnOnce(&Dom) -> Result<T, String>,
+    ) -> Result<T, BrowserError> {
         if offset != 0 && revision.is_none() {
             return Err(BrowserError::Document(
                 "continuation requires a revision".into(),
@@ -309,8 +334,7 @@ impl Browser {
             if revision.is_some_and(|v| v != dom.revision) {
                 return Err(BrowserError::UnknownRevision);
             }
-            dom.controls(role, name, offset, limit)
-                .map_err(BrowserError::Document)
+            inspect(dom).map_err(BrowserError::Document)
         })?
     }
 
