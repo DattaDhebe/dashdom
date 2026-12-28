@@ -1,0 +1,13 @@
+{
+    "version": "0.1.0",
+    "description": "Standalone headless browser with a JSON CLI and a local MCP server for AI agents",
+    "homepage": "https://github.com/DattaDhebe/dashdom",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-pc-windows-msvc.zip",
+            "hash": "38ac38191ac044b98539166edda9b9073831ed17e9c50fbc6099616e1d500ca2"
+        }
+    },
+    "bin": "dashdom.exe"
+}

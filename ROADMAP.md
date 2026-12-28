@@ -40,11 +40,11 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Exercise Codex discovery and a multi-call form workflow in an isolated profile.
 - [x] Add locked CI, standalone archive generation, license notices, checksums
   and tests against an unpacked executable.
-- [x] Verify [native CI](PROGRESS.md#hosted-ci) on Windows x64 MSVC, Linux x64 GNU
-  and macOS ARM64, including the extracted executables.
+- [x] Verify [native CI](PROGRESS.md#distribution) on Windows x64 MSVC,
+  Linux x64 and ARM64 GNU, Intel Mac and Apple silicon, including the
+  extracted executables.
 - [x] Prepare checksummed packages with embedded license notices.
 - [ ] Verify more end-user hosts with real workflows and document their versions.
-- [x] Check Linux ARM64.
 - [ ] Check Windows on ARM.
 - [ ] Measure child process CPU time and peak memory on macOS.
 

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin==1.17.1"]
+build-backend = "maturin"
+
+[project]
+name = "dashdom"
+dynamic = ["version"]
+description = "Standalone headless browser for AI agents with a JSON CLI and local MCP server"
+readme = "README.md"
+license = "MIT"
+
+[project.urls]
+Repository = "https://github.com/DattaDhebe/dashdom"
+Documentation = "https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md"
+
+[tool.maturin]
+bindings = "bin"
+locked = true

@@ -4,6 +4,32 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Distribution
+
+The [five-platform preflight](https://github.com/DattaDhebe/dashdom/actions/runs/52217160412)
+passed on Linux x64 and ARM64, Windows x64, and Intel and Apple silicon
+Macs. Each runner exercised 59 independent MCP tests on its extracted
+archive. The official SDK and Codex both discovered all 13 tools. Each
+runner also passed the 20-task correctness suite. The [release workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52218067367)
+published the [v0.1.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.1.0)
+and its [official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.1.0).
+The release includes the [registry metadata](server.json), a standalone MCP
+bundle and an npm-compatible tarball. Use the checksums from that release
+for downloads. Earlier development
+archives below have their own digests, even when their filenames match.
+
+After publication, all 14 public release assets matched GitHub's SHA-256
+values. The executables and notices in both bundles matched their five
+native archives byte for byte. The downloaded Windows executable passed
+the SDK check, and npm installed the public tarball into an isolated prefix.
+Its CLI returned the title of Example Domain over HTTPS.
+
+On Windows, `cargo publish --dry-run --locked --allow-dirty` built the packaged crate.
+An isolated `uv tool install .` built the CLI via Maturin, and the installed
+executable passed the [official SDK check](examples/mcp-client/check.mjs).
+See the [installation options](docs/DISTRIBUTION.md) for how each package
+is distributed.
+
 ## Agent interoperability
 
 The [shared goal](GOAL.md) and [client guide](docs/CLIENTS.md) cover

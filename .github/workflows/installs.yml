@@ -1,0 +1,81 @@
+name: Public install checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/installs.yml
+      - Formula/dashdom.rb
+      - bucket/dashdom.json
+      - pyproject.toml
+      - Dockerfile
+      - .dockerignore
+      - server.json
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build from the release and discover browser tools over stdio
+        shell: bash
+        run: |
+          docker build -t dashdom .
+          test "$(docker run --rm dashdom --version)" = "dashdom $(jq -r .version server.json)"
+          docker run --rm -i dashdom > replies.jsonl <<'MCP'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"container-check","version":"1"}}}
+          {"jsonrpc":"2.0","method":"notifications/initialized"}
+          {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+          MCP
+          jq -se 'any(.[]; .id == 2 and (.result.tools | any(.name == "dashdom_navigate")))' replies.jsonl
+
+  homebrew:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the formula from this checkout
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_ANALYTICS: 1
+        run: |
+          brew tap dattadhebe/dashdom "file://$GITHUB_WORKSPACE"
+          brew install dattadhebe/dashdom/dashdom
+          brew test dattadhebe/dashdom/dashdom
+
+  scoop:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ScoopInstaller/Scoop
+          ref: e6aa3b366bdee8ed138c1e0f7b85192ebdd35d0f # v0.6.0
+          path: target/scoop/apps/scoop/current
+          persist-credentials: false
+      - name: Install the public Windows build with Scoop
+        shell: pwsh
+        run: |
+          $env:SCOOP = "$PWD\target\scoop"
+          $scoop = "$env:SCOOP\apps\scoop\current\bin\scoop.ps1"
+          & $scoop install --no-update-scoop "$PWD\bucket\dashdom.json"
+          if ($LASTEXITCODE) { throw 'Scoop install failed' }
+          $version = (Get-Content -Raw server.json | ConvertFrom-Json).version
+          if ((& "$env:SCOOP\shims\dashdom.exe" --version) -ne "dashdom $version") {
+            throw 'Unexpected Scoop version'
+          }
