@@ -1,0 +1,114 @@
+name: Publish DashDOM image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/container.yml
+      - Dockerfile
+      - .dockerignore
+
+concurrency:
+  group: dashdom-container-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/dattadhebe/dashdom
+  VERSION: 0.1.0
+
+jobs:
+  build:
+    if: github.repository == 'DattaDhebe/dashdom' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: amd64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build from the checksummed release and test on native Linux
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          ref="$IMAGE:$VERSION-$ARCH"
+          docker build --platform "linux/$ARCH" --provenance=false -t "$ref" .
+          test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$ref")" = "linux/$ARCH"
+          test "$(docker run --rm --network none "$ref" --version)" = "dashdom $VERSION"
+          docker run --rm --network none -i "$ref" > replies.jsonl <<'MCP'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"container-check","version":"1"}}}
+          {"jsonrpc":"2.0","method":"notifications/initialized"}
+          {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+          MCP
+          jq -se 'any(.[]; .id == 2 and (.result.tools | any(.name == "dashdom_navigate")))' replies.jsonl
+          docker save -o "$ARCH.tar" "$ref"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  publish:
+    needs: build
+    permissions:
+      packages: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Publish the two tested images under a shared tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker load -i amd64.tar
+          docker load -i arm64.tar
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION-amd64"
+          docker push "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools create \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:v$VERSION" -t "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" |
+            jq -e '[.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64","linux/arm64"]'
+
+  downloads:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Offer the tested Docker images without a registry account
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > published
+          for arch in amd64 arm64; do
+            file="dashdom-$VERSION-docker-linux-$arch.tar.gz"
+            if grep -Fxq "$file" published; then
+              grep -Fxq "$file.sha256" published || exit 1
+              continue
+            fi
+            gzip -nc "$arch.tar" > "$file"
+            gzip -t "$file"
+            sha256sum "$file" > "$file.sha256"
+            gh release upload "v$VERSION" --repo "$GITHUB_REPOSITORY" "$file" "$file.sha256"
+          done
