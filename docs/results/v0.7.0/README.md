@@ -11,8 +11,15 @@ its own release checksum. The local GNU executable had SHA-256
 | [Local page tasks](fixtures.json) | DashDOM, Chrome for Testing 159.0.8154.112, Edge 159.0.4402.78 and Playwright Firefox 162.0.1 each passed all 15 cases. Ten run JavaScript. The inputs match [the earlier audit](../site-audit/offline.json) byte for byte. |
 | [URL constructors](urls.json) | DashDOM passed all 987 vectors with no skips. Case IDs and the data digest match the [clean baseline](../compat-windows/urls-current.json). |
 | [Rust and MCP](../../DEVELOPMENT.md) | 91 library tests, 4 CLI tests, 102 MCP tests and one documentation test passed. |
-| [Playwright and CDP](../../../integrations/cdp/PLAYWRIGHT.md) | 24 tests passed with the Python Playwright 1.66.1 client and the separate read-only bridge. |
+| [Playwright and CDP](../../../integrations/cdp/PLAYWRIGHT.md) | 24 tests passed with the Python Playwright 1.66.1 client and the separate read-only bridge. The same tests also passed with the published Windows x64 ZIP. |
 | [Agent discovery](../../../integrations/hosts/) | MCP Inspector 2.21.0 and Codex CLI 0.177.4 each discovered 19 tools in an isolated local configuration. |
+
+The [Windows x64 download](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0)
+also passed four document policy tests and all 11 applicable worker tests.
+The [Linux x64 release job](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744446)
+covered the native Linux restrictions and Docker checks separately.
+The Windows wheel and Node package installed the same executable as the ZIP.
+Its SHA-256 is `bc4adb64cb2ecc6beaa96f8fb21c97e8c2af4c9105cd0fdc92aeb656c7f9c9ac`.
 
 Use the [compatibility runner](../../../benchmarks/compat/) and the
 [developer checks](../../DEVELOPMENT.md) to reproduce these tests. They

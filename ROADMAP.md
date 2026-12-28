@@ -84,16 +84,16 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Exercise Codex discovery and a multi-call form workflow in an isolated profile.
 - [x] Add locked CI, standalone archive generation, license notices, checksums
   and tests against an unpacked executable.
-- [x] Verify [native CI](PROGRESS.md#distribution) on Windows x64 MSVC,
+- [x] Verify [native CI](PROGRESS.md#version-070) on Windows x64 MSVC,
   Linux x64 and ARM64 GNU, Intel Mac and Apple silicon, including the
   extracted executables.
 - [x] Prepare checksummed packages with embedded license notices.
 - [x] Verify [MCP Inspector](integrations/hosts/) and [Playwright](integrations/cdp/PLAYWRIGHT.md)
   with real workflows and document the tested versions.
-- [x] Build and exercise Windows on ARM in [native CI](https://github.com/DattaDhebe/dashdom/actions/runs/52357778217).
+- [x] Build and exercise Windows on ARM in [native CI](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379).
   The release archives still cover five platforms.
 - [x] Measure child process CPU time and peak memory for an MCP launch on
-  [both Mac architectures](PROGRESS.md#source-build-checks).
+  [Linux and macOS on x64 and ARM64](docs/results/v0.7.0/hosted.json).
 
 ## Measurements
 

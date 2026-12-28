@@ -4,7 +4,31 @@ Updated 2026-12-29. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
-## Source build checks
+## Version 0.7.0
+
+The [developer preview](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0)
+ships 19 MCP tools including `dashdom_interact`. The [architecture diagram](docs/ARCHITECTURE.md)
+shows how the CLI, native MCP server, isolated workers and Playwright bridge
+use the same browser engine. The optional Python adapters are in the
+[tagged source](https://github.com/DattaDhebe/dashdom/tree/v0.7.0/integrations).
+
+| Release check | Result |
+| --- | --- |
+| [Release jobs](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379) | Six runners passed all 20 automation tasks without retries. The five downloadable executables match the hashes in the [30 process samples](docs/results/v0.7.0/#hosted-process-measurements). Windows ARM64 was tested from source. |
+| [Compatibility](docs/results/v0.7.0/) | All 198 Rust tests, 24 Playwright and CDP tests and 987 pinned URL cases passed. DashDOM, Chrome, Edge and Firefox each passed 15 local page tasks. The [earlier public site audit](docs/results/site-audit/) still leaves the 90% target open. |
+| [Playwright](integrations/cdp/PLAYWRIGHT.md) | Focus, selection, typing, editing and a subset of XPath and regex locators are supported. Arbitrary client scripts, layout and hit testing remain unsupported. |
+| [Linux x64](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744446) | The opt-in worker tests verified file access and process restrictions, resource limits and container cleanup. The default MCP server runs in one process without an OS sandbox. |
+| [Dedicated Linux](docs/DEDICATED_LINUX.md) | All 14 offline launcher and evidence checks passed. No dedicated machine was available. The process samples above came from hosted runners. |
+
+The [installer workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52381760446),
+[image publication](https://github.com/DattaDhebe/dashdom/actions/runs/52381760454)
+and [public installation checks](https://github.com/DattaDhebe/dashdom/actions/runs/52381760441)
+passed. All 29 release files were verified against their published digests.
+The [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.7.0)
+matched the released server manifest. On Windows, the npm archive and
+Python wheel installed the same executable as the native ZIP.
+
+## Pre-0.7.0 source checks
 
 The December 29 Windows GNU source build passed 91 library tests, 4 CLI
 tests, 100 MCP tests and one documentation test. The local checks covered
@@ -25,7 +49,7 @@ The [native run for da7c7aa](https://github.com/DattaDhebe/dashdom/actions/runs/
 completed the same 20 local automation tasks on all six runners. Five
 regular packaging targets also ran the Rust suite. Windows ARM64 checked
 the executable architecture and ran the offline browser fixtures and
-automation suite. The source build is ahead of the released packages.
+automation suite. These results predate the v0.7.0 release.
 
 | Native runner | MCP startup | Idle memory | Executable | Tasks passed |
 | --- | ---: | ---: | ---: | ---: |
