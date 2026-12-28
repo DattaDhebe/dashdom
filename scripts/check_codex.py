@@ -24,6 +24,7 @@ from workload import Site, case
 # Registry SHA-512 integrity values for the native @openai/codex 0.177.4
 # packages. No npm install, lifecycle scripts or changes to the user's PATH.
 CLIENTS = {
+    ("linux", "aarch64"): "vjnkpPe0ZsQRgJSin3gjQ7pxkwXwjNKl6JCVna1aATurelz76ezktRGvjhkZY+T8GK/bGsjFiBgVAtOXt1nM1Q==",
     ("win32", "amd64"): "DYswDG//5F6E1/a5g16ymZV5lx5/zdhiY0tIMGqj2mYOD2/LO3/ymubqjP/HFdMfYv3Lx30mYrz8Fx/YscL+dg==",
     ("linux", "x86_64"): "DRvCCqRt4krDATyxcEYVHHniCshGkSlDOAyZXp0APe1y9F3ZFlDnNKZSnGVtQVUPhjR/h5t4GeT8jCp/kUnfFw==",
     ("darwin", "arm64"): "3oTLmYi96o82dAFaxdxj0k1csY1Jw4if54aIrYUB1rE5UWNPv/mLzCQW9R4HjsVkuAOn4PUltYc41IJMDBh/9Q==",
