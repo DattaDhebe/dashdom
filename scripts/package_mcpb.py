@@ -12,7 +12,7 @@ from package_npm import read_archives
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://github.com/DattaDhebe/dashdom"
-DESCRIPTION = "Browse pages, fill multilingual forms and extract JavaScript results with a local headless browser."
+DESCRIPTION = "Search long pages, fill multilingual forms and read JavaScript results in a local headless browser."
 
 # MCPB selects the OS. Unix systems also need to select the native CPU.
 LAUNCHER = b"""#!/bin/sh

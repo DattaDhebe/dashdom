@@ -27,7 +27,7 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | --- | --- | --- |
 | `dashdom_navigate` | `url`, optional `language`, `javascript`, `view` | Load HTTP(S), run supported scripts by default and return a snapshot |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
-| `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available in source builds after v0.1.0 |
+| `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
 | `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
 | `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |

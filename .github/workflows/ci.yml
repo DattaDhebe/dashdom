@@ -181,11 +181,22 @@ jobs:
         run: |
           (cd dist && sha256sum -c --strict SHA256SUMS)
           cat > notes.md <<'NOTES'
-          DashDOM is a local headless browser for AI agents. This developer preview exposes 13 MCP tools, a JSON CLI and a Rust library. It includes QuickJS and supports a subset of browser APIs. It has no graphical window or OS-level sandbox.
+          DashDOM is a local headless browser for AI agents. This developer preview includes 14 MCP tools, a JSON CLI, a Rust library and QuickJS.
+
+          ## New in 0.2.0
+
+          * Search beyond the first 4,000 characters with `dashdom_text`. Find literal phrases with surrounding context or read a long page in sections without fetching it again.
+          * Continue using Unicode character offsets and the page revision. If the document changes, the browser rejects stale offsets.
+          * Use `dashdom navigate https://example.com/ --no-js --find documentation --limit 120` in a terminal, or `Browser::read_text` in Rust.
+          * MCP clients can identify the five tools that inspect the loaded page as read-only. The original 13 tools remain available.
+
+          ## Install
 
           * Choose the Windows x64 ZIP or a Linux (glibc) or macOS tar.gz for x86_64 or aarch64 (ARM64).
           * For hosts that import local MCP bundles, choose the .mcpb file. For npm, install the .tgz file.
           * Check SHA256SUMS before use. Run dashdom --version, then connect your agent over stdio with dashdom mcp.
+
+          DashDOM supports a subset of browser APIs. It has no graphical window or OS-level sandbox. Treat page content as untrusted.
 
           [Install and verify](https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md) · [Connect an agent](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md) · [Browser limits](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md)
           NOTES

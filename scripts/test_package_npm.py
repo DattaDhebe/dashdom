@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 
@@ -17,7 +18,7 @@ from package_npm import NOTICES, TARGETS, package, read_archives
 from package_mcpb import package as package_mcpb
 
 
-VERSION = "0.1.0"
+VERSION = tomllib.loads((Path(__file__).resolve().parents[1] / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 
 
 class NpmPackageTests(unittest.TestCase):
@@ -58,7 +59,7 @@ class NpmPackageTests(unittest.TestCase):
 
     def test_complete_reproducible_package(self):
         path = package(self.dist, VERSION)
-        self.assertEqual(path.name, "dashdom-0.1.0.tgz")
+        self.assertEqual(path.name, f"dashdom-{VERSION}.tgz")
         self.assertEqual(path.read_bytes(), package(self.dist, VERSION).read_bytes())
         with tarfile.open(path) as tar:
             self.assertEqual(len(tar.getnames()), 14)
@@ -116,7 +117,7 @@ class NpmPackageTests(unittest.TestCase):
                 self.fixture(platform, **change)
                 with self.assertRaises(ValueError):
                     package(self.dist, VERSION)
-                self.assertFalse((self.dist / "dashdom-0.1.0.tgz").exists())
+                self.assertFalse((self.dist / f"dashdom-{VERSION}.tgz").exists())
                 self.fixture(platform)
 
     def test_rejects_unexpected_version_missing_input_and_checksum_mismatch(self):
