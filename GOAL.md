@@ -29,8 +29,8 @@ Let clients opt into compact typed replies. Prove all 48 multilingual cases
 and reduce total reply bytes by at least 50% in each of two matched trials
 against 88cc799 on the frozen 20-task workload. Count every action,
 follow-up and failure. Keep default clients compatible. Record test and
-benchmark evidence, gaps and reproducible commands. Do not publish releases
-or claim results that have not been measured.
+benchmark evidence, gaps and reproducible commands. Publish releases only
+when requested by the maintainer. Report only measured results.
 ```
 
 ## What counts as a pass

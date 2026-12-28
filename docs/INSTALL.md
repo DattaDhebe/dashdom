@@ -6,8 +6,20 @@ browser, language runtime or API key is required to run DashDOM.
 
 ## Verify the download
 
-Choose the archive for your operating system and CPU. Keep its matching
-`.sha256` file in the same directory. From that directory, use the command
+Download the archive for your operating system and CPU from
+[GitHub Releases](https://github.com/DattaDhebe/dashdom/releases/latest).
+Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.
+Linux builds use glibc. Windows builds target x64.
+
+For an MCP host that imports local bundles, download the `.mcpb` file.
+For Node.js, download the `.tgz` file. Compare the SHA-256 of either
+download to its entry in the release's `SHA256SUMS` before installing.
+Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
+Linux or `shasum -a 256 FILE` on macOS. You can then import the bundle in
+your host or run `npm install -g --ignore-scripts ./dashdom-0.1.0.tgz`.
+
+For a native ZIP or tar.gz archive, keep its matching `.sha256` file
+in the same directory. From that directory, use the command
 for your platform, replacing `FILE` with the full archive name including
 `.zip` or `.tar.gz`.
 

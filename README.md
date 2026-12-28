@@ -5,7 +5,7 @@ and read the result after JavaScript updates the page. Connect your agent
 over local MCP, run the JSON CLI or embed the Rust library. The executable
 includes QuickJS and runs without a model account, API key or separate browser.
 
-[Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [See the measurements](#measured-performance) · [Rust API](src/lib.rs)
+[Download DashDOM](https://github.com/DattaDhebe/dashdom/releases/latest) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Measurements](#measured-performance) · [Rust API](src/lib.rs)
 
 ## Follow a session
 
@@ -44,19 +44,36 @@ with no duplicate submission.
 
 ## Install
 
-Windows x64, Linux x64 and Apple silicon Macs passed the
-[v1 installation checks](PROGRESS.md#hosted-ci). For the new control and
-reply options, build this checkout or use a matching CI revision. To try a preview build,
-open a successful [CI run](https://github.com/DattaDhebe/dashdom/actions/workflows/ci.yml),
-download the `dashdom-*` artifact for your platform and unzip it. GitHub keeps
-these artifacts for seven days. You can also build from source below.
+Choose a **v0.1.0 developer preview** download for the machine running your agent.
 
-Check the enclosed archive's SHA-256 against the adjacent checksum file.
-Extract the archive and put `dashdom` or `dashdom.exe` on your PATH.
-Keep the license and third-party notices with redistributed copies.
-See the [offline install guide](docs/INSTALL.md) for checksum commands and
-absolute-path setup. The [verification log](PROGRESS.md) lists tested
-platforms and unpublished packages.
+| System | x64 | ARM64 |
+| --- | --- | --- |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-aarch64-apple-darwin.tar.gz) |
+
+[Check the SHA-256](docs/INSTALL.md#verify-the-download) against
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/SHA256SUMS).
+Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
+`dashdom --version`. Keep the license and third-party notices with redistributed copies.
+
+**MCP bundle.** If your agent imports local extensions, install the
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.mcpb).
+It includes all five native builds. Other local MCP hosts can start
+`dashdom mcp` using the [client guide](docs/CLIENTS.md).
+
+**Node.js.** Install the self-contained npm package from the GitHub release.
+
+```sh
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.tgz
+dashdom --version
+```
+
+**Rust.** Install directly from the release tag with a native C compiler.
+
+```sh
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.1.0 dashdom
+```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
 Windows MSVC builds need Visual C++ Build Tools with the Windows SDK.
@@ -179,4 +196,6 @@ the saved report. See [the MCP tool reference](docs/SPEC.md),
 ## License
 
 [MIT](LICENSE)
+
+MCP Registry identifier · `mcp-name: io.github.DattaDhebe/dashdom`
 

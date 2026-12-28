@@ -24,7 +24,8 @@ The updated offline guide ships in `target/dist-agents`. The archive SHA-256
 is `aa2836579b11ae4cfcc20737ea36229629819514eb9fa279622538984e863db6`.
 It contains the unchanged executable measured below. The SDK is a
 development dependency of the example only. The CI workflow includes
-the same checks. Hosted CI has not yet run this revision. Other listed
+the same checks. [Hosted CI on `10a6da2`](https://github.com/DattaDhebe/dashdom/actions/runs/52216907982)
+passed on Windows x64, Linux x64 and Apple silicon macOS. Other listed
 host configurations were checked against their documentation only.
 
 ## Multilingual controls and compact replies

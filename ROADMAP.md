@@ -13,7 +13,7 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   and page through results past the snapshot limit.
 - [x] Verify 48 multilingual workflows on Windows and reduce measured MCP
   reply bytes by at least half in both [matched trials](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
-- [ ] Verify the new controls and replies on hosted Linux, Windows MSVC
+- [x] Verify the new controls and replies on hosted Linux, Windows MSVC
   and macOS runners.
 - [ ] Compare a pinned set of upstream Web Platform Tests with a reference
   browser and report missing APIs, skipped cases and regressions.
@@ -42,9 +42,10 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   and tests against an unpacked executable.
 - [x] Verify [native CI](PROGRESS.md#hosted-ci) on Windows x64 MSVC, Linux x64 GNU
   and macOS ARM64, including the extracted executables.
-- [x] Prepare checksummed packages and keep them unpublished.
+- [x] Prepare checksummed packages with embedded license notices.
 - [ ] Verify more end-user hosts with real workflows and document their versions.
-- [ ] Check Windows on ARM and Linux ARM64.
+- [x] Check Linux ARM64.
+- [ ] Check Windows on ARM.
 - [ ] Measure child process CPU time and peak memory on macOS.
 
 ## Measurements
