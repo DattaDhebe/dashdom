@@ -76,8 +76,11 @@ class LauncherTests(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.out = Path(tmp.name) / "results"
-        self.options = ["--out", str(self.out)]
+        # Temporary paths can use 8.3 names on Windows or symlinks on
+        # macOS. The launcher writes canonical paths into its plan.
+        requested = Path(tmp.name) / "results"
+        self.out = requested.resolve()
+        self.options = ["--out", str(requested)]
         self.launch = ["run", "--exclusive-host", *self.options]
         self.stdout = StringIO()
         self.enterContext(redirect_stdout(self.stdout))

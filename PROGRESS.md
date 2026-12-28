@@ -16,7 +16,7 @@ session isolation, document policy enforcement and Playwright 1.66.1.
 | [Local compatibility suite](docs/results/site-audit/#local-javascript-regression) | 15/15 each for DashDOM, Chrome, Edge and Firefox. The earlier DashDOM build passed 14/15. |
 | [Static site audit](docs/results/site-audit/) | The earlier optimized build and all three reference browsers passed 62 original and 72 revised checks among 73 available pages. Changes to the checks account for the difference. The 90% target remains open. |
 | [Playwright](integrations/cdp/PLAYWRIGHT.md) | Native locator reads, form actions, filters, waits and selected assertions work through CDP. Layout-dependent actions remain outside the engine. |
-| [Worker isolation](integrations/isolation/) | Nine native checks passed on Windows. Docker verification runs separately on Linux. |
+| [Worker isolation](integrations/isolation/) | Nine native checks passed on Windows. [Linux x64 CI](https://github.com/DattaDhebe/dashdom/actions/runs/52368272745/job/161977491882#step:20:1) verified two restricted containers and cleanup. The official Node MCP client also completed a two-tab form check. |
 | [Dedicated Linux](docs/DEDICATED_LINUX.md) | Eight offline launcher tests passed. The physical-host run is pending. |
 
 ## Earlier native measurements

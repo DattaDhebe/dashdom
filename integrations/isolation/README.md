@@ -96,3 +96,13 @@ limits and verifies cleanup. Neither test requires an external website.
 python3 -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom
 python3 -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --image dashdom-worker:local
 ```
+
+To check the broker with the official Node MCP client, use Node.js 20+
+and a Python interpreter on your path. This local test starts two tabs,
+updates a form with a nonce-authorized script, closes the first session and
+reads the second one again.
+
+```sh
+npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
+node integrations/isolation/check_sdk.mjs python3 target/release/dashdom
+```

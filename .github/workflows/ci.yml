@@ -144,6 +144,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node integrations/isolation/check_sdk.mjs python $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_frameworks.py $env:DASHDOM_BIN --dom-only
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_clients.py $env:DASHDOM_BIN -v
