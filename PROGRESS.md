@@ -4,6 +4,34 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Version 0.4.0
+
+1. The [release build](https://github.com/DattaDhebe/dashdom/actions/runs/52268166720)
+   passed on Windows x64, Linux x64 and ARM64, Intel Mac and Apple silicon.
+   Local checks passed 54 library tests, 2 CLI tests, 68 MCP tests and
+   one documentation test. The [MCP client](examples/mcp-client/check.mjs)
+   moved focus through a Japanese form, changed the radio selection
+   and verified the exact body of a single POST.
+2. Codex CLI 0.177.4 discovered 17 browser tools. In an isolated profile,
+   a direct call sequence used Tab, ArrowRight and Enter on the English
+   and Spanish [seat exercise](https://dattadhebe.github.io/dashdom/booking.html).
+   Both receipts reported one submission. The exercise uses a local event
+   handler and sends no booking request. Claude Code 2.1.351 installed
+   the full plugin from GitHub and connected over stdio. Direct discovery
+   using its installed launch command included `dashdom_press`.
+3. The [installer workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52269936114)
+   fetched five archives and the manifest once. Each platform verified
+   the shared inputs before packaging. The [container build](https://github.com/DattaDhebe/dashdom/actions/runs/52269936092)
+   and [installation checks](https://github.com/DattaDhebe/dashdom/actions/runs/52269936285)
+   passed for the Linux images, Homebrew and Scoop.
+4. All 29 [release files](https://github.com/DattaDhebe/dashdom/releases/tag/v0.4.0)
+   matched GitHub's SHA-256 digests. The local integrity check reused 24
+   files from Actions artifacts and downloaded 5 from the release. Separate
+   installation tests also fetch public files. Download totals include
+   automated requests and cannot establish a count of unique users.
+   The [official MCP Registry record](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.4.0)
+   matched the published bundle metadata.
+
 ## Version 0.3.0
 
 1. The [release build](https://github.com/DattaDhebe/dashdom/actions/runs/52262129009)
