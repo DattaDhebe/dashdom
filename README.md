@@ -120,13 +120,13 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:0.2.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:0.3.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.2.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.3.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the

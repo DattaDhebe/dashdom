@@ -4,6 +4,33 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Version 0.3.0
+
+1. The [release build](https://github.com/DattaDhebe/dashdom/actions/runs/52262129009)
+   passed on Linux x64 and ARM64, Windows x64, Intel Mac and Apple silicon.
+   The local Rust run passed 54 library, 2 CLI and 62 MCP tests. A live
+   timetable change invalidated the previous revision. The official MCP
+   client discovered 16 tools, including `dashdom_article` and `dashdom_table`.
+2. All 29 [release files](https://github.com/DattaDhebe/dashdom/releases/tag/v0.3.0)
+   matched their GitHub SHA-256 digests. The executables in the MCP bundle,
+   Node package and Python wheels matched the five native builds. The
+   [official registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.3.0)
+   matched the published `server.json`.
+3. The [installer workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52263923507)
+   tested the wheels and published Debian, RPM and local WinGet packages.
+   The [container workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52263923373)
+   published both Linux images and offline downloads. Anonymous pulls
+   resolve to the same image digests for `0.3.0`, `v0.3.0` and `latest`.
+   [Public install checks](https://github.com/DattaDhebe/dashdom/actions/runs/52263923413)
+   passed for Homebrew, Scoop and both Docker architectures.
+4. Claude Code, GitHub Copilot CLI and Codex CLI installed Reader 0.3.0
+   from GitHub into separate temporary profiles. Claude Code connected
+   over stdio. Codex returned the transfer rule and train rows from the
+   [public exercise](https://dattadhebe.github.io/dashdom/reading.html).
+   The [Reader test](examples/mcp-client/check-reader.mjs) computes the
+   cutoff from the article and selects G24 from the table. These checks
+   used direct tool calls without asking a model to choose a tool.
+
 ## Version 0.2.0
 
 1. [Source verification](https://github.com/DattaDhebe/dashdom/actions/runs/52253929613)
