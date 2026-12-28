@@ -1,0 +1,98 @@
+"""Package an already released CLI for pip, keeping the native executable intact."""
+
+import argparse
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+from pathlib import Path
+import sys
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from package_npm import NOTICES, TARGETS, read_archives
+
+VERSION = "0.1.0"
+MANIFEST_SHA256 = "c3ffec424368135404da99023f56f64c5ef985f693699e70dc3c97635c7b5772"
+# Linux's highest required glibc symbol and macOS deployment targets in the release.
+TAGS = {
+    "linux-x64": "manylinux_2_35_x86_64",
+    "linux-arm64": "manylinux_2_35_aarch64",
+    "darwin-x64": "macosx_10_12_x86_64",
+    "darwin-arm64": "macosx_11_0_arm64",
+    "win32-x64": "win_amd64",
+}
+
+
+def verify_release(source):
+    manifest = (source / "SHA256SUMS").read_bytes()
+    if sha256(manifest).hexdigest() != MANIFEST_SHA256:
+        raise ValueError("Unexpected v0.1.0 checksum manifest")
+    digests = {name: digest for digest, name in
+               (row.split() for row in manifest.decode("ascii").splitlines())}
+    for target in TARGETS.values():
+        ext = "zip" if "windows" in target else "tar.gz"
+        name = f"dashdom-{VERSION}-{target}.{ext}"
+        if sha256((source / name).read_bytes()).hexdigest() != digests[name]:
+            raise ValueError(f"Release archive changed: {name}")
+
+
+def build_wheel(output, platform, binary, notices, license_text):
+    name = f"dashdom-{VERSION}"
+    info = f"{name}.dist-info"
+    tag = f"py3-none-{TAGS[platform]}"
+    executable = "dashdom.exe" if platform == "win32-x64" else "dashdom"
+    path = output / f"{name}-{tag}.whl"
+    records = []
+    with ZipFile(path, "x") as wheel:
+        def add(filename, blob, mode=0o644):
+            entry = ZipInfo(filename)
+            entry.create_system = 3
+            entry.external_attr = (0o100000 | mode) << 16
+            wheel.writestr(entry, blob, compress_type=ZIP_DEFLATED)
+            digest = urlsafe_b64encode(sha256(blob).digest()).rstrip(b"=").decode("ascii")
+            records.append(f"{filename},sha256={digest},{len(blob)}\n")
+
+        add(f"{name}.data/scripts/{executable}", binary, 0o755)
+        add(f"{info}/licenses/LICENSE", license_text)
+        add(f"{info}/licenses/{NOTICES}", notices)
+        add(f"{info}/METADATA", (
+            f"Metadata-Version: 2.4\nName: dashdom\nVersion: {VERSION}\n"
+            "Summary: Standalone headless browser with a local MCP server and JSON CLI\n"
+            "License-Expression: MIT\nLicense-File: LICENSE\n"
+            f"License-File: {NOTICES}\n"
+            "Project-URL: Repository, https://github.com/DattaDhebe/dashdom\n\n"
+            "Run dashdom --help for CLI usage or dashdom mcp for local stdio.\n"
+        ).encode())
+        add(f"{info}/WHEEL", (
+            "Wheel-Version: 1.0\nGenerator: DashDOM\nRoot-Is-Purelib: false\n"
+            f"Tag: {tag}\n"
+        ).encode())
+        add(f"{info}/RECORD", ("".join(records) + f"{info}/RECORD,,\n").encode())
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="directory with the five archives and SHA256SUMS")
+    parser.add_argument("platform", choices=TAGS)
+    parser.add_argument("--output", type=Path, default=Path("dist"))
+    parser.add_argument("--staging", type=Path, default=Path("staging"))
+    args = parser.parse_args()
+    verify_release(args.source)
+    license_text = (Path(__file__).resolve().parents[1] / "LICENSE").read_text(
+        encoding="utf-8").encode()
+    for platform, binary, notices in read_archives(args.source, VERSION):
+        if platform == args.platform:
+            args.output.mkdir(parents=True, exist_ok=True)
+            args.staging.mkdir(parents=True, exist_ok=False)
+            exe = args.staging / ("dashdom.exe" if platform == "win32-x64" else "dashdom")
+            exe.write_bytes(binary)
+            exe.chmod(0o755)
+            (args.staging / NOTICES).write_bytes(notices)
+            (args.staging / "LICENSE").write_bytes(license_text)
+            print(build_wheel(args.output, platform, binary, notices, license_text))
+            return
+    raise ValueError("Missing release build")
+
+
+if __name__ == "__main__":
+    main()
