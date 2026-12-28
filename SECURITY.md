@@ -28,7 +28,7 @@ space and wall time. Use an unprivileged account and operating-system
 isolation for untrusted pages. Local HTTP and CDP endpoints must stay on
 loopback. Treat their connection details as private.
 
-The source build offers [isolated MCP workers](integrations/isolation/)
+Version 0.7.0 offers [isolated MCP workers](integrations/isolation/)
 and a [Playwright process per page](integrations/cdp/PLAYWRIGHT.md).
 Each native worker starts with a minimal environment, a new temporary
 working directory and independent browser memory. It retains the host
@@ -52,7 +52,7 @@ Keep the Docker daemon and socket private. Containers share the host kernel.
 Cookies remain in memory. The engine applies host-only storage, Secure
 and HttpOnly checks, explicit root paths for host-prefixed cookies, and
 secure origin requirements for protected prefixes. It rejects unsupported
-partitioned cookies. The source build enforces a
+partitioned cookies. Version 0.7.0 enforces a
 [subset of content security policy](docs/SPEC.md#document-content-policy).
 Full SameSite semantics, frames, site isolation within a tab and a complete
 browser sandbox remain outside the implementation. See the [limits](docs/SPEC.md) and

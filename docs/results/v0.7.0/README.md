@@ -1,0 +1,26 @@
+# DashDOM v0.7.0 compatibility results
+
+These checks used the optimized Windows x64 GNU build from the
+[v0.7.0 source](https://github.com/DattaDhebe/dashdom/tree/v0.7.0)
+on 29 December 2026 in India. The Windows download uses MSVC and has
+its own release checksum. The local GNU executable had SHA-256
+`393ea9cc9ab0d611d7308d9bd75f3eacbcfd9a5cdded989740113a910fc54d4d`.
+
+| Check | Observation |
+| --- | --- |
+| [Local page tasks](fixtures.json) | DashDOM, Chrome for Testing 159.0.8154.112, Edge 159.0.4402.78 and Playwright Firefox 162.0.1 each passed all 15 cases. Ten run JavaScript. The inputs match [the earlier audit](../site-audit/offline.json) byte for byte. |
+| [URL constructors](urls.json) | DashDOM passed all 987 vectors with no skips. Case IDs and the data digest match the [clean baseline](../compat-windows/urls-current.json). |
+| [Rust and MCP](../../DEVELOPMENT.md) | 91 library tests, 4 CLI tests, 102 MCP tests and one documentation test passed. |
+| [Playwright and CDP](../../../integrations/cdp/PLAYWRIGHT.md) | 24 tests passed with the Python Playwright 1.66.1 client and the separate read-only bridge. |
+| [Agent discovery](../../../integrations/hosts/) | MCP Inspector 2.21.0 and Codex CLI 0.177.4 each discovered 19 tools in an isolated local configuration. |
+
+Use the [compatibility runner](../../../benchmarks/compat/) and the
+[developer checks](../../DEVELOPMENT.md) to reproduce these tests. They
+run against local documents. Elapsed times include different setup costs
+and cannot be compared as browser speed measurements.
+
+No new public collection was used to score this release. The
+[prior paired audit](../site-audit/) covers static extraction on 73 of
+100 candidate sites. Changing 11 expectations increased the scores in
+all four engines. Broader compatibility and dedicated Linux hardware
+performance still require separate measurements.

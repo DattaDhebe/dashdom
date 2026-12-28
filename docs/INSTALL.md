@@ -3,26 +3,30 @@
 DashDOM is a fast, lightweight browser engine for automation, crawling and
 AI agents. It executes JavaScript without graphical rendering. The executable
 includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
-No separate browser, language runtime or API key is required.
+The native executable works without a separate browser, language runtime
+or API key. These instructions target the v0.7.0 developer preview.
 
 ## Verify the download
 
 For the wheel, Debian, RPM and local WinGet files, check the download
-against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/SHA256SUMS-installers).
+against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/SHA256SUMS-installers).
 Docker archives have individual `.sha256` files. The
 [package manager guide](DISTRIBUTION.md) lists each install command.
 
-Download the archive for your operating system and CPU from
-[GitHub Releases](https://github.com/DattaDhebe/dashdom/releases/latest).
+Download the archive for your operating system and CPU from the
+[v0.7.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0).
 Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.
 Linux builds use glibc. Windows builds target x64.
 
-For an MCP host that imports local bundles, download the `.mcpb` file.
-For Node.js, download the `.tgz` file. Compare the SHA-256 of either
-download to its entry in the release's `SHA256SUMS` before installing.
+For an MCP host that imports local bundles, download the
+[MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.mcpb).
+For Node.js, download the [npm archive](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.tgz).
+Compare the SHA-256 of either
+download to its entry in [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/SHA256SUMS)
+before installing.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
 Linux or `shasum -a 256 FILE` on macOS. You can then import the bundle in
-your host or run `npm install -g --ignore-scripts ./dashdom-0.6.0.tgz`.
+your host or run `npm install -g --ignore-scripts ./dashdom-0.7.0.tgz`.
 
 For a native ZIP or tar.gz archive, keep its matching `.sha256` file
 in the same directory. From that directory, use the command
@@ -42,8 +46,9 @@ fails. The checksum verifies file integrity. Obtain it from a trusted source.
 ## Run the executable
 
 Extract the archive into a permanent directory you control. Open a terminal
-in that directory. The version check works offline. The second command
-requests a public page and prints its title as JSON.
+in that directory. The version check works offline and should print
+`dashdom 0.7.0`. The second command requests a public page and prints its
+title as JSON.
 
 **Windows PowerShell**
 
@@ -82,8 +87,10 @@ Escape Windows backslashes in JSON, for example `"C:\\Tools\\dashdom.exe"`.
 ```
 
 If the client has its own configuration format, use its server registration
-screen or CLI with the same command and argument. Start a fresh session,
-check for `dashdom_navigate` in the available tools and try this request.
+screen or CLI with the same command and argument. Start a fresh session
+and check `tools/list`. The full v0.7.0 server exposes
+[19 tools](SPEC.md#mcp-contract), including `dashdom_navigate` and
+`dashdom_interact`. A host can limit the tools it shows. Try this request.
 
 > Use DashDOM to open https://example.com/ with JavaScript disabled.
 > Return the heading and link destinations, then close the browser session.
@@ -99,8 +106,8 @@ loaded page. Start with `{"limit":5}`. Use the returned revision and
 `dashdom navigate URL --article` and `dashdom navigate URL --table 0`.
 Check `truncated` before quoting a block or treating a value as complete.
 
-If `tools/list` includes `dashdom_text`, use it on a loaded page to read
-beyond the snapshot. Ask for `{"query":"Total","limit":160}` to find a
+Use `dashdom_text` on a loaded page to read beyond the snapshot.
+Ask for `{"query":"Total","limit":160}` to find a
 literal phrase with context, or omit the query to read from the start.
 Continue with the returned `revision` and `next_offset` as `offset` until
 `next_offset` is null. Restart from zero if the page changes.
@@ -113,6 +120,28 @@ Use the original reference to act on a specific node, or a fresh
 fills a field through `dashdom_fill` and returns the source URL and revision.
 Check the result before submitting a form. Hidden or disabled targets
 can fail even when they appear in an earlier snapshot.
+
+Use [`dashdom_interact`](SPEC.md#focus-and-text-editing) for focus, blur,
+text selection, insertion, typing and deletion. Keep the same session and
+check the latest revision after each action. Use `dashdom_press` for Tab,
+arrows or Enter. Enter can submit a form.
+
+## Optional Python integrations
+
+Download the [matching source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.7.0.zip)
+for the Python adapters. They are separate from the native executable.
+With Python 3.11+ and the executable on PATH, run the following from
+the extracted source root to start a separate worker for each MCP tab.
+
+```sh
+python -B integrations/isolation/serve.py --dashdom dashdom
+```
+
+If your executable is outside PATH, supply its absolute path instead.
+See the [isolated server guide](../integrations/isolation/README.md)
+for worker modes and the [Playwright guide](../integrations/cdp/PLAYWRIGHT.md)
+for the pinned client, WebSocket dependency and native locator support.
+The Playwright adapter supports a subset of browser operations.
 
 ## Compatibility and safety
 
@@ -130,7 +159,10 @@ can fail even when they appear in an earlier snapshot.
   Allowed code runs with the privileges of the page.
 - Private and loopback destinations are blocked by default. Reserve
   `--allow-private-network` for trusted local fixtures.
-- Tabs have separate in-memory state but share a process without an OS-level
-  sandbox. Use separate processes for mutually untrusted users.
+- Standard MCP tabs have separate in-memory state and share a process.
+  The executable has no built-in OS sandbox. The optional Python adapters
+  can start restricted workers on supported Linux hosts. Separate processes
+  alone do not isolate a shared OS account. Review the
+  [deployment limits](../SECURITY.md) before processing untrusted pages.
 
 Keep `LICENSE` and `THIRD-PARTY-NOTICES.txt` with redistributed copies.

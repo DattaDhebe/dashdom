@@ -2,9 +2,19 @@
 
 > A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-Use the Rust library, JSON CLI or local MCP server. Extract links with
-`dashdom_extract` and selector `a[href]`. The calling application manages
-the crawl queue, deduplication and request rate.
+Use the Rust library, JSON CLI or local MCP server. For a single page,
+extract links with `dashdom_extract` and the selector `a[href]`. For a
+bounded crawl of one origin, use `dashdom crawl` on a site you have
+permission to visit. The crawler checks robots.txt.
+
+## Choose an interface for v0.7.0
+
+- [GitHub release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0) provides the native CLI, the local stdio MCP server, installers and checksums. Start the server with `dashdom mcp`. Named sessions share one process.
+- [Architecture](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/docs/ARCHITECTURE.md) describes the browser engine, where session state lives and which permissions workers retain.
+- [Crawling](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/docs/CRAWLING.md) covers page limits, request delays and checkpoints. Page scripts are off by default for crawls.
+- [Source setup](https://dattadhebe.github.io/dashdom/install.html?method=source) gives commands to clone the [v0.7.0 source tree](https://github.com/DattaDhebe/dashdom/tree/v0.7.0) and build the engine. The optional Python adapters ship in the source tree and require separate setup.
+- [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/cdp/PLAYWRIGHT.md) supports a subset of Playwright 1.66.1 over a private loopback CDP connection. Each page has a separate worker. Keep the WebSocket address private. See [XPath and regex limits](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/cdp/SELECTORS.md).
+- [MCP workers](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/isolation/README.md) run one process per named session. Native workers inherit the account’s permissions. The guide covers optional Linux x86-64 restrictions and Docker containers.
 
 ## Getting started
 

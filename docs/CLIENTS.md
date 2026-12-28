@@ -1,6 +1,6 @@
 # Connect an AI agent
 
-For the current source build, choose the connection that fits the client.
+For DashDOM v0.7.0, choose the connection that fits the client.
 
 | Client | Connection and session behavior |
 | --- | --- |
@@ -8,8 +8,9 @@ For the current source build, choose the connection that fits the client.
 | Playwright | [Connect over CDP](../integrations/cdp/PLAYWRIGHT.md) and use native role, text, label and CSS locators. Each page has its own worker and independent storage. |
 | Python or Node.js | [Use the local clients](../integrations/clients/) to save named tabs, read structured data or act on a live page. |
 
-The [source build instructions](DEVELOPMENT.md) include verification
-commands. Existing v0.6.0 downloads predate the worker and locator changes.
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.7.0.zip)
+contains the Python launchers. Point them at a matching installed executable
+or follow the [source build instructions](DEVELOPMENT.md).
 
 For a Playwright agent, `page.locator("main").aria_snapshot_json(mode="ai")`
 returns a markup-based accessibility tree. Resolve an emitted reference

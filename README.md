@@ -51,18 +51,19 @@ The [architecture guide](docs/ARCHITECTURE.md) follows a field edit from
 the locator to the live DOM. It explains which state belongs to a tab,
 how revisions prevent stale actions and where OS restrictions apply.
 
-## What works in the source build
+## What works in v0.7.0
 
-Build from this checkout for the features below. The published v0.6.0
-packages predate them.
+The executable includes the crawler, JavaScript engine and 19 MCP tools.
+The [v0.7.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.7.0.zip)
+includes the optional Python launchers for Playwright and isolated workers.
 
 | Task | Verified behavior |
 | --- | --- |
 | [Drive a page with Playwright](integrations/cdp/PLAYWRIGHT.md) | Locate by CSS, role, label, text, test ID or [supported XPath and regex patterns](integrations/cdp/SELECTORS.md). Focus, type, select text, edit, check and click. The bridge has no layout or hit testing. |
 | [Inspect a page for an agent](integrations/cdp/PLAYWRIGHT.md#native-playwright-locators) | Read a structured accessibility snapshot with `aria_snapshot_json(mode="ai")`. Use its references to target a node. Read a fresh snapshot after a change. |
 | [Separate agent sessions](integrations/isolation/) | Give each MCP tab its own worker. Playwright uses one worker per page. Choose native processes, Linux x64 with Landlock and seccomp, or restricted Docker containers. |
-| [Parse URLs](docs/results/compat-windows/urls-current.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
-| [Run JavaScript workflows](docs/results/site-audit/#local-javascript-regression) | **15/15** local tasks passed in DashDOM, Chrome, Edge and Firefox. The suite includes ten scripted cases, including an invoice that now retains table cells during a DOM update. |
+| [Parse URLs](docs/results/v0.7.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
+| [Run JavaScript workflows](docs/results/v0.7.0/) | **15/15** local tasks passed in DashDOM, Chrome, Edge and Firefox. The suite includes ten scripted cases, including an invoice that now retains table cells during a DOM update. |
 
 **Website coverage is still below the 90% goal.** On the same 73 public
 documents, all four engines passed 62 original checks and 72 revised checks.
@@ -134,16 +135,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.6.0 developer preview** download for the machine running your agent.
+Choose a **v0.7.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -153,34 +154,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:0.6.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:0.7.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.6.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.7.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.6.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.7.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -217,18 +218,16 @@ Read each `href` from `elements`. Your crawler chooses which URLs to visit,
 removes duplicates and sets the request rate. For links added by JavaScript,
 omit `--no-js` and use `--wait-for` with a selector for the new content.
 
-### Try the latest source build
+### Crawl and read a structured page
 
-The current branch adds a bounded crawler, automatic readiness checks
-and a combined page overview. These commands require a build from this
-checkout. The v0.6.0 downloads above predate them.
+Wait for a quiet page, request a compact overview or start a bounded
+crawl. A checkpoint saves the crawl queue so a later run can resume it.
 
 ```sh
-cargo build --locked --release
-target/release/dashdom navigate https://dattadhebe.github.io/dashdom/routes.html --idle-ms 150 --overview
-target/release/dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --markdown
-target/release/dashdom crawl https://example.org/ --max-pages 5 --max-depth 1 --delay-ms 1000
-target/release/dashdom crawl https://example.org/ --javascript --overview --max-pages 3 --checkpoint my-queue
+dashdom navigate https://dattadhebe.github.io/dashdom/routes.html --idle-ms 150 --overview
+dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --markdown
+dashdom crawl https://example.org/ --max-pages 5 --max-depth 1 --delay-ms 1000
+dashdom crawl https://example.org/ --javascript --overview --max-pages 3 --checkpoint my-queue
 ```
 
 See [source build features and tests](docs/DEVELOPMENT.md) for the
@@ -238,9 +237,10 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 ### Use Playwright or start isolated MCP tabs
 
-After building from source, choose the entry point your client uses.
-Run the commands from the repository root in a Python 3.11+ environment.
-On Windows append `.exe` to the DashDOM binary path.
+Choose the entry point your client uses. Run these commands from the root
+of the source archive in a Python 3.11+ environment. Replace
+`target/release/dashdom` with the path to your installed v0.7.0 executable
+if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh
 # A local Playwright endpoint. Keep the printed WebSocket address private.
@@ -416,7 +416,7 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 - The default destination policy rejects private and loopback addresses.
   `--allow-private-network` permits them for trusted development fixtures.
   Keep that option out of a general-purpose MCP configuration.
-- The source build enforces [selected content policies](docs/SPEC.md#document-content-policy).
+- DashDOM enforces [selected content policies](docs/SPEC.md#document-content-policy).
   Use a separate deployment for each trust boundary. Native workers inherit
   the host account's permissions. Review the [deployment limits](SECURITY.md).
 

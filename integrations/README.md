@@ -1,5 +1,14 @@
 # Connect DashDOM from GitHub
 
+Choose the integration that fits your task. The host controls which tools
+are enabled and when approval is required.
+
+| Task | Integration | What runs |
+| --- | --- | --- |
+| Read a public page without JavaScript | [DashDOM Reader](#automatic-public-page-reads) | One `dashdom_read` tool with a fresh document per call |
+| Run page scripts, edit forms or preserve a session | [Full browser](#full-browser) | The v0.7.0 executable with [19 MCP tools](../docs/SPEC.md#mcp-contract) |
+| Use Playwright or separate tab processes | [Python integrations](#python-integrations) | Optional local adapters from the matching source archive |
+
 ## Automatic public page reads
 
 Install **DashDOM Reader** once in the environment where your agent runs.
@@ -51,8 +60,9 @@ Open a new session. Check that `dashdom_read` is available, then ask
 recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
-Discovery starts the local Node server. On the first read it checks for a
-matching DashDOM v0.6.0 executable. If needed, it downloads the release
+Discovery starts the local Node server. The v0.7.0 Reader checks its
+cache and PATH for a matching executable on the first read. If needed,
+it downloads the [v0.7.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0)
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).
@@ -123,21 +133,42 @@ timetable through a same-origin JavaScript module. Choose Show stops
 to fetch a second module on demand. Wait for River Square in `#stops`.
 The full browser supports [inline import maps and dynamic imports](../docs/SPEC.md#javascript-modules).
 
-Use the full browser for keyboard actions. Ask your agent to
+Use [`dashdom_interact`](../docs/SPEC.md#focus-and-text-editing) to
+focus an input, select text, type, insert a string, delete text or blur.
+Use `dashdom_press` for Enter or Tab. Ask your agent to
 open the [practice form](https://dattadhebe.github.io/dashdom/booking.html),
 enter a fictional nickname, select Window and press Enter once. The page
 shows the selected seat and number of submissions. The automatic Reader
 keeps its single read-only tool.
 
 [Install DashDOM](../docs/DISTRIBUTION.md) on the machine running your agent.
-Check that `dashdom --version` works in the same environment. The integrations
-launch `dashdom mcp` over standard input and output. They use the browser on
-your PATH, so install browser updates separately.
+Check that `dashdom --version` prints `dashdom 0.7.0` in the same environment.
+The full browser plugins launch `dashdom mcp` over standard input and
+output. They use the browser on your PATH, so install browser updates
+separately. Check `tools/list` after restarting your client.
 
 Use Git and run the commands for your client in a terminal. If you already
 configured DashDOM [manually](../docs/CLIENTS.md), keep just one connection.
 These commands use this project's public GitHub repository as the catalog.
 For manual setup, [choose an agent](https://dattadhebe.github.io/dashdom/agents.html).
+
+## Python integrations
+
+Use Python 3.11+ and a matching DashDOM executable. Download the
+[v0.7.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.7.0.zip)
+to get the adapter scripts. The native binary and CLI wheel install the
+engine separately.
+
+- The [Playwright bridge](cdp/PLAYWRIGHT.md) supports native locators,
+  keyboard editing and accessibility snapshots with an unmodified
+  Playwright 1.66.1 client. It runs one worker per page. It lacks full
+  Playwright compatibility, graphical rendering and arbitrary client scripts.
+- The [isolated MCP server](isolation/README.md) runs one worker per named
+  session. The standard executable keeps sessions in one process. The
+  adapters offer a restricted native Linux mode or a local Docker image.
+  Plain worker processes still have the launcher's OS privileges.
+- The [Python and Node clients](clients/README.md) let programs call the
+  full MCP server directly.
 
 ## GitHub Copilot CLI
 

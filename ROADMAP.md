@@ -3,18 +3,18 @@
 [PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
 An implemented preview feature can still have [compatibility limits](docs/SPEC.md).
 
-## Implementation in the source branch
+## Version 0.7.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.
-The version numbers below are planning milestones. See the
-[changelog](CHANGELOG.md) for published features.
+The [changelog](CHANGELOG.md) lists releases. Optional Playwright and
+isolated worker launchers ship in the matching source archive.
 
-| Milestone | Working in source | Remaining evidence |
+| Area | Available in 0.7.0 | Remaining work |
 | --- | --- | --- |
-| 0.7 · Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/compat-windows/urls-current.json) | More framework routing, chunk loaders and URL setter cases |
-| 0.8 · Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs, queue recovery from worker failures |
-| 0.9 · Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
-| 1.0 · Quality | [Paired static comparison and 15 local cases](docs/results/site-audit/), [acceptance criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Independent site and workflow samples, dedicated hardware |
+| Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/v0.7.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
+| Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs and recovery from worker failures |
+| Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
+| Quality | [Static comparison](docs/results/site-audit/), [15 local cases](docs/results/v0.7.0/), [acceptance criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Independent site and workflow samples, dedicated hardware |
 
 ## Multilingual agent workflows
 
