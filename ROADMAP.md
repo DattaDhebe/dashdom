@@ -84,8 +84,10 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Prepare checksummed packages with embedded license notices.
 - [x] Verify [MCP Inspector](integrations/hosts/) and [Playwright](integrations/cdp/PLAYWRIGHT.md)
   with real workflows and document the tested versions.
-- [ ] Check Windows on ARM.
-- [ ] Measure child process CPU time and peak memory on macOS.
+- [x] Build and exercise Windows on ARM in [native CI](https://github.com/DattaDhebe/dashdom/actions/runs/52357778217).
+  The release archives still cover five platforms.
+- [x] Measure child process CPU time and peak memory for an MCP launch on
+  [both Mac architectures](PROGRESS.md#source-build-checks).
 
 ## Measurements
 

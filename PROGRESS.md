@@ -1,8 +1,43 @@
 # DashDOM progress
 
-Updated 2026-12-28. This development preview preserves the original MIT
+Updated 2026-12-29. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
+
+## Source build checks
+
+The [native run for da7c7aa](https://github.com/DattaDhebe/dashdom/actions/runs/52357778217)
+completed the same 20 local automation tasks on all six runners. Five
+regular packaging targets also ran the Rust suite. Windows ARM64 checked
+the executable architecture and ran the offline browser fixtures and
+automation suite. The source build is ahead of the released packages.
+
+| Native runner | MCP startup | Idle memory | Executable | Tasks passed |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x64 | 3.54 ms | 8.32 MB | 10.16 MB | 20/20 |
+| Linux ARM64 | 3.33 ms | 6.96 MB | 9.25 MB | 20/20 |
+| Windows x64 | 9.79 ms | 7.51 MB | 10.13 MB | 20/20 |
+| Windows ARM64 | 12.04 ms | 8.80 MB | 9.11 MB | 20/20 |
+| Apple silicon | 5.46 ms | 5.47 MB | 9.53 MB | 20/20 |
+| Intel Mac | 11.91 ms | 3.68 MB | 9.68 MB | 20/20 |
+
+Startup and idle use five fresh launches and the [engine measurement
+procedure](docs/DEVELOPMENT.md#measure-the-engine). A separate child-process
+measurement includes shutdown. On Apple silicon it recorded 4.78 ms CPU
+and a 5.72 MB peak. The Intel Mac recorded 10.71 ms CPU and a 3.74 MB peak.
+The [local Windows results](docs/results/compat-windows/) include slower
+launches. These measurements do not establish dedicated hardware performance.
+
+All 186 local Rust tests passed, including 48 multilingual workflows.
+The Linux x64 job also exercised the [Playwright endpoint](integrations/cdp/PLAYWRIGHT.md),
+[MCP Inspector](integrations/hosts/), [process limits](integrations/limits/),
+the four [SPA exercises](tests/spa/) and the pinned URL cases. Next.js
+traversed Back and Forward without a second document load.
+
+DashDOM passed 933 of 987 URL constructor cases. Of 100 public site
+candidates, 73 could be replayed as static documents. All four engines
+matched 62 expectations and missed the same 11. These checks leave
+general website and agent success rates open.
 
 ## Version 0.6.0
 

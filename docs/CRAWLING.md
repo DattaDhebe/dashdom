@@ -90,6 +90,15 @@ checkpoint option is present, the seed must be query-free and discovered
 URLs with queries are skipped. Review `progress.skipped_queries`. Ordinary
 crawls without checkpoints can follow query links.
 
+## Verify on a local site
+
+Run `python -B scripts/check_crawl.py target/release/dashdom` after building.
+The test starts an isolated server, compares a static page to its scripted
+version, checks the exact requests and saves one pending link. A new
+process resumes that link and imports a JavaScript module. The test
+requires the original checkpoint to remain unchanged and the queue to
+finish without another request for the first document.
+
 ## Rust API
 
 `dashdom::crawl::crawl` keeps the static defaults. Use `crawl_with` and

@@ -32,6 +32,15 @@ startup, 8.35 MB idle and 13.70 MB on disk. This local run missed the
 20 ms startup goal. The samples are separate from the previous build
 below. Hosted CI records the same metrics for each native runner.
 
+To check variability, [two further blocks](startup-followup.json) compared
+both builds, each with three groups of five launches per build. The first
+block ran the previous and current builds in order A B B A A B. The next
+block reversed that order. The median of the 15 previous and 15 current
+launches was respectively 118.15 and 283.86 ms in the first block, then
+16.15 and 15.39 ms in the second. Both blocks are retained. This host
+did not give a stable speed comparison. The 20 ms goal was not met
+consistently here.
+
 ## Release build on local fixtures
 
 [All seven cases](offline.json) passed in DashDOM, Chrome for Testing,

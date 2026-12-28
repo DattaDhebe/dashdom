@@ -134,6 +134,8 @@ jobs:
           python -B integrations/clients/test_clients.py $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_storage.py $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_crawl.py $env:DASHDOM_BIN
       - name: Record child CPU time and peak memory for one MCP launch
         if: runner.os != 'Windows'
         run: python -B benchmarks/compat/child_usage.py target/release/dashdom
@@ -213,6 +215,8 @@ jobs:
             throw 'Expected an ARM64 PE executable'
           }
           python -B benchmarks/compat/run.py --dashdom $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_crawl.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/engine_health.py --dashdom $exe --build release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
