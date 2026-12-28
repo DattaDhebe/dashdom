@@ -1,0 +1,155 @@
+# Connect an AI agent
+
+DashDOM works locally. Install the [executable](INSTALL.md) on the
+machine or in the container that runs your agent. The model provider
+doesn't affect which browser tools are available.
+
+| Your host supports | Connection |
+| --- | --- |
+| Local MCP over standard input and output | Start `dashdom` with one argument, `mcp`. Reuse this process through the whole task. |
+| Shell commands or subprocesses | Run `dashdom navigate https://example.com/ --no-js --extract title` and parse the JSON on stdout after a successful exit. Each invocation starts fresh. |
+| A custom agent loop | Connect with an [MCP SDK](#custom-agents), or use the [Rust API](../src/lib.rs) in process. |
+| Only a remote HTTP or SSE server URL | No direct connection. DashDOM has no network listener. Use a host that can launch the process where the agent runs. |
+
+Use the absolute path to the browser if your host has a different PATH.
+In JSON, write Windows paths like `"C:\\Tools\\DashDOM\\dashdom.exe"`.
+Keep arguments separate from the executable path. Leave private network
+access disabled. Review submissions and treat page output as untrusted.
+
+## Client setup
+
+Choose your host below. Merge entries with existing settings and restart
+or refresh the client. The [verification record](#verify-a-build) distinguishes
+hands-on checks from setup instructions based on the host documentation.
+
+### Claude Desktop and Cursor
+
+Use the [Claude Desktop configuration editor](https://modelcontextprotocol.io/docs/develop/connect-local-servers)
+or [Cursor's user configuration](https://cursor.com/guides/coding-agent-mcp)
+at `~/.cursor/mcp.json`. For Cursor project scope use `.cursor/mcp.json`.
+
+```json
+{
+  "mcpServers": {
+    "dashdom": {
+      "command": "dashdom",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### GitHub Copilot in VS Code
+
+Use the [Copilot configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+at `~/.copilot/mcp-config.json`, or `$COPILOT_HOME/mcp-config.json` if set.
+List individual tool names in `tools` to limit what the agent can call.
+The wildcard below makes all DashDOM tools available under the host's
+approval policy.
+
+```json
+{
+  "mcpServers": {
+    "dashdom": {
+      "type": "stdio",
+      "command": "dashdom",
+      "args": ["mcp"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+### Claude Code
+
+[Register a user-scoped local server](https://code.claude.com/docs/en/mcp).
+The second `dashdom` is the executable.
+
+```sh
+claude mcp add --scope user --transport stdio dashdom -- dashdom mcp
+claude mcp get dashdom
+```
+
+### Gemini CLI
+
+[Register the command and argument](https://geminicli.com/docs/tools/mcp-server/)
+for your user profile.
+
+```sh
+gemini mcp add --scope user --transport stdio dashdom dashdom mcp
+gemini mcp list
+```
+
+### Codex
+
+[Register the stdio command](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+and check the saved settings.
+
+```sh
+codex mcp add dashdom -- dashdom mcp
+codex mcp get dashdom
+```
+
+## Custom agents
+
+The [runnable example](../examples/mcp-client/read-page.mjs) uses the
+[official TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/v2/clients/connect)
+from JavaScript. It reads one page and closes its session. Only this example
+needs Node.js 20+ and npm. From the repository root, with DashDOM on PATH,
+run the following commands.
+
+```sh
+npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
+node examples/mcp-client/read-page.mjs https://example.com/
+```
+
+You can supply the browser executable path after the URL. To implement a
+model's tool loop, load the schemas with `client.listTools()`, offer the
+approved names, descriptions and input schemas to your model, validate
+the requested call and pass it to `client.callTool()`. Use the model's
+tool-call ID to return the result. Keep the MCP client open across turns.
+See the [client helper](../examples/mcp-client/client.mjs) and
+[interactive form example](../examples/mcp-client/check.mjs).
+
+For a raw client using MCP 2025-11-25, follow the
+[lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+and [stdio framing](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+
+1. Launch the server. Send one UTF-8 JSON-RPC message per line. Send
+   `initialize`, accept a mutually supported version, then send
+   `notifications/initialized`. Call `tools/list` and inspect the schemas.
+2. Use `tools/call` with a name and arguments from the [tool reference](SPEC.md).
+   Reuse an explicit `session_id` across calls for one task. Give unrelated
+   tasks separate IDs. Use separate processes for mutually untrusted users.
+3. Match replies by ID. Handle JSON-RPC errors and tool results with
+   `isError: true`. Use `structuredContent` when available. Otherwise parse
+   the JSON in the text block. Both carry the same result.
+4. Call `dashdom_close_session` when the task ends. Close stdin and await
+   server exit when finished with the process. A process waiting silently
+   for input is normal for stdio.
+
+## Verify a build
+
+The test suite uses local fixtures without a model call. After installing
+the example dependencies above, run these checks on a release build. On
+Windows append `.exe` to the browser path.
+
+```sh
+cargo build --locked --release
+cargo test --locked --test mcp_stdio
+node examples/mcp-client/check.mjs target/release/dashdom
+pwsh -File scripts/package.ps1 -SkipBuild -CheckMcpSdk
+```
+
+| Client or interface | Evidence |
+| --- | --- |
+| Independent Rust JSON-RPC client | [End-to-end tests](../tests/mcp_stdio.rs) negotiate 2025-11-25 and exercise all six locales. |
+| Independent Python JSON-RPC client | [Recorded comparison](BENCHMARKS.md#compact-mcp-replies-on-windows) uses 2025-06-18. |
+| Official TypeScript MCP client 2.6.0 | [SDK check](../examples/mcp-client/check.mjs) negotiates 2025-11-25, discovers the tools and submits a Japanese form once. It also exercises the standalone CLI. |
+| Codex CLI 0.177.4 | [Separate host probe](../scripts/check_codex.py) uses a temporary profile and verifies the result and server requests. |
+| Claude Desktop, Claude Code, Cursor, Gemini CLI and GitHub Copilot | Setup examples based on the linked documentation. These hosts have not been run in this verification. |
+
+See [the verification log](../PROGRESS.md#agent-interoperability) for versions
+and tested platforms. The test runs its local site in a dedicated process
+with private networking enabled. That flag relaxes policy for the entire
+browser process. Keep it out of general agent settings.

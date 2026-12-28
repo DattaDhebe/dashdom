@@ -4,9 +4,32 @@ Updated 2026-12-28. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Agent interoperability
+
+The [shared goal](GOAL.md) and [client guide](docs/CLIENTS.md) cover
+local MCP, command-line JSON and embedded Rust. No particular host,
+model provider or account is required to run the browser.
+
+On 28 December 2026, the [Windows GNU package check](docs/results/agent-clients-windows-gnu/package.txt)
+passed with all 59 independent Rust MCP tests. The official TypeScript MCP
+SDK 2.6.0 on Node.js 24.22.3 negotiated MCP 2025-11-25 and discovered all
+13 tools. It confirmed the default private-network restriction, then used a
+dedicated fixture process to fill a Japanese field, submit once, wait for
+the asynchronous result and close the session. A separate subprocess read
+the title as JSON using the CLI. Codex CLI 0.177.4 also passed its isolated
+host check. The [standalone example](examples/mcp-client/read-page.mjs)
+returned the Example Domain title on a public HTTPS read.
+
+The updated offline guide ships in `target/dist-agents`. The archive SHA-256
+is `aa2836579b11ae4cfcc20737ea36229629819514eb9fa279622538984e863db6`.
+It contains the unchanged executable measured below. The SDK is a
+development dependency of the example only. The CI workflow includes
+the same checks. Hosted CI has not yet run this revision. Other listed
+host configurations were checked against their documentation only.
+
 ## Multilingual controls and compact replies
 
-The [goal](CODEX_GOAL.md) builds on `88cc799`. The browser implementation
+The [goal](GOAL.md) builds on `88cc799`. The browser implementation
 is in `62dba71`. The
 [research](docs/GOAL_RESEARCH.md) found that the original snapshot could
 omit the label a person would use to identify a field. It also found that

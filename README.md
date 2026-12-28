@@ -1,11 +1,11 @@
 ![DashDOM, a headless browser for AI agents. An orange paper swift flies over a mountain range at sunrise.](assets/dashdom.svg)
 
-**DashDOM lets an agent open a page, fill a form and read the result after
-the JavaScript finishes.** One Rust executable provides the CLI and a local
-MCP server. QuickJS runs inside it. The browser needs no Chrome, Node,
-Python, Lightpanda or hosted API.
+**DashDOM is a standalone browser for AI agents.** Open a page, fill a form
+and read the result after JavaScript updates the page. Connect your agent
+over local MCP, run the JSON CLI or embed the Rust library. The executable
+includes QuickJS and runs without a model account, API key or separate browser.
 
-[Install](#install) · [Connect Codex](#connect-codex) · [Follow a session](#follow-a-session) · [See the measurements](#measured-performance) · [Rust API](src/lib.rs)
+[Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [See the measurements](#measured-performance) · [Rust API](src/lib.rs)
 
 ## Follow a session
 
@@ -81,23 +81,33 @@ your result is complete. Use `--timeout-ms 10000` to change the five-second
 selector deadline. Use `--no-js` to inspect the original document when page
 scripts require unsupported APIs.
 
-## Connect Codex
+## Connect your agent
 
-With the executable on your PATH, register a stdio server and inspect its settings.
+| What your agent can do | How to use DashDOM |
+| --- | --- |
+| Launch a local MCP server | Set the command to `dashdom` and arguments to `["mcp"]`. Keep it running across calls for forms, tabs and history. |
+| Run a command and read JSON | Use [`dashdom navigate`](#use-the-cli) for one page per invocation. |
+| Call code in your application | Use the [MCP client example](examples/mcp-client/read-page.mjs) or embed the [Rust API](src/lib.rs). |
 
-```sh
-codex mcp add dashdom -- dashdom mcp
-codex mcp get dashdom
+For hosts using `mcpServers`, merge this entry into your existing configuration.
+Use an absolute executable path if the host cannot find DashDOM on its PATH.
+
+```json
+{
+  "mcpServers": {
+    "dashdom": { "command": "dashdom", "args": ["mcp"] }
+  }
+}
 ```
 
-An absolute path to the executable works in place of the second `dashdom`.
-Use a fresh Codex session to try a request such as “Use DashDOM to open
-https://example.com/, extract its title and links, then close the session.”
-See [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+See [setup and verification by client](docs/CLIENTS.md) for Claude Code,
+Claude Desktop, Cursor, Gemini CLI, GitHub Copilot, Codex and custom agents.
+The host must be able to launch a local process. DashDOM has no remote MCP URL.
 
-For other stdio clients, set the command to `dashdom` and arguments to
-`["mcp"]`. Standard output carries only MCP messages. Closing stdin shuts down
-the server. Session IDs isolate tabs in the same process.
+After connecting, try this request in a new session.
+
+> Use DashDOM to open https://example.com/, return the title and link
+> destinations, then close the session.
 
 ### Find a field by its label
 
@@ -112,7 +122,7 @@ For example, pass these arguments to `dashdom_fill`.
 If two controls match, the action fails before making a change. Use
 the returned reference for a specific node, or look up the name again
 after a page update. See [control discovery and compact replies](docs/SPEC.md#discover-and-act-by-name)
-and the [48 multilingual cases](CODEX_GOAL.md#prove-the-workflows-first).
+and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 
 ## Safe operation
 
@@ -159,8 +169,8 @@ python3 -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
 ```
 
 The independent Rust [MCP test](tests/mcp_stdio.rs) launches the executable
-and serves its own local applications. The optional developer scripts use
-Python 3.11+ and PowerShell for benchmark, Codex and packaging checks.
+and serves its own local applications. See [client checks](docs/CLIENTS.md#verify-a-build)
+for the optional SDK and host probes. These tools are development dependencies.
 
 The [benchmark graphic](scripts/render_benchmark.py) is generated from
 the saved report. See [the MCP tool reference](docs/SPEC.md),

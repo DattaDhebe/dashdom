@@ -6,7 +6,7 @@ An implemented preview feature can still have [compatibility limits](docs/SPEC.m
 ## Multilingual agent workflows
 
 Help an agent find the right control on a changing multilingual page and
-complete the task with smaller MCP replies. See the [acceptance plan](CODEX_GOAL.md)
+complete the task with smaller MCP replies. See the [acceptance plan](GOAL.md)
 and [research behind it](docs/GOAL_RESEARCH.md).
 
 - [x] Resolve native controls by name, reject stale or ambiguous actions
@@ -35,13 +35,16 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 
 ## Clients and distribution
 
+- [x] Expose a provider-independent [stdio server, CLI and Rust library](docs/CLIENTS.md).
+- [x] Exercise the official TypeScript MCP SDK and the independent Rust client.
 - [x] Exercise Codex discovery and a multi-call form workflow in an isolated profile.
 - [x] Add locked CI, standalone archive generation, license notices, checksums
   and tests against an unpacked executable.
 - [x] Verify [native CI](PROGRESS.md#hosted-ci) on Windows x64 MSVC, Linux x64 GNU
   and macOS ARM64, including the extracted executables.
 - [x] Prepare checksummed packages and keep them unpublished.
-- [ ] Check more independent MCP clients, Windows on ARM and Linux ARM64.
+- [ ] Verify more end-user hosts with real workflows and document their versions.
+- [ ] Check Windows on ARM and Linux ARM64.
 - [ ] Measure child process CPU time and peak memory on macOS.
 
 ## Measurements

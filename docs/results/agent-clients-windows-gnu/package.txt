@@ -1,0 +1,73 @@
+Finished `test` profile [unoptimized + debuginfo] target(s) in 7.13s
+     Running tests\mcp_stdio.rs (target\debug\build\dashdom/bc46836ad8efb9de\out\mcp_stdio-bc46836ad8efb9de.exe)
+
+running 59 tests
+test compact_views_preserve_the_live_page_and_default_contract ... ok
+test classic_scripts_form_defaults_and_restricted_page_requests ... ok
+test cancellation_and_session_close_release_pending_waits ... ok
+test cookies_and_storage_have_separate_lifetimes_and_scopes ... ok
+test inline_events_and_duplicate_form_fields_respect_script_settings ... ok
+test locale_controls_both_the_request_and_dom_and_static_mode_skips_scripts ... ok
+test multilingual::ar_eg::ambiguous_button ... ok
+test another_tab_runs_input_handlers_during_a_runaway_script ... ok
+test multilingual::ar_eg::associated_label ... ok
+test multilingual::ar_eg::pagination_ascending ... ok
+test multilingual::ar_eg::disabled_button ... ok
+test multilingual::ar_eg::pagination_descending ... ok
+test multilingual::ar_eg::replacement_reversed ... ok
+test multilingual::ar_eg::replacement_ordered ... ok
+test multilingual::ar_eg::wrapping_label ... ok
+test multilingual::en_us::ambiguous_button ... ok
+test multilingual::en_us::associated_label ... ok
+test multilingual::en_us::disabled_button ... ok
+test multilingual::en_us::pagination_ascending ... ok
+test multilingual::en_us::replacement_ordered ... ok
+test multilingual::en_us::pagination_descending ... ok
+test multilingual::en_us::replacement_reversed ... ok
+test multilingual::en_us::wrapping_label ... ok
+test multilingual::fr_fr::ambiguous_button ... ok
+test multilingual::fr_fr::associated_label ... ok
+test multilingual::fr_fr::disabled_button ... ok
+test multilingual::fr_fr::pagination_ascending ... ok
+test errors_are_explicit_and_the_server_remains_usable ... ok
+test multilingual::fr_fr::pagination_descending ... ok
+test multilingual::fr_fr::replacement_ordered ... ok
+test multilingual::fr_fr::replacement_reversed ... ok
+test multilingual::ja_jp::associated_label ... ok
+test multilingual::ja_jp::ambiguous_button ... ok
+test multilingual::fr_fr::wrapping_label ... ok
+test multilingual::ja_jp::disabled_button ... ok
+test multilingual::ja_jp::pagination_ascending ... ok
+test multilingual::ja_jp::pagination_descending ... ok
+test multilingual::ja_jp::replacement_ordered ... ok
+test multilingual::ja_jp::wrapping_label ... ok
+test multilingual::ja_jp::replacement_reversed ... ok
+test multilingual::mr_in::ambiguous_button ... ok
+test multilingual::mr_in::associated_label ... ok
+test multilingual::mr_in::pagination_ascending ... ok
+test multilingual::mr_in::disabled_button ... ok
+test multilingual::mr_in::pagination_descending ... ok
+test multilingual::mr_in::replacement_ordered ... ok
+test multilingual::mr_in::replacement_reversed ... ok
+test multilingual::mr_in::wrapping_label ... ok
+test multilingual::zh_cn::ambiguous_button ... ok
+test multilingual::zh_cn::associated_label ... ok
+test multilingual::zh_cn::disabled_button ... ok
+test multilingual::zh_cn::pagination_ascending ... ok
+test multilingual::zh_cn::pagination_descending ... ok
+test multilingual::zh_cn::replacement_ordered ... ok
+test multilingual::zh_cn::wrapping_label ... ok
+test multilingual::zh_cn::replacement_reversed ... ok
+test script_globals_and_prototypes_are_fresh_on_each_navigation ... ok
+test semantic_actions_reject_invalid_targets_without_side_effects ... ok
+test releases_via_stdio ... ok
+
+test result: ok. 59 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.18s
+
+Negotiated MCP 2025-11-25, found 13 tools
+Verified one-shot CLI JSON extraction
+Verified default network policy, form, single submission, async result and session cleanup
+codex-cli 0.177.4
+Added global MCP server 'dashdom'.
+Codex discovered 13 tools and verified the local form result and requests.
+Verified target\dist-agents\dashdom-0.1.0-x86_64-pc-windows-gnu.zip (SHA256 aa2836579b11ae4cfcc20737ea36229629819514eb9fa279622538984e863db6)

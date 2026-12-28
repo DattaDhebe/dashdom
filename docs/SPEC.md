@@ -7,6 +7,9 @@ implement a desktop browser or claim universal site compatibility.
 
 ## MCP contract
 
+See [Connect an AI agent](CLIENTS.md) for host-specific setup, the SDK
+example, protocol versions and the single-command alternative.
+
 The local stdio server uses the [Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)
 and newline-framed JSON-RPC. Initialize the connection, send
 `notifications/initialized`, and use `tools/list` for exact schemas. Success
@@ -216,19 +219,22 @@ The package includes the project license and generated third-party notices.
 
 The [stdio test](../tests/mcp_stdio.rs) communicates directly with the compiled
 binary without using DashDOM internals or the server SDK. Set `DASHDOM_TEST_BIN`
-to an absolute path to test an installed executable. The optional Codex probe
-uses a fresh temporary configuration, the experimental Codex app server and
-an isolated loopback site. It makes no model request.
+to an absolute path to test an installed executable. The
+[official SDK check](../examples/mcp-client/check.mjs) uses another client
+implementation and verifies the standalone JSON CLI on a loopback fixture.
 
 ```sh
-python3 -B scripts/check_codex.py target/release/dashdom
-pwsh -File scripts/package.ps1 -SkipBuild
+npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
+pwsh -File scripts/package.ps1 -SkipBuild -CheckMcpSdk
 ```
 
-By default, the probe uses Codex on PATH. Pass `--client-archive FILE.tgz`
+Omit `-CheckMcpSdk` and the npm command for Rust-only checks. For the
+separate Codex integration, run
+`python3 -B scripts/check_codex.py target/release/dashdom`. This probe
+uses a disposable profile with no model request. Pass `--client-archive FILE.tgz`
 to use a native Codex CLI 0.177.4 npm archive. The probe checks the pinned
 platform SHA-512 and extracts only the executable into the temporary
-directory. CI uses this mode through `scripts/package.ps1 -CodexArchive FILE.tgz`.
+directory. CI runs it separately after the independent package checks.
 It requires all 13 tools and checks a two-field form workflow, network
 requests, session cleanup and app server exit. The test client is excluded
 from the DashDOM package.

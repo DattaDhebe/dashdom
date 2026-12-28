@@ -43,24 +43,36 @@ binary="$PWD/dashdom"
 "$binary" navigate https://example.com/ --no-js --extract title
 ```
 
-## Connect Codex
+## Connect your agent
 
-With the Codex CLI installed, run these commands in the same terminal.
-The first registers the executable by absolute path. The second displays
-the saved settings.
+Choose **stdio** in a host that supports local MCP servers. Use the absolute
+path in `$binary` from the version check as the command. Supply one argument,
+`mcp`. The host starts and manages the process. No URL, API key or
+particular AI provider is required. Hosts limited to remote URLs cannot
+connect directly.
 
+For clients that use `mcpServers`, add the entry below, replacing
+`dashdom` in `command` with the path if the executable is outside PATH.
+Escape Windows backslashes in JSON, for example `"C:\\Tools\\dashdom.exe"`.
+
+```json
+{
+  "mcpServers": {
+    "dashdom": { "command": "dashdom", "args": ["mcp"] }
+  }
+}
 ```
-codex mcp add dashdom -- "$binary" mcp
-codex mcp get dashdom
-```
 
-Open a fresh Codex session and try this request.
+If the client has its own configuration format, use its server registration
+screen or CLI with the same command and argument. Start a fresh session,
+check for `dashdom_navigate` in the available tools and try this request.
 
 > Use DashDOM to open https://example.com/ with JavaScript disabled.
 > Return the heading and link destinations, then close the browser session.
 
-Other MCP clients can launch the executable with the single argument `mcp`
-and communicate over standard input and output.
+An agent with terminal access can instead run the `navigate` command
+above and read stdout as JSON. Each CLI invocation starts a fresh browser.
+Use a persistent MCP connection for a multi-step task.
 
 Use `dashdom_controls` for translated field labels and button names.
 When several controls match, inspect their references before choosing.

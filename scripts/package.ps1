@@ -5,6 +5,7 @@ param(
     [string]$Target = $env:CARGO_BUILD_TARGET,
     [string]$CodexArchive,
     [string]$DistDirectory,
+    [switch]$CheckMcpSdk,
     [switch]$SkipBuild
 )
 
@@ -84,6 +85,10 @@ try {
         throw "Unexpected executable version '$reported'"
     }
     Invoke-PackageCargo test --locked --test mcp_stdio @targetArgs
+    if ($CheckMcpSdk) {
+        node examples/mcp-client/check.mjs $env:DASHDOM_TEST_BIN
+        if ($LASTEXITCODE -ne 0) { throw 'The official MCP client failed to use the extracted browser' }
+    }
     if ($CodexArchive) {
         python -B scripts/check_codex.py $env:DASHDOM_TEST_BIN --client-archive $CodexArchive
         if ($LASTEXITCODE -ne 0) { throw 'Codex failed to use the extracted browser' }

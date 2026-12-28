@@ -1,7 +1,7 @@
 # What an agent needs from DashDOM after v1
 
 Research reviewed on 28 December 2026 against [`88cc799`](https://github.com/DattaDhebe/dashdom/commit/88cc799a7edb757e822ae6a9b56f23383bc91d03).
-The [next goal](../CODEX_GOAL.md) is to let an agent choose the right
+The [browser goal](../GOAL.md) is to let an agent choose the right
 control across languages and changing pages, then get just the data it needs.
 
 ## Two failures a user can see
