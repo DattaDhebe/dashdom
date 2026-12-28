@@ -1,11 +1,13 @@
-![DashDOM, a headless browser for AI agents. An orange paper swift flies over a mountain range at sunrise.](assets/dashdom.svg)
+![DashDOM. An orange paper swift flies over a mountain range at sunrise.](assets/dashdom.svg)
 
-**DashDOM is a standalone browser for AI agents.** Open a page, fill a form
-and read the result after JavaScript updates the page. Connect your agent
-over local MCP, run the JSON CLI or embed the Rust library. The executable
-includes QuickJS and runs without a model account, API key or separate browser.
+## A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Browser benchmarks](#benchmarks) · [Rust API](src/lib.rs)
+DashDOM runs page scripts with QuickJS and gives you the live DOM. Automate
+a form, extract links for a crawler, or let an AI agent read a page after
+it updates. Use the JSON CLI, embed the Rust library or connect over local
+MCP. One executable runs without a separate browser, model account or API key.
+
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Browser benchmarks](#benchmarks) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -172,6 +174,17 @@ The default is to run supported scripts. Wait for the selector that indicates
 your result is complete. Use `--timeout-ms 10000` to change the five-second
 selector deadline. Use `--no-js` to inspect the original document when page
 scripts require unsupported APIs.
+
+### Extract links for a crawler
+
+```sh
+dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --no-js --extract "a[href]"
+```
+
+This returns the page URL and up to 100 matching links in document order.
+Read each `href` from `elements`. Your crawler chooses which URLs to visit,
+removes duplicates and sets the request rate. For links added by JavaScript,
+omit `--no-js` and use `--wait-for` with a selector for the new content.
 
 ### Read an article and compare table rows
 

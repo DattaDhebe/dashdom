@@ -1,4 +1,4 @@
-//! Headless HTTP(S) navigation with per-tab state and embedded JavaScript.
+//! A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 //!
 //! ```no_run
 //! use dashdom::{browser::{Browser, BrowserError, NavigationOptions}, security::NetworkPolicy};

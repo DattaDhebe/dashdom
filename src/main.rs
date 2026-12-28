@@ -9,7 +9,7 @@ use dashdom::{
 #[command(
     name = "dashdom",
     version,
-    about = "A headless browser runtime for AI agents"
+    about = env!("CARGO_PKG_DESCRIPTION")
 )]
 struct Cli {
     #[arg(

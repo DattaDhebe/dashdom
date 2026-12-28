@@ -1,11 +1,17 @@
-# DashDOM goal · One browser for AI agents
+# DashDOM goal
 
-Build a standalone headless browser that agents can use regardless of
-model or provider. Any host that can run a local MCP server should be
-able to discover the same browser tools and finish a task using the
-published schemas. Also support one-shot JSON commands and direct Rust
-integration. Keep provider-specific code in optional client examples and
-tests. [Connection guide](docs/CLIENTS.md)
+A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
+
+Keep a single Rust engine behind the JSON CLI, Rust API and local MCP
+server. Automation tools should be able to interact with the live DOM.
+Crawlers should be able to extract links and content from static HTML
+and pages updated by JavaScript. Agents should be able to use the same
+engine regardless of model or provider.
+
+Any host that can run a local MCP server should be able to discover the
+same browser tools and finish a task using the published schemas. Keep
+provider-specific code in optional client examples and tests.
+[Connection guide](docs/CLIENTS.md)
 
 ## Multilingual interaction and compact replies
 
@@ -18,7 +24,8 @@ explain the priorities. [Progress](PROGRESS.md) records what has actually passed
 ## Ready-to-run goal
 
 ```text
-Build and verify DashDOM as a provider-independent browser for AI agents.
+Build and verify DashDOM as a fast, lightweight browser engine for automation,
+crawling and AI agents. Execute JavaScript without graphical rendering.
 Read GOAL.md and docs/GOAL_RESEARCH.md. Preserve the standalone Rust engine,
 public APIs, MIT license, safety limits and v1 evidence. Verify the same
 browser over local stdio with independent MCP clients and expose JSON

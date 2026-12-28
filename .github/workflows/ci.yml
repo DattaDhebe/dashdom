@@ -194,7 +194,9 @@ jobs:
         run: |
           (cd dist && sha256sum -c --strict SHA256SUMS)
           cat > notes.md <<'NOTES'
-          DashDOM is a local headless browser for AI agents. This developer preview includes 18 MCP tools, a JSON CLI, a Rust library and QuickJS.
+          A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
+
+          This DashDOM developer preview includes 18 MCP tools, a JSON CLI, a Rust library and QuickJS.
 
           ## New in 0.6.0
 

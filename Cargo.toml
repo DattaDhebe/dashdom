@@ -2,7 +2,7 @@
 name = "dashdom"
 version = "0.6.0"
 edition = "2021"
-description = "A standalone headless browser for AI agents with embedded JavaScript, a JSON CLI and a local MCP server"
+description = "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering."
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/DattaDhebe/dashdom"

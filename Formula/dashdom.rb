@@ -1,5 +1,5 @@
 class Dashdom < Formula
-  desc "Standalone headless browser for AI agents with a local MCP server"
+  desc "Fast, lightweight browser engine for automation, crawling and AI agents"
   homepage "https://github.com/DattaDhebe/dashdom"
   version "0.6.0"
   license "MIT"

@@ -1,6 +1,6 @@
 {
     "version": "0.6.0",
-    "description": "Standalone headless browser with a JSON CLI and a local MCP server for AI agents",
+    "description": "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.",
     "homepage": "https://github.com/DattaDhebe/dashdom",
     "license": "MIT",
     "architecture": {

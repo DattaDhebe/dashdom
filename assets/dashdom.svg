@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="424" viewBox="0 0 1280 424" role="img" aria-labelledby="title desc">
-  <title id="title">DashDOM — A headless browser for AI agents</title>
+  <title id="title">DashDOM — A fast, lightweight browser engine for automation, crawling and AI agents</title>
   <desc id="desc">An orange paper swift cuts across the rising sun above a mountain range, leaving a winding flight path behind it.</desc>
   <defs>
     <linearGradient id="sky" x1=".25" y1="0" x2=".72" y2="1">
@@ -77,7 +77,7 @@
   </g>
   <g font-family="Arial, Liberation Sans, sans-serif" fill="#fff4da">
     <text transform="translate(56 203) skewX(-9)" font-size="131" font-weight="900" letter-spacing="-8">DashDOM</text>
-    <text x="63" y="261" font-size="36" letter-spacing="-.5">A headless browser for AI agents</text>
+    <text x="63" y="261" font-size="36" letter-spacing="-.5">Automation · Crawling · AI agents</text>
   </g>
   <g id="glide">
     <g transform="translate(723 13) rotate(-7 242 172) scale(1.03)">

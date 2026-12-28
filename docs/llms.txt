@@ -1,6 +1,10 @@
 # DashDOM
 
-> A standalone headless browser for AI agents. Use local MCP over stdio, a JSON CLI or the Rust library.
+> A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
+
+Use the Rust library, JSON CLI or local MCP server. Extract links with
+`dashdom_extract` and selector `a[href]`. The calling application manages
+the crawl queue, deduplication and request rate.
 
 ## Getting started
 

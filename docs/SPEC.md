@@ -1,9 +1,9 @@
 # DashDOM developer preview
 
-DashDOM is a native Rust runtime for programmatic browsing. One engine powers
-the `Browser` API, `dashdom navigate`, and `dashdom mcp`. Its compatibility
-target is a useful subset of the web for automation. The project does not
-implement a desktop browser or claim universal site compatibility.
+DashDOM is a Rust browser engine for automation, crawling and AI agents.
+QuickJS executes page scripts. The engine exposes the live DOM without
+graphical rendering. The `Browser` API, `dashdom navigate` and `dashdom mcp`
+share the same engine and [compatibility limits](#engine-and-compatibility).
 
 ## MCP contract
 

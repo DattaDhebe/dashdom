@@ -1,8 +1,9 @@
 # DashDOM developer preview
 
-DashDOM is a headless browser for automation. The executable includes the
-JavaScript engine and the Model Context Protocol (MCP) server. No separate
-browser, language runtime or API key is required to run DashDOM.
+DashDOM is a fast, lightweight browser engine for automation, crawling and
+AI agents. It executes JavaScript without graphical rendering. The executable
+includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
+No separate browser, language runtime or API key is required.
 
 ## Verify the download
 

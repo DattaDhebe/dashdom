@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="ai-catalog" type="application/ai-catalog+json" href="https://dattadhebe.github.io/dashdom/.well-known/ai-catalog.json">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Pick a CSS selector, inspect the matches and narrow the results in a two-step DashDOM demo. Uses a built-in HTML sample.">
+<meta name="description" content="DashDOM. A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering. Try the CSS selector challenge.">
 <meta name="color-scheme" content="light dark">
 <title>DashDOM · CSS selector challenge</title>
 <style>
@@ -36,6 +36,7 @@ header{border-bottom:1px solid var(--edge)}
 .brand{gap:.55rem;font-weight:800;letter-spacing:-.04em;font-size:1.3rem;color:var(--ink);margin-right:auto;text-decoration:none}
 .brand svg{width:2rem;flex-shrink:0}
 #language{padding:0 .8rem}
+.summary{color:var(--sub);max-width:64ch;margin-top:1.25rem;line-height:1.5}
 .intro{justify-content:space-between;margin:clamp(1.5rem,5vw,3rem) 0 1.75rem}
 .kicker,.label{font-size:.77rem;text-transform:uppercase;font-weight:750;letter-spacing:.1em;color:var(--accent)}
 h1{font-size:clamp(2rem,5.1vw,3.45rem);letter-spacing:-.05em;line-height:1.07;text-wrap:balance;margin:.46rem 0 .7rem}
@@ -115,6 +116,7 @@ footer a:last-child{margin-left:auto}
   <button id="language" lang="es" hidden>Español</button>
 </header>
 <main>
+  <p class="summary" data-es="Un motor de navegador rápido y ligero para automatización, rastreo web y agentes de IA. Ejecuta JavaScript sin renderizado gráfico.">A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.</p>
   <div class="intro">
     <div>
       <div class="kicker" data-es="Reto de selectores CSS">CSS selector challenge</div>
@@ -170,7 +172,7 @@ footer a:last-child{margin-left:auto}
       </section>
     </div>
   </div>
-  <p class="note" data-es="Esta simulación usa el selector CSS de tu navegador sobre un ejemplo local. No se conecta al servidor MCP. DashDOM también permite a los agentes leer páginas que se actualizan con JavaScript.">This simulation uses your browser’s CSS selector engine on a built-in example. It makes no MCP calls. DashDOM also lets agents read pages that update with JavaScript.</p>
+  <p class="note" data-es="Esta simulación usa el selector CSS de tu navegador sobre un ejemplo local. No se conecta al servidor MCP.">This simulation uses your browser’s CSS selector engine on a built-in example. It makes no MCP calls.</p>
 </main>
 <footer>
   <a id="agents" href="./agents.html" data-es="Conecta tu agente">Connect an agent</a>
