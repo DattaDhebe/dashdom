@@ -39,7 +39,9 @@ excluded. A [separate memory run](docs/BENCHMARKS.md#private-memory-on-windows)
 sampled private committed bytes for each browser and its child processes
 after every task. Brief peaks between samples could be higher.
 
-These charts describe the measured Windows build. The
+These charts describe the measured Windows build. The separate
+[v0.7.0 process measurements](docs/results/v0.7.0/#hosted-process-measurements)
+show startup and idle memory on six GitHub-hosted runners. The
 [dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
 when a physical host is available. No dedicated-host result has been recorded.
 

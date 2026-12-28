@@ -1,5 +1,10 @@
 # DashDOM measurements
 
+For v0.7.0, see the [startup and memory chart](results/v0.7.0/#hosted-process-measurements)
+and [all 30 launch samples](results/v0.7.0/hosted.json) from the release jobs.
+Those runs measure the DashDOM process alone. The browser comparisons below
+use earlier builds and different workloads.
+
 The [dedicated Linux runbook](DEDICATED_LINUX.md) covers machine checks,
 binary hashes, the paired workload and the output files. Preview it with
 `python3 -B scripts/dedicated_linux.py plan`. A reserved physical machine

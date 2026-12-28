@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.DattaDhebe/dashdom",
   "title": "DashDOM",
-  "description": "Read pages and interact with forms and JavaScript modules in a local headless browser.",
-  "version": "0.6.0",
+  "description": "A fast, lightweight browser engine for automation, crawling and AI agents.",
+  "version": "0.7.0",
   "repository": {
     "url": "https://github.com/DattaDhebe/dashdom",
     "source": "github"
@@ -12,8 +12,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v0.6.0/dashdom-0.6.0.mcpb",
-      "fileSha256": "085fc1d705824dcb98553e22813c41e7ab2d89e20a5ebe12c2846f7678dac8e1",
+      "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.mcpb",
+      "fileSha256": "605de93dc2009334464af665402435bf9769111d72b6ee39a3dba2429be6c752",
       "transport": {
         "type": "stdio"
       }

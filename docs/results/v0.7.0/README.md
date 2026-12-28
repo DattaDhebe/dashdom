@@ -24,3 +24,34 @@ No new public collection was used to score this release. The
 100 candidate sites. Changing 11 expectations increased the scores in
 all four engines. Broader compatibility and dedicated Linux hardware
 performance still require separate measurements.
+
+## Hosted process measurements
+
+![DashDOM startup samples and median idle memory on six GitHub-hosted runners](hosted.svg)
+
+The [release workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379)
+launched five fresh MCP processes on each runner. The [raw data](hosted.json)
+includes all 30 samples, per-job links, executable hashes and the results of
+a separate automation check. All six runners passed 20 of 20 tasks on
+the first attempt. The five distributed binaries match the measured SHA-256
+hashes. Windows ARM64 is tested from source.
+
+| Runner | Median startup | Median idle memory | Unpacked binary |
+| --- | ---: | ---: | ---: |
+| [Linux x64](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744446) | 3.60 ms | 8.78 MB | 10.43 MB |
+| [Linux ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744359) | 3.32 ms | 7.21 MB | 9.45 MB |
+| [Windows x64](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744333) | 9.91 ms | 7.61 MB | 10.46 MB |
+| [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014743873) | 11.12 ms | 8.92 MB | 9.41 MB |
+| [Apple silicon](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744394) | 7.93 ms | 5.60 MB | 9.79 MB |
+| [Intel Mac](https://github.com/DattaDhebe/dashdom/actions/runs/52379113379/job/162014744431) | 10.54 ms | 3.76 MB | 9.97 MB |
+
+[Startup](../../DEVELOPMENT.md#measure-the-engine) includes launching the
+process, initializing MCP and listing tools. Memory was sampled 200 ms
+later with no open page. Windows reports working set and the other systems
+report RSS. One MB is 1,000,000 bytes. Linux and macOS also report CPU time
+and peak memory for a separate launch through shutdown.
+
+These figures describe the tested runs on shared hardware. They cannot
+establish a speed ranking across processors or a comparison with another
+browser. The [dedicated Linux runbook](../../DEDICATED_LINUX.md) covers the
+separate paired experiment.
