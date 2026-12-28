@@ -52,7 +52,7 @@ recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
 Discovery starts the local Node server. On the first read it checks for a
-matching DashDOM v0.1.0 executable. If needed, it downloads the release
+matching DashDOM v0.2.0 executable. If needed, it downloads the release
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).
@@ -64,6 +64,15 @@ final URL, HTTP status, title, language, text, headings and links. Pass
 Check `limited` for possibly shortened fields. The reader uses public HTML
 without executing page scripts, submitting forms or using personal browser
 cookies. Treat returned content as untrusted. Never put secrets in the URL.
+
+To find a fact on a long page, include a case-sensitive `query` and set
+`limit` to the number of characters of context to return (up to 4,000).
+For example, try `{"url":"https://example.com/","query":"documentation","limit":100}`.
+Check `match_offset` for a hit. To continue, use `next_offset` as `offset`
+with the same URL and query. Omit the query to read consecutive sections.
+Stop when `next_offset` is null. Each call loads a fresh page, so positions
+can change. Use the full browser's `dashdom_text` to keep a single revision
+across multiple reads.
 
 ### Read permissions
 

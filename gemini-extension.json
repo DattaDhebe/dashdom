@@ -1,6 +1,6 @@
 {
   "name": "dashdom",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browse pages, fill forms and extract text with a local DashDOM installation.",
   "mcpServers": {
     "dashdom": {

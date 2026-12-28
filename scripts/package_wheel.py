@@ -10,8 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_npm import NOTICES, TARGETS, read_archives
 
-VERSION = "0.1.0"
-MANIFEST_SHA256 = "c3ffec424368135404da99023f56f64c5ef985f693699e70dc3c97635c7b5772"
+VERSION = "0.2.0"
+MANIFEST_SHA256 = "5e37e33625284fc7af50164d6fb7b9d3b12efab853a01fef74e7659a2a0a7cde"
 # Linux's highest required glibc symbol and macOS deployment targets in the release.
 TAGS = {
     "linux-x64": "manylinux_2_35_x86_64",
@@ -25,7 +25,7 @@ TAGS = {
 def verify_release(source):
     manifest = (source / "SHA256SUMS").read_bytes()
     if sha256(manifest).hexdigest() != MANIFEST_SHA256:
-        raise ValueError("Unexpected v0.1.0 checksum manifest")
+        raise ValueError(f"Unexpected v{VERSION} checksum manifest")
     digests = {name: digest for digest, name in
                (row.split() for row in manifest.decode("ascii").splitlines())}
     for target in TARGETS.values():

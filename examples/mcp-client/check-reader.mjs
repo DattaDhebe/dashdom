@@ -31,6 +31,10 @@ if (process.argv[3] === "fixture") {
       { url: "https://example.com/?access_token=sample" },
       { url: "https://example.com/", javascript: true },
       { url: "https://example.com/", selector: " " },
+      { url: "https://example.com/", query: " " },
+      { url: "https://example.com/", query: "東京", limit: 1 },
+      { url: "https://example.com/", offset: -1 },
+      { url: "https://example.com/", limit: 4001 },
     ]) {
       const result = await client.callTool({ name: "dashdom_read", arguments: args });
       assert.equal(result.isError, true);
@@ -49,7 +53,7 @@ if (process.argv[3] === "fixture") {
       <h1>東京</h1><h2>Trains</h2><p class="time">09:15</p>
       <a href="/details">Station</a><input value="do-not-return">
       <script>fetch('/side-effect',{method:'POST'})</script>
-      <p>${"a".repeat(4500)}</p></html>`);
+      <p>${"a".repeat(4500)} 🚆 目的地 東京 目的地 大阪</p></html>`);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -75,10 +79,30 @@ if (process.argv[3] === "fixture") {
       const second = await read({});
       assert.equal(second.matches, undefined);
       assert.deepEqual(requests[2], ["GET", "/", undefined, "ja-JP"]);
-      assert.equal(requests.length, 3);
+      assert.equal(second.next_offset, 4000);
+      const tail = await read({ offset: second.next_offset });
+      assert.equal(tail.offset, 4000);
+      assert.equal(tail.next_offset, null);
+      assert.equal([...(second.text + tail.text)].length, second.total);
+      assert.ok(!tail.limited.includes("text"));
+      const query = "目的地";
+      const match = await read({ query, limit: 12 });
+      assert.ok(match.match_offset > 4000);
+      assert.match(match.text, /目的地 東京/);
+      assert.ok(match.next_offset > match.match_offset);
+      const last = await read({ query, offset: match.next_offset, limit: 9 });
+      assert.equal(last.match_offset, match.next_offset);
+      assert.equal(last.next_offset, null);
+      assert.match(last.text, /目的地 大阪$/);
+      const absent = await read({ query: "do-not-return" });
+      assert.equal(absent.text, "");
+      assert.equal(absent.match_offset, null);
+      assert.equal(absent.next_offset, null);
+      await assert.rejects(read({ offset: second.total + 1 }), /offset/i);
+      assert.deepEqual(requests.slice(3), Array(5).fill(["GET", "/", undefined, "ja-JP"]));
     }, [self, binary, "fixture", "loopback"]);
   } finally {
     server.close();
   }
-  console.log("Verified one-call reads, no scripts, no profile reuse and the default network policy.");
+  console.log("Verified public reads, text paging, search, no scripts, fresh tabs and default network policy.");
 }

@@ -15,7 +15,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/dattadhebe/dashdom
-  VERSION: 0.1.0
+  VERSION: 0.2.0
 
 jobs:
   build:
@@ -47,7 +47,8 @@ jobs:
           {"jsonrpc":"2.0","method":"notifications/initialized"}
           {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
           MCP
-          jq -se 'any(.[]; .id == 2 and (.result.tools | any(.name == "dashdom_navigate")))' replies.jsonl
+          jq -se 'any(.[]; .id == 2 and (.result.tools |
+            any(.name == "dashdom_navigate") and any(.name == "dashdom_text")))' replies.jsonl
           docker save -o "$ARCH.tar" "$ref"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

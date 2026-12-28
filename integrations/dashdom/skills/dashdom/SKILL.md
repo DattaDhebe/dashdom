@@ -30,6 +30,11 @@ starts fresh. If neither interface is available, point the user to the
 - Use `dashdom_extract` with a CSS selector. Request `text_only: true` for
   strings. Keep the default structured elements when you need a link or
   control reference. The default limit is 20 and the maximum is 100.
+- If `dashdom_text` is available, use it to search or read beyond the
+  snapshot. For example, `{"query":"Departure","limit":240}` returns a
+  literal match and nearby text. Omit the query to page through the body.
+  Pass the same session, query and revision with `next_offset` as the next
+  `offset`. Stop at null. If the revision changes, restart the read.
 - For changing pages, wait for a result that distinguishes the completed
   state from an empty container. Use `dashdom_wait` with a selector and,
   when helpful, the expected text. Read the result after the wait.

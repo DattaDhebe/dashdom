@@ -4,7 +4,8 @@
 
 ## Getting started
 
-- [Automatic public page reads](https://dattadhebe.github.io/dashdom/agents.html?agent=reader) sets up the local DashDOM Reader plugin once. Use dashdom_read for a public URL, optional CSS selector and language without JavaScript or a login.
+- [Automatic public page reads](https://dattadhebe.github.io/dashdom/agents.html?agent=reader) sets up the local DashDOM Reader plugin once. Use dashdom_read with a public URL, optional query, selector, language, offset and limit. Each call loads a fresh page with JavaScript off.
+- [Read a long page](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#read-and-search-long-pages) explains how to use dashdom_text to find a literal phrase or read multiple sections of one loaded document without fetching it again.
 - [Reader skill](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/integrations/dashdom-reader/skills/dashdom-reader/SKILL.md) explains how to read public HTML and check for truncated results.
 - [Agent setup](https://dattadhebe.github.io/dashdom/agents.html) provides commands and configuration for popular local clients.
 - [Agent Plugins package](https://github.com/DattaDhebe/dashdom/tree/main/integrations/dashdom) bundles the local MCP command and a portable skill.

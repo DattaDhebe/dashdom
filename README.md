@@ -101,16 +101,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.1.0 developer preview** download for the machine running your agent.
+Choose a **v0.2.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -133,21 +133,21 @@ python -m pip install --no-index --find-links https://dattadhebe.github.io/dashd
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.2.0/dashdom-0.2.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.1.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.2.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -175,8 +175,8 @@ scripts require unsupported APIs.
 
 ### Find a passage on a long page
 
-In a [source build](#install), find a phrase even if it occurs after the
-first 4,000 characters. For example, read the text around “documentation”
+With [DashDOM v0.2.0](CHANGELOG.md), find a phrase even if it occurs after
+the first 4,000 characters. For example, read the text around “documentation”
 without sending an entire page to the agent.
 
 ```sh
@@ -185,8 +185,8 @@ dashdom navigate https://example.com/ --no-js --find "documentation" --limit 120
 
 In a persistent session, [`dashdom_text`](docs/SPEC.md#read-and-search-long-pages)
 searches the loaded tab or returns successive sections without another
-request. Check `tools/list` first. The v0.1.0 downloads and the automatic
-reader still use the original snapshot limits.
+request. Check `tools/list` first. The automatic reader accepts `query` on
+`dashdom_read` and reloads the URL on each call.
 
 ## Connect your agent
 

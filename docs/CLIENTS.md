@@ -4,7 +4,8 @@
 
 For public pages, [set up DashDOM Reader](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)
 once and ask the agent to open a URL. The local plugin exposes a single
-tool, `dashdom_read`, and verifies the browser on first use. It requires
+tool, `dashdom_read`, and verifies the browser on first use. Use its
+`query` argument to find a passage. Each request loads a fresh page. It requires
 Node.js 20+ and system `tar`. See [read permissions](../integrations/README.md#read-permissions)
 for controls specific to your client.
 
@@ -129,6 +130,8 @@ and [stdio framing](https://modelcontextprotocol.io/specification/2025-11-25/bas
 2. Use `tools/call` with a name and arguments from the [tool reference](SPEC.md).
    Reuse an explicit `session_id` across calls for one task. Give unrelated
    tasks separate IDs. Use separate processes for mutually untrusted users.
+   For long documents, [`dashdom_text`](SPEC.md#read-and-search-long-pages)
+   can read multiple sections of the same revision without another request.
 3. Match replies by ID. Handle JSON-RPC errors and tool results with
    `isError: true`. Use `structuredContent` when available. Otherwise parse
    the JSON in the text block. Both carry the same result.

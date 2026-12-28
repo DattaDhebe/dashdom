@@ -5,24 +5,24 @@ import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 
-const version = '0.1.0'
+const version = '0.2.0'
 // Release target, SHA-256 of the archive, SHA-256 of its unmodified executable.
 const builds = {
   'win32-x64': ['x86_64-pc-windows-msvc',
-    '38ac38191ac044b98539166edda9b9073831ed17e9c50fbc6099616e1d500ca2',
-    '4d43918a0f5630afc8b5cfd9578f312d04ff255cc083e7a8bc652ab7f809b52e'],
+    '3c2aa25d5daa59aceb6f6f04a85a635ffadce2ade1e797271daa44beb32f2f00',
+    '2fedc4f2d70ddf01a23dec061c7a832e1473226254029cafda7bbe8f2387e9ce'],
   'linux-x64': ['x86_64-unknown-linux-gnu',
-    '885b540c8460b3e2150eb767461ef906d8f9830673c26801ce3ed0df2a8eff0f',
-    '57878264f320ee5ab7a3d68e82ff438c9ba016642d7af70cab9a2074c70bc8b9'],
+    '2f7f4cfa3712514440906353290b2161e3e86b4f002536d6b99825f0b8695313',
+    '9e6f45c81fdfc4e9f8de6b3f4a11ef387f59880feb7c61c834b828fbfe6e138b'],
   'linux-arm64': ['aarch64-unknown-linux-gnu',
-    'a7a9c12a9d9d8e177ac9d920138bc0a37b3f590b293addd9c0efb20234ba0000',
-    'e45441f62d5ed4a0cc8418dc2797ddf8d1d0c0eaaa581dc43622c14869b6db22'],
+    '47b215383002dc12915124eedee29a77e06a5a6258cd338b3207bc92bbafa51f',
+    '4796fbabbb5123ca510923bd83503987c393cf6c3bf09d6224bb0c0c097199ed'],
   'darwin-x64': ['x86_64-apple-darwin',
-    '43f6c9b9659a0a23809a261b7b4f995103946b1d0cbc54ba25dbcd31ef02fe04',
-    '43f60f23f7db2e75d4fd45ab6606d0273820c603cbf2e63ed2b70ac039ffd2cd'],
+    'c8e0853cf5a32bd6970fbdd67855df9bef1d572a9ee42e15dde6f2ec86d4c2b4',
+    '76422f648fcc401383a6a3e71ab43e7e8ef1d10ab40b504adbdd9f2ee89615e5'],
   'darwin-arm64': ['aarch64-apple-darwin',
-    'c6813eb870306d2ed03287e6f1b136fd9a46dae209a814df13543c713e5f74be',
-    '5430951f7f80ca63e29537ae1e04f69482de4cacffa053e802c4cc6dd389c78f']
+    'f70f407195e5e5ae9fe71559d48205aa4d835b73fdb29d952b8599aedcf10f03',
+    'b6c8f164057aac33fb87fc6410abf1341e3e7bac0d18ec228cccc14bb33b93c1']
 }
 const platform = `${process.platform}-${process.arch}`
 const windows = process.platform === 'win32'
