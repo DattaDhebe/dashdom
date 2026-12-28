@@ -18,13 +18,16 @@ def main():
         raise ValueError("The AI catalog differs from the published MCP record")
 
     marketplace = read(".claude-plugin/marketplace.json")
-    listing, = marketplace["plugins"]
+    listings = marketplace["plugins"]
+    if sorted(item["name"] for item in listings) != ["dashdom", "dashdom-reader"]:
+        raise ValueError("Expected the full browser and the read-only plugin")
+    for listing in listings:
+        if listing["source"] != "./integrations/" + listing["name"]:
+            raise ValueError(f"Unexpected source for {listing['name']}")
     plugin = Path("integrations/dashdom")
-    if listing["name"] != "dashdom" or listing["source"] != "./" + plugin.as_posix():
-        raise ValueError("Marketplace entry does not point to the DashDOM plugin")
     for path in [plugin / "plugin.json", plugin / ".claude-plugin/plugin.json", "gemini-extension.json"]:
         manifest = read(path)
-        if manifest["name"] != listing["name"] or manifest["version"] != release["version"]:
+        if manifest["name"] != "dashdom" or manifest["version"] != release["version"]:
             raise ValueError(f"Unexpected integration identity in {path}")
     for path in [plugin / "mcp.json", plugin / ".mcp.json", "gemini-extension.json"]:
         servers = read(path)["mcpServers"]
@@ -35,7 +38,22 @@ def main():
             raise ValueError(f"Unexpected launch command in {path}")
     if not (ROOT / plugin / "skills/dashdom/SKILL.md").is_file():
         raise ValueError("Missing DashDOM skill")
-    print("Verified marketplace, plugin manifests, skill path, launch commands and AI catalog")
+    reader = Path("integrations/dashdom-reader")
+    for folder, config, variable in [(".", "mcp.json", "PLUGIN_ROOT"),
+                                     (".claude-plugin", ".mcp.json", "CLAUDE_PLUGIN_ROOT")]:
+        manifest = read(reader / folder / "plugin.json")
+        if manifest["name"] != reader.name or manifest["version"] != "0.1.0":
+            raise ValueError(f"Incorrect plugin identity in {folder}")
+        expected = {"command": "node", "args": ["${" + variable + "}/server.mjs"]}
+        if config == "mcp.json":
+            expected["type"] = "stdio"
+        if read(reader / config)["mcpServers"] != {reader.name: expected}:
+            raise ValueError(f"Unexpected reader command in {config}")
+    for path in ["server.mjs", "lib/browser.mjs", "lib/read.mjs", "lib/stdio.mjs",
+                 "skills/dashdom-reader/SKILL.md"]:
+        if not (ROOT / reader / path).is_file():
+            raise ValueError(f"Missing reader file {path}")
+    print("Verified marketplace, plugin manifests, skills, launch commands and AI catalog")
 
 
 if __name__ == "__main__":

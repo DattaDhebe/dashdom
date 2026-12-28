@@ -4,6 +4,8 @@
 
 ## Getting started
 
+- [Automatic public page reads](https://dattadhebe.github.io/dashdom/agents.html?agent=reader) sets up the local DashDOM Reader plugin once. Use dashdom_read for a public URL, optional CSS selector and language without JavaScript or a login.
+- [Reader skill](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/integrations/dashdom-reader/skills/dashdom-reader/SKILL.md) explains how to read public HTML and check for truncated results.
 - [Agent setup](https://dattadhebe.github.io/dashdom/agents.html) provides commands and configuration for popular local clients.
 - [Agent Plugins package](https://github.com/DattaDhebe/dashdom/tree/main/integrations/dashdom) bundles the local MCP command and a portable skill.
 - [DashDOM skill](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/integrations/dashdom/skills/dashdom/SKILL.md) describes stateful tasks, extraction, waiting and form handling.

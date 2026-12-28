@@ -23,6 +23,8 @@
   h3 {font-size:1.05rem}
   p {color:var(--muted);margin-top:.65rem}
   .intro {margin:2.4rem 0 1.8rem}
+  .reader {background:#e0efe4;border-radius:.85rem;margin-top:1.15rem;padding:.85rem 1.1rem;color:var(--ink)}
+  .reader a {display:inline-block}
   .line {justify-content:space-between}
   .version {font:700 .91rem ui-monospace,monospace;letter-spacing:.04em}
   .shell {background:var(--ink);color:#fff6de;padding:clamp(1.15rem,3vw,2rem);border-radius:1.25rem}
@@ -65,6 +67,11 @@
       <span class="version" data-es="v0.1.0 · Versión preliminar">v0.1.0 · Developer preview</span>
     </div>
     <p data-es="Un navegador local para agentes de IA. El ejecutable incluye JavaScript, una interfaz de comandos JSON y un servidor MCP.">A local browser for AI agents. One executable includes JavaScript, a JSON CLI and an MCP server.</p>
+    <p class="reader">
+      <strong data-es="¿Solo necesitas leer páginas públicas?">Only need to read public pages?</strong>
+      <span data-es="Con Node.js 20 o posterior y tar, el lector verifica DashDOM al usarlo por primera vez y lo descarga si hace falta.">With Node.js 20+ and tar, the reader verifies DashDOM on first use and downloads it if needed.</span>
+      <a id="reader" href="agents.html?agent=reader" data-es="Configurar la lectura automática →">Set up automatic reading →</a>
+    </p>
   </div>
   <section class="shell" id="shell" hidden>
     <div class="line">
@@ -155,6 +162,7 @@ if(es) {
   document.querySelectorAll('[data-es]').forEach(n => n.textContent = n.dataset.es);
   for (const id of ['practice','try']) byId(id).href = 'challenges.html?lang=es';
   byId('agents').href = 'agents.html?lang=es';
+  byId('reader').href = 'agents.html?agent=reader&lang=es';
   document.querySelector('.brand').href = './?lang=es';
 }
 const method = byId('method');

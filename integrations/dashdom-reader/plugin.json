@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dashdom-reader",
+  "version": "0.1.0",
+  "description": "Read public HTML pages without JavaScript or sign-in. Requires Node.js 20+ and system tar for setup.",
+  "author": {
+    "name": "Datta Dhebe",
+    "url": "https://github.com/DattaDhebe"
+  },
+  "homepage": "https://dattadhebe.github.io/dashdom/agents.html?agent=reader",
+  "repository": "https://github.com/DattaDhebe/dashdom",
+  "license": "MIT",
+  "keywords": ["browser", "web", "reader", "html", "mcp"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "DashDOM Reader",
+        "shortDescription": "Read text, headings and links from public web pages.",
+        "longDescription": "Open a public URL and extract details from its HTML without running page scripts. The local server requires Node.js 20+. On first use it downloads and verifies DashDOM v0.1.0 and uses system tar to unpack it into your user cache.",
+        "developerName": "Datta Dhebe",
+        "brandColor": "#0B6159",
+        "defaultPrompt": ["Open https://example.com/ and tell me the page title and where its links lead."]
+      }
+    }
+  }
+}

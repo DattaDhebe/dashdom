@@ -10,6 +10,11 @@
       "name": "dashdom",
       "source": "./integrations/dashdom",
       "description": "Browse pages, fill forms and extract text with a local DashDOM installation."
+    },
+    {
+      "name": "dashdom-reader",
+      "source": "./integrations/dashdom-reader",
+      "description": "Read public HTML pages without JavaScript or sign-in. Requires Node.js 20+ and system tar for setup."
     }
   ]
 }

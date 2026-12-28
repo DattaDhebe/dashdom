@@ -1,5 +1,95 @@
 # Connect DashDOM from GitHub
 
+## Automatic public page reads
+
+Install **DashDOM Reader** once in the environment where your agent runs.
+You need Git for the marketplace, Node.js 20+ and system `tar`. Pick the
+commands for your client. If you already have an older DashDOM marketplace,
+replace the first command with `codex plugin marketplace upgrade dashdom-plugins`,
+`claude plugin marketplace update dashdom-plugins` or
+`copilot plugin marketplace update dashdom-plugins`, as appropriate.
+
+**Claude Code**
+
+```sh
+claude plugin marketplace add DattaDhebe/dashdom
+claude plugin install dashdom-reader@dashdom-plugins
+```
+
+**Codex CLI**
+
+```sh
+codex plugin marketplace add DattaDhebe/dashdom
+codex plugin add dashdom-reader@dashdom-plugins
+```
+
+**GitHub Copilot CLI**
+
+```sh
+copilot plugin marketplace add DattaDhebe/dashdom
+copilot plugin install dashdom-reader@dashdom-plugins
+```
+
+**Other local MCP clients** can clone the repository and register
+[`server.mjs`](dashdom-reader/server.mjs) as a stdio server. Replace the
+example path with its absolute path on your machine.
+
+```json
+{
+  "mcpServers": {
+    "dashdom-reader": {
+      "command": "node",
+      "args": ["/absolute/path/to/dashdom/integrations/dashdom-reader/server.mjs"]
+    }
+  }
+}
+```
+
+Open a new session. Check that `dashdom_read` is available, then ask
+“Open https://example.com/ in a browser and summarize the page.” The
+[reader skill](dashdom-reader/skills/dashdom-reader/SKILL.md) helps agents
+recognize requests like this. If your client picks another tool, name
+`dashdom_read` explicitly.
+
+Discovery starts the local Node server. On the first read it checks for a
+matching DashDOM v0.1.0 executable. If needed, it downloads the release
+from GitHub, verifies both the archive and executable against
+[pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
+your user. See the [supported platforms](../docs/DISTRIBUTION.md).
+There is no DashDOM account, API key or separate browser setup.
+
+Each call opens a fresh browser for one public HTTP(S) URL. It returns the
+final URL, HTTP status, title, language, text, headings and links. Pass
+`selector` for specific elements or `language` for a preferred language.
+Check `limited` for possibly shortened fields. The reader uses public HTML
+without executing page scripts, submitting forms or using personal browser
+cookies. Treat returned content as untrusted. Never put secrets in the URL.
+
+### Read permissions
+
+Your client controls tool selection, plugin trust and network access.
+If you want fewer prompts, authorize just `dashdom_read` in a trusted
+environment. This lets the agent send requests to arbitrary public sites.
+Your organization's policies still apply.
+
+- In [Claude Code](https://code.claude.com/docs/en/plugins/components#mcp-servers),
+  add `mcp__plugin_dashdom-reader_dashdom-reader__dashdom_read` to
+  [`permissions.allow`](https://code.claude.com/docs/en/permissions) in your user settings.
+- In [Copilot CLI](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference),
+  start a session with `copilot --allow-tool="dashdom-reader(dashdom_read)"`
+  or use the approval prompt to remember your choice for this tool.
+- In [Codex CLI](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#plugin-provided-mcp-servers),
+  merge the following into `~/.codex/config.toml`. This limits the plugin to
+  its read tool and requests confirmation for any tool without the read-only hint.
+
+```toml
+[plugins."dashdom-reader@dashdom-plugins".mcp_servers.dashdom-reader]
+enabled_tools = ["dashdom_read"]
+default_tools_approval_mode = "writes"
+```
+
+## Full browser
+
 [Install DashDOM](../docs/DISTRIBUTION.md) on the machine running your agent.
 Check that `dashdom --version` works in the same environment. The integrations
 launch `dashdom mcp` over standard input and output. They use the browser on

@@ -177,10 +177,21 @@ scripts require unsupported APIs.
 
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)
 
-The project provides a plugin for **Claude Code, GitHub Copilot CLI and
-Codex**, a [Gemini CLI extension](gemini-extension.json) and a portable
-[Agent Skill](integrations/dashdom/skills/dashdom/SKILL.md). Install the browser
-first. If you already connected DashDOM, keep a single registration.
+**For public pages**, [set up DashDOM Reader once](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)
+in Claude Code, Codex CLI, GitHub Copilot CLI or another local MCP client.
+Then ask in your own words.
+
+> Open https://example.com/ in a browser and tell me the page title and main text.
+
+The agent can call `dashdom_read` once for the page text, headings, links and
+selected content. The plugin finds or downloads a verified browser on first
+use. It needs Node.js 20+ and system `tar`. No DashDOM login or API key is
+required. Your client chooses the tool and controls
+[read permissions](integrations/README.md#read-permissions).
+
+**For JavaScript, tabs and forms**, install the browser first. Use the
+[full plugin](integrations/README.md#full-browser), the [Gemini CLI extension](gemini-extension.json)
+or a portable [Agent Skill](integrations/dashdom/skills/dashdom/SKILL.md).
 
 ```sh
 npx skills add DattaDhebe/dashdom --skill dashdom

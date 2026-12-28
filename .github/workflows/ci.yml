@@ -52,6 +52,10 @@ jobs:
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --locked --release
+      - name: Test the read-only agent plugin through the official MCP client
+        run: >-
+          node examples/mcp-client/check-reader.mjs
+          ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
       - name: Check that Windows does not require a Visual C++ redistributable
         if: runner.os == 'Windows'
         shell: pwsh

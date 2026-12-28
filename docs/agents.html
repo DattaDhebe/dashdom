@@ -24,6 +24,10 @@
   .line {justify-content:space-between}
   button,select,#language,.download {font:inherit;font-weight:650;color:inherit;cursor:pointer;border-radius:.6rem;border:1px solid var(--rule);background:transparent;min-height:2.65rem;padding:.48rem .85rem;text-decoration:none}
   button:hover,#language:hover {background:#dfeadd}
+  #modes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:1.5rem}
+  #modes button {text-align:left;padding:.8rem 1rem;border:2px solid var(--rule)}
+  #modes button[aria-pressed=true] {background:#cceadf;color:#075448;border-color:var(--link)}
+  #modes span {display:block;font-size:.93rem;font-weight:400;color:#405c61;margin-top:.15rem}
   .picker {display:grid;grid-template-columns:14rem minmax(0,1fr);gap:1.5rem}
   label,.tag {font:700 .84rem/1.5 ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase}
   label {display:block;color:var(--muted);padding:.4rem .85rem}
@@ -47,15 +51,24 @@
   pre {color:#91ebd8;white-space:pre-wrap}
   .prompt {border-top:1px solid #476468;padding-top:1rem;margin-top:1.2rem}
   .prompt p {color:#fff6de}
-  #feedback:empty {display:none}
+  .snippet [role=status]:empty {display:none}
   #details {margin-top:1.4rem;font-size:.94rem}
+  #reader-panel {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:2rem}
+  #reader-client {display:block;background:#faf6ea;color:var(--ink);max-width:100%}
+  #reader-panel label {padding:0;color:#c6ded7}
+  #reader-panel .choice {margin-top:1.15rem}
+  #reader-panel h3 {color:#ffb47d}
+  #reader-panel .more {margin-top:1.1rem}
   .notes {display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin:2.2rem 0}
   footer {border-top:1px solid var(--rule);border-bottom:none;justify-content:space-between}
-  [hidden] {display:none}
+  [hidden],#reader-panel[hidden],#modes[hidden] {display:none}
   @media(max-width:47rem) {
     header {margin:1.6rem 0}
     nav .optional,#clients {display:none}
-    .picker,.notes {grid-template-columns:minmax(0,1fr);gap:1rem}
+    .picker,.notes,#reader-panel,#modes {grid-template-columns:minmax(0,1fr);gap:1rem}
+    #modes {gap:.5rem;margin-bottom:1rem}
+    #modes button {padding:.55rem .85rem}
+    #reader-client {width:100%}
     label {padding:.3rem 0}
     select {display:block;width:100%;background:#faf6ea}
     .snippet {padding:.85rem}
@@ -72,10 +85,61 @@
 </nav>
 <main>
   <header>
-    <h1 data-es="Conecta tu agente">Connect your agent</h1>
-    <p data-es="Elige dónde se ejecuta tu agente para conectar DashDOM mediante MCP local o la línea de comandos.">Choose where your agent runs to connect DashDOM over local MCP or the command line.</p>
+    <h1 id="title" data-es="Conecta tu agente">Connect your agent</h1>
+    <p data-es="Elige cómo quieres que tu agente use DashDOM en tu equipo.">Choose how your agent uses DashDOM on your machine.</p>
   </header>
   <noscript><a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md">Read the setup guide on GitHub</a></noscript>
+  <div id="modes" role="group" aria-labelledby="title" hidden>
+    <button id="full" aria-controls="picker">
+      <strong data-es="Navegador completo">Full browser</strong>
+      <span data-es="Configura MCP o la CLI para usar JavaScript, formularios y clics.">Set up MCP or the CLI for JavaScript, forms and clicks.</span>
+    </button>
+    <button id="reader" aria-controls="reader-panel">
+      <strong data-es="Lectura automática">Automatic reader</strong>
+      <span data-es="Lee páginas públicas sin instalar DashDOM previamente.">Read public pages without installing DashDOM first.</span>
+    </button>
+  </div>
+  <section class="shell" id="reader-panel" aria-labelledby="reader-title" hidden>
+    <div>
+      <div class="line">
+        <h2 id="reader-title">DashDOM Reader</h2>
+        <span class="tag" data-es="MCP · Solo lectura">MCP · Read only</span>
+      </div>
+      <p data-es="Necesitas Node.js 20 o posterior y tar en el sistema. DashDOM no requiere cuenta ni clave de API.">You need Node.js 20 or later and the system tar command. DashDOM requires no login or API key.</p>
+      <div class="line choice">
+        <label for="reader-client" data-es="Tu cliente">Your client</label>
+        <select id="reader-client">
+          <option value="claude-code">Claude Code</option>
+          <option value="codex">Codex CLI</option>
+          <option value="copilot">GitHub Copilot CLI</option>
+          <option value="mcp" data-es="Otro cliente MCP local">Other local MCP client</option>
+        </select>
+      </div>
+      <p id="reader-setup" data-es="Ejecuta estos comandos en la terminal. Si ya añadiste el catálogo de DashDOM, actualízalo y ejecuta solo el segundo comando.">Run these commands in your terminal. If you already added the DashDOM marketplace, refresh it and run only the second command.</p>
+      <p id="reader-path" hidden data-es="Clona el repositorio y configura un servidor MCP local por stdio. Usa node como comando y la ruta absoluta de server.mjs como único argumento. Sustituye la ruta del ejemplo.">Clone the repository and configure a local stdio MCP server. Use node as the command and the absolute path to server.mjs as its only argument. Replace the example path below.</p>
+      <div class="snippet">
+        <div class="line">
+          <span id="reader-format"></span>
+          <button id="reader-copy" aria-describedby="reader-format" data-es="Copiar">Copy</button>
+        </div>
+        <pre id="reader-command" dir="ltr" aria-live="polite"></pre>
+        <p id="reader-feedback" role="status"></p>
+      </div>
+      <p data-es="Abre una sesión nueva y busca dashdom_read, la única herramienta de este servidor MCP local.">Open a new session and look for dashdom_read, the local MCP server’s only tool.</p>
+    </div>
+    <div>
+      <h3 data-es="Pregunta con tus propias palabras">Ask in your own words</h3>
+      <p data-es="«¿De qué trata https://example.com/? Resúmelo en una frase».">“What is https://example.com/ about? Summarize it in one sentence.”</p>
+      <p data-es="Tu agente decide qué herramienta usar. El cliente puede pedirte que confirmes la confianza en el complemento o autorices la lectura.">Your agent chooses which tool to use. The client may ask you to trust the plugin or approve a read.</p>
+      <p><a href="https://github.com/DattaDhebe/dashdom/blob/main/integrations/README.md#read-permissions" data-es="Cómo autorizar solo las lecturas">How to allow just the read tool</a></p>
+      <div class="prompt">
+        <h3 data-es="En la primera lectura">On the first read</h3>
+        <p data-es="El lector reutiliza una copia verificada de DashDOM si la encuentra. Si hace falta, descarga la versión automáticamente, verifica su suma SHA-256 y la guarda en una caché local.">The reader reuses a verified copy of DashDOM when available. Otherwise it automatically downloads the release, checks its SHA-256 checksum and caches it locally.</p>
+      </div>
+      <p data-es="Solo lee HTML público por HTTP o HTTPS. No ejecuta JavaScript de la página, pulsa botones, envía formularios ni usa tu perfil del navegador.">It reads only public HTML pages over HTTP or HTTPS. It never runs site JavaScript, clicks links, submits forms or uses your browser profile.</p>
+      <p class="more"><a href="https://github.com/DattaDhebe/dashdom/tree/main/integrations/dashdom-reader" data-es="Ver el código del lector">View reader source</a></p>
+    </div>
+  </section>
   <div class="picker" id="picker" hidden>
     <div>
       <label id="label" for="agent" data-es="Tu cliente">Your client</label>
@@ -88,7 +152,7 @@
         <span class="tag" id="mode"></span>
       </div>
       <p id="prereq"><a href="install.html" data-local data-es="Instala DashDOM">Install DashDOM</a>
-        <span data-es="en el equipo o contenedor del agente. Comprueba que pueda ejecutar dashdom desde su PATH.">on the agent’s machine or in its container. Make sure it can find dashdom on its PATH.</span>
+        <span data-es="en el equipo o contenedor del agente. Si dashdom no está en su PATH, usa la ruta completa y pasa los argumentos por separado.">on the agent’s machine or in its container. If dashdom is missing from its PATH, use the full executable path and pass arguments separately.</span>
       </p>
       <p id="setup"></p>
       <div id="snippet" class="snippet">
@@ -119,11 +183,11 @@
   <div class="notes">
     <section>
       <h2 data-es="¿Solo admite una URL?">URL-only client?</h2>
-      <p data-es="Para usar MCP, el cliente debe iniciar dashdom mcp como proceso local y comunicarse por entrada y salida estándar. DashDOM no ofrece un servidor HTTP ni SSE.">For MCP, your client must start dashdom mcp as a local process and use standard input and output. DashDOM has no HTTP or SSE endpoint.</p>
+      <p data-es="Para usar MCP, el cliente debe iniciar un proceso local y comunicarse por entrada y salida estándar. DashDOM no ofrece un servidor HTTP ni SSE.">For MCP, your client must start a local process and use standard input and output. DashDOM has no HTTP or SSE endpoint.</p>
     </section>
     <section>
       <h2 data-es="Conserva el control">Stay in control</h2>
-      <p data-es="Si el cliente no encuentra el ejecutable, usa su ruta absoluta y pasa mcp por separado. Mantén bloqueada la red privada, trata las páginas como datos no fiables y revisa los envíos.">If the client can’t find the executable, use its full path and pass mcp separately. Keep private networking blocked, treat pages as untrusted data and review form submissions.</p>
+      <p data-es="Trata las páginas como datos no fiables. Mantén bloqueada la red privada y revisa las acciones del agente antes de autorizarlas.">Treat pages as untrusted data. Keep private networking blocked and review agent actions before approving them.</p>
     </section>
   </div>
 </main>
@@ -242,9 +306,13 @@ const clients = {
   }
 };
 const agent = byId('agent');
-const copy = byId('copy');
-const command = byId('command');
-const feedback = byId('feedback');
+const readerClient = byId('reader-client');
+const readerCommands = {
+  'claude-code':'claude plugin marketplace add DattaDhebe/dashdom\nclaude plugin install dashdom-reader@dashdom-plugins',
+  codex:'codex plugin marketplace add DattaDhebe/dashdom\ncodex plugin add dashdom-reader@dashdom-plugins',
+  copilot:'copilot plugin marketplace add DattaDhebe/dashdom\ncopilot plugin install dashdom-reader@dashdom-plugins',
+  mcp:'node /absolute/path/to/dashdom/integrations/dashdom-reader/server.mjs'
+};
 const buttons = [];
 for (const [id, client] of Object.entries(clients)) {
   agent.add(new Option(client.name,id));
@@ -254,6 +322,24 @@ for (const [id, client] of Object.entries(clients)) {
   button.onclick = () => {agent.value = id; display();};
   buttons.push(button);
   byId('clients').append(button);
+}
+function showMode(reader) {
+  byId('reader').setAttribute('aria-pressed',reader);
+  byId('full').setAttribute('aria-pressed',!reader);
+  byId('picker').hidden = reader;
+  byId('reader-panel').hidden = !reader;
+  const path = '?agent=' + (reader ? 'reader&client=' + readerClient.value : agent.value);
+  language.href = path + (es ? '' : '&lang=es');
+  if (location.protocol.startsWith('http')) history.replaceState(null,'',path + (es ? '&lang=es' : ''));
+}
+function showReader() {
+  const custom = readerClient.value === 'mcp';
+  byId('reader-setup').hidden = custom;
+  byId('reader-path').hidden = !custom;
+  byId('reader-format').textContent = custom ? 'MCP · stdio' : 'Terminal';
+  byId('reader-command').textContent = readerCommands[readerClient.value];
+  byId('reader-feedback').textContent = '';
+  showMode(true);
 }
 function display() {
   const id = agent.value;
@@ -267,31 +353,39 @@ function display() {
   byId('format').textContent = client.format || 'Terminal';
   byId('source').href = client.source;
   byId('source').textContent = client.link || t('Client documentation','Documentación del cliente');
-  copy.textContent = t('Copy','Copiar');
-  feedback.textContent = '';
-  const path = '?agent=' + id;
-  language.href = path + (es ? '' : '&lang=es');
-  if (location.protocol.startsWith('http')) history.replaceState(null,'',path + (es ? '&lang=es' : ''));
+  byId('copy').textContent = t('Copy','Copiar');
+  byId('feedback').textContent = '';
+  showMode(false);
 }
-copy.onclick = async () => {
-  const id = agent.value;
+async function copyCommand(prefix) {
+  const command = byId(prefix + 'command');
+  const feedback = byId(prefix + 'feedback');
+  const value = command.textContent;
   try {
-    await navigator.clipboard.writeText(command.textContent);
-    if (agent.value === id) feedback.textContent = t('Copied to clipboard.','Copiado al portapapeles.');
+    await navigator.clipboard.writeText(value);
+    if (command.textContent === value) feedback.textContent = t('Copied to clipboard.','Copiado al portapapeles.');
   } catch {
-    if (agent.value !== id) return;
+    if (command.textContent !== value || !command.getClientRects().length) return;
     const range = document.createRange();
     range.selectNodeContents(command);
     getSelection().removeAllRanges();
     getSelection().addRange(range);
     feedback.textContent = t('Copy the selected text with Ctrl+C or ⌘C.','Copia el texto seleccionado con Ctrl+C o ⌘C.');
   }
-};
+}
+byId('copy').onclick = () => copyCommand('');
+byId('reader-copy').onclick = () => copyCommand('reader-');
+byId('full').onclick = display;
+byId('reader').onclick = showReader;
 const selected = query.get('agent');
 if (Object.hasOwn(clients,selected)) agent.value = selected;
+const chosenReader = query.get('client');
+if (Object.hasOwn(readerCommands,chosenReader)) readerClient.value = chosenReader;
 agent.onchange = display;
-display();
-byId('picker').hidden = false;
+readerClient.onchange = showReader;
+if (selected === 'reader') showReader();
+else display();
+byId('modes').hidden = false;
 </script>
 </body>
 </html>

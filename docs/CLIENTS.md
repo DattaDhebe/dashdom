@@ -2,9 +2,15 @@
 
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install a plugin, extension or skill from GitHub](../integrations/README.md)
 
-DashDOM works locally. Install the [executable](INSTALL.md) on the
-machine or in the container that runs your agent. The model provider
-doesn't affect which browser tools are available.
+For public pages, [set up DashDOM Reader](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)
+once and ask the agent to open a URL. The local plugin exposes a single
+tool, `dashdom_read`, and verifies the browser on first use. It requires
+Node.js 20+ and system `tar`. See [read permissions](../integrations/README.md#read-permissions)
+for controls specific to your client.
+
+For JavaScript, tabs and forms, install the [full browser](INSTALL.md) on
+the machine or in the container that runs your agent. The following
+options use that installation.
 
 | Your host supports | Connection |
 | --- | --- |
