@@ -72,6 +72,11 @@ jobs:
         shell: pwsh
         run: |
           $env:SCOOP = "$PWD\target\scoop"
+          # A pinned source checkout lacks the directories normally made by the installer.
+          foreach ($folder in 'shims', 'buckets', 'cache', 'persist') {
+            New-Item -ItemType Directory -Force -Path "$env:SCOOP\$folder" | Out-Null
+          }
+          $env:PATH = "$env:SCOOP\apps\scoop\current\bin;$env:SCOOP\shims;$env:PATH"
           $scoop = "$env:SCOOP\apps\scoop\current\bin\scoop.ps1"
           & $scoop install --no-update-scoop "$PWD\bucket\dashdom.json"
           if ($LASTEXITCODE) { throw 'Scoop install failed' }
