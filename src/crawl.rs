@@ -304,14 +304,18 @@ async fn visit(
             return Ok(Discovery::default());
         }
     }
+    let content = crate::content_policy::Policy::from_headers(response.headers());
     let html = read_bounded_body(response, true).await?;
     drop(permit);
     if let Some(js) = &access.scripts {
         let tab = Browser::from_crawl(
             network.for_crawl(access.clone()),
-            url,
-            status.as_u16(),
-            html,
+            crate::network::ResponseBody {
+                url,
+                status: status.as_u16(),
+                body: html,
+                content,
+            },
         )
         .await?;
         let ready = tab
@@ -332,7 +336,8 @@ async fn visit(
             Ok(discover(dom, &access.origin, follow_links))
         });
     }
-    let dom = Dom::new(url, status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
+    let mut dom = Dom::new(url, status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
+    dom.apply_policy(content);
     let snapshot = dom.snapshot();
     page.title = snapshot.title;
     page.text = snapshot.text;

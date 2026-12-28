@@ -15,7 +15,11 @@ use std::{
 use tokio::{net::lookup_host, sync::Mutex};
 use url::{Host, Url};
 
-use crate::{browser::BrowserError, security::NetworkPolicy};
+use crate::{
+    browser::BrowserError,
+    content_policy::{Destination, Policy as ContentPolicy},
+    security::NetworkPolicy,
+};
 
 const MAX_REDIRECTS: usize = 10;
 pub(crate) const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
@@ -133,11 +137,25 @@ impl CookieStore for Cookies {
 
 #[derive(Clone)]
 pub(crate) struct Network {
+    pub(crate) content: ContentPolicy,
     policy: NetworkPolicy,
     crawl: Option<Arc<crate::crawl::Access>>,
     clients: Arc<Mutex<HashMap<String, Client>>>,
     pub(crate) cookie_jar: Arc<Cookies>,
     pub language: String,
+}
+
+pub(crate) struct ResponseBody {
+    pub url: Url,
+    pub status: u16,
+    pub body: String,
+    pub content: ContentPolicy,
+}
+
+impl ResponseBody {
+    fn parts(self) -> (Url, u16, String) {
+        (self.url, self.status, self.body)
+    }
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -169,6 +187,7 @@ impl Network {
     pub fn new(policy: NetworkPolicy) -> Self {
         Self {
             policy,
+            content: ContentPolicy::default(),
             crawl: None,
             clients: Arc::default(),
             cookie_jar: Arc::default(),
@@ -212,7 +231,18 @@ impl Network {
         request: Request,
         source: Option<&Url>,
     ) -> Result<(Url, u16, String), BrowserError> {
-        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source, false))
+        self.fetch_for(request, source, Destination::Connect)
+            .await
+            .map(ResponseBody::parts)
+    }
+
+    pub async fn fetch_for(
+        &self,
+        request: Request,
+        source: Option<&Url>,
+        kind: Destination,
+    ) -> Result<ResponseBody, BrowserError> {
+        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source, kind))
             .await
             .map_err(|_| BrowserError::Timeout)?
     }
@@ -266,17 +296,18 @@ impl Network {
         {
             return Err(BrowserError::InvalidNavigationTarget);
         }
-        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, Some(source), true))
+        self.fetch_for(request, Some(source), Destination::Module)
             .await
-            .map_err(|_| BrowserError::Timeout)?
+            .map(ResponseBody::parts)
     }
 
     async fn follow(
         &self,
         mut request: Request,
         source: Option<&Url>,
-        module: bool,
-    ) -> Result<(Url, u16, String), BrowserError> {
+        kind: Destination,
+    ) -> Result<ResponseBody, BrowserError> {
+        let module = matches!(kind, Destination::Module);
         if self.crawl.is_some() && (request.post || request.form || !request.body.is_empty()) {
             return Err(BrowserError::InvalidNavigationTarget);
         }
@@ -290,6 +321,9 @@ impl Network {
             self.policy.parse_url(&request.url)?
         };
         for redirects in 0..=MAX_REDIRECTS {
+            if source.is_some_and(|base| !self.content.request(kind, base, &target)) {
+                return Err(BrowserError::ContentPolicy);
+            }
             let cors_origin = if let (true, Some(base)) = (module, source) {
                 self.check_module_url(&target, base)?;
                 (base.origin() != target.origin()).then(|| base.origin().ascii_serialization())
@@ -398,8 +432,19 @@ impl Network {
                     "module requires a JavaScript MIME type".into(),
                 ));
             }
-            let body = read_bounded_body(response, source.is_none() || request.form).await?;
-            return Ok((target, status, body));
+            let document = matches!(kind, Destination::Document | Destination::Form);
+            let content = if document {
+                ContentPolicy::from_headers(response.headers())
+            } else {
+                ContentPolicy::default()
+            };
+            let body = read_bounded_body(response, document).await?;
+            return Ok(ResponseBody {
+                url: target,
+                status,
+                body,
+                content,
+            });
         }
         Err(BrowserError::TooManyRedirects)
     }
@@ -860,7 +905,16 @@ mod tests {
                 form,
                 ..Request::get("/")
             };
-            let (_, _, response) = network.fetch(request, Some(&url)).await.unwrap();
+            let kind = if form {
+                Destination::Form
+            } else {
+                Destination::Connect
+            };
+            let response = network
+                .fetch_for(request, Some(&url), kind)
+                .await
+                .unwrap()
+                .body;
             if form {
                 assert_eq!(response, "<pre>\n&lt;script&gt;bad()&lt;/script&gt;</pre>");
             } else {

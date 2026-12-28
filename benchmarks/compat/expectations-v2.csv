@@ -1,0 +1,12 @@
+id,selector,contains,reason
+kotlinlang.org,title,Kotlin Documentation,Static documentation shell contains a title and no heading
+redis.io,h1,Welcome to Redis Docs,Product and documentation context appear together in the main heading
+www.nasa.gov,a[href],News & Events,Test a named news navigation link present in static content
+www.esa.int,h1,European Space Agency,The title only says Homepage and the heading identifies the agency
+www.nist.gov,title,National Institute of Standards and Technology,The page title spells out the institute name
+www.isro.gov.in,title,Indian Space Research Organisation,The page title spells out the organisation name
+www.gov.uk,h1,government services and information,The heading describes the services and the title contains the brand
+www.gob.mx,title,Portal Gob MX,The title names the portal with spaces
+www.icrc.org,h2,International Committee of the Red Cross,The full organisation name appears in a section heading
+www.fao.org,title,Food and Agriculture Organization of the United Nations,The page title spells out the organisation name
+www.wto.org,title,World Trade Organization,The page title spells out the organisation name

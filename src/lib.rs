@@ -17,6 +17,7 @@
 //! # }
 //! ```
 pub mod browser;
+mod content_policy;
 pub mod crawl;
 pub mod document;
 pub mod mcp;

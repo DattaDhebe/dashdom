@@ -28,10 +28,24 @@ space and wall time. Use an unprivileged account and operating-system
 isolation for untrusted pages. Local HTTP and CDP endpoints must stay on
 loopback. Treat their connection details as private.
 
+The source build offers [isolated MCP workers](integrations/isolation/)
+and a [Playwright process per page](integrations/cdp/PLAYWRIGHT.md).
+Each native worker starts with a minimal environment, a new temporary
+working directory and independent browser memory. It retains the host
+account's filesystem and OS permissions. The ordinary `dashdom mcp`
+command still uses a single process.
+
+For stronger separation, the optional Linux container runs with a read-only
+root filesystem, no host mounts or capabilities, CPU and memory quotas and
+networking disabled by default. Enabling `--public-network` selects Docker
+bridge networking. Enforce outbound restrictions on the host as well.
+Keep the Docker daemon and socket private. Containers share the host kernel.
+
 Cookies remain in memory. The engine applies host-only storage, Secure
 and HttpOnly checks, explicit root paths for host-prefixed cookies, and
 secure origin requirements for protected prefixes. It rejects unsupported
-partitioned cookies. Full browser SameSite, content security policy,
-frames, separate site processes and a complete sandbox remain outside the
-current implementation. See the [limits](docs/SPEC.md) and
+partitioned cookies. The source build enforces a
+[subset of content security policy](docs/SPEC.md#document-content-policy).
+Full SameSite semantics, frames, site isolation within a tab and a complete
+browser sandbox remain outside the implementation. See the [limits](docs/SPEC.md) and
 [preference storage policy](docs/PROFILES.md).

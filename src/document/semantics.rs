@@ -1,6 +1,7 @@
 //! Live native controls, without layout or a platform accessibility tree.
 //! Discovery and action resolution deliberately share the same full scan.
 
+mod locators;
 use super::{redact_url, Dom, ElementRef, HashMap, NodeId, Serialize};
 use ego_tree::iter::Edge;
 

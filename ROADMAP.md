@@ -11,10 +11,10 @@ The version numbers below are planning milestones. See the
 
 | Milestone | Working in source | Remaining evidence |
 | --- | --- | --- |
-| 0.7 · Web apps | Quiet waits, event phases, lazy import recovery, React, Vue, Angular and Next.js exercises | More framework routing and chunk loaders, URL parser edge cases |
+| 0.7 · Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/compat-windows/urls-current.json) | More framework routing, chunk loaders and URL setter cases |
 | 0.8 · Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs, queue recovery from worker failures |
-| 0.9 · Clients | Python, Node.js, loopback HTTP, [Playwright via CDP](integrations/cdp/PLAYWRIGHT.md), [selected Web Storage](docs/PROFILES.md) | Native Playwright locators, broader browser events |
-| 1.0 · Quality | Two public static comparisons, URL constructor tests, [acceptance criteria](docs/DEVELOPMENT.md#release-criteria), process measurements | Independent site and workflow samples, dedicated hardware |
+| 0.9 · Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
+| 1.0 · Quality | [Paired static comparison and 15 local cases](docs/results/site-audit/), [acceptance criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Independent site and workflow samples, dedicated hardware |
 
 ## Multilingual agent workflows
 
@@ -69,7 +69,9 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Add language selection, legacy encoding support and scripts-off inspection.
 - [x] Add [Linux process limits](integrations/limits/), cookie prefix checks
   and a [private reporting and response process](SECURITY.md).
-- [ ] Expand content security policy support and browser process isolation.
+- [x] Apply [document restrictions](docs/SPEC.md#document-content-policy) to scripts,
+  connections, forms and base URLs. Offer a worker per Playwright page or MCP session.
+- [ ] Expand CSP support and OS isolation. Track the remaining [deployment limits](SECURITY.md).
 
 ## Clients and distribution
 
@@ -98,5 +100,8 @@ and [research behind it](docs/GOAL_RESEARCH.md).
 - [x] Profile, optimize, measure both full trials and repeat on the packaged build.
 - [x] Verify correctness, confidence and group latency gates on the Linux VM.
   See [the benchmark guide](docs/BENCHMARKS.md).
-- [ ] Replicate on dedicated Linux hardware and expand workload coverage.
+- [x] Prepare and test the [dedicated Linux launcher](docs/DEDICATED_LINUX.md) offline.
+- [ ] Run the paired workload on dedicated Linux hardware.
+- [ ] Demonstrate 90% success on a representative, predeclared website and workflow sample.
+  In the [static audit](docs/results/site-audit/) only 73 of 100 sources were available.
 

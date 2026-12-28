@@ -1,7 +1,22 @@
-# Windows source build checks, 28 December 2026
+# Windows source build checks, 28–29 December 2026
 
-These were development builds on Windows x86-64 GNU. Both identify
+These were development builds on Windows x86-64 GNU. They identify
 themselves as 0.6.0. The distributed v0.6.0 executable predates these changes.
+
+## Current URL baseline
+
+The [optimized source build](urls-current.json) passed all 987 pinned
+JavaScript URL constructor cases. Relative to [the previous baseline](urls.json)
+54 cases were fixed, zero regressed and zero were skipped. The report lists
+the corrected case IDs and input digest. CI now checks against the clean
+baseline. These tests exercise in-memory parsing. DashDOM still allows only
+HTTP(S) network destinations. See [the latest local and public checks](../site-audit/)
+for the executable digest and separate website results.
+
+The same run checked Chrome for Testing, Edge and Playwright Firefox.
+The raw report lists each version and the first differing URL property
+for each mismatch. The corpus is pinned to one WPT revision and includes
+parsing edge cases. Its results cannot establish general web compatibility.
 
 ## Follow-up checks
 
@@ -24,7 +39,7 @@ same machine. These are URL parsing results, not browser speed rankings.
 The [updated engine](urls.json) passed 933 of 987 with zero skips and no
 new failures. Five improvements involved a space before the query or
 fragment of an opaque URL. See the [URL Standard](https://url.spec.whatwg.org/#opaque-path-state).
-Of the remaining 54 failures, 36 involve a file URL or file base. The
+Of the 54 failures in that earlier run, 36 involved a file URL or file base. The
 constructor parses addresses in memory. Navigation remains HTTP(S) only.
 
 The [new release build samples](health-2.json) measured 29.26 ms median

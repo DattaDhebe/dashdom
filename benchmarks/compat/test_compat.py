@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collect
 import run
+import score
 
 
 class CorpusTests(unittest.TestCase):
@@ -87,6 +88,108 @@ class CorpusTests(unittest.TestCase):
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_saved_reports_reproduce_the_audit(self):
+        audit = run.BASELINE.parents[1] / "site-audit"
+        paired = json.loads((audit / "paired.json").read_text(encoding="utf-8"))
+        result = score.score(paired)
+        self.assertEqual(result["available"], 73)
+        self.assertEqual(set(paired["versions"]), {"dashdom", "chrome", "edge", "firefox"})
+        for label, passed in [("frozen", 62), ("reviewed", 72)]:
+            self.assertEqual(result[label]["disagreements"], [])
+            dashdom = result[label]["engines"]["dashdom"]
+            self.assertEqual(dashdom, score.ratios(passed, 73, 100))
+            self.assertFalse(dashdom["at_least_90_pct_of_selected"])
+        missing = [r["id"] for r in paired["cases"] if "engines" in r and
+                   r.get("reviewed_engines", r["engines"])["dashdom"]["result"] != "pass"]
+        self.assertEqual(missing, ["www.nasa.gov"])
+
+        # Compare the historical inputs with each other, even as new fixtures are added.
+        documents = []
+        for filename, failures in [("offline-before.json", ["invoice"]), ("offline.json", [])]:
+            report = json.loads((audit / filename).read_text(encoding="utf-8"))
+            documents.append({r["id"]: r["sha256"] for r in report["cases"]})
+            self.assertEqual(len(documents[-1]), 15)
+            self.assertEqual(report["summary"], run.summarize(report["cases"], report["versions"]))
+            self.assertEqual([r["id"] for r in report["cases"] if
+                              any(c["result"] != "pass" for c in r["engines"].values())], failures)
+        self.assertEqual(*documents)
+
+    def test_threshold_uses_exact_counts_and_all_sources(self):
+        all_available_pass = score.ratios(73, 73, 100)
+        self.assertTrue(all_available_pass["at_least_90_pct_of_available"])
+        self.assertFalse(all_available_pass["at_least_90_pct_of_selected"])
+        self.assertEqual(all_available_pass["among_selected_pct"], 73)
+        self.assertIsNone(score.ratios(0, 0, 100)["among_available_pct"])
+        self.assertTrue(score.ratios(90, 99, 100)["at_least_90_pct_of_selected"])
+
+    @patch("run.time.sleep")
+    @patch("run.collect")
+    @patch("run.engines")
+    def test_audit_cannot_hide_errors_or_drop_rows(self, engines, collect_page, _sleep):
+        engines.return_value = {"dashdom": Mock(version="test"), "reference": None}
+        engines.return_value["dashdom"].read.side_effect = lambda url, case: [case["contains"]]
+        collect_page.return_value = ("text/html", b"<p>Example</p>")
+        report = run.run(SimpleNamespace(live=True, limit=100, reviewed=True))
+        self.assertEqual(collect_page.call_count, 73)
+        result = score.score(report)
+        self.assertEqual(result["available"], 73)
+        self.assertEqual(result["reviewed"]["engines"]["reference"]["passed"], 0)
+        self.assertEqual(len(result["frozen"]["disagreements"]), 73)
+        with self.assertRaises(ValueError):
+            score.score({**report, "cases": report["cases"][:-1]})
+        with self.assertRaises(ValueError):
+            score.score({**report, "reviewed_summary": {}})
+
+    def test_local_scripts_have_separate_nonempty_expected_results(self):
+        cases = [case for case, _ in run.fixtures()]
+        self.assertEqual(len({case["id"] for case in cases}), 15)
+        self.assertEqual(len(cases), 15)
+        self.assertTrue(all(case["javascript"] and case["contains"]
+                            for case in cases if case["group"] == "local_application"))
+
+    def test_review_retains_frozen_manifest_coverage_and_exclusions(self):
+        cases = collect.sites()
+        skipped, updates = run.reviewed_plan(cases)
+        baseline = json.loads(run.BASELINE.read_text(encoding="utf-8"))
+        mismatches = {row["id"] for row in baseline["cases"] if "engines" in row
+                      and all(item["result"] in {"content_mismatch", "no_match"}
+                              for item in row["engines"].values())}
+        self.assertEqual(len(skipped), 27)
+        self.assertEqual(set(updates), mismatches)
+        self.assertEqual(len(updates), 11)
+        for revised in updates.values():
+            self.assertEqual(set(revised), {"selector", "contains"})
+        with self.assertRaisesRegex(ValueError, "different site manifest"):
+            run.reviewed_plan(cases[::-1])
+
+    @patch("run.time.sleep")
+    @patch("run.collect")
+    @patch("run.engines")
+    def test_review_reads_once_and_preserves_both_scores(self, engines, collect_page, _sleep):
+        inspect = Mock(version="test")
+        inspect.read.side_effect = [[], ["Kotlin Documentation"], ["Packages"]]
+        engines.return_value = {"dashdom": inspect}
+        collect_page.return_value = ("text/html", b"<p>Only once</p>")
+        rows = collect.sites()
+        chosen = [next(r for r in rows if r["id"] == name)
+                  for name in ("kotlinlang.org", "angular.dev", "archlinux.org")]
+        plan = run.reviewed_plan(rows)
+        with patch("run.sites", return_value=chosen), patch("run.reviewed_plan", return_value=plan):
+            report = run.run(SimpleNamespace(live=True, limit=3, reviewed=True))
+        self.assertEqual(collect_page.call_count, 2)
+        self.assertEqual([call.args[0]["id"] for call in collect_page.call_args_list],
+                         ["kotlinlang.org", "archlinux.org"])
+        self.assertEqual(report["carried_forward"], 1)
+        self.assertEqual(inspect.read.call_count, 3)
+        before, after, _ = inspect.read.call_args_list
+        self.assertEqual(before.args[0], after.args[0])
+        self.assertEqual(before.args[1]["selector"], "h1")
+        self.assertEqual(after.args[1]["selector"], "title")
+        self.assertEqual(report["summary"]["dashdom"]["results"], {"pass": 1, "no_match": 1})
+        self.assertEqual(report["reviewed_summary"]["dashdom"]["results"], {"pass": 2})
+        self.assertEqual(report["reviewed_summary"]["dashdom"]["source_unavailable"], 1)
+        self.assertNotIn("Only once", json.dumps(report))
+
     def test_failures_count_and_page_text_is_never_logged(self):
         adapter = Mock()
         case = {"contains": "Hi there"}

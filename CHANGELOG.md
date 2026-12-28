@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Use [native Playwright locators](integrations/cdp/PLAYWRIGHT.md) over CDP
+  for common reads, form actions, waits and assertions. Add paged,
+  revision-checked locator records to `dashdom_extract`.
+- Run each Playwright page in a fresh worker. Add an [isolated MCP server](integrations/isolation/)
+  with per-session processes and optional restricted Linux containers.
+  Check [document content policies](docs/SPEC.md#document-content-policy)
+  for scripts, inline handlers, connections, forms and base URLs.
+- Fix the remaining 54 failures in the [pinned URL constructor suite](docs/results/compat-windows/urls-current.json).
+  Parse inserted HTML in its element context so table updates keep their cells.
+- Expand [local browser checks and the static site audit](docs/results/site-audit/).
+  Prepare a [dedicated Linux benchmark](docs/DEDICATED_LINUX.md).
+
 - Wait for network and DOM activity to settle, inspect structured errors,
   and read compact page summaries or Markdown.
 - Crawl static pages on one origin with request limits, robots rules,

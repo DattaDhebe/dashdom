@@ -451,7 +451,7 @@ impl PageLoop {
             host,
             location.to_string(),
             self.network.language.as_str(),
-            self.javascript,
+            self.javascript && self.network.content.inline(None, true),
         ))
     }
 }

@@ -1,0 +1,392 @@
+{
+  "mode": "offline_fixtures",
+  "started_utc": "2026-12-28T19:19:44.593916+00:00",
+  "manifest_sha256": "ea6f353646552946aed4e2ad8b2b568ff215f2099485db4d51f571d7bc80badf",
+  "versions": {
+    "dashdom": "dashdom 0.6.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "summary": {
+    "dashdom": {
+      "selected": 15,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 15
+      },
+      "pass_median_ms": 30.9
+    },
+    "chrome": {
+      "selected": 15,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 15
+      },
+      "pass_median_ms": 194.07
+    },
+    "edge": {
+      "selected": 15,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 15
+      },
+      "pass_median_ms": 203.61
+    },
+    "firefox": {
+      "selected": 15,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 15
+      },
+      "pass_median_ms": 405.93
+    }
+  },
+  "cases": [
+    {
+      "id": "heading",
+      "group": "fixture",
+      "sha256": "f67d0c1e1a1acc363b819c98c088b8433a7949bf9bb2ff5b520a7b4b748874b3",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 35.57
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 346.57
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 412.85
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1880.49
+        }
+      }
+    },
+    {
+      "id": "visible-link",
+      "group": "fixture",
+      "sha256": "3074a955b96e2ef1ae27ef145a7d7d73f2547128637547f8df332003b9379355",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 19.52
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 346.66
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 235.63
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 764.26
+        }
+      }
+    },
+    {
+      "id": "title",
+      "group": "fixture",
+      "sha256": "8a12b4b7311d5f40bc02207adfa0e939bef957ba51542bea202e4624f4960eec",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 29.34
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 220.64
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 202.09
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 442.99
+        }
+      }
+    },
+    {
+      "id": "table",
+      "group": "fixture",
+      "sha256": "d39e190fda1f793384a8fb7e5fae376c898332a70096ea2699d720d7ce00ee76",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 18.68
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 166.28
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 195.63
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 374.52
+        }
+      }
+    },
+    {
+      "id": "link",
+      "group": "fixture",
+      "sha256": "ddf40b1709beb5beda08e5425e7eef0f398203822628af5fd35503607df5514b",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 42.43
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 153.59
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 180.53
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 405.93
+        }
+      }
+    },
+    {
+      "id": "timer",
+      "group": "fixture",
+      "sha256": "661a88a3fcac877673e692bc2ffa1c5fddb2771b05a828b5c905491c00052480",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 64.87
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 195.84
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 221.55
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 395.07
+        }
+      }
+    },
+    {
+      "id": "button",
+      "group": "fixture",
+      "sha256": "01ef11e097e42836fe2f9077fcbcf07bb31a8d899f758470e73dfe21c5396f04",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 30.11
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 194.07
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 203.61
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 393.56
+        }
+      }
+    },
+    {
+      "id": "invoice",
+      "group": "local_application",
+      "sha256": "c552dcc8b0207b1c401fc9c2ccb100710a4fa6a138f17e2e48426caae01ff1f8",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 23.69
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 195.98
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 210.08
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 424.61
+        }
+      }
+    },
+    {
+      "id": "itinerary",
+      "group": "local_application",
+      "sha256": "105d7ac9ebf0843b98cab772d164c6c750af42bb34655d394beb407523f3493d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 30.9
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 218.6
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 245.71
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 444.88
+        }
+      }
+    },
+    {
+      "id": "pagination",
+      "group": "local_application",
+      "sha256": "9357f4ea2937ab9572f275a74099474642fa6e45d5652b28d3d36a401ea5a49c",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 31.53
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 199.35
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 326.61
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1713.81
+        }
+      }
+    },
+    {
+      "id": "event-order",
+      "group": "local_application",
+      "sha256": "a08eead917c0c4cea780d39876e0e8716c842f2db49f34ad22e2afcb1fe8a3a3",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 96.91
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 189.12
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 196.5
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 398.57
+        }
+      }
+    },
+    {
+      "id": "module-fallback",
+      "group": "local_application",
+      "sha256": "617dfeef78c12cc6e917ada72e605abfb0b41d944fad6d6304c87f4a94e25196",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 26.38
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 162.03
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 180.34
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 349.2
+        }
+      }
+    },
+    {
+      "id": "replacement",
+      "group": "local_application",
+      "sha256": "1a2f2047e00a946c1b52ecee85895a2974aa1031994f2dab5b3568ef8b18e456",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 34.74
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 177.29
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 200.18
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 416.99
+        }
+      }
+    },
+    {
+      "id": "storage-write",
+      "group": "local_application",
+      "sha256": "290b221e42dae6500d3954e8489f50f1e64ba4c3ed0f08d9873f03d69a97d978",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 22.46
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 149.81
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 169.13
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 370.4
+        }
+      }
+    },
+    {
+      "id": "fresh-context",
+      "group": "local_application",
+      "sha256": "1cd2fe6dca17f2dbc53de97700ae5407a5a8c8900756fe2c0f47544511911d83",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 42.23
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 179.83
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 211.36
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 371.34
+        }
+      }
+    }
+  ]
+}

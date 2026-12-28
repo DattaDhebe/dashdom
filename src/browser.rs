@@ -13,10 +13,11 @@ use thiserror::Error;
 use url::Url;
 
 use crate::{
+    content_policy::Destination,
     document::{
         self, ArticlePage, ControlPage, Dom, ExtractedElement, PageSnapshot, TablePage, TextPage,
     },
-    network::{Network, Request, MAX_RESPONSE_BYTES},
+    network::{Network, Request, ResponseBody, MAX_RESPONSE_BYTES},
     script::{Kind, Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
 };
@@ -24,6 +25,25 @@ use crate::{
 const NAVIGATION_TIMEOUT: Duration = Duration::from_secs(30);
 // References must not become valid again after another tab or a reopened session navigates.
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+// A broker can split a connection over isolated processes. Keep references
+// and revisions disjoint even when two children load identical first pages.
+fn document_generation() -> Result<u64, BrowserError> {
+    let local = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+    let Some(slot) = std::env::var_os("DASHDOM_WORKER_SLOT") else {
+        return Ok(local);
+    };
+    let slot = slot
+        .to_str()
+        .and_then(|s| s.parse::<std::num::NonZeroU16>().ok())
+        .ok_or_else(|| BrowserError::Document("invalid worker slot".into()))?;
+    let serial = (local - 1)
+        .checked_mul(65536)
+        .and_then(|n| n.checked_add(u64::from(slot.get())))
+        .filter(|id| *id < 9_007_199_254)
+        .ok_or_else(|| BrowserError::Document("worker revision limit reached".into()))?;
+    Ok(serial)
+}
 
 #[derive(Debug, Error)]
 pub enum BrowserError {
@@ -59,6 +79,8 @@ pub enum BrowserError {
     Timeout,
     #[error("cross-origin script or form request blocked")]
     CrossOrigin,
+    #[error("request blocked by document content policy")]
+    ContentPolicy,
     #[error("script error: {0}")]
     Script(String),
     #[error("invalid document: {0}")]
@@ -73,6 +95,7 @@ impl BrowserError {
     pub fn diagnostic(&self) -> Value {
         let (code, stage, hint) = match self {
             Self::Profile => ("profile","storage","Check profile settings and file permissions. A page action may have completed. Do not repeat it automatically."),
+            Self::ContentPolicy => ("policy", "request", "Check the document content restrictions."),
             Self::UrlPolicy(_) | Self::CrossOrigin => (
                 "policy",
                 "request",
@@ -321,8 +344,13 @@ impl Browser {
             }
             Load::Follow | Load::History(..) => (self.network.clone(), self.javascript),
         };
-        let (url, status, html) = network.fetch(request, source.as_ref()).await?;
-        self.install_document(network, javascript, url, status, html, load)
+        let kind = if source.is_some() {
+            Destination::Form
+        } else {
+            Destination::Document
+        };
+        let response = network.fetch_for(request, source.as_ref(), kind).await?;
+        self.install_document(network, javascript, response, load)
             .await
     }
 
@@ -330,14 +358,12 @@ impl Browser {
     // Reuse that exact response and the ordinary script loader in a fresh tab.
     pub(crate) async fn from_crawl(
         network: Network,
-        url: Url,
-        status: u16,
-        html: String,
+        response: ResponseBody,
     ) -> Result<Self, BrowserError> {
         let mut tab = Self::with_network(network);
         tokio::time::timeout(
             NAVIGATION_TIMEOUT,
-            tab.install_document(tab.network.clone(), true, url, status, html, Load::Follow),
+            tab.install_document(tab.network.clone(), true, response, Load::Follow),
         )
         .await
         .map_err(|_| BrowserError::Timeout)??;
@@ -346,19 +372,25 @@ impl Browser {
 
     async fn install_document(
         &mut self,
-        network: Arc<Network>,
+        mut network: Arc<Network>,
         javascript: bool,
-        url: Url,
-        status: u16,
-        html: String,
+        response: ResponseBody,
         load: Load,
     ) -> Result<PageSnapshot, BrowserError> {
+        let ResponseBody {
+            url,
+            status,
+            body: html,
+            content,
+        } = response;
         if !(200..300).contains(&status) {
             return Err(BrowserError::Http(format!("server returned HTTP {status}")));
         }
-        let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        let generation = document_generation()?;
         let mut dom =
             Dom::new(url.clone(), status, &html, generation).map_err(BrowserError::Document)?;
+        dom.apply_policy(content);
+        Arc::make_mut(&mut network).content = dom.content.clone();
         let (mut history, at) = match load {
             Load::History(index, history) => (history, Some(index)),
             _ => (self.history().0, None),
@@ -388,8 +420,17 @@ impl Browser {
                 let target = dom
                     .resolve_url(src)
                     .map_err(|_| BrowserError::InvalidNavigationTarget)?;
-                let (response_url, status, code) = network
-                    .fetch(Request::get(target.as_str()), Some(&url))
+                let ResponseBody {
+                    url: response_url,
+                    status,
+                    body: code,
+                    ..
+                } = network
+                    .fetch_for(
+                        Request::get(target.as_str()),
+                        Some(&url),
+                        Destination::Script,
+                    )
                     .await?;
                 if !(200..300).contains(&status) {
                     return Err(BrowserError::Script(format!(

@@ -1,7 +1,7 @@
 # DashDOM CDP previews
 
-Use the [Playwright endpoint](PLAYWRIGHT.md) for isolated tabs, navigation,
-bounded reads and semantic actions through `chromium.connect_over_cdp`.
+Use the [Playwright endpoint](PLAYWRIGHT.md) for isolated pages, navigation,
+native locator reads and semantic actions through `chromium.connect_over_cdp`.
 For a single read-only page, use the smaller endpoint below. The two
 programs use different WebSocket paths, capabilities and script policies.
 

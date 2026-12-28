@@ -53,7 +53,7 @@ def _profile(data):
 
 class DashDOM:
     def __init__(self, binary="dashdom", *, allow_private_network=False,
-                 profile_dir=None, profile_origin=None, persist_keys=()):
+                 profile_dir=None, profile_origin=None, persist_keys=(), _child=None):
         self._saved = {}
         self._ids = 0
         self._lock = Lock()
@@ -65,18 +65,18 @@ class DashDOM:
             flags.extend(["--profile-dir", os.fspath(profile_dir), "--profile-origin", profile_origin])
             for key in persist_keys:
                 flags.extend(["--persist-key", _name(key)])
-        self._proc = Popen([os.fspath(binary), *flags, "mcp"], stdin=PIPE, stdout=PIPE,
+        self._proc = _child or Popen([os.fspath(binary), *flags, "mcp"], stdin=PIPE, stdout=PIPE,
                            shell=False)
         self._thread = Thread(target=self._listen, daemon=True)
         self._thread.start()
         try:
             version = "2025-11-25"
-            info = self._request("initialize", protocolVersion=version, capabilities={},
+            info = self.server_info = self._request("initialize", protocolVersion=version, capabilities={},
                                  clientInfo={"name": "dashdom-python", "version": "1.0"})
             if info.get("protocolVersion") != version:
                 raise DashDOMError("Unsupported MCP protocol")
             self._send(method="notifications/initialized")
-            tools = self._request("tools/list")["tools"]
+            tools = self.tools = self._request("tools/list")["tools"]
             schema = next(t["inputSchema"] for t in tools if t["name"] == "dashdom_navigate")
             self.view = "overview" if '"overview"' in json.dumps(schema) else "text"
             self._idle = "idle_ms" in schema["properties"]
@@ -138,7 +138,8 @@ class DashDOM:
     def close(self):
         try:
             self._proc.stdin.close()
-        except BrokenPipeError:
+        except OSError:
+            # A worker which already exited can report EINVAL on Windows.
             pass
         try:
             self._proc.wait(timeout=3)

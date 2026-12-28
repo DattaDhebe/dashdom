@@ -39,6 +39,29 @@ excluded. A [separate memory run](docs/BENCHMARKS.md#private-memory-on-windows)
 sampled private committed bytes for each browser and its child processes
 after every task. Brief peaks between samples could be higher.
 
+These charts describe the measured Windows build. The
+[dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
+when a physical host is available. No dedicated-host result has been recorded.
+
+## What works in the source build
+
+Build from this checkout for the features below. The published v0.6.0
+packages predate them.
+
+| Task | Verified behavior |
+| --- | --- |
+| [Drive a page with Playwright](integrations/cdp/PLAYWRIGHT.md) | Locate by CSS, role, label, text or test ID. Filter matches, wait, fill, select, check and click. The CDP bridge supports a subset of Playwright and has no layout or hit testing. |
+| [Inspect a page for an agent](integrations/cdp/PLAYWRIGHT.md#native-playwright-locators) | Read a structured accessibility snapshot with `aria_snapshot_json(mode="ai")`. Use its references to target a node. Read a fresh snapshot after a change. |
+| [Separate agent sessions](integrations/isolation/) | Give each MCP tab its own worker. Playwright uses one worker per page. A local Linux container can add resource limits and a read-only filesystem. |
+| [Parse URLs](docs/results/compat-windows/urls-current.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
+| [Run JavaScript workflows](docs/results/site-audit/#local-javascript-regression) | **15/15** local tasks passed in DashDOM, Chrome, Edge and Firefox. The suite includes ten scripted cases, including an invoice that now retains table cells during a DOM update. |
+
+**Website coverage is still below the 90% goal.** On the same 73 public
+documents, all four engines passed 62 original checks and 72 revised checks.
+The revised checks changed what the test looked for. JavaScript was off,
+and 27 of the 100 sites were unavailable in the original collection.
+See the [paired results and the 11 changes](docs/results/site-audit/).
+
 ## Developer challenges
 
 Fix three MCP calls and workflows in [English](https://dattadhebe.github.io/dashdom/challenges.html)
@@ -205,6 +228,31 @@ See [source build features and tests](docs/DEVELOPMENT.md) for the
 [preference profiles](docs/PROFILES.md), [resumable crawls](docs/CRAWLING.md),
 framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
+### Use Playwright or start isolated MCP tabs
+
+After building from source, choose the entry point your client uses.
+Run the commands from the repository root in a Python 3.11+ environment.
+On Windows append `.exe` to the DashDOM binary path.
+
+```sh
+# A local Playwright endpoint. Keep the printed WebSocket address private.
+python -m pip install -r integrations/cdp/requirements.txt playwright==1.66.1
+python -B integrations/cdp/playwright_bridge.py --dashdom target/release/dashdom
+```
+
+Connect with `chromium.connect_over_cdp(address)` and use calls such as
+`page.get_by_role("heading").first.inner_text()`. The
+[Playwright examples](integrations/cdp/PLAYWRIGHT.md) cover setup and limitations.
+
+```sh
+# A stdio MCP server with a separate process for each named tab.
+python -B integrations/isolation/serve.py --dashdom target/release/dashdom --max-tabs 4
+```
+
+Use the [MCP configuration and Linux image instructions](integrations/isolation/)
+to run this server from an agent. The ordinary `dashdom mcp` command
+still keeps all sessions in one process.
+
 ### Read an article and compare table rows
 
 Try the [morning ferry challenge](https://dattadhebe.github.io/dashdom/reading.html).
@@ -359,8 +407,9 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 - The default destination policy rejects private and loopback addresses.
   `--allow-private-network` permits them for trusted development fixtures.
   Keep that option out of a general-purpose MCP configuration.
-- Use separate processes for mutually untrusted users. Browser tabs share
-  a process, and the script engine has no OS-level sandbox.
+- The source build enforces [selected content policies](docs/SPEC.md#document-content-policy).
+  Use a separate deployment for each trust boundary. Native workers inherit
+  the host account's permissions. Review the [deployment limits](SECURITY.md).
 
 ## Measured performance
 

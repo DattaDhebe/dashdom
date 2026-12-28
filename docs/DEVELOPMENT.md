@@ -37,8 +37,13 @@ Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 - The [CDP bridge](../integrations/cdp/) offers a small read-only subset
   over a local WebSocket. It cannot execute arbitrary client scripts.
   The separate [Playwright bridge](../integrations/cdp/PLAYWRIGHT.md)
-  connects a real client to DashDOM. It supports page navigation, title,
-  and typed actions via CDP. Native Playwright locators are unsupported.
+  runs one worker per page. A stock Playwright client can locate by CSS,
+  text, label, role or test ID, filter matches and act on form controls.
+  The bridge supports selected assertions. It cannot determine occlusion
+  or reproduce layout-dependent actions.
+- The [isolated MCP server](../integrations/isolation/) runs each named
+  tab in a separate worker. Optional Linux containers start offline.
+  Read the [deployment boundaries](../SECURITY.md) before enabling networking.
 - [Linux resource limits](../integrations/limits/) bound reads and crawls.
   [MCP Inspector](../integrations/hosts/) exercises a separate client.
 
@@ -55,6 +60,19 @@ python -B scripts/check_frameworks.py target/release/dashdom --dom-only
 python -B integrations/clients/test_clients.py target/release/dashdom
 python -B integrations/clients/test_storage.py target/release/dashdom
 python -B integrations/local-api/test_server.py
+python -B scripts/check_policy.py target/release/dashdom -v
+python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom -v
+python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
+```
+
+To exercise native locator calls, install the pinned Playwright client
+and WebSocket dependency in a virtual environment. A Chrome installation
+is unnecessary for these tests.
+
+```sh
+python -m pip install -r integrations/cdp/requirements.txt playwright==1.66.1
+python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
 ```
 
 The [public compatibility runner](../benchmarks/compat/) has 100 candidate
@@ -65,6 +83,11 @@ errors. Report the number of eligible pages with any success rate.
 Static replay alone cannot establish JavaScript compatibility.
 The [Windows test record](results/compat-windows/) separates the initial
 static replay from the follow-up local checks and the release build measurements.
+All [987 URL constructor checks](results/compat-windows/urls-current.json)
+passed without skips. The [paired audit](results/site-audit/) preserves
+both sets of public checks and the 15 local fixtures. Of the 100 public
+candidates, 62 passed the original checks and 72 passed revised ones.
+All four browsers agreed. The broader 90% goal remains open.
 
 ## Framework fixtures
 
@@ -87,6 +110,10 @@ a failure when an app fails to mount or navigate. The [Preact fixture](../script
 also covers lazy imports. Each is a small app, with no graphical rendering.
 
 ## Measure the engine
+
+For a paired Lightpanda comparison, use the [dedicated Linux runbook](DEDICATED_LINUX.md).
+The `plan` command and mocked preflight tests work without dedicated hardware.
+Only a run on a reserved physical host can produce a dedicated result.
 
 ```sh
 python -B benchmarks/compat/engine_health.py --dashdom target/release/dashdom --build release

@@ -10,7 +10,7 @@ or permanent wording.
 
 Use Python 3.11+ from the repository root. The first command tests the runner
 with mocked public requests. The second exercises a real DashDOM executable on
-seven local pages. On Windows add `.exe` to the executable path.
+15 local pages. On Windows add `.exe` to the executable path.
 
 ```sh
 python -B benchmarks/compat/test_compat.py -v
@@ -18,11 +18,13 @@ cargo build --locked
 python -B benchmarks/compat/run.py --dashdom target/debug/dashdom
 ```
 
-The cases check a heading, a link with hidden text, a Japanese title, an Arabic table cell, a French
-link, a Spanish result populated by a timer and a module that clicks a button
-and updates the DOM. Only the last two pages run JavaScript. They exercise
-script execution and event dispatch. For a longer workflow with agent-driven
-actions, use [the train exercise](../../scripts/compare_routes.py).
+The original seven cases include five static pages, a timer and a module
+that clicks a button. Eight more local pages exercise JavaScript for
+invoice totals, multi-select form data, pagination links, click event order,
+missing-module recovery, replacement of Arabic content, storage writes
+and a fresh context. All use the same expected answers across engines.
+They are scored separately from public pages. For a longer workflow with
+agent-driven actions, use [the train exercise](../../scripts/compare_routes.py).
 
 ## Compare engines
 
@@ -64,6 +66,39 @@ The collector supports `*` and a final `$`, combines matching groups
 and treats unrecognized delay instructions conservatively. The collector
 and crawler each enforce their own rules. See [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309).
 
+## Compare frozen and reviewed site expectations
+
+The [original manifest](sites.csv) stays unchanged. The separate
+[v2 overlay](expectations-v2.csv) revises eleven expectations where all
+four browsers missed the same result in the [previous static replay](../../docs/results/compat-windows/static-replay-2.json).
+It can only change a selector and its expected text. The sites, languages
+and retrieval policy stay fixed. See the [audit notes](../../docs/results/site-audit/).
+
+```sh
+python -B benchmarks/compat/run.py --dashdom target/release/dashdom \
+  --live --reviewed --limit 100 --browser chrome --browser edge --browser firefox > paired.json
+python -B benchmarks/compat/score.py paired.json
+```
+
+This mode carries forward the 27 previously unavailable sources without
+contacting them. It tries the remaining 73 once each with fresh robots
+checks. After local replay against the original expectation, any revised
+expectation is evaluated independently on those same document bytes.
+Unchanged expectations reuse the original result. `summary` always
+describes v1 and `reviewed_summary` describes v2. The run exits 1 if
+either version misses a case or a source is unavailable. Keep the JSON
+even when the exit status is 1.
+
+The offline scorer checks manifest digests, site order, exclusions,
+per-browser outcomes and the two aggregates. It reports both success
+among available documents and coverage of all 100 inputs. An engine
+error on an available document counts as a failed check. Add
+`--require-90 frozen` or `--require-90 reviewed` to the scorer to require
+at least 90 successes **out of 100 selected pages**. This strict gate
+cannot pass while 27 sources are unavailable. An increase from changing
+expectations reflects the revised tests. Neither version measures general
+website compatibility.
+
 ## URL constructor tests
 
 [Download the pinned WPT JSON file](https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/url/resources/urltestdata.json)
@@ -73,7 +108,7 @@ each engine. The URLs under test are parsed in memory and never requested.
 
 ```sh
 python -B benchmarks/compat/wpt_urls.py target/urltestdata.json --dashdom target/release/dashdom \
-  --browser chrome --browser edge --browser firefox --baseline docs/results/compat-windows/urls.json
+  --browser chrome --browser edge --browser firefox --baseline docs/results/compat-windows/urls-current.json
 ```
 
 The report identifies each failure by its zero-based index in the upstream

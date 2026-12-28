@@ -43,6 +43,9 @@ jobs:
         shell: bash
         run: |
           python -B benchmarks/compat/test_compat.py -v
+          python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
+          python -B scripts/test_dedicated_linux.py -v
+          python -B scripts/dedicated_linux.py plan
           python -B integrations/local-api/test_server.py -v
       - name: Check agent installation manifests and the published MCP catalog
         run: python -B scripts/check_integrations.py
@@ -63,7 +66,15 @@ jobs:
           python -m pip install -r integrations/cdp/requirements.txt playwright==1.66.1
           python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
           python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
           python -B integrations/limits/test_limits.py --dashdom target/release/dashdom -v
+      - name: Verify the isolated browser image offline
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          mkdir -p target/isolation-build
+          cp target/release/dashdom target/isolation-build/
+          docker build -f integrations/isolation/Dockerfile -t dashdom-worker:test target/isolation-build
+          python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --image dashdom-worker:test -v
       - name: Check independent MCP Inspector client and pinned URL corpus
         if: matrix.os == 'ubuntu-24.04'
         run: |
@@ -73,7 +84,7 @@ jobs:
             https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/url/resources/urltestdata.json \
             -o "$RUNNER_TEMP/urltestdata.json"
           python -B benchmarks/compat/wpt_urls.py --dashdom target/release/dashdom \
-            "$RUNNER_TEMP/urltestdata.json" --baseline docs/results/compat-windows/urls.json
+            "$RUNNER_TEMP/urltestdata.json" --baseline docs/results/compat-windows/urls-current.json
       - name: Test the read-only agent plugin through the official MCP client
         run: >-
           node examples/mcp-client/check-reader.mjs
@@ -128,6 +139,10 @@ jobs:
         shell: pwsh
         run: |
           python -B benchmarks/compat/run.py --dashdom $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_policy.py $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_isolation.py --dashdom $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_frameworks.py $env:DASHDOM_BIN --dom-only
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -215,6 +230,10 @@ jobs:
             throw 'Expected an ARM64 PE executable'
           }
           python -B benchmarks/compat/run.py --dashdom $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_policy.py $exe -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_isolation.py --dashdom $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

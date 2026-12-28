@@ -150,6 +150,11 @@ struct ExtractArgs {
     /// Return an ordered texts array instead of metadata for each element.
     #[serde(default)]
     text_only: bool,
+    /// Return revision-bound element information for a local locator client.
+    #[serde(default)]
+    locator: bool,
+    offset: Option<usize>,
+    revision: Option<u64>,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
     session_id: Option<String>,
 }
@@ -280,7 +285,7 @@ enum Action {
     Table(TableArgs),
     Controls(ControlsArgs),
     Changes(u64),
-    Extract(String, usize, bool),
+    Extract(ExtractArgs),
     Fill(ActionArgs, String),
     Select(ActionArgs, Vec<String>),
     Click(ActionArgs),
@@ -356,7 +361,25 @@ impl Action {
                 )?))
             }
             Self::Changes(since) => return browser.changes(since),
-            Self::Extract(selector, limit, text_only) => {
+            Self::Extract(args) => {
+                if args.locator {
+                    if args.text_only {
+                        return Err(BrowserError::Document(
+                            "locator cannot be combined with text_only".into(),
+                        ));
+                    }
+                    let offset = args.offset.unwrap_or(0);
+                    return browser.read_page(offset, args.revision, |dom| {
+                        dom.locators(&args.selector, offset, args.limit.unwrap_or(100))
+                    });
+                }
+                if args.offset.is_some() || args.revision.is_some() {
+                    return Err(BrowserError::Document(
+                        "offset and revision require locator".into(),
+                    ));
+                }
+                let (selector, limit, text_only) =
+                    (args.selector, args.limit.unwrap_or(20), args.text_only);
                 if !(1..=100).contains(&limit) {
                     return Err(BrowserError::Document("limit must be 1 to 100".into()));
                 }
@@ -596,15 +619,11 @@ impl BrowserServer {
     )]
     async fn dashdom_extract(
         &self,
-        Parameters(args): Parameters<ExtractArgs>,
+        Parameters(mut args): Parameters<ExtractArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        self.perform(
-            args.session_id,
-            context,
-            Action::Extract(args.selector, args.limit.unwrap_or(20), args.text_only),
-        )
-        .await
+        self.perform(args.session_id.take(), context, Action::Extract(args))
+            .await
     }
 
     #[tool(

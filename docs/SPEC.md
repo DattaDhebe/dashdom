@@ -22,6 +22,10 @@ All tools take an optional `session_id` of 1–128 ASCII letters, digits, dots,
 underscores or hyphens. Omitting it uses `default`. One session represents
 one isolated tab. Each tab has its own cookies, storage, page and navigation
 history. Operations in a tab serialize. Other tabs can progress during a wait.
+The default Rust server keeps these tabs in one OS process. The optional
+[isolated stdio server](../integrations/isolation/) routes named sessions
+to separate workers. It handles one call at a time across all sessions
+and discards a failed worker without automatically repeating the action.
 
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
@@ -32,7 +36,7 @@ history. Operations in a tab serialize. Other tabs can progress during a wait.
 | `dashdom_table` | Optional `index`, `offset`, `limit`, `revision` | Read a visible HTML table as column labels and data rows. Available since v0.3.0 |
 | `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
-| `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only` | Source URL and ordered elements or strings |
+| `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only`. Source builds add [locator mode](#locator-records) | Source URL and ordered elements or strings |
 | `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `view` | Set a field or select an enabled option by value and dispatch input and change |
 | `dashdom_select` | `element_ref` or `target`, `values`, optional `revision`, `view` | Replace the selection of a native select by value, or clear a multi-select with an empty array |
 | `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
@@ -109,7 +113,37 @@ to 4096 bytes. The JSON report lists request outcomes, redacted URLs,
 titles and text previews. Check `blocked`, `truncated` and per-page `error`
 before treating a crawl as complete. Page text can contain private data.
 
+### Locator records
+
+The source build supports an additional `dashdom_extract` mode used by the
+[Playwright bridge](../integrations/cdp/PLAYWRIGHT.md). For example, an
+MCP `tools/call` request can use these parameters.
+
+```json
+{"name":"dashdom_extract","arguments":{"selector":"main button","locator":true,"limit":25}}
+```
+
+This returns `revision`, `elements`, `truncated` and `next_offset` alongside
+the redacted page URL. Each record includes a reference, ancestor references,
+tag, selected attributes, text, an inferred name and DOM state. Some records
+also include role, value or select options. The bridge uses those fields to
+resolve a fresh match when the DOM changes. Visibility refers to markup
+and supported inline styles. The engine has no coordinates or hit testing.
+
+- The locator default is 100 records. A page has a 384 KiB record budget.
+  Text is limited to 4,000 characters per element and carries `text_truncated`.
+- Continue with the same selector, `offset` set to `next_offset` and the
+  original `revision`. A null offset ends the result. On a stale revision,
+  start a new read. `locator` and `text_only` are mutually exclusive.
+- Script bodies and recognized private input values are omitted. Content
+  and attributes supplied by a page can still include personal information.
+  A record for a non-control does not imply support for clicking it.
+
 ### Relative URLs (source build)
+
+The JavaScript URL constructor passes [987 pinned Web Platform Tests](results/compat-windows/urls-current.json),
+including file paths, opaque URLs and paths beginning with two slashes.
+Constructing a URL grants no file access. Network navigation remains HTTP(S).
 
 Snapshots, CSS extraction, article links and clicks use the first active
 `<base href>` in the document. For example, on `/docs/page` with
@@ -552,6 +586,36 @@ the complete example with different catalogs and both response orders.
   require unsupported script APIs can fail. Use an explicit scripts-off load
   for server-rendered content. There is no automatic fallback.
 
+### Document content policy
+
+Source builds read enforced `Content-Security-Policy` headers on HTML loads,
+including crawls. They also read `<meta http-equiv="Content-Security-Policy">`
+in the document head. DashDOM applies those meta restrictions to the whole
+document before scripts run. Each policy must allow an operation. New
+document loads replace the previous policy.
+
+| Operation | Directives checked in fallback order |
+| --- | --- |
+| Classic scripts, modules, inline script elements and import maps | `script-src-elem`, `script-src`, `default-src` |
+| Inline event attributes | `script-src-attr`, `script-src`, `default-src` |
+| Fetch and XMLHttpRequest | `connect-src`, `default-src` |
+| Form submission | `form-action` |
+| Document base URL | `base-uri` |
+
+DashDOM checks HTTP(S) destinations at each network hop. It recognizes
+`'self'`, `*`, HTTP(S) schemes and explicit HTTP(S) origins. Unknown source
+expressions grant no access. Inline script elements may use a matching
+nonce. `'unsafe-inline'` is ignored in a list that includes a nonce, script
+hash or `'strict-dynamic'`. The `sandbox` directive can disallow scripts
+and forms. Policy checks cannot expand the network policy or CORS permissions.
+
+This implements part of [CSP Level 3](https://www.w3.org/TR/CSP3/).
+Path and subdomain patterns, hash verification, propagation of trust under
+`'strict-dynamic'`, string compilation restrictions, reporting and full
+sandbox semantics remain unsupported. A restricted page can behave
+differently from a graphical browser. The limits are 16 policy lists and
+32 KiB of policy text. Exceeding either blocks the operations in the table.
+
 ## Boundaries and limits
 
 | Resource | Current policy |
@@ -575,8 +639,8 @@ No host filesystem, environment or process functions are installed in page
 JavaScript. Common credential query keys, credential-like fragments and
 password or sensitive input values are suppressed from normal output. This
 cannot identify secrets a page prints in arbitrary text, URLs or labels.
-Never give an untrusted site credentials. Full browser protections including
-CSP, SameSite semantics and CORS are outside this preview. Do not expose one
+Never give an untrusted site credentials. [Document policies](#document-content-policy),
+SameSite semantics and CORS have limited support. Do not expose one
 server as a shared multi-user service. `--allow-private-network` relaxes the
 destination policy for every tab in that process and belongs only in a
 controlled fixture environment.

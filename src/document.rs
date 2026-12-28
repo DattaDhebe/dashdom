@@ -93,6 +93,7 @@ pub struct ExtractedElement {
 
 pub(crate) struct Dom {
     pub(crate) history: History,
+    pub(crate) content: crate::content_policy::Policy,
     html: Html,
     // A relative base stays resolved across same-document history changes.
     base: Option<(NodeId, Url)>,
@@ -130,6 +131,7 @@ impl Dom {
     fn from_tree(url: Url, status: u16, html: Html, generation: u64) -> Self {
         let mut dom = Self {
             history: History::default(),
+            content: Default::default(),
             html,
             base: None,
             has_base_elements: false,
@@ -219,6 +221,26 @@ impl Dom {
         })
     }
 
+    pub(crate) fn apply_policy(&mut self, mut policy: crate::content_policy::Policy) {
+        // Parse before scheduling scripts. Meta restrictions apply to the whole document.
+        for el in self.html.root_element().descendent_elements() {
+            if el.value().name() == "meta"
+                && el
+                    .attr("http-equiv")
+                    .is_some_and(|s| s.eq_ignore_ascii_case("content-security-policy"))
+                && el
+                    .parent()
+                    .and_then(ElementRef::wrap)
+                    .is_some_and(|e| e.value().name() == "head")
+            {
+                if let Some(value) = el.attr("content") {
+                    policy.add(value);
+                }
+            }
+        }
+        self.content = policy;
+    }
+
     pub fn scripts(&self) -> Vec<crate::script::Source> {
         use crate::script::Kind;
         let mut seen_module = false;
@@ -243,8 +265,21 @@ impl Dom {
                 {
                     return None;
                 }
-                seen_module |= kind == Kind::Module;
                 let src = el.attr("src").map(str::to_owned);
+                if let Some(path) = &src {
+                    if self.resolve_url(path).is_ok_and(|url| {
+                        !self.content.request(
+                            crate::content_policy::Destination::Script,
+                            &self.url,
+                            &url,
+                        )
+                    }) {
+                        return None;
+                    }
+                } else if !self.content.inline(el.attr("nonce"), false) {
+                    return None;
+                }
+                seen_module |= kind == Kind::Module;
                 let code = if src.is_none() {
                     el.text().collect()
                 } else {
@@ -307,7 +342,13 @@ impl Dom {
     }
 
     pub(crate) fn base_url(&self) -> &Url {
-        self.base.as_ref().map_or(&self.url, |(_, url)| url)
+        self.base
+            .as_ref()
+            .filter(|(_, url)| {
+                self.content
+                    .request(crate::content_policy::Destination::Base, &self.url, url)
+            })
+            .map_or(&self.url, |(_, url)| url)
     }
 
     // Never follow a display URL, which may have been clipped or redacted.
@@ -829,18 +870,26 @@ impl Dom {
     }
 
     fn insert_fragment(&mut self, id: NodeId, position: &str, html: &str) -> Result<(), String> {
-        match position {
-            "beforeend" | "afterbegin" => {}
-            "beforebegin" | "afterend"
-                if self
-                    .html
-                    .tree
-                    .get(id)
-                    .and_then(|n| n.parent())
-                    .is_some_and(|n| n.value().is_element()) => {}
+        use html5ever::tendril::TendrilSink;
+
+        // A fragment inherits the element it is being inserted into. A
+        // body context would discard table rows and parse textarea markup.
+        let target = self.html.tree.get(id).ok_or("invalid insertion target")?;
+        let context = match position {
+            "beforeend" | "afterbegin" => Some(target),
+            "beforebegin" | "afterend" => target.parent(),
             _ => return Err("invalid insertion position".into()),
         }
-        let fragment = Html::parse_fragment(html);
+        .and_then(ElementRef::wrap)
+        .ok_or("invalid insertion position")?;
+        let fragment = html5ever::parse_fragment(
+            scraper::HtmlTreeSink::new(Html::new_fragment()),
+            Default::default(),
+            context.value().name.clone(),
+            Vec::new(),
+            false,
+        )
+        .one(html);
         self.charge(fragment.tree.nodes().count() * 128)?;
         let mut root = self.html.tree.extend_tree(fragment.tree);
         let wrapper = root.as_ref().first_child().ok_or("empty fragment")?.id();
@@ -1021,6 +1070,55 @@ mod tests {
         let select = &page.elements[2];
         assert_eq!(select.options[0].value, "linux");
         assert_eq!(select.options[0].label, "لينكس");
+    }
+
+    #[test]
+    fn html_fragments_preserve_rows_and_adjacent_cells_in_table_context() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org").unwrap(),
+            200,
+            "<table><tfoot></tfoot></table>",
+            1,
+        )
+        .unwrap();
+        let foot = dom
+            .call("query", -1, "tfoot", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        dom.call("setHtml", foot, "<tr><td>39</td></tr>", "")
+            .unwrap();
+        let cell = dom.call("query", -1, "td", "").unwrap().as_i64().unwrap() as i32;
+        dom.call("adjacent", cell, "beforebegin", "<th>Total</th>")
+            .unwrap();
+        dom.call("adjacent", cell, "afterend", "<td>EUR</td>")
+            .unwrap();
+        let row = dom.extract("tfoot > tr", 1).unwrap();
+        assert_eq!(row[0].text, "Total 39 EUR");
+        assert_eq!(dom.extract("tr > th + td + td", 1).unwrap()[0].text, "EUR");
+    }
+
+    #[test]
+    fn html_fragments_in_textareas_treat_markup_as_text() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org").unwrap(),
+            200,
+            "<textarea></textarea>",
+            1,
+        )
+        .unwrap();
+        let field = dom
+            .call("query", -1, "textarea", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        dom.call("setHtml", field, "<button>Text &amp; more</button>", "")
+            .unwrap();
+        assert!(dom.extract("button", 1).unwrap().is_empty());
+        assert_eq!(
+            dom.extract("textarea", 1).unwrap()[0].text,
+            "<button>Text & more</button>"
+        );
     }
 
     #[test]

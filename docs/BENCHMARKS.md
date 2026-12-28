@@ -1,5 +1,11 @@
 # DashDOM measurements
 
+The [dedicated Linux runbook](DEDICATED_LINUX.md) covers machine checks,
+binary hashes, the paired workload and the output files. Preview it with
+`python3 -B scripts/dedicated_linux.py plan`. A reserved physical machine
+was unavailable for this update. The Windows and hosted Linux figures
+below remain specific to their recorded builds and environments.
+
 ## Browser comparison on Windows
 
 [Explore the interactive chart](https://dattadhebe.github.io/dashdom/browsers.html) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)

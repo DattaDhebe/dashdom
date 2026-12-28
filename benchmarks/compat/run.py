@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from contextlib import ExitStack, contextmanager
+import csv
 from datetime import datetime, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +18,30 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collect import MANIFEST, Unavailable, collect, sites
+
+BASELINE = Path(__file__).resolve().parents[2] / "docs/results/compat-windows/static-replay-2.json"
+REVIEW = Path(__file__).with_name("expectations-v2.csv")
+
+
+def reviewed_plan(candidates):
+    """Freeze historical exclusions and new expectations before contacting a site."""
+    baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+    if (baseline["mode"] != "public_static_replay"
+            or baseline["manifest_sha256"] != hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
+            or [row["id"] for row in baseline["cases"]] != [row["id"] for row in candidates]):
+        raise ValueError("Cannot pair a different site manifest with the reference run")
+    excluded = {row["id"]: row["unavailable"] for row in baseline["cases"] if "unavailable" in row}
+    known = {row["id"] for row in candidates} - excluded.keys()
+    updates = {}
+    with REVIEW.open(encoding="utf-8", newline="") as file:
+        for change in csv.DictReader(file):
+            host = change["id"]
+            if (host not in known or host in updates or change["selector"] not in
+                    {"title", "h1", "h2", "a[href]", "button", "td"}
+                    or not change["contains"].strip() or not change["reason"].strip()):
+                raise ValueError("Invalid reviewed site expectation")
+            updates[host] = {"selector": change["selector"], "contains": change["contains"]}
+    return excluded, updates
 
 
 def fixtures():
@@ -44,6 +69,87 @@ def fixtures():
     ]:
         yield dict(id=name, group="fixture", language=language, selector=selector,
                    contains=needle, javascript=javascript), html.encode("utf-8")
+    yield from application_fixtures()
+
+
+def application_fixtures():
+    """Local pages with computed answers. No external assets, credentials or submissions."""
+    for name, language, selector, expected, html in [
+        ("invoice", "fr", "tfoot td.total", "Total 39 EUR",
+         """<table><tbody><tr><td>15</td></tr><tr><td>24</td></tr></tbody><tfoot></tfoot></table>
+         <script>
+         Promise.resolve().then(() => {
+           const cells = document.querySelectorAll("tbody td");
+           const sum = Array.from(cells).reduce((n, cell) => n + Number(cell.textContent), 0);
+           const foot = document.querySelector("tfoot");
+           foot.innerHTML = '<tr><td class="total">Total ' + sum + ' EUR</td></tr>';
+         });
+         </script>"""),
+        ("itinerary", "ja", "output#ready", "東京 / 京都",
+         """<form><select name="stop" multiple>
+         <option selected>東京</option><option>大阪</option><option selected>京都</option>
+         </select></form><output></output><script>
+         const params = new URLSearchParams(new FormData(document.querySelector('form')));
+         const answer = document.querySelector('output');
+         answer.textContent = params.getAll('stop').join(' / ');
+         answer.id = 'ready';
+         </script>"""),
+        ("pagination", "en", "nav a.next[href]", "/trips/list?page=2&stop=A&stop=B",
+         """<nav></nav><script>
+         const route = new URL('../list?page=1', 'https://example.org/trips/current/');
+         route.searchParams.set('page', '2');
+         for (const stop of ['A', 'B']) route.searchParams.append('stop', stop);
+         const page = document.createElement('a');
+         page.href = route.href;
+         page.textContent = route.pathname + route.search;
+         page.className = 'next';
+         document.querySelector('nav').appendChild(page);
+         </script>"""),
+        ("event-order", "es", "output#ready", "captura > elegido > guardado",
+         """<main><button>Elegir</button></main><output></output><script>
+         const log = [], root = document.querySelector('main'), item = document.querySelector('button');
+         root.addEventListener('click', () => log.push('captura'), true);
+         item.addEventListener('click', () => log.push('elegido'), {once:true});
+         root.addEventListener('click', () => log.push('guardado'));
+         item.click();
+         const result = document.querySelector('output');
+         result.textContent = log.join(' > ');
+         result.id = 'ready';
+         </script>"""),
+        ("module-fallback", "de", "main[data-source=local]", "Lokaler Fahrplan",
+         """<main>Wird geladen</main><script type="module">
+         import('unmapped-time-table').catch(() => {
+           const root = document.querySelector('main');
+           root.textContent = 'Lokaler Fahrplan';
+           root.dataset.source = 'local';
+         });
+         </script>"""),
+        ("replacement", "ar", "#catalog article[data-code=abc] h2", "دفتر أزرق",
+         """<section id="catalog" dir="rtl"><article>انتظار</article></section><script>
+         setTimeout(() => {
+           const root = document.getElementById('catalog');
+           root.querySelector('article').remove();
+           root.insertAdjacentHTML('beforeend', '<article data-code="abc"><h2>دفتر <span>أزرق</span></h2></article>');
+         }, 10);
+         </script>"""),
+        ("storage-write", "en", "output#saved", "compact English",
+         """<output></output><script>
+         localStorage.setItem('display', 'compact');
+         sessionStorage.setItem('locale', 'English');
+         const result = document.querySelector('output');
+         result.textContent = localStorage.getItem('display') + ' ' + sessionStorage.getItem('locale');
+         result.id = 'saved';
+         </script>"""),
+        ("fresh-context", "pt", "output#default", "amplo Português",
+         """<output></output><script>
+         const result = document.querySelector('output');
+         result.textContent = (localStorage.getItem('display') || 'amplo') + ' ' +
+                              (sessionStorage.getItem('locale') || 'Português');
+         result.id = 'default';
+         </script>"""),
+    ]:
+        yield dict(id=name, group="local_application", language=language, selector=selector,
+                   contains=expected, javascript=True), html.encode("utf-8")
 
 
 class Replay(BaseHTTPRequestHandler):
@@ -204,10 +310,10 @@ def measure(adapter, url, case):
     return {"result": status, "elapsed_ms": round((time.perf_counter() - start) * 1000, 2)}
 
 
-def summarize(rows, names):
+def summarize(rows, names, key="engines"):
     result = {}
     for name in names:
-        checks = [r["engines"][name] for r in rows if "engines" in r]
+        checks = [r.get(key, r["engines"])[name] for r in rows if "engines" in r]
         durations = [c["elapsed_ms"] for c in checks if c["result"] == "pass"]
         result[name] = {
             "selected": len(rows), "source_unavailable": len(rows) - len(checks),
@@ -219,9 +325,15 @@ def summarize(rows, names):
 
 def run(args):
     candidates = sites()
+    reviewed = getattr(args, "reviewed", False)
+    excluded, updates = reviewed_plan(candidates) if reviewed else ({}, {})
     cases = [(case, None) for case in candidates[:args.limit]] if args.live else list(fixtures())
     rows = []
     started = datetime.now(timezone.utc).isoformat()
+    manifest_hash = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
+    if reviewed:
+        review_hash = hashlib.sha256(REVIEW.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    last_read = None
     with ExitStack() as stack:
         adapters = engines(args, stack)
         server = stack.enter_context(replay())
@@ -229,8 +341,12 @@ def run(args):
             row = {"id": case["id"], "group": case["group"]}
             rows.append(row)
             if body is None:
-                if index:
-                    time.sleep(2)
+                if case["id"] in excluded:
+                    row.update(unavailable=excluded[case["id"]], carried_forward=True)
+                    continue
+                if last_read is not None:
+                    # Local replay counts toward the minimum two seconds between public reads.
+                    time.sleep(max(0, 2 - (time.perf_counter() - last_read)))
                 start = time.perf_counter()
                 try:
                     mime, body = collect(case)
@@ -238,7 +354,8 @@ def run(args):
                     row["unavailable"] = str(error)
                     continue
                 finally:
-                    row["collection_ms"] = round((time.perf_counter() - start) * 1000, 2)
+                    last_read = time.perf_counter()
+                    row["collection_ms"] = round((last_read - start) * 1000, 2)
             else:
                 mime = "text/html; charset=utf-8"
             row["sha256"] = hashlib.sha256(body).hexdigest()
@@ -246,24 +363,38 @@ def run(args):
             server.page = (path, mime, body, bool(case.get("javascript")))
             url = f"http://127.0.0.1:{server.server_port}{path}"
             row["engines"] = {name: measure(adapter, url, case) for name, adapter in adapters.items()}
-    return {
+            if case["id"] in updates:
+                revised = {**case, **updates[case["id"]]}
+                row["reviewed_engines"] = {
+                    name: measure(adapter, url, revised) for name, adapter in adapters.items()
+                }
+    report = {
         "mode": "public_static_replay" if args.live else "offline_fixtures",
-        "started_utc": started, "manifest_sha256": hashlib.sha256(MANIFEST.read_bytes()).hexdigest(),
+        "started_utc": started, "manifest_sha256": manifest_hash,
         "versions": {k: v.version if v else None for k, v in adapters.items()},
         "summary": summarize(rows, adapters), "cases": rows,
     }
+    if reviewed:
+        report.update(review_sha256=review_hash,
+                      carried_forward=sum(bool(row.get("carried_forward")) for row in rows),
+                      reviewed_summary=summarize(rows, adapters, "reviewed_engines"))
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dashdom", type=Path, required=True)
     parser.add_argument("--live", action="store_true", help="Fetch public static documents, default 3")
+    parser.add_argument("--reviewed", action="store_true",
+                        help="Pair frozen and reviewed expectations on the previously available cohort")
     parser.add_argument("--limit", type=int, help="Number of public candidates, 1 to 100")
     parser.add_argument("--browser", action="append", default=[],
                         choices=("chrome", "edge", "firefox", "lightpanda"))
     parser.add_argument("--chrome", type=Path)
     parser.add_argument("--lightpanda-cdp", type=local_endpoint)
     args = parser.parse_args()
+    if args.reviewed and not args.live:
+        parser.error("--reviewed requires --live")
     if args.limit is not None and (not args.live or not 1 <= args.limit <= 100):
         parser.error("--limit requires --live and a value from 1 to 100")
     if "lightpanda" in args.browser and not args.lightpanda_cdp:
@@ -271,7 +402,9 @@ def main():
     args.limit = args.limit or 3
     report = run(args)
     print(json.dumps(report, indent=2))
-    if any(stat["results"].get("pass", 0) != stat["selected"] for stat in report["summary"].values()):
+    if any(stat["results"].get("pass", 0) != stat["selected"]
+           for summary in [report["summary"], report.get("reviewed_summary", {})]
+           for stat in summary.values()):
         return 1
     return 0
 

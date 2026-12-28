@@ -6,6 +6,21 @@ outside the source tree tracked by Git.
 
 ## Source build checks
 
+The December 29 Windows GNU source build passed 91 library tests, 4 CLI
+tests, 100 MCP tests and one documentation test. The local checks covered
+session isolation, document policy enforcement and Playwright 1.66.1.
+
+| Check | Result |
+| --- | --- |
+| [JavaScript URL constructor](docs/results/compat-windows/urls-current.json) | 987/987, 54 fixed, zero skipped and zero regressions. |
+| [Local compatibility suite](docs/results/site-audit/#local-javascript-regression) | 15/15 each for DashDOM, Chrome, Edge and Firefox. The earlier DashDOM build passed 14/15. |
+| [Static site audit](docs/results/site-audit/) | The earlier optimized build and all three reference browsers passed 62 original and 72 revised checks among 73 available pages. Changes to the checks account for the difference. The 90% target remains open. |
+| [Playwright](integrations/cdp/PLAYWRIGHT.md) | Native locator reads, form actions, filters, waits and selected assertions work through CDP. Layout-dependent actions remain outside the engine. |
+| [Worker isolation](integrations/isolation/) | Nine native checks passed on Windows. Docker verification runs separately on Linux. |
+| [Dedicated Linux](docs/DEDICATED_LINUX.md) | Eight offline launcher tests passed. The physical-host run is pending. |
+
+## Earlier native measurements
+
 The [native run for da7c7aa](https://github.com/DattaDhebe/dashdom/actions/runs/52357778217)
 completed the same 20 local automation tasks on all six runners. Five
 regular packaging targets also ran the Rust suite. Windows ARM64 checked
@@ -34,7 +49,7 @@ The Linux x64 job also exercised the [Playwright endpoint](integrations/cdp/PLAY
 the four [SPA exercises](tests/spa/) and the pinned URL cases. Next.js
 traversed Back and Forward without a second document load.
 
-DashDOM passed 933 of 987 URL constructor cases. Of 100 public site
+That earlier build passed 933 of 987 URL constructor cases. Of 100 public site
 candidates, 73 could be replayed as static documents. All four engines
 matched 62 expectations and missed the same 11. These checks leave
 general website and agent success rates open.

@@ -1,5 +1,8 @@
 //! Pure URL parsing for the JS realm. No fetching or network permissions.
+mod path;
+mod record;
 use super::{location_fields, Url, MAX_URL_BYTES};
+use record::Record;
 use serde_json::Value;
 use url::quirks;
 
@@ -13,12 +16,15 @@ fn bounded(input: &str) -> Result<&str, String> {
 
 pub(super) fn operation(op: &str, key: &str, value: &str) -> Result<Value, String> {
     let input = bounded(key)?;
-    let url = match op {
-        "parseURL" if value.is_empty() => Url::parse(input).map_err(|_| "invalid URL")?,
-        "parseURL" => Url::parse(bounded(value)?)
-            .map_err(|_| "invalid base URL")?
-            .join(input)
-            .map_err(|_| "invalid URL")?,
+    let record = match op {
+        "parseURL" => {
+            let base = if value.is_empty() {
+                None
+            } else {
+                Some(Record::parse(bounded(value)?, None).map_err(|_| "invalid base URL")?)
+            };
+            Record::parse(input, base.as_ref())?
+        }
         "setURL" => {
             // A single character can take six bytes when JSON-escaped.
             if value.len() > 6 * MAX_URL_BYTES + 32 {
@@ -26,51 +32,107 @@ pub(super) fn operation(op: &str, key: &str, value: &str) -> Result<Value, Strin
             }
             let (field, raw): (String, String) =
                 serde_json::from_str(value).map_err(|_| "invalid URL update")?;
-            let mut url = Url::parse(input).map_err(|_| "invalid URL")?;
-            let text = bounded(&raw)?;
-            // Unlike href, invalid individual component assignments are ignored.
-            match field.as_str() {
-                "href" => quirks::set_href(&mut url, text).map_err(|_| "invalid URL")?,
-                "pathname" => quirks::set_pathname(&mut url, text),
-                "search" => quirks::set_search(&mut url, text),
-                "hash" => quirks::set_hash(&mut url, text),
-                "protocol" => quirks::set_protocol(&mut url, text).unwrap_or_default(),
-                "username" => quirks::set_username(&mut url, text).unwrap_or_default(),
-                "password" => quirks::set_password(&mut url, text).unwrap_or_default(),
-                "host" => quirks::set_host(&mut url, text).unwrap_or_default(),
-                "hostname" => quirks::set_hostname(&mut url, text).unwrap_or_default(),
-                "port" => quirks::set_port(&mut url, text).unwrap_or_default(),
-                _ => return Err("unknown URL property".into()),
-            }
-            url
+            let mut record = Record::parse(input, None)?;
+            record.set(&field, bounded(&raw)?)?;
+            record
         }
         _ => return Err("unknown URL operation".into()),
     };
-    // The URL Standard encodes just the last opaque-path space before a
-    // query or fragment. Do this after the parser removes ASCII tabs/newlines.
-    // A literal space elsewhere in the opaque path remains literal.
-    let url = if url.cannot_be_a_base()
-        && url.path().ends_with(' ')
-        && (url.query().is_some() || url.fragment().is_some())
-    {
-        let mut serialized = url.as_str().to_owned();
-        let end = url[..url::Position::AfterPath].len();
-        serialized.replace_range(end - 1..end, "%20");
-        Url::parse(&serialized).map_err(|_| "invalid URL")?
-    } else {
-        url
-    };
-    bounded(url.as_str())?;
-    let mut fields = location_fields(&url);
-    fields["username"] = quirks::username(&url).into();
-    fields["password"] = quirks::password(&url).into();
-    Ok(fields)
+    record.fields()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn file_paths_resolve_drive_roots_unc_hosts_and_empty_segments() {
+        let base = "file://Server/E:/docs/chapter";
+        for (input, expected) in [
+            ("/next", "file://server/E:/next"),
+            ("../../../index", "file://server/E:/index"),
+            ("d|\n\\branch", "file://server/d:/branch"),
+            ("file:/Z|/index", "file://server/Z:/index"),
+            ("//localhost//etc", "file:////etc"),
+            ("//other///one/%2E%2e/two", "file://other///two"),
+            ("//c:/dir", "file:///c:/dir"),
+            ("///a//b", "file:///a//b"),
+            ("C|name", "file://server/E:/docs/C|name"),
+        ] {
+            let record = operation("parseURL", input, base).unwrap();
+            assert_eq!(record["href"], expected, "{input}");
+            assert_eq!(record["origin"], "null");
+        }
+        let uri = "file:////one/two?source#frag";
+        let parsed = operation("parseURL", "", uri).unwrap();
+        assert_eq!(parsed["href"], "file:////one/two?source");
+        let changed = operation("setURL", uri, r#"["search","?new"]"#).unwrap();
+        assert_eq!(changed["href"], "file:////one/two?new#frag");
+        assert_eq!(changed["pathname"], "//one/two");
+        assert!(operation("parseURL", "file://user@remote/", "").is_err());
+        assert!(operation("parseURL", "file://server:8000/dir", "").is_err());
+    }
+
+    #[test]
+    fn hierarchical_backslashes_and_drive_lookalikes_depend_on_the_scheme() {
+        let parse = |input, base| operation("parseURL", input, base).unwrap()["href"].clone();
+        assert_eq!(
+            parse(r"///\\test.example/a/../b", "https://origin.example/"),
+            "https://test.example/b"
+        );
+        assert_eq!(
+            parse(r"\part", "custom://example/dir/a"),
+            r"custom://example/dir/\part"
+        );
+        assert_eq!(
+            parse(r"\\host", "custom://example/dir/a"),
+            r"custom://example/dir/\\host"
+        );
+        assert_eq!(parse("..", "custom://example/C:/"), "custom://example/");
+        assert_eq!(parse("..", "https://example/C:/"), "https://example/");
+    }
+
+    #[test]
+    fn script_ascii_domains_preserve_authority_and_do_not_relax_fetch_parsing() {
+        let raw = "https://u:p@docs.XN--:8443/base";
+        let parsed = operation("parseURL", "child", raw).unwrap();
+        assert_eq!(parsed["href"], "https://u:p@docs.xn--:8443/child");
+        assert_eq!(parsed["origin"], "https://docs.xn--:8443");
+        assert_eq!(parsed["hostname"], "docs.xn--");
+        assert_eq!(parsed["host"], "docs.xn--:8443");
+        assert_eq!(
+            operation("setURL", raw, r#"["hostname","other.example"]"#).unwrap()["hostname"],
+            "other.example"
+        );
+        assert_eq!(
+            operation("parseURL", "http://%78n--/", "").unwrap()["hostname"],
+            "xn--"
+        );
+        for input in [
+            "https://xn--%2fhost",
+            "https://xn--%23",
+            "http://xn--%00",
+            "https://xn--%40something",
+            "https://xn--.7/",
+            "https://xn--:99999/",
+        ] {
+            assert!(operation("parseURL", input, "").is_err(), "{input}");
+        }
+        assert!(crate::security::NetworkPolicy::new(false)
+            .parse_url("https://xn--/")
+            .is_err());
+    }
+
+    #[test]
+    fn hostless_paths_stay_unambiguous_when_adding_or_removing_empty_segments() {
+        let parsed = operation("parseURL", "a/..//part", "app:/root").unwrap();
+        assert_eq!(parsed["href"], "app:/.//part");
+        assert_eq!(parsed["pathname"], "//part");
+        assert_eq!(parsed["host"], "");
+        let shortened = operation("parseURL", "../leaf", "app:/.//part").unwrap();
+        assert_eq!(shortened["href"], "app:/leaf");
+    }
 
     #[test]
     fn opaque_paths_keep_internal_spaces_and_encode_the_last_one() {

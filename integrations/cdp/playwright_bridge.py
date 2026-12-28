@@ -11,8 +11,11 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "isolation"))
 import bridge
-from dashdom import DashDOM, DashDOMError
+from dashdom import DashDOMError
+from isolated_worker import Worker
+from locators import LocatorRuntime, LocatorError
 
 
 # These initialization requests set up domains with no rendering or downloads.
@@ -71,17 +74,19 @@ def read_expression(declaration):
 class Document:
     """One flat CDP page session owns exactly one isolated MCP tab."""
 
-    def __init__(self, browser, context):
+    def __init__(self, browser, context, worker):
         self.target = identifier()
         self.session = identifier()
         self.context = context
-        self.tab = browser.engine.tab(self.target)
+        self.worker = worker
+        self.tab = worker.tab(self.target)
         self.browser = browser
         self.url = "about:blank"
         self.loader = identifier()
         self.world = None
         self.epoch = 1
         self.javascript = True
+        self.locators = LocatorRuntime(self)
 
     def info(self):
         return dict(type="page", targetId=self.target, title="", url=self.url, attached=True,
@@ -114,6 +119,7 @@ class Document:
             return dict(frameId=self.target, errorText="Navigation blocked or failed")
         self.url, self.loader = data["url"], identifier()
         self.epoch += 2
+        self.locators = LocatorRuntime(self)
         # Playwright associates goto() with the document via matching loader
         # and request IDs. Only expose the engine's final redacted URL and
         # actual HTTP status. No request headers, redirect chain or body.
@@ -155,6 +161,9 @@ class Document:
     async def handle(self, method, params):
         if method in INITIALIZERS:
             return {}
+        result = await self.locators.dispatch(method, params)
+        if result is not None:
+            return result
         if method == "Page.getFrameTree":
             return dict(frameTree=dict(frame=self.frame()))
         if method == "Page.navigate":
@@ -197,8 +206,8 @@ class Document:
 
 
 class Browser:
-    def __init__(self, engine, version, ws):
-        self.engine = engine
+    def __init__(self, spawn, version, ws):
+        self.spawn = spawn
         self.product = f"DashDOM/{version}"
         self.ws = ws
         self.contexts = {"default"}
@@ -210,7 +219,7 @@ class Browser:
         await self.ws.send(json.dumps(fields))
 
     async def close_page(self, page):
-        await asyncio.to_thread(page.tab.close)
+        await asyncio.to_thread(page.worker.close)
         del self.pages[page.target]
         for session, owner in list(self.sessions.items()):
             if owner is page:
@@ -255,7 +264,12 @@ class Browser:
             context = params.get("browserContextId", "default")
             require(params.get("url") == "about:blank" and context in self.contexts
                     and len(self.pages) < 32)
-            page = Document(self, context)
+            worker = await asyncio.to_thread(self.spawn)
+            try:
+                page = Document(self, context, worker)
+            except BaseException:
+                await asyncio.to_thread(worker.close)
+                raise
             self.pages[page.target] = page
             self.sessions[page.session] = page
             await self.send(method="Target.attachedToTarget",
@@ -292,7 +306,7 @@ class Browser:
             method, params = request["method"], request.get("params", {})
             require(isinstance(method, str) and isinstance(params, dict))
             reply["result"] = await self.handle(method, params, session)
-        except ProtocolError as error:
+        except (ProtocolError, LocatorError) as error:
             reply["error"] = dict(code=-32601, message=str(error))
         except (ValueError, KeyError, TypeError, RecursionError):
             reply["error"] = dict(code=-32602, message="Invalid request")
@@ -302,13 +316,21 @@ class Browser:
 
 
 @asynccontextmanager
-async def endpoint(binary, *, allow_private_network=False):
-    version = (await bridge.cli(binary, "--version")).strip().removeprefix("dashdom ")
+async def endpoint(binary, *, allow_private_network=False, image=None, public=False):
+    def spawn():
+        return Worker(binary, allow_private_network=allow_private_network, image=image, public=public)
+    if image:
+        probe = await asyncio.to_thread(spawn)
+        try:
+            version = probe.server_info["serverInfo"]["version"]
+        finally:
+            await asyncio.to_thread(probe.close)
+    else:
+        version = (await bridge.cli(binary, "--version")).strip().removeprefix("dashdom ")
 
     async def connection(ws):
-        engine = await asyncio.to_thread(DashDOM, binary, allow_private_network=allow_private_network)
+        browser = Browser(spawn, version, ws)
         try:
-            browser = Browser(engine, version, ws)
             while True:
                 message = await asyncio.wait_for(ws.recv(), timeout=120)
                 if not isinstance(message, str):
@@ -316,17 +338,26 @@ async def endpoint(binary, *, allow_private_network=False):
                     return
                 await browser.dispatch(message)
         finally:
-            await asyncio.to_thread(engine.close)
+            await asyncio.gather(*(asyncio.to_thread(page.worker.close)
+                                   for page in browser.pages.values()))
 
-    async with bridge.socket_endpoint("browser", connection, 131072) as address:
+    # Native Playwright sends a ~340 KiB selector utility on the first
+    # locator call. It is recognized as a marker and never executed.
+    async with bridge.socket_endpoint("browser", connection, 512 * 1024) as address:
         yield address
 
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dashdom", required=True, type=Path)
+    backend = parser.add_mutually_exclusive_group(required=True)
+    backend.add_argument("--dashdom", type=Path)
+    backend.add_argument("--image", help="Use one existing local Docker image per page")
+    parser.add_argument("--public-network", action="store_true", help="Permit container egress with engine checks")
     args = parser.parse_args()
-    async with endpoint(args.dashdom.resolve(strict=True)) as address:
+    if args.public_network and not args.image:
+        parser.error("--public-network requires --image")
+    async with endpoint(args.dashdom.resolve(strict=True) if args.dashdom else None,
+                        image=args.image, public=args.public_network) as address:
         print(address, flush=True)
         await asyncio.Event().wait()
 

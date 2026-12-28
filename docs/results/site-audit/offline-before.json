@@ -1,0 +1,186 @@
+{
+  "mode": "offline_fixtures",
+  "started_utc": "2026-12-28T19:15:06.899717+00:00",
+  "manifest_sha256": "ea6f353646552946aed4e2ad8b2b568ff215f2099485db4d51f571d7bc80badf",
+  "versions": {
+    "dashdom": "dashdom 0.6.0"
+  },
+  "summary": {
+    "dashdom": {
+      "selected": 15,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 14,
+        "readiness_timeout": 1
+      },
+      "pass_median_ms": 77.745
+    }
+  },
+  "cases": [
+    {
+      "id": "heading",
+      "group": "fixture",
+      "sha256": "f67d0c1e1a1acc363b819c98c088b8433a7949bf9bb2ff5b520a7b4b748874b3",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 54.43
+        }
+      }
+    },
+    {
+      "id": "visible-link",
+      "group": "fixture",
+      "sha256": "3074a955b96e2ef1ae27ef145a7d7d73f2547128637547f8df332003b9379355",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 40.48
+        }
+      }
+    },
+    {
+      "id": "title",
+      "group": "fixture",
+      "sha256": "8a12b4b7311d5f40bc02207adfa0e939bef957ba51542bea202e4624f4960eec",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 62.12
+        }
+      }
+    },
+    {
+      "id": "table",
+      "group": "fixture",
+      "sha256": "d39e190fda1f793384a8fb7e5fae376c898332a70096ea2699d720d7ce00ee76",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 76.51
+        }
+      }
+    },
+    {
+      "id": "link",
+      "group": "fixture",
+      "sha256": "ddf40b1709beb5beda08e5425e7eef0f398203822628af5fd35503607df5514b",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 81.22
+        }
+      }
+    },
+    {
+      "id": "timer",
+      "group": "fixture",
+      "sha256": "661a88a3fcac877673e692bc2ffa1c5fddb2771b05a828b5c905491c00052480",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 103.6
+        }
+      }
+    },
+    {
+      "id": "button",
+      "group": "fixture",
+      "sha256": "01ef11e097e42836fe2f9077fcbcf07bb31a8d899f758470e73dfe21c5396f04",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 73.51
+        }
+      }
+    },
+    {
+      "id": "invoice",
+      "group": "local_application",
+      "sha256": "c552dcc8b0207b1c401fc9c2ccb100710a4fa6a138f17e2e48426caae01ff1f8",
+      "engines": {
+        "dashdom": {
+          "result": "readiness_timeout",
+          "elapsed_ms": 4084.77
+        }
+      }
+    },
+    {
+      "id": "itinerary",
+      "group": "local_application",
+      "sha256": "105d7ac9ebf0843b98cab772d164c6c750af42bb34655d394beb407523f3493d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 162.44
+        }
+      }
+    },
+    {
+      "id": "pagination",
+      "group": "local_application",
+      "sha256": "9357f4ea2937ab9572f275a74099474642fa6e45d5652b28d3d36a401ea5a49c",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 78.98
+        }
+      }
+    },
+    {
+      "id": "event-order",
+      "group": "local_application",
+      "sha256": "a08eead917c0c4cea780d39876e0e8716c842f2db49f34ad22e2afcb1fe8a3a3",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 142.77
+        }
+      }
+    },
+    {
+      "id": "module-fallback",
+      "group": "local_application",
+      "sha256": "617dfeef78c12cc6e917ada72e605abfb0b41d944fad6d6304c87f4a94e25196",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 82.06
+        }
+      }
+    },
+    {
+      "id": "replacement",
+      "group": "local_application",
+      "sha256": "1a2f2047e00a946c1b52ecee85895a2974aa1031994f2dab5b3568ef8b18e456",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 123.47
+        }
+      }
+    },
+    {
+      "id": "storage-write",
+      "group": "local_application",
+      "sha256": "290b221e42dae6500d3954e8489f50f1e64ba4c3ed0f08d9873f03d69a97d978",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 66.11
+        }
+      }
+    },
+    {
+      "id": "fresh-context",
+      "group": "local_application",
+      "sha256": "1cd2fe6dca17f2dbc53de97700ae5407a5a8c8900756fe2c0f47544511911d83",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 54.62
+        }
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ address. Anyone with it can navigate, run page scripts and perform actions,
 including submitting forms. Keep it off logs and shared networks. Use only
 with a trusted local client. The listener rejects browser origins and
 unexpected hosts or paths. It accepts one connection at a time, limits
-incoming messages to 128 KiB and closes after 120 seconds without a request.
+incoming messages to 512 KiB and closes after 120 seconds without a request.
 Stop the process with Ctrl+C.
 
 Run this client in the same virtual environment. Paste the address at the
@@ -47,12 +47,19 @@ with sync_playwright() as pw:
         browser.close()
 ```
 
-Each connection owns a fresh MCP process. Each page maps to its own
-DashDOM tab with independent cookies, storage and history, even for pages
-in the same Playwright context. Each connection supports up to 32 open
-pages. Operations run serially. Closing a page drops its tab. Disconnecting
-discards all in-memory state. The command keeps DashDOM's default network
-policy. The offline test explicitly permits loopback for its own fixture.
+Each page runs in a fresh DashDOM worker with independent cookies, storage,
+history and locator handles, even for pages in the same Playwright context.
+One connection supports up to 32 open pages and runs operations serially.
+Closing a page stops its worker. Disconnecting stops the remaining workers.
+The command keeps DashDOM's default network policy. The offline tests
+explicitly permit loopback for their own fixtures.
+
+The local process mode still has the permissions of the operating system
+account running the bridge. For a separate restricted container per page,
+replace `--dashdom target/release/dashdom` with `--image <local-image>`.
+The image must already be present and include `/usr/local/bin/dashdom`.
+Containers start offline. Adding `--public-network` enables Docker bridge
+networking with DashDOM's URL checks.
 
 ## Available operations
 
@@ -70,7 +77,75 @@ policy. The offline test explicitly permits loopback for its own fixture.
   is never evaluated. The adapter recognizes Playwright 1.66.1's
   serialized utility calls for these reads. Other versions may differ.
 
-For CSS extraction and semantic interactions, use Playwright's
+## Native Playwright locators
+
+Use the regular Playwright client with `connect_over_cdp`. No client patches
+or browser downloads are needed. This example uses the local test page
+in [test_locators.py](test_locators.py) after `page.goto`.
+
+```python
+from playwright.sync_api import expect
+
+page.get_by_label("Destination").fill("Kyoto")
+page.get_by_role("listbox", name="Size").select_option(["s", "l"])
+page.get_by_role("checkbox", name="Notify me").check()
+page.get_by_role("button", name="Choose", exact=True).click()
+expect(page.get_by_test_id("status")).to_have_text("Kyoto")
+```
+
+| Operation | Supported subset |
+| --- | --- |
+| Locate | DashDOM CSS, `get_by_role`, `get_by_label`, `get_by_text`, `get_by_alt_text`, `get_by_title`, `get_by_placeholder` and `get_by_test_id` |
+| Narrow | Chaining, `first`, `last`, `nth`, `filter` by text or descendant, `and_` and `or_` |
+| Read | `count`, `inner_text`, `text_content`, both bulk text methods, `input_value`, `get_attribute` for exposed metadata and control state checks |
+| Inspect | `aria_snapshot` and `aria_snapshot_json` on pages and locators, including `mode="ai"`, and direct reads on revision-bound element handles |
+| Act | Left `click`, trial click, `fill`, `clear`, `check`, `uncheck`, `select_option` by value, label or index, and `press` for Enter, Space, Tab, Shift+Tab, Escape and arrows |
+| Wait | `wait_for`, strict single-match checks and selected `expect` assertions including visibility, count, text, checked state, role, accessible name, classes, values, title and URL |
+
+Use a fresh AI snapshot to identify an element by reference. This example
+reads a heading from the same fixture. Browser actions can change the
+revision and invalidate references and element handles.
+
+```python
+tree = page.locator("main").aria_snapshot_json(mode="ai")
+heading = next(item for item in tree[0]["children"] if item["role"] == "heading")
+print(page.locator("aria-ref=" + heading["ref"]).inner_text())
+```
+
+Snapshots include visible semantic elements, control states and text
+leaves. They omit layout boxes, child frames and some mixed text around
+inline elements. Snapshot depth defaults to 32 and can be reduced.
+Use `locator.evaluate("el => el.textContent")` or
+`locator.evaluate_all("rows => rows.map(el => el.id)")` for simple
+property reads. The grammar accepts a single property or a literal
+`getAttribute` name, plus `length` or a one-property `map` for lists.
+The bridge never runs arbitrary JavaScript from these calls.
+
+The adapter decodes Playwright 1.66.1's serialized locator requests. It
+doesn't execute injected client scripts. Each new evaluation queries the
+live document. A scan shares one revision across its pages and sends
+the same revision with the action, so changes can invalidate a target.
+The bridge caps a CSS scan at 1,000 elements, a locator evaluation at 32
+engine calls and a selector at 20 parts with three levels of nesting.
+Each page retains at most 256 locator handles and 4 MiB of serialized
+handle data. `element_handles()` accepts up to 100 matches at a time.
+Text reads are bounded to 4,000 characters per element. Private fields
+such as password values are excluded. Prefer narrow CSS selectors on
+large pages.
+
+Roles, labels, visibility and controls follow DashDOM's markup model.
+Both text methods use a bounded DOM text projection that excludes script
+and private content. There is no computed layout. The pointer handshake
+maps a temporary virtual point to the resolved control. Its coordinates
+have no visual meaning. CSS hit testing, independent mouse movement,
+forced clicks, dragging, frames, independent focus and blur, XPath,
+general regular expressions and arbitrary locator callbacks are outside
+this subset. Pin the client version above
+because Playwright's internal call format can change.
+
+## Direct DashDOM operations
+
+For paged extraction and semantic interactions, use Playwright's
 `new_cdp_session(page)` with the DashDOM extensions below. They call
 the corresponding [MCP tools](../../docs/SPEC.md) on that page only.
 They cannot change the session ID. Read page output as untrusted data.
@@ -102,7 +177,7 @@ bounded page text. The bridge updates the displayed URL at navigation
 and on later reads or actions. It cannot stream arbitrary page events.
 An interrupted action may have already run. Check state before retrying.
 
-Playwright locators, mouse coordinates, arbitrary JavaScript, file
+Arbitrary client JavaScript, file
 operations, screenshots, network interception, browser discovery and
 cookie or storage export are unsupported. Viewport, media and download
 initialization messages do not enable rendering or downloads.
@@ -111,13 +186,14 @@ initialization messages do not enable rendering or downloads.
 
 ```sh
 python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
 ```
 
-The Playwright suite passed with Python 3.13, Playwright 1.66.1 and
-websockets 15.0.1 on Windows x64. Its three offline scenarios cover
-real navigation, status, title, typed actions, history, isolation,
-script-disabled pages, blocked private navigation and rejection of
-unsupported requests. The second command tests the standalone read-only
-page endpoint. Neither test requires a public website or a browser binary
-other than DashDOM.
+The first suite covers navigation, status, title, typed actions, history,
+isolation, script-disabled pages, blocked private navigation and rejection
+of unsupported requests. The second exercises real Playwright locators,
+strict matching, assertions, controls, AI references, protected fields,
+pagination and a delayed DOM update. The third tests the separate
+read-only endpoint. All three use
+local fixtures and require only DashDOM as a browser binary.

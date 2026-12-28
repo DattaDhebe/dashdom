@@ -1,0 +1,233 @@
+"""Playwright utility values, DOM state checks and assertion results. No client code runs."""
+import json
+import re
+
+from locator_query import normalize, require, LocatorError
+
+UNDEFINED = object()
+NO_RESULT = "--playwright--no--result--value--"
+
+
+def decode(value, depth=0):
+    require(depth < 40)
+    if isinstance(value, list):
+        if value and value[0] == "a":
+            return [decode(item, depth + 1) for item in value[1:]]
+        require(value and value[0] == "o" and len(value) % 2 and all(
+            isinstance(k, str) for k in value[1::2]))
+        return {k: decode(v, depth + 1) for k, v in zip(value[1::2], value[2::2])}
+    if value == {"v": "undefined"}:
+        return UNDEFINED
+    if value == {"v": "null"}:
+        return None
+    return value
+
+
+def encode(value):
+    if value is UNDEFINED:
+        return {"v": "undefined"}
+    if value is None:
+        return {"v": "null"}
+    if isinstance(value, list):
+        return ["a", *(encode(item) for item in value)]
+    if isinstance(value, dict):
+        result = ["o"]
+        for key, item in value.items():
+            result.extend((key, encode(item)))
+        return result
+    return value
+
+
+def answer(value):
+    if value is UNDEFINED:
+        return {"result": {"type": "undefined"}}
+    kind = {int: "number", str: "string", bool: "boolean"}.get(type(value), "object")
+    return {"result": {"type": kind, "value": encode(value)}}
+
+
+def unwrap(params):
+    prefix = "(utilityScript, ...handles) => utilityScript.evaluate("
+    end = ", handles)"
+    source = params["functionDeclaration"]
+    require(isinstance(source, str) and len(source) < 65536 and
+            source.startswith(prefix) and source.endswith(end))
+    mode, returns, rest = source[len(prefix):-len(end)].split(", ", 2)
+    require(mode in ("true", "false", "undefined") and returns in ("true", "false"))
+    expression, args = json.loads("[" + rest + "]")
+    require(isinstance(expression, str) and isinstance(args, list))
+    return expression, [decode(value) for value in args]
+
+
+def state(row, key):
+    if key == "checked":
+        require(row["role"] in ("radio", "checkbox", "switch"))
+        return {"matches": row["checked"], "received": "checked" if row["checked"] else "unchecked",
+                "isRadio": row["role"] == "radio"}
+    if key == "focused":
+        return {"matches": row["focused"], "received": "focused" if row["focused"] else "unfocused"}
+    if key == "editable":
+        require(row["tag"] in ("textarea", "input", "select"))
+        ok = not (row["readonly"] or row["disabled"])
+        return {"matches": ok, "received": "editable" if ok else "readOnly"}
+    if key in ("disabled", "enabled"):
+        got = "disabled" if row["disabled"] else "enabled"
+    elif key in ("visible", "hidden"):
+        got = "visible" if row["visible"] else "hidden"
+    elif key == "non-inert":
+        got = "inert" if "inert" in row["attributes"] else "non-inert"
+    else:
+        raise LocatorError("Unsupported element state")
+    return {"matches": key == got, "received": got}
+
+
+def select_values(row, wanted):
+    require(row["tag"] == "select" and isinstance(wanted, list) and len(wanted) <= 100)
+    indexes = set()
+    for item in wanted:
+        require(isinstance(item, dict) and item and
+                item.keys() <= {"label", "value", "index", "valueOrLabel"})
+        for index, option in enumerate(row["options"]):
+            if all((value in (option["value"], option["label"]) if key == "valueOrLabel"
+                    else value == (index if key == "index" else option[key])) for key, value in item.items()):
+                if option["disabled"]:
+                    return None
+                indexes.add(index)
+                break
+        else:
+            return None
+    values = [row["options"][i]["value"] for i in sorted(indexes)]
+    # Backend selection uses exact values. Refuse an ambiguous conversion.
+    require(all(sum(o["value"] == value for o in row["options"]) == 1 for value in values),
+            "Ambiguous select value")
+    return values
+
+
+def content(row):
+    require(not row["text_truncated"], "Locator text exceeds read limit")
+    return row["text"]
+
+
+def field_value(row):
+    require("value" in row, "Private or non-editable input value is unavailable")
+    return row["value"]
+
+
+def property_read(rows, expression, many):
+    """Recognize a small grammar of property projections. Never evaluate JavaScript."""
+    identifier = r"[A-Za-z_$][A-Za-z0-9_$]{0,48}"
+    if many:
+        if re.fullmatch(rf"({identifier})\s*=>\s*\1\.length", expression):
+            return len(rows)
+        mapping = re.fullmatch(rf"({identifier})\s*=>\s*\1\.map\((.+)\)", expression)
+        require(mapping, "Unsupported collection read")
+        expression = mapping[2]
+    projection = re.fullmatch(rf"({identifier})\s*=>\s*\1\.(.+)", expression)
+    require(projection, "Unsupported element read")
+    prop = projection[2]
+    attribute = re.fullmatch(r"""getAttribute\((['"])([\w:-]+)\1\)""", prop)
+
+    def read(row):
+        if prop in ("textContent", "innerText"):
+            return content(row)
+        if prop == "value":
+            return field_value(row)
+        if prop in ("tagName", "nodeName"):
+            return row["tag"].upper()
+        if prop == "localName":
+            return row["tag"]
+        if prop in ("checked", "disabled"):
+            return row[prop]
+        if prop in ("id", "className", "title", "href"):
+            return row["attributes"].get("class" if prop == "className" else prop, "")
+        if attribute:
+            return row["attributes"].get(attribute[2].lower())
+        raise LocatorError("Unsupported element property")
+
+    return [read(row) for row in rows] if many else read(rows[0])
+
+
+def callback(row, args):
+    method, data = args["callbackText"], args.get("taskData")
+    if "result: element3.innerText" in method or "result: element3.textContent" in method:
+        return content(row)
+    if "result: element3.value" in method:
+        return field_value(row)
+    if "result: element3.getAttribute(data.name)" in method:
+        return row["attributes"].get(data["name"].lower())
+    if "result: injected.elementState(element3, data.state)" in method:
+        return state(row, data["state"])
+    raise LocatorError("Unsupported locator read")
+
+
+def expect_text(got, spec):
+    require(isinstance(got, str) and "string" in spec, "Only string expectations are supported")
+    expected = spec["string"]
+    if spec.get("normalizeWhiteSpace"):
+        got, expected = normalize(got), normalize(expected)
+    if spec.get("ignoreCase") is True:
+        got, expected = got.casefold(), expected.casefold()
+    return expected in got if spec.get("matchSubstring") else expected == got
+
+
+def expectation(rows, options, document=None):
+    expr = options["expression"]
+    values = options.get("expectedText") or []
+    if expr in ("to.have.title", "to.have.url"):
+        got = document["title" if expr == "to.have.title" else "url"]
+        matches = expect_text(got, values[0])
+    elif expr == "to.have.count":
+        got = len(rows)
+        matches = got == options["expectedNumber"]
+    elif expr in ("to.contain.class", "to.contain.class.array", "to.have.class.array"):
+        got = [row["attributes"].get("class", "") for row in rows]
+        if expr == "to.have.class.array":
+            matches = len(got) == len(values) and all(expect_text(a, b) for a, b in zip(got, values))
+        else:
+            matches = len(got) == len(values) and all(set(v["string"].split()) <= set(a.split())
+                                                       for a, v in zip(got, values))
+    elif expr in ("to.have.text.array", "to.contain.text.array", "to.have.values"):
+        if expr == "to.have.values":
+            got = [o["value"] for o in rows[0]["options"] if o["selected"]] if rows else []
+        else:
+            got = [content(row) for row in rows]
+        if expr == "to.contain.text.array":
+            actual = iter(got)
+            matches = all(any(expect_text(item, v) for item in actual) for v in values)
+        else:
+            matches = len(got) == len(values) and all(expect_text(a, b) for a, b in zip(got, values))
+    elif not rows:
+        got = UNDEFINED
+        matches = expr in ("to.be.hidden", "to.be.detached")
+    else:
+        row = rows[0]
+        if expr in ("to.be.attached", "to.be.detached"):
+            got = "attached"
+            matches = expr == "to.be.attached"
+        elif expr == "to.be.empty":
+            got = field_value(row) if row["tag"] in ("input", "textarea") else content(row)
+            matches = not got.strip()
+        elif expr.startswith("to.be."):
+            match = state(row, expr.removeprefix("to.be."))
+            got, matches = match["received"], match["matches"]
+            if expr == "to.be.checked" and options.get("expectedValue") is not UNDEFINED:
+                require(not options.get("expectedValue", {}).get("indeterminate"))
+                matches = matches == options.get("expectedValue", {}).get("checked", True)
+        elif expr == "to.have.attribute" and not values:
+            got = row["attributes"].get(options["expressionArg"])
+            matches = got is not None
+        else:
+            if expr == "to.have.text":
+                got = content(row)
+            elif expr == "to.have.value":
+                got = field_value(row)
+            elif expr == "to.have.accessible.name":
+                got = row.get("name")
+            elif expr == "to.have.role":
+                got = row.get("role")
+            else:
+                key = {"to.have.id": "id", "to.have.class": "class",
+                       "to.have.attribute.value": options.get("expressionArg")}.get(expr)
+                require(key)
+                got = row["attributes"].get(key)
+            matches = got is not None and bool(values) and expect_text(got, values[0])
+    return {"matches": matches, "log": "", "received": {"value": got, "ariaSnapshot": UNDEFINED}}

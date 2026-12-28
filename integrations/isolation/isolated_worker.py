@@ -1,0 +1,92 @@
+"""One browser process per tab, optionally inside a restricted local container."""
+from itertools import count
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+from threading import Lock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
+from dashdom import DashDOM
+
+SLOTS = count(1)
+
+
+def container_args(image, name, slot, public):
+    # Docker must use an existing local image, explicitly selected by the operator.
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._/@:-]{0,254}", image):
+        raise ValueError("Expected a local image reference")
+    return ["docker", "run", "--pull=never", "--rm", "--interactive",
+            "--name", name, "--read-only", "--user", "65532:65532",
+            "--network", "bridge" if public else "none", "--ipc=none",
+            "--security-opt", "no-new-privileges", "--cap-drop=ALL",
+            "--memory=768m", "--memory-swap=768m", "--cpus=1", "--pids-limit=64",
+            "--ulimit", "nofile=256:256", "--ulimit", "core=0:0",
+            "--env", "TOKIO_WORKER_THREADS=2", "--env", f"DASHDOM_WORKER_SLOT={slot}",
+            "--entrypoint", "/usr/local/bin/dashdom", image, "mcp"]
+
+
+class Worker(DashDOM):
+    def __init__(self, binary, *, allow_private_network=False, image=None, public=False):
+        slot = next(SLOTS)
+        if slot > 65535:
+            raise RuntimeError("Worker limit reached. Restart the broker.")
+        if image and allow_private_network:
+            raise ValueError("Container workers require the default browser network policy")
+        self.container = None
+        self._closing = Lock()
+        self._closed = False
+        self.folder = tempfile.TemporaryDirectory(prefix="dashdom-worker-")
+        self._proc = None
+        try:
+            if image:
+                name = "dashdom-" + secrets.token_hex(16)
+                cmd = container_args(image, name, slot, public)
+                self.container = name
+                env = None  # Docker client only. No host environment is forwarded to the image.
+            else:
+                trusted = shutil.which(os.fspath(binary))
+                if not trusted:
+                    raise FileNotFoundError("Missing DashDOM binary")
+                cmd = [str(Path(trusted).resolve(strict=True))]
+                if allow_private_network:
+                    cmd.append("--allow-private-network")
+                cmd.append("mcp")
+                env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ}
+                env.update(TOKIO_WORKER_THREADS="2", DASHDOM_WORKER_SLOT=str(slot),
+                           HOME=self.folder.name, TEMP=self.folder.name, TMP=self.folder.name,
+                           TMPDIR=self.folder.name)
+            self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                          stderr=subprocess.DEVNULL, shell=False, env=env,
+                                          close_fds=True, cwd=self.folder.name,
+                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            super().__init__(_child=self._proc)
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        with self._closing:
+            if self._closed:
+                return
+            self._closed = True
+            try:
+                if self._proc is not None:
+                    if hasattr(self, "_thread"):
+                        super().close()
+                    else:
+                        self._proc.kill()
+                        self._proc.wait()
+            finally:
+                try:
+                    if self.container and self._proc and self._proc.returncode:
+                        # The Docker CLI may exit before the worker. Remove only
+                        # the random container name allocated for this instance.
+                        subprocess.run(["docker", "rm", "--force", self.container],
+                                       capture_output=True, timeout=10)
+                finally:
+                    self.folder.cleanup()
