@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Practice DashDOM tool calls in three interactive challenges. Extract routes, fill a changing form and choose a supported Linux release.">
+<title>Developer challenges · DashDOM</title>
+<style>
+:root {
+  --paper:#faf6ea; --card:#fffdf7; --ink:#092f35; --muted:#466365; --rule:#cfd9cf;
+  --accent:#08665f; --tint:#e1f1e9; --orange:#ff9c55; --warn:#8a3816; --pale:#ffeadb;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--paper); color:var(--ink)
+}
+@media(prefers-color-scheme:dark) {
+  :root {
+    --paper:#061e26; --card:#0d3037; --ink:#fff5df; --muted:#bdd3cf; --rule:#34565b;
+    --accent:#78e0c8; --tint:#153f41; --warn:#ffc399; --pale:#4a3027
+  }
+}
+* {box-sizing:border-box}
+body {width:min(68rem,92%); margin:0 auto; padding-bottom:2rem}
+h1,h2,p,pre {margin:0}
+a {color:var(--accent); font-weight:650; text-underline-offset:.2em}
+button,select,textarea {font:inherit; color:inherit; border:1px solid var(--rule); border-radius:.65rem; background:var(--card)}
+button,summary,select {cursor:pointer; font-weight:650}
+button,select {min-height:2.75rem; padding:.45rem .85rem}
+button:hover,select:hover {border-color:var(--accent)}
+:focus-visible {outline:3px solid var(--accent); outline-offset:3px}
+header,footer,.brand,.intro,.row,.actions,.caption {display:flex; align-items:center; gap:.8rem; flex-wrap:wrap}
+header,footer {font-size:.92rem; padding:1rem 0}
+header {border-bottom:1px solid var(--rule)}
+.brand {font-size:1.3rem; font-weight:840; color:var(--ink); letter-spacing:-.05em; gap:.48rem; margin-right:auto; text-decoration:none}
+.brand svg {width:2.2rem}
+.intro,.row,.caption,footer {justify-content:space-between}
+.intro {margin:clamp(1.25rem,3vw,2rem) 0}
+h1 {font-size:clamp(2rem,5vw,3.4rem); font-weight:780; line-height:1.05; letter-spacing:-.055em; margin-bottom:.6rem}
+.intro p,.note,#prompt {color:var(--muted); text-wrap:pretty}
+.intro p {max-width:39rem}
+.meter {display:grid; gap:.45rem; min-width:9em; color:var(--accent); font-weight:720}
+progress {appearance:none; width:100%; height:.5rem; background:var(--rule); border:0; border-radius:1rem; overflow:hidden}
+progress::-webkit-progress-bar {background:var(--rule)}
+progress::-webkit-progress-value {background:var(--accent)}
+progress::-moz-progress-bar {background:var(--accent)}
+.deck {border:1px solid var(--rule); border-radius:1.15rem; background:var(--card); box-shadow:0 1rem 2.8rem #082f3708}
+.steps {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid var(--rule)}
+.steps button {display:flex; align-items:center; justify-content:center; gap:.65rem; background:none; border:0; border-radius:0; padding:.85rem .4rem}
+.steps button:first-child {border-top-left-radius:1.1rem}
+.steps button:last-child {border-top-right-radius:1.1rem}
+.steps button+button {border-left:1px solid var(--rule)}
+.steps button:hover,.steps button[aria-current] {color:var(--accent); background:var(--tint)}
+.steps button[aria-current] {box-shadow:inset 0 -3px var(--accent)}
+.marker {display:grid; place-items:center; width:1.85rem; height:1.85rem; border:1px solid var(--rule); border-radius:50%; font:700 .88rem var(--mono)}
+[aria-current] .marker,.done .marker {background:var(--accent); color:var(--card); border-color:var(--accent)}
+.workspace {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace>section {padding:clamp(1rem,2.8vw,2rem); min-width:0}
+.brief {border-right:1px solid var(--rule)}
+.tool {font:700 .92rem/1.6 var(--mono); color:var(--accent); overflow-wrap:anywhere}
+h2 {font-size:clamp(1.4rem,3vw,1.85rem); letter-spacing:-.04em; line-height:1.15; margin:.48rem 0 .7rem}
+#prompt {font-size:.98rem}
+figure {margin:1.3rem 0 1rem; border:1px solid var(--rule); background:var(--paper); border-radius:.7rem}
+figcaption {padding:.5rem .9rem; border-bottom:1px solid var(--rule)}
+pre,textarea {font: .87rem/1.6 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; tab-size:2; padding:.9rem}
+summary {color:var(--accent); padding:.48rem 0; width:fit-content}
+details p {border-inline-start:3px solid var(--orange); padding-left:.8rem; font-size:.95rem}
+.caption {font-size:.85rem; color:var(--muted)}
+.caption label {font-size:1rem; color:var(--ink); font-weight:680}
+textarea {display:block; margin:.7rem 0 .9rem; width:100%; background:#092e38; color:#d8fff2; caret-color:var(--orange);
+          border:1px solid #527175; border-radius:.75rem; font-size:.94rem; resize:vertical}
+textarea::selection {background:#ffcd90; color:#092e38}
+#choice label {display:block; font-weight:650; font-size:.92rem}
+select {width:100%; margin:.4rem 0 .9rem}
+.actions {gap:.65rem}
+#run {background:var(--orange); color:#192f30; border-color:var(--orange)}
+#run:hover {background:#ffba78}
+#next {background:var(--accent); color:var(--card); margin-top:.8rem}
+#checks {display:flex; list-style:none; padding:0; margin:1.15rem 0 .65rem; gap:.4rem; flex-wrap:wrap}
+#checks li {font-weight:650; font-size:.82rem; color:var(--muted); border:1px solid var(--rule); padding:.26rem .56rem; border-radius:.4rem}
+#checks .pass,#feedback.pass {color:var(--accent); background:var(--tint)}
+#checks .fail,#feedback.fail {color:var(--warn); background:var(--pale)}
+#feedback {padding:.7rem .9rem; font-size:.93rem; background:var(--paper); border-radius:.6rem; overflow-wrap:anywhere}
+.row {margin:1rem 0; font-size:.9rem}
+.note {flex:1 1 30rem}
+#reset {background:none; color:var(--accent)}
+footer {border-top:1px solid var(--rule)}
+@media(max-width:49rem) {
+  .workspace {grid-template-columns:1fr}
+  .brief {border-right:0; border-bottom:1px solid var(--rule)}
+  .meter {display:flex; gap:.6rem; align-items:center; font-size:.91rem}
+  progress {width:5rem}
+  figure {margin:.8rem 0 .2rem}
+  textarea {font-size:1rem}
+  .shortcut {display:none}
+  .steps button {flex-direction:column; gap:.3rem; font-size:.88rem; overflow-wrap:anywhere}
+}
+@media(max-width:31rem) {
+  header {gap:.5rem}
+  .brand {font-size:1.15rem; gap:.32rem}
+  .brand svg {width:1.85rem}
+  .brand+a {display:none}
+  h1 {font-size:1.97rem}
+  .intro {margin:1.1rem 0}
+  .intro p,.note {font-size:.94rem}
+  .steps button {font-size:.8rem}
+  pre {font-size:.8rem; padding:.7rem}
+  .actions button {font-size:.88rem; padding-inline:.68rem}
+  #checks li {font-size:.76rem; padding:.25rem .36rem}
+}
+@media(forced-colors:active) {button[aria-current] {outline:2px solid Highlight; outline-offset:-4px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="./" class="brand">
+    <svg viewBox="0 0 44 28" aria-hidden="true"><path fill="#f27b30" d="M0 1l25 3 9 6 10 0-14 5-20 13 8-13L0 20l15-9Z"/><path fill="#b94716" d="M0 1l29 11-11 3Z"/><path fill="#ffb55e" d="M10 28l19-16 5-2Z"/></svg>
+    DashDOM
+  </a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Guía de herramientas">Tool reference</a>
+  <button id="language" lang="es" hidden>Español</button>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <h1 data-es="Retos de programación">Developer challenges</h1>
+      <p data-es="Corrige las llamadas MCP. Prueba cada solución con la página de ejemplo y dos variantes ocultas.">Fix the MCP tool calls. Test each solution on the sample page and two hidden variations.</p>
+    </div>
+    <label class="meter"><span id="score"></span><progress id="progress" max="3" value="0"></progress></label>
+  </div>
+  <noscript>Enable JavaScript to run the challenges. <span lang="es">Activa JavaScript para resolver los retos.</span></noscript>
+  <div class="deck" id="deck" hidden>
+    <nav id="steps" class="steps"></nav>
+    <div class="workspace">
+      <section class="brief" aria-labelledby="heading">
+        <div class="tool" id="tool"></div>
+        <h2 id="heading" tabindex="-1"></h2>
+        <p id="prompt"></p>
+        <figure>
+          <figcaption class="caption"><span id="file"></span><span data-es="Ejemplo">Sample</span></figcaption>
+          <pre id="source" lang="en"></pre>
+        </figure>
+        <details id="hint"><summary data-es="Ver pista">Show hint</summary><p id="clue"></p></details>
+      </section>
+      <section aria-labelledby="editor">
+        <div class="caption">
+          <label for="answer" id="editor"></label>
+          <span class="shortcut" aria-hidden="true">Ctrl / ⌘ + Enter</span>
+        </div>
+        <textarea id="answer" lang="en" spellcheck="false" autocapitalize="off" autocorrect="off"
+          autocomplete="off" maxlength="2000" aria-describedby="prompt" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
+        <div id="choice" hidden>
+          <label for="pick" data-es="¿Qué enlace debe abrir dashdom_click_link?">Which link should dashdom_click_link open?</label>
+          <select id="pick">
+            <option value="first" data-es="El primero que coincida">First match</option>
+            <option value="last" data-es="El último que coincida">Last match</option>
+            <option value="text" data-es="El ID mayor por orden alfabético">Largest ID in dictionary order</option>
+            <option value="number" data-es="El ID de mayor valor numérico">Largest numeric ID</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button id="run"></button>
+          <button id="restore" data-es="Restaurar JSON">Restore JSON</button>
+        </div>
+        <div role="status" aria-atomic="true">
+          <ul id="checks"></ul>
+          <p id="feedback"></p>
+        </div>
+        <button id="next" hidden></button>
+      </section>
+    </div>
+  </div>
+  <div class="row">
+    <p class="note" data-es="Simulación local de estas herramientas. Tu navegador evalúa el CSS sobre ejemplos integrados. No se ejecuta código del usuario ni se envían datos a un servidor MCP. El progreso dura hasta que recargues la página.">This local simulation checks CSS against built-in examples. It runs no user code and sends nothing to an MCP server. Progress lasts until you reload the page.</p>
+    <button id="reset" data-es="Reiniciar todo">Reset all</button>
+  </div>
+</main>
+<footer>
+  <a href="./" id="tutorial" data-es="← Tutorial de selectores">← Selector tutorial</a>
+  <a href="install.html" id="install" data-es="Instalar DashDOM">Install DashDOM</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Referencia MCP">MCP reference</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/tests/fixtures/releases.html" data-es="Ver el ejemplo de versiones">See the release fixture</a>
+</footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let spanish = new URLSearchParams(location.search).get('lang') === 'es';
+const t = (en, es) => spanish ? es : en;
+const labels = Array.from(document.querySelectorAll('[data-es]'), el => [el, el.textContent]);
+
+// Fixtures and hand-checked answers are separate from the learner's JSON.
+const routes = [
+  {html:'<section id="trips">\n  <a data-open="yes"><b>Kyoto</b> 09:10</a>\n  <a data-open="no"><b>Osaka</b> 10:20</a>\n  <a data-open="yes"><b>Nara</b> 11:05</a>\n</section>', want:['Kyoto','Nara']},
+  {html:'<section id="trips"><a data-open="no"><b>Paris</b> 12:00</a><a data-open="yes"><b>Lyon</b> 14:00</a><a data-open="yes"><b>Nice</b> 16:00</a><a data-open="yes"><b>Lille</b> 17:00</a></section>', want:['Lyon','Nice']},
+  {html:'<aside><a data-open="yes"><b>Pune</b></a></aside><section id="trips"><a data-open="yes"><b>Mumbai</b> 13:00</a><a data-open="yes"><b>Delhi</b> 15:00</a></section>', want:['Mumbai','Delhi']}
+];
+const forms = [
+  {html:'<span id="city">city</span>\n<span id="dir" hidden>Departure</span>\n<input aria-label="Arrival city">\n<input name="q" aria-label="Origin"\n  aria-labelledby="dir city">', field:1},
+  {html:'<label for="x">Departure city</label><input id="x" name="start"><input aria-label="Arrival city">', field:0},
+  {html:'<div inert><input aria-label="Departure city"></div><label>Departure   city<input name="origin"></label>', field:1}
+];
+// Channel flags and support lists mirror tests/fixtures/mod.rs. The last
+// catalog withdraws Linux support from 10 without changing the build list.
+const releases = [
+  {builds:[16,10,13,7,8], beta:13, supported:[7,8,10,13], order:'builds,support', want:[10,7,8], winner:10},
+  {builds:[41,35,38,32,33], beta:38, supported:[32,33,38], order:'support,builds', want:[32,33], winner:33},
+  {builds:[16,10,13,7,8], beta:13, supported:[7,8,13], order:'builds,support', want:[7,8], winner:8}
+];
+function releasePage(data, ready) {
+  const links = ready ? data.builds.map(id =>
+    '  <a href="/build/' + id + '" data-channel="' + (id === data.beta ? 'beta' : 'stable') +
+    '" data-supported="' + data.supported.includes(id) + '">' + id + '</a>'
+  ).join('\n') : '';
+  return '<p id="order">' + (ready ? data.order : 'pending') + '</p>\n<div id="results">\n' + links + '\n</div>';
+}
+
+function exercises() {
+  return [
+    {
+      title:t('Extraction','Extracción'), tool:'dashdom_extract',
+      heading:t('Find the first two open routes','Busca las dos primeras rutas disponibles'),
+      prompt:t('Return only the first two available city names in #trips, in page order. Ask for strings and leave out departure times. The sample should return Kyoto and Nara.',
+               'Devuelve solo las dos primeras ciudades disponibles en #trips, en el orden de la página. Pide texto sin horarios. En el ejemplo deben salir Kyoto y Nara.'),
+      file:'routes.html', source:routes[0].html, cases:routes, test:extract,
+      starter:'{\n  "selector": "a",\n  "limit": 20,\n  "text_only": false\n}',
+      hint:t('Start at the section ID, filter links with [data-open=yes] and select the bold element inside each. Set limit to 2 and text_only to true.',
+             'Empieza por el ID de la sección, filtra con [data-open=yes] y selecciona el elemento en negrita dentro de cada enlace. Usa limit de 2 y text_only en true.')
+    },
+    {
+      title:t('Forms','Formularios'), tool:'dashdom_fill',
+      heading:t('Fill the replacement field','Rellena el campo nuevo'),
+      prompt:t('The original input was replaced. Fill “Departure city” with 東京 using a live role and name. Return only the URL and revision. The field key changes between pages.',
+               'El campo original ha cambiado. Rellena «Departure city» con 東京 usando el rol y el nombre actuales. Devuelve solo la URL y la revisión. La clave cambia en cada página.'),
+      file:'booking.html', source:forms[0].html, cases:forms, test:fill,
+      starter:'{\n  "target": {\n    "role": "input",\n    "name": "q"\n  },\n  "value": "東京",\n  "view": "full"\n}',
+      hint:t('Use the textbox role. Read aria-labelledby IDs in the order listed, including a directly referenced hidden label. That name takes priority over aria-label. Use the summary view.',
+             'Usa el rol textbox. Lee los ID de aria-labelledby en el orden indicado, incluso si señalan una etiqueta oculta. Ese nombre tiene prioridad sobre aria-label. Usa la vista summary.')
+    },
+    {
+      title:t('Releases','Versiones'), tool:'dashdom_wait → dashdom_extract',
+      heading:t('Pick the latest Linux build','Elige la última versión para Linux'),
+      prompt:t('The form was submitted once. #results starts empty. Links appear only after both replies. Wait for a link, extract every stable and supported link with its reference, then choose which one to open.',
+               'El formulario ya se envió una vez. #results empieza vacío. Los enlaces aparecen al llegar ambas respuestas. Espera un enlace, extrae todos los enlaces estables y compatibles con su referencia y elige cuál abrir.'),
+      file:t('After both replies','Tras ambas respuestas'), source:releasePage(releases[0],true),
+      cases:releases, test:release,
+      starter:'[\n  {"name":"dashdom_wait",\n   "arguments":{"selector":"#results"}},\n  {"name":"dashdom_extract",\n   "arguments":{"selector":"#results a"}}\n]',
+      hint:t('Wait for #results a. In the second selector add [data-channel=stable][data-supported=true]. Keep references and compare the link text as numbers. In dictionary order “8” comes after “10”.',
+             'Espera a #results a. En el segundo selector añade [data-channel=stable][data-supported=true]. Conserva las referencias y compara los números. En orden alfabético «8» va después de «10».')
+    }
+  ];
+}
+
+// Only built-in fixture strings are parsed as HTML. Input is JSON data.
+function fixture(html) {
+  return new DOMParser().parseFromString(html,'text/html');
+}
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+function fields(obj, keys) {
+  check(obj && typeof obj === 'object' && !Array.isArray(obj) &&
+        Object.keys(obj).every(k => keys.includes(k)),
+        t('For this exercise, use only these JSON fields — ', 'Para este reto usa solo estos campos JSON — ') + keys.join(', '));
+}
+function select(doc, selector) {
+  check(typeof selector === 'string' && selector.length <= 160 && !/[():]/.test(selector),
+    t('Use a short CSS selector without pseudo-classes.', 'Usa un selector CSS corto sin pseudoclases.'));
+  try { return Array.from(doc.querySelectorAll(selector)); }
+  catch { throw new Error(t('Invalid CSS selector. Check brackets and quotes.', 'Selector CSS no válido. Revisa corchetes y comillas.')); }
+}
+function matches(doc, args) {
+  fields(args,['selector','text_only','limit']);
+  const limit = args.limit === undefined ? 20 : args.limit;
+  check(Number.isInteger(limit) && limit >= 1 && limit <= 100,
+    t('limit must be an integer from 1 to 100.', 'limit debe ser un entero entre 1 y 100.'));
+  return select(doc,args.selector).slice(0,limit);
+}
+function extract(args, data) {
+  const nodes = matches(fixture(data.html),args);
+  check(args.text_only === true, t('Request strings with text_only enabled.', 'Activa text_only para pedir texto.'));
+  const actual = nodes.map(n => n.textContent.trim());
+  check(JSON.stringify(actual) === JSON.stringify(data.want),
+    t('Expected ', 'Se esperaba ') + data.want.join(', ') + t('. Got ', '. Se obtuvo ') + JSON.stringify(actual) + '.');
+  return actual.join(', ');
+}
+function normalize(text) { return text.trim().replace(/\s+/g,' '); }
+function fieldName(input) {
+  const ids = input.getAttribute('aria-labelledby') || '';
+  const parts = ids.split(/\s+/).map(id => input.ownerDocument.getElementById(id)?.textContent || '');
+  return normalize(parts.join(' ')) || normalize(input.getAttribute('aria-label') || '') ||
+    normalize(Array.from(input.labels, label => label.textContent).join(' '));
+}
+function fill(args, data) {
+  fields(args,['target','value','view']);
+  fields(args.target,['role','name']);
+  check(args.target.role === 'textbox', t('Use the native role of a text input.', 'Usa el rol nativo de un campo de texto.'));
+  const inputs = select(fixture(data.html),'input');
+  const found = inputs.filter(input => !input.closest('[inert],[hidden],[aria-hidden="true"]') &&
+    typeof args.target.name === 'string' && fieldName(input) === normalize(args.target.name));
+  check(found.length === 1 && found[0] === inputs[data.field],
+    t('Find exactly one departure field by its computed name.', 'Busca un único campo de salida por su nombre calculado.'));
+  check(args.value === '東京', t('Enter the city in Japanese.', 'Escribe la ciudad en japonés.'));
+  check(args.view === 'summary',t('Return just the URL and revision.', 'Devuelve solo la URL y la revisión.'));
+  found[0].value = args.value;
+  return fieldName(found[0]) + ' → ' + found[0].value;
+}
+function release(calls, data, pick) {
+  check(Array.isArray(calls) && calls.length === 2 && calls[0]?.name === 'dashdom_wait' &&
+        calls[1]?.name === 'dashdom_extract',
+        t('The form was already submitted. Send one wait followed by one extract.',
+          'El formulario ya se envió. Usa primero wait y luego extract, una sola vez.'));
+  for (const call of calls) fields(call,['name','arguments']);
+  const wait = calls[0].arguments;
+  fields(wait,['selector','timeout_ms']);
+  check(wait.timeout_ms === undefined || (Number.isInteger(wait.timeout_ms) && wait.timeout_ms >= 1 && wait.timeout_ms <= 30000),
+    t('Use a timeout from 1 to 30000 ms.', 'Usa un tiempo de espera de 1 a 30000 ms.'));
+  const after = fixture(releasePage(data,true));
+  check(!select(fixture(releasePage(data,false)),wait.selector).length,
+    t('That selector already matches the empty page. Wait for a result link.', 'Ese selector ya coincide antes de recibir datos. Espera un enlace.'));
+  check(select(after,wait.selector).some(node => node.localName === 'a'),
+    t('The wait must find a link after both replies.', 'La espera debe encontrar un enlace tras ambas respuestas.'));
+  const args = calls[1].arguments;
+  const links = matches(after,args);
+  check(args.text_only === undefined || args.text_only === false,
+    t('Keep the link references so the client can click.', 'Conserva las referencias para poder abrir el enlace.'));
+  check(links.length === data.want.length && links.every((link,i) =>
+    link.localName === 'a' && link.textContent === String(data.want[i])),
+    t('Extract all and only the stable links that support Linux.', 'Extrae solo los enlaces estables compatibles con Linux, sin omitir ninguno.'));
+  const winner = pick === 'first' ? links[0] : pick === 'last' ? links.at(-1) :
+    links.reduce((a,b) => (pick === 'number' ? Number(a.textContent) > Number(b.textContent)
+      : a.textContent > b.textContent) ? a : b);
+  const path = winner.getAttribute('href');
+  check(path === '/build/' + data.winner, t('Selected ', 'Se eligió ') + path +
+    t('. Compare every eligible build numerically.', '. Compara los números de todas las versiones válidas.'));
+  return path;
+}
+
+let current = 0;
+const fresh = task => ({answer:task.starter, pick:'first', tested:false, solved:false, hint:false});
+let attempts = exercises().map(fresh);
+function progress() {
+  const count = attempts.filter(a => a.solved).length;
+  $('progress').value = count;
+  $('score').textContent = count + t(' of 3 solved',' de 3 resueltos');
+  Array.from($('steps').children).forEach((button,i) => {
+    const done = attempts[i].solved;
+    button.classList.toggle('done',done);
+    button.firstChild.textContent = done ? '✓' : i + 1;
+    button.setAttribute('aria-label',button.lastChild.textContent + (done ? t(' · Solved',' · Resuelto') : ''));
+  });
+  $('next').hidden = !attempts[current].solved || count === attempts.length;
+  $('next').textContent = t('Next challenge →','Siguiente reto →');
+}
+function grade() {
+  const task = exercises()[current];
+  const state = attempts[current];
+  const feedback = $('feedback');
+  const names = [t('Sample','Ejemplo'),t('Hidden 1','Oculto 1'),t('Hidden 2','Oculto 2')];
+  let passed = 0;
+  let problem = '';
+  let args;
+  const outputs = [];
+  if (state.tested) {
+    try { args = JSON.parse(state.answer); }
+    catch { problem = t('Invalid JSON. Use double quotes and check commas and brackets.', 'JSON no válido. Usa comillas dobles y revisa comas y corchetes.'); }
+  }
+  $('checks').replaceChildren();
+  task.cases.forEach((data,i) => {
+    const mark = document.createElement('li');
+    let icon = '○ ';
+    if (args !== undefined) {
+      try {
+        outputs.push(task.test(args,data,state.pick));
+        mark.className = 'pass';
+        icon = '✓ ';
+        passed++;
+      } catch (error) {
+        mark.className = 'fail';
+        icon = '× ';
+        if (!problem) problem = names[i] + ' — ' + error.message;
+      }
+    }
+    mark.textContent = icon + names[i];
+    const status = mark.className === 'pass' ? t('Passed','Correcto') :
+      mark.className === 'fail' ? t('Failed','Incorrecto') : t('Pending','Pendiente');
+    mark.setAttribute('aria-label',names[i] + ' · ' + status);
+    $('checks').append(mark);
+  });
+  state.solved = passed === task.cases.length;
+  progress();
+  feedback.className = !state.tested ? '' : state.solved ? 'pass' : 'fail';
+  $('run').textContent = state.tested && !state.solved ? t('Try again','Reintentar') : t('Run checks','Comprobar');
+  if (!state.tested) {
+    feedback.textContent = t('Edit the JSON and run the three checks.', 'Edita el JSON y comprueba los tres casos.');
+  } else if (state.solved) {
+    const complete = attempts.every(a => a.solved);
+    feedback.textContent = (complete ? t('All 9 checks passed! ', '¡Superaste las 9 pruebas! ') :
+        t('All three checks passed. ', 'Superaste las tres pruebas. ')) +
+      (current === 2 ? outputs.join(' · ') : outputs[0]);
+  } else {
+    feedback.textContent = problem;
+  }
+}
+function render() {
+  const tasks = exercises();
+  const task = tasks[current];
+  const state = attempts[current];
+  document.documentElement.lang = t('en','es');
+  document.title = t('Developer challenges','Retos de programación') + ' · DashDOM';
+  $('language').textContent = t('Español','English');
+  $('language').lang = t('es','en');
+  for (const [element,english] of labels) element.textContent = t(english,element.dataset.es);
+  $('tutorial').href = document.querySelector('.brand').href = t('./','./?lang=es');
+  $('install').href = t('install.html','install.html?lang=es');
+  $('steps').setAttribute('aria-label',t('Choose a challenge','Elige un reto'));
+  $('steps').replaceChildren();
+  tasks.forEach((exercise,i) => {
+    const button = document.createElement('button');
+    const marker = document.createElement('span');
+    marker.className = 'marker';
+    button.append(marker,exercise.title);
+    if (i === current) button.setAttribute('aria-current','step');
+    button.addEventListener('click',() => openTask(i));
+    $('steps').append(button);
+  });
+  $('heading').textContent = task.heading;
+  $('tool').textContent = task.tool;
+  $('prompt').textContent = task.prompt;
+  $('file').textContent = task.file;
+  $('source').textContent = task.source;
+  $('clue').textContent = task.hint;
+  $('hint').open = state.hint;
+  $('editor').textContent = current === 2 ? t('Tool calls · JSON','Llamadas · JSON') : t('Arguments · JSON','Argumentos · JSON');
+  $('choice').hidden = current !== 2;
+  $('pick').value = state.pick;
+  $('answer').value = state.answer;
+  $('answer').rows = current === 2 ? 10 : 8;
+  grade();
+}
+function openTask(index) {
+  current = index;
+  render();
+  $('heading').focus();
+}
+function update(tested) {
+  const state = attempts[current];
+  const refresh = tested || state.tested;
+  Object.assign(state,{answer:$('answer').value,pick:$('pick').value,tested});
+  // Clear stale results after the first edit without announcing every keystroke.
+  if (refresh) grade();
+}
+$('hint').addEventListener('toggle',() => { attempts[current].hint = $('hint').open; });
+$('answer').addEventListener('input',() => update(false));
+$('pick').addEventListener('change',() => update(false));
+$('answer').addEventListener('keydown',event => {
+  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+    event.preventDefault();
+    update(true);
+  }
+});
+$('run').addEventListener('click',() => update(true));
+$('restore').addEventListener('click',() => {
+  attempts[current] = fresh(exercises()[current]);
+  render();
+  $('answer').focus();
+});
+$('next').addEventListener('click',() => {
+  const next = attempts.findIndex((a,i) => i > current && !a.solved);
+  openTask(next === -1 ? attempts.findIndex(a => !a.solved) : next);
+});
+$('reset').addEventListener('click',() => {
+  attempts = exercises().map(fresh);
+  openTask(0);
+});
+$('language').addEventListener('click',() => {
+  spanish = !spanish;
+  render();
+  if (location.protocol === 'https:' || location.protocol === 'http:') {
+    history.replaceState(null,'','?lang=' + document.documentElement.lang);
+  }
+});
+render();
+$('deck').hidden = false;
+$('language').hidden = false;
+</script>
+</body>
+</html>

@@ -18,11 +18,29 @@ bundle and an npm-compatible tarball. Use the checksums from that release
 for downloads. Earlier development
 archives below have their own digests, even when their filenames match.
 
-After publication, all 14 public release assets matched GitHub's SHA-256
+After publication, all 14 original release assets matched GitHub's SHA-256
 values. The executables and notices in both bundles matched their five
 native archives byte for byte. The downloaded Windows executable passed
 the SDK check, and npm installed the public tarball into an isolated prefix.
 Its CLI returned the title of Example Domain over HTTPS.
+
+The [container workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52245786460)
+verified the release on native Linux x64 and ARM64 runners and published
+both [GHCR images](https://github.com/DattaDhebe/dashdom/pkgs/container/dashdom)
+and offline Docker downloads. Anonymous access to the multi-platform
+`0.1.0` manifest returned both architectures.
+
+The [installer workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52246195330)
+installed all five wheels with pip and compared each executable to the
+native release. Both Linux runners checked the extracted Debian and RPM
+packages, dependencies, notices and executable bytes. WinGet validated
+the local manifests on Windows. The 15 additional downloads bring the
+release to 29 assets. Each file matched its public digest.
+
+The [installation page](https://dattadhebe.github.io/dashdom/install.html)
+and [developer challenges](https://dattadhebe.github.io/dashdom/challenges.html)
+work in English and Spanish. Three local exercises test selectors, field
+names and release selection using a sample and two variations each.
 
 On Windows, `cargo publish --dry-run --locked --allow-dirty` built the packaged crate.
 An isolated `uv tool install .` built the CLI via Maturin, and the installed

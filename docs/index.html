@@ -110,7 +110,7 @@ footer a:last-child{margin-left:auto}
       <path d="M5 16h10" stroke="#6ef2ff" stroke-width="3" stroke-linecap="round"/>
     </svg>DashDOM
   </a>
-  <a href="https://github.com/DattaDhebe/dashdom#install">GitHub</a>
+  <a id="install" href="./install.html" data-es="Instalar">Install</a>
   <button id="language" lang="es" hidden>Español</button>
 </header>
 <main>
@@ -147,6 +147,7 @@ footer a:last-child{margin-left:auto}
   <div id="board" class="board" hidden>
     <div class="bar">
       <span id="stage" class="label"></span>
+      <a id="challenges" href="./challenges.html" data-es="Retos de programación →">Developer challenges →</a>
       <button id="reset"><span aria-hidden="true">↺</span><span data-es="Reiniciar">Reset</span></button>
     </div>
     <div class="split">
@@ -247,6 +248,8 @@ function showResult() {
 
 function render() {
   document.documentElement.lang = t('en','es');
+  el('challenges').href = './challenges.html' + t('', '?lang=es');
+  el('install').href = './install.html' + t('', '?lang=es');
   document.title = 'DashDOM · ' + t('CSS selector challenge','Reto de selectores CSS');
   el('language').textContent = t('Español','English');
   el('language').lang = t('es','en');

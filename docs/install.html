@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Download DashDOM for Windows, macOS or Linux. Run a local browser for AI agents via MCP, Python, Node.js, Docker or Rust.">
+<link rel="icon" href="icons/dashdom.svg">
+<title>Install DashDOM · A browser for AI agents</title>
+<style>
+  :root {--ink:#082f35;--muted:#496268;--link:#06685c;--rule:#c7d4c9;background:#faf6ea;color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+  * {box-sizing:border-box}
+  body {max-width:66rem;width:92%;margin:auto;padding-bottom:2rem}
+  a {font-weight:650;color:var(--link);text-underline-offset:.2em}
+  :focus-visible {outline:3px solid currentColor;outline-offset:.22rem}
+  nav,footer,.line,.brand {display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+  nav,footer {font-size:.94rem;padding:1.15rem 0;border-bottom:1px solid var(--rule)}
+  .brand {margin-right:auto;font-size:1.32rem;letter-spacing:-.04em;text-decoration:none;color:inherit;gap:.55rem}
+  button,select {font:inherit;font-weight:650;color:inherit;cursor:pointer;border-radius:.6rem;border:1px solid var(--rule);background:transparent;min-height:2.65rem;padding:.48rem .9rem}
+  button:hover {background:#bed9c652}
+  h1,h2,h3,p,pre {margin:0}
+  h1 {font-size:clamp(2.55rem,6vw,4.6rem);line-height:1;letter-spacing:-.06em}
+  h2 {font-size:1.45rem;letter-spacing:-.035em;line-height:1.2}
+  h3 {font-size:1.05rem}
+  p {color:var(--muted);margin-top:.65rem}
+  .intro {margin:2.4rem 0 1.8rem}
+  .line {justify-content:space-between}
+  .version {font:700 .91rem ui-monospace,monospace;letter-spacing:.04em}
+  .shell {background:var(--ink);color:#fff6de;padding:clamp(1.15rem,3vw,2rem);border-radius:1.25rem}
+  .shell p {color:#c6ded7}
+  .shell button {background:#ff9e58;color:#082f35;border:none;min-width:6rem}
+  .shell button:hover {background:#ffb67f}
+  .shell button:focus-visible {outline-color:#fff6de}
+  .shell a {color:#87e1cc}
+  select {background:#faf6ea;color:var(--ink);max-width:100%}
+  pre {color:#91ebd8;font:600 1rem/1.66 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+  .code {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:center;padding:1.15rem 0;border-block:1px solid #476468;margin-top:1.3rem}
+  .downloads {margin:2.2rem 0}
+  .os {display:grid;grid-template-columns:10rem 1fr;gap:.6rem .9rem;border-bottom:1px solid var(--rule);padding:.95rem 0}
+  .os div {display:flex;gap:.45rem 1.35rem;flex-wrap:wrap}
+  .notes {display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+  footer {margin-top:2rem;border-top:1px solid var(--rule);border-bottom:none;justify-content:space-between}
+  @media(max-width:41rem){
+    nav {gap:.7rem} nav .optional {display:none}
+    .intro {margin:1.6rem 0}
+    .notes,.os,.code {grid-template-columns:minmax(0,1fr)}
+    .code button {justify-self:start}
+    .shell select {width:100%}
+    .version {font-size:.85rem}
+    h2 {font-size:1.25rem}
+    pre {font-size:.91rem}
+  }
+</style>
+</head>
+<body>
+<nav>
+  <a href="./" class="brand"><img src="icons/dashdom.svg" width="36" alt="">DashDOM</a>
+  <a id="practice" class="optional" href="challenges.html" data-es="Retos de programación">Developer challenges</a>
+  <a href="https://github.com/DattaDhebe/dashdom">GitHub</a>
+  <button id="language" lang="es" hidden>Español</button>
+</nav>
+<main>
+  <div class="intro">
+    <div class="line">
+      <h1 data-es="Instalar DashDOM">Install DashDOM</h1>
+      <span class="version" data-es="v0.1.0 · Versión preliminar">v0.1.0 · Developer preview</span>
+    </div>
+    <p data-es="Un navegador local para agentes de IA. El ejecutable incluye JavaScript, una interfaz de comandos JSON y un servidor MCP.">A local browser for AI agents. One executable includes JavaScript, a JSON CLI and an MCP server.</p>
+  </div>
+  <section class="shell" id="shell" hidden>
+    <div class="line">
+      <h2><label for="method" data-es="Elige cómo instalarlo">Choose an install method</label></h2>
+      <select id="method">
+        <option value="pip">Python · pip</option>
+        <option value="uv">Python · uv</option>
+        <option value="npm">Node.js · npm</option>
+        <option value="docker">Docker · GHCR</option>
+        <option value="brew">Homebrew</option>
+        <option value="scoop">Scoop</option>
+        <option value="cargo">Rust · Cargo</option>
+        <option value="mcp">MCP · JSON</option>
+      </select>
+    </div>
+    <div class="code">
+      <pre id="command" tabindex="0"></pre>
+      <button id="copy" aria-live="polite"></button>
+    </div>
+    <p id="tip" aria-live="polite"></p>
+  </section>
+  <section class="downloads">
+    <h2 data-es="Descargas directas">Direct downloads</h2>
+    <p data-es="Elige el sistema y procesador del equipo que ejecuta el agente. Linux requiere glibc 2.35 o posterior.">Choose the machine that runs the agent. Linux requires glibc 2.35 or newer.</p>
+    <div class="os"><h3>Windows</h3><div>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-pc-windows-msvc.zip">x64 · ZIP</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-winget.zip" data-es="Manifiestos locales de WinGet">Local WinGet manifests</a>
+    </div></div>
+    <div class="os"><h3>macOS</h3><div>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-aarch64-apple-darwin.tar.gz">Apple silicon · ARM64</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-apple-darwin.tar.gz">Intel · x64</a>
+    </div></div>
+    <div class="os"><h3>Linux · x64</h3><div>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-x86_64-unknown-linux-gnu.tar.gz">tar.gz</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom_0.1.0-1_amd64.deb">Debian / Ubuntu</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-1.x86_64.rpm">RPM</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-docker-linux-amd64.tar.gz">Docker</a>
+    </div></div>
+    <div class="os"><h3>Linux · ARM64</h3><div>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-aarch64-unknown-linux-gnu.tar.gz">tar.gz</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom_0.1.0-1_arm64.deb">Debian / Ubuntu</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-1.aarch64.rpm">RPM</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0-docker-linux-arm64.tar.gz">Docker</a>
+    </div></div>
+    <div class="os"><h3 data-es="Integraciones">Integrations</h3><div>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.mcpb" data-es="Paquete MCP">MCP bundle</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.tgz">npm · tgz</a>
+      <a href="wheels/">Python · wheels</a>
+    </div></div>
+    <p>SHA-256 · <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/SHA256SUMS" data-es="Archivos nativos, MCP y npm">Native archives, MCP and npm</a> ·
+    <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/SHA256SUMS-installers" data-es="Instaladores">Installers</a> ·
+    <a href="https://github.com/DattaDhebe/dashdom/releases/tag/v0.1.0" data-es="Todos los archivos y sumas Docker">All assets and Docker checksums</a></p>
+  </section>
+  <div class="notes">
+    <section><h2 data-es="Conecta tu agente">Connect your agent</h2>
+      <p data-es="Para MCP local, usa el comando dashdom con el argumento mcp. Verifica que aparezca dashdom_navigate.">Use the command dashdom with the argument mcp for local stdio. Check that dashdom_navigate appears in the tool list.</p>
+      <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md" data-es="Guía de clientes MCP">MCP client guide</a>
+    </section>
+    <section><h2 data-es="Prueba antes de instalar">Try before installing</h2>
+      <p data-es="Practica con selectores, etiquetas en varios idiomas y resultados asíncronos. Los ejemplos se ejecutan en tu navegador.">Practice selectors, multilingual labels and asynchronous results. The examples run in your browser.</p>
+      <a id="try" href="challenges.html" data-es="Resolver los tres retos →">Solve three developer challenges →</a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/DISTRIBUTION.md" data-es="Guía de instalación">Installation guide</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md#compatibility-and-safety" data-es="Compatibilidad y seguridad">Compatibility and safety</a>
+  <a href="browsers.html" data-es="Comparar navegadores">Compare browsers</a>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+const es = new URLSearchParams(location.search).get('lang') === 'es';
+const t = (en, spanish) => es ? spanish : en;
+const wheels = '--no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.1.0';
+const methods = {
+  pip: ['python -m pip install '+wheels, t('Use a virtual environment. pip selects a native wheel from GitHub Releases.', 'Usa un entorno virtual. pip elige un paquete nativo de GitHub Releases.')],
+  uv: ['uv tool install '+wheels, t('Install the CLI in a dedicated environment from GitHub Releases.', 'Instala la herramienta de GitHub Releases en un entorno independiente.')],
+  npm: ['npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.tgz', t('Installs the public tarball from GitHub Releases.', 'Instala el paquete público de GitHub Releases.')],
+  docker: ['docker run --rm -i ghcr.io/dattadhebe/dashdom:0.1.0 mcp', t('Starts the local MCP server in a Linux x64 or ARM64 container.', 'Inicia el servidor MCP en un contenedor de Linux x64 o ARM64.')],
+  brew: ['brew tap dattadhebe/dashdom https://github.com/DattaDhebe/dashdom.git\nbrew install dattadhebe/dashdom/dashdom', t('Use the project tap on macOS or Linux.', 'Usa el repositorio del proyecto en macOS o Linux.')],
+  scoop: ['scoop bucket add dashdom https://github.com/DattaDhebe/dashdom.git\nscoop install dashdom/dashdom', t('Use the project bucket on Windows x64.', 'Usa el repositorio del proyecto en Windows x64.')],
+  cargo: ['cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.1.0 dashdom',t('Builds from the Git tag with Rust and a C compiler.', 'Compila desde Git con Rust y un compilador de C.')],
+  mcp: [JSON.stringify({mcpServers:{dashdom:{command:'dashdom',args:['mcp']}}},null,2),t('After installation, merge this into a compatible local MCP client configuration.', 'Tras la instalación, integra esta entrada en la configuración de tu cliente MCP local.')]
+};
+if(es) {
+  document.documentElement.lang = 'es';
+  document.title = 'Instalar DashDOM';
+  document.querySelectorAll('[data-es]').forEach(n => n.textContent = n.dataset.es);
+  for (const id of ['practice','try']) byId(id).href = 'challenges.html?lang=es';
+  document.querySelector('.brand').href = './?lang=es';
+}
+const method = byId('method');
+const language = byId('language');
+language.lang = t('es','en');
+language.textContent = t('Español','English');
+language.onclick = () => location.search = '?method='+method.value+(es ? '' : '&lang=es');
+const selected = new URLSearchParams(location.search).get('method');
+if (Object.hasOwn(methods,selected)) method.value = selected;
+function display() {
+  const [cmd,note] = methods[method.value];
+  byId('command').textContent = cmd;
+  byId('tip').textContent = note;
+  byId('copy').textContent = t('Copy','Copiar');
+}
+method.onchange = display;
+byId('copy').onclick = async () => {
+  const command = byId('command');
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    byId('copy').textContent = t('Copied','Copiado');
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(command);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    byId('tip').textContent = t('Copy the selected text with Ctrl+C or ⌘C.', 'Copia el texto con Ctrl+C o ⌘C.');
+  }
+};
+display();
+byId('shell').hidden = language.hidden = false;
+</script>
+</body>
+</html>

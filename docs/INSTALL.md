@@ -6,6 +6,11 @@ browser, language runtime or API key is required to run DashDOM.
 
 ## Verify the download
 
+For the wheel, Debian, RPM and local WinGet files, check the download
+against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/SHA256SUMS-installers).
+Docker archives have individual `.sha256` files. The
+[package manager guide](DISTRIBUTION.md) lists each install command.
+
 Download the archive for your operating system and CPU from
 [GitHub Releases](https://github.com/DattaDhebe/dashdom/releases/latest).
 Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.

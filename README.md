@@ -5,9 +5,9 @@ and read the result after JavaScript updates the page. Connect your agent
 over local MCP, run the JSON CLI or embed the Rust library. The executable
 includes QuickJS and runs without a model account, API key or separate browser.
 
-[Download DashDOM](https://github.com/DattaDhebe/dashdom/releases/latest) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Browser benchmarks](#benchmarks) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Browser benchmarks](#benchmarks) · [Rust API](src/lib.rs)
 
-[**Try the selector challenge →**](https://dattadhebe.github.io/dashdom/) · [Español](https://dattadhebe.github.io/dashdom/?lang=es) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
+[**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
 ## Benchmarks
 
@@ -37,7 +37,20 @@ excluded. A [separate memory run](docs/BENCHMARKS.md#private-memory-on-windows)
 sampled private committed bytes for each browser and its child processes
 after every task. Brief peaks between samples could be higher.
 
-## Two routes, one selector
+## Developer challenges
+
+Fix three MCP calls and workflows in [English](https://dattadhebe.github.io/dashdom/challenges.html)
+or [Spanish](https://dattadhebe.github.io/dashdom/challenges.html?lang=es).
+Each solution runs against a sample and two hidden cases in your browser.
+The [local simulator](docs/challenges.html) needs no account or installation.
+
+| Challenge | What your solution must handle |
+| --- | --- |
+| Extract routes | Return the first two open destinations without times or unrelated links. |
+| Fill a replacement field | Find the departure input by its accessible name and enter 東京 even when the field key changes. |
+| Pick a release | Wait for results, filter stable Linux builds and compare numeric IDs in any order. |
+
+### Two routes, one selector
 
 Can you extract both route names without the departure times, then keep just the first route? Solve two short tasks in your browser and save a result card. The challenge simulates `dashdom_extract` on a fixed HTML sample.
 
@@ -101,10 +114,24 @@ Choose a **v0.1.0 developer preview** download for the machine running your agen
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
-For a package manager or container, see [Homebrew, Scoop, Docker and Python](docs/DISTRIBUTION.md).
+For [Homebrew, Scoop, WinGet, Debian, RPM and other install methods](docs/DISTRIBUTION.md),
+choose your system on the [download page](https://dattadhebe.github.io/dashdom/install.html).
+
+**Docker** runs the browser on Linux x64 and ARM64.
+
+```sh
+docker run --rm ghcr.io/dattadhebe/dashdom:0.1.0 --version
+```
+
+**Python** users can install the prebuilt CLI in a virtual environment.
+
+```sh
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.1.0
+```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
-[official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest).
+[official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
+or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
 [DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start

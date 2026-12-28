@@ -1,0 +1,17 @@
+# DashDOM
+
+> A standalone headless browser for AI agents. Use local MCP over stdio, a JSON CLI or the Rust library.
+
+## Getting started
+
+- [Install](https://dattadhebe.github.io/dashdom/install.html) offers downloads for Windows x64, macOS Intel and Apple silicon, and Linux x64 and ARM64 with glibc 2.35 or newer.
+- [Client setup](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/docs/CLIENTS.md) explains how to launch `dashdom mcp` locally.
+- [Tool reference](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/docs/SPEC.md) documents arguments, controls, responses and limits.
+- [Safety and compatibility](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/docs/INSTALL.md) covers the network policy and the supported browser features.
+- [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest) provides the server metadata.
+
+## Examples and measurements
+
+- [Developer challenges](https://dattadhebe.github.io/dashdom/challenges.html) simulate extraction, input and asynchronous selection locally.
+- [CLI and MCP examples](https://github.com/DattaDhebe/dashdom) show how to run the browser.
+- [Benchmark methods](https://raw.githubusercontent.com/DattaDhebe/dashdom/main/docs/BENCHMARKS.md) explain the workloads, results and limitations.
