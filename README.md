@@ -5,7 +5,7 @@ and read the result after JavaScript updates the page. Connect your agent
 over local MCP, run the JSON CLI or embed the Rust library. The executable
 includes QuickJS and runs without a model account, API key or separate browser.
 
-[Download DashDOM](https://github.com/DattaDhebe/dashdom/releases/latest) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Measurements](#measured-performance) · [Rust API](src/lib.rs)
+[Download DashDOM](https://github.com/DattaDhebe/dashdom/releases/latest) · [Install](#install) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Browser benchmarks](#measured-performance) · [Rust API](src/lib.rs)
 
 [**Try the selector challenge →**](https://dattadhebe.github.io/dashdom/) · [Español](https://dattadhebe.github.io/dashdom/?lang=es) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -177,9 +177,30 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 
 ## Measured performance
 
+### Chrome, Edge and other browsers
+
+On Windows 11, the median time for the same 20 local tasks was
+**102.5 ms for DashDOM**, **1,407.8 ms for Chrome for Testing** and
+**1,912.3 ms for Microsoft Edge**. All six browsers completed 1,600 of
+1,600 measured tasks correctly.
+
+[![Median time per 20-task round on Windows in milliseconds. DashDOM 102.5, Chrome for Testing 1,407.8, Microsoft Edge 1,912.3, Brave 1,837.0, Playwright Firefox 2,505.8, Playwright WebKit 1,202.7. Lower is faster.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
+
+[Compare by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html) · [Versions and method](docs/BENCHMARKS.md#browser-comparison-on-windows) · [Raw observations](docs/results/desktop-windows/raw.jsonl.gz)
+
+Each row summarizes 80 warm rounds. P95 is the time within which 95% of
+rounds finished. DashDOM used MCP. Playwright drove the other browsers,
+including its own Firefox and WebKit builds. The chart measures local
+automation time. Startup, public websites and visual rendering quality
+are outside this comparison.
+
+### Compact MCP replies
+
 On 20 local MCP tasks, opt-in compact replies used **53.8% fewer response
 bytes** in each Windows trial than the v1 defaults. The number of calls
 stayed the same. [See the measurements and startup overhead](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
+
+### Lightpanda on Linux
 
 The earlier v1 build ran the same tasks in a Linux VM and took **64.0% less elapsed time**
 in trial 1 and **60.3% less** in trial 2 by the median paired block ratio.
@@ -202,6 +223,7 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets
 cargo test --locked --doc
 python3 -B scripts/verify_results.py
+python3 -B scripts/render_browsers.py --check
 python3 -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
 ```
 

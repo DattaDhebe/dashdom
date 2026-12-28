@@ -1,5 +1,117 @@
 # DashDOM measurements
 
+## Browser comparison on Windows
+
+[Explore the interactive chart](https://dattadhebe.github.io/dashdom/browsers.html) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)
+
+**2026-12-28 · Windows 11 x64 · Playwright 1.66.1 · Python 3.13.11**
+
+All six browsers returned the correct answers and request sequences for
+all 1,600 measured tasks each. These are milliseconds per **20-task round**.
+The trial columns are medians over 40 rounds each. The last two columns
+pool all 80 rounds. Lower is faster.
+
+| Browser | Version | Correct tasks | Trial 1 | Trial 2 | Median | P95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| DashDOM | 0.1.0 | 1,600 / 1,600 | 113.5 | 94.3 | 102.5 | 167.7 |
+| Chrome for Testing | 159.0.8154.112 | 1,600 / 1,600 | 1,554.8 | 1,347.7 | 1,407.8 | 2,255.7 |
+| Microsoft Edge | 159.0.4402.78 | 1,600 / 1,600 | 1,972.2 | 1,828.8 | 1,912.3 | 2,462.4 |
+| Brave | 159.1.101.68 | 1,600 / 1,600 | 2,007.2 | 1,689.3 | 1,837.0 | 2,710.5 |
+| Playwright Firefox | 162.0.1 | 1,600 / 1,600 | 2,563.1 | 2,373.4 | 2,505.8 | 4,586.4 |
+| Playwright WebKit | 27.2 | 1,600 / 1,600 | 1,237.9 | 1,145.4 | 1,202.7 | 1,882.4 |
+
+![Median time per 20-task round on Windows in milliseconds. DashDOM 102.5, Chrome for Testing 1,407.8, Microsoft Edge 1,912.3, Brave 1,837.0, Playwright Firefox 2,505.8, Playwright WebKit 1,202.7. Lower is faster.](../assets/browser-times.svg)
+
+### Individual task times
+
+Each cell shows **median / p95** milliseconds per single task in that group.
+
+| Browser | Documents | Extraction | Dynamic JS | Forms | Navigation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DashDOM | 1.71 / 3.91 | 2.96 / 6.22 | 5.06 / 17.82 | 9.90 / 22.38 | 3.31 / 6.31 |
+| Chrome for Testing | 48.31 / 80.39 | 48.00 / 80.57 | 47.21 / 75.26 | 102.45 / 180.73 | 104.68 / 198.08 |
+| Microsoft Edge | 68.33 / 92.10 | 67.72 / 95.69 | 65.59 / 88.92 | 119.91 / 167.70 | 146.45 / 239.53 |
+| Brave | 63.83 / 94.22 | 63.01 / 108.90 | 61.82 / 99.92 | 121.84 / 178.16 | 138.80 / 231.81 |
+| Playwright Firefox | 85.81 / 205.49 | 84.03 / 168.88 | 79.58 / 173.70 | 173.81 / 340.05 | 182.74 / 502.47 |
+| Playwright WebKit | 33.60 / 60.33 | 40.88 / 70.56 | 35.01 / 61.59 | 109.98 / 193.19 | 71.92 / 129.04 |
+
+### What was measured
+
+The [driver](../scripts/browser_bench.py) times one complete automation task
+from navigation through the decoded answer. DashDOM uses the public
+[v0.1.0 Windows x64 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.1.0)
+with default MCP replies over stdio. The other five use the
+[Playwright adapter](../scripts/desktop_adapter.py) in headless mode. The
+client calls, IPC, browser work, local HTTP requests and readiness waits
+are all included. Process launch, tool discovery, fixture installation,
+checking the answer and writing the log are outside the timer.
+
+Each trial starts a fresh process per browser, keeps one page or session
+warm and runs one unscored round per browser. A round contains four tasks
+in each of five groups. The two trials use the original
+[workload](../benchmarks/workload.py) and seeds 375923 and 887419.
+All six browsers receive the same pages, values and task order for each
+round. Only one browser runs tasks at a time. The driver shuffles browser
+order every six rounds and rotates the starting browser within that set.
+Each trial retains 40 scored rounds. The median and nearest-rank p95
+summarize the 80 sums of task times per browser. The group rows summarize
+320 individual task times per group per browser.
+
+The fixture serves generated pages on loopback with caching disabled.
+Each submission must reach the server once with the correct values.
+Both form requests must arrive, in either order. The driver checks the
+answer and the full task request sequence against the frozen workload.
+It counts optional browser requests for `/favicon.ico` separately. An
+incorrect answer, unexpected request, task over five seconds or launch
+failure prevents a report. No task is retried.
+
+Playwright waits for DOMContentLoaded, reads the live DOM, uses its field
+and selection APIs, clicks via DOM events and observes the result marker.
+DashDOM uses its default navigation, extraction, fill, click and wait tools.
+The clients and browser capabilities differ. Desktop engines can also
+perform layout and rendering work that DashDOM omits. The timings describe
+these local workflows on one Windows machine. They cannot predict general
+website speed, visual fidelity, memory use or page compatibility.
+The machine also ran other applications. The second trial was faster for
+all six browsers. During teardown the fixture logged connection resets
+while reading idle HTTP connections. All expected requests were accounted
+for, and both trials passed the response and request checks.
+The [Lightpanda study](#linux-measurements-on-2026-12-27) used an earlier
+DashDOM build in a Linux VM and has its own baseline.
+
+### Reproduce the browser chart
+
+The [saved observations](results/desktop-windows/raw.jsonl.gz) include
+warm-ups, timed answers, requests, elapsed nanoseconds and browser identities.
+The [report](results/desktop-windows/report.json) includes versions, executable
+hashes, per-trial summaries and the observation file's SHA-256. From the repo
+root, use Python 3.11 or newer to replay the measurements without browsers
+or third-party dependencies.
+
+```sh
+python -B scripts/browser_bench.py --replay docs/results/desktop-windows
+python -B scripts/render_browsers.py --check
+```
+
+To collect a new run, use a fresh output directory on Windows with the
+same versions. Install the [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/)
+Windows x64 build, Edge and Brave and extract the DashDOM release. Supply
+their full executable paths. The [Firefox and WebKit builds](https://playwright.dev/python/docs/browsers)
+come from Playwright. WebKit on Windows is distinct from Apple Safari.
+The Firefox test build required Microsoft's `msvcp140_1.dll` on this host.
+The benchmark used the installed Microsoft desktop runtime version
+14.40.33728.0 alongside the temporary Firefox executable.
+
+```powershell
+python -m pip install playwright==1.66.1
+python -m playwright install firefox webkit
+python -B scripts/browser_bench.py --dashdom "$dashdom" --chrome "$chrome" --edge "$edge" --brave "$brave" --out target/browser-run
+python -B scripts/browser_bench.py --replay target/browser-run
+```
+
+Only the private test process enables `--allow-private-network` to reach
+the local fixture. Leave it out of normal agent configurations.
+
 ## Compact MCP replies on Windows
 
 On 28 December 2026 the Windows GNU release build completed all 1,600

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 732" role="img" aria-labelledby="title desc">
+<title id="title">Time to finish 20 browser tasks</title>
+<desc id="desc">Median and 95th percentile in milliseconds per warm round on Windows. DashDOM 102.5 and 167.7. WebKit (Playwright) 1202.7 and 1882.4. Chrome for Testing 1407.8 and 2255.7. Brave 1837.0 and 2710.5. Microsoft Edge 1912.3 and 2462.4. Firefox (Playwright) 2505.8 and 4586.4. DashDOM used MCP and the other browsers used Playwright. Lower is faster.</desc>
+<rect width="1200" height="732" rx="24" fill="#082f35"/>
+<g font-family="Arial, Liberation Sans, sans-serif">
+<path d="M880 87c63 9 84-65 109-38s-40 53-33 20 70 31 118-7" fill="none" stroke="#88c8bd" stroke-width="2" stroke-dasharray="6 7"/>
+<path fill="#ffbb77" d="M1049 24l93 25-53 8z"/><path fill="#ff8c45" d="M1090 56l63-24-85 68z"/><path fill="#ffedb9" d="M1090 56l-34 12 14-14 72-5z"/><path fill="#d86234" d="M1090 56l-22 44 4-38z"/>
+<text x="44" y="45" font-size="18" fill="#77dacc" font-weight="700" text-anchor="start" letter-spacing="2.5">WINDOWS 11    /    HEADLESS AUTOMATION</text>
+<text x="42" y="101" font-size="47" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="-1.5">Time to finish 20 browser tasks</text>
+<text x="44" y="143" font-size="25" fill="#b5d2ca" font-weight="400" text-anchor="start" letter-spacing="0">80 warm rounds per browser   ·   Local pages   ·   Shorter is faster</text>
+<path d="M44.00 171L1156.00 171" stroke="#38565b" stroke-width="2" />
+<text x="44" y="209" font-size="21" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="0">Browser</text>
+<text x="331" y="209" font-size="21" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="0">Elapsed time in milliseconds</text>
+<path d="M937.00 202L956.00 202" stroke="#77dacc" stroke-width="11" />
+<text x="1036" y="209" font-size="21" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">Median</text>
+<circle cx="1085.00" cy="202" r="6" fill="#082f35" stroke="#77dacc" stroke-width="3"/>
+<text x="1156" y="209" font-size="21" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">P95</text>
+<path d="M331.00 230L331.00 589" stroke="#547a7a" stroke-width="1.5" />
+<text x="331.0" y="616" font-size="20" fill="#b5d2ca" font-weight="400" text-anchor="middle" letter-spacing="0">0</text>
+<path d="M469.25 230L469.25 589" stroke="#547a7a" stroke-width="1.5" stroke-dasharray="3 5"/>
+<text x="469.25" y="616" font-size="20" fill="#b5d2ca" font-weight="400" text-anchor="middle" letter-spacing="0">1,250</text>
+<path d="M607.50 230L607.50 589" stroke="#547a7a" stroke-width="1.5" stroke-dasharray="3 5"/>
+<text x="607.5" y="616" font-size="20" fill="#b5d2ca" font-weight="400" text-anchor="middle" letter-spacing="0">2,500</text>
+<path d="M745.75 230L745.75 589" stroke="#547a7a" stroke-width="1.5" stroke-dasharray="3 5"/>
+<text x="745.75" y="616" font-size="20" fill="#b5d2ca" font-weight="400" text-anchor="middle" letter-spacing="0">3,750</text>
+<path d="M884.00 230L884.00 589" stroke="#547a7a" stroke-width="1.5" stroke-dasharray="3 5"/>
+<text x="884.0" y="616" font-size="20" fill="#b5d2ca" font-weight="400" text-anchor="middle" letter-spacing="0">5,000</text>
+<text x="44" y="266" font-size="26" fill="#ff9a54" font-weight="700" text-anchor="start" letter-spacing="-0.45">DashDOM</text>
+<path d="M331.00 257L342.33 257" stroke="#ff9a54" stroke-width="13" />
+<path d="M342.33 257L349.54 257" stroke="#ff9a54" stroke-width="2.5" />
+<circle cx="349.54" cy="257" r="5.5" fill="#082f35" stroke="#ff9a54" stroke-width="3"/>
+<text x="1036" y="266" font-size="26" fill="#ff9a54" font-weight="700" text-anchor="end" letter-spacing="0">102.5</text>
+<text x="1156" y="266" font-size="25" fill="#ff9a54" font-weight="400" text-anchor="end" letter-spacing="0">167.7</text>
+<text x="44" y="327" font-size="26" fill="#fffaeb" font-weight="400" text-anchor="start" letter-spacing="-0.45">WebKit (Playwright)</text>
+<path d="M331.00 318L464.02 318" stroke="#77dacc" stroke-width="13" />
+<path d="M464.02 318L539.19 318" stroke="#77dacc" stroke-width="2.5" />
+<circle cx="539.19" cy="318" r="5.5" fill="#082f35" stroke="#77dacc" stroke-width="3"/>
+<text x="1036" y="327" font-size="26" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">1,202.7</text>
+<text x="1156" y="327" font-size="25" fill="#fffaeb" font-weight="400" text-anchor="end" letter-spacing="0">1,882.4</text>
+<text x="44" y="388" font-size="26" fill="#fffaeb" font-weight="400" text-anchor="start" letter-spacing="-0.45">Chrome for Testing</text>
+<path d="M331.00 379L486.70 379" stroke="#77dacc" stroke-width="13" />
+<path d="M486.70 379L580.49 379" stroke="#77dacc" stroke-width="2.5" />
+<circle cx="580.49" cy="379" r="5.5" fill="#082f35" stroke="#77dacc" stroke-width="3"/>
+<text x="1036" y="388" font-size="26" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">1,407.8</text>
+<text x="1156" y="388" font-size="25" fill="#fffaeb" font-weight="400" text-anchor="end" letter-spacing="0">2,255.7</text>
+<text x="44" y="449" font-size="26" fill="#fffaeb" font-weight="400" text-anchor="start" letter-spacing="-0.45">Brave</text>
+<path d="M331.00 440L534.17 440" stroke="#77dacc" stroke-width="13" />
+<path d="M534.17 440L630.78 440" stroke="#77dacc" stroke-width="2.5" />
+<circle cx="630.78" cy="440" r="5.5" fill="#082f35" stroke="#77dacc" stroke-width="3"/>
+<text x="1036" y="449" font-size="26" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">1,837.0</text>
+<text x="1156" y="449" font-size="25" fill="#fffaeb" font-weight="400" text-anchor="end" letter-spacing="0">2,710.5</text>
+<text x="44" y="510" font-size="26" fill="#fffaeb" font-weight="400" text-anchor="start" letter-spacing="-0.45">Microsoft Edge</text>
+<path d="M331.00 501L542.50 501" stroke="#77dacc" stroke-width="13" />
+<path d="M542.50 501L603.34 501" stroke="#77dacc" stroke-width="2.5" />
+<circle cx="603.34" cy="501" r="5.5" fill="#082f35" stroke="#77dacc" stroke-width="3"/>
+<text x="1036" y="510" font-size="26" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">1,912.3</text>
+<text x="1156" y="510" font-size="25" fill="#fffaeb" font-weight="400" text-anchor="end" letter-spacing="0">2,462.4</text>
+<text x="44" y="571" font-size="26" fill="#fffaeb" font-weight="400" text-anchor="start" letter-spacing="-0.45">Firefox (Playwright)</text>
+<path d="M331.00 562L608.14 562" stroke="#77dacc" stroke-width="13" />
+<path d="M608.14 562L838.26 562" stroke="#77dacc" stroke-width="2.5" />
+<circle cx="838.26" cy="562" r="5.5" fill="#082f35" stroke="#77dacc" stroke-width="3"/>
+<text x="1036" y="571" font-size="26" fill="#fffaeb" font-weight="700" text-anchor="end" letter-spacing="0">2,505.8</text>
+<text x="1156" y="571" font-size="25" fill="#fffaeb" font-weight="400" text-anchor="end" letter-spacing="0">4,586.4</text>
+<path d="M44.00 636L1156.00 636" stroke="#38565b" stroke-width="2" />
+<text x="44" y="675" font-size="24" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="0">Every browser completed 1,600 of 1,600 tasks correctly.</text>
+<text x="44" y="709" font-size="22" fill="#b5d2ca" font-weight="400" text-anchor="start" letter-spacing="0">DashDOM used MCP. The other five used Playwright. Startup time is excluded.</text>
+</g></svg>
