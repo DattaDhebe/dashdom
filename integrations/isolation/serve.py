@@ -193,6 +193,7 @@ def main():
     source.add_argument("--image", help="Trusted local Docker image, offline by default")
     parser.add_argument("--public-network", action="store_true", help="Enable Docker bridge networking")
     parser.add_argument("--allow-private-network", action="store_true", help="Native local testing only")
+    parser.add_argument("--linux-sandbox", action="store_true", help="Require native Linux confinement")
     parser.add_argument("--max-tabs", type=int, default=4)
     args = parser.parse_args()
     if not 1 <= args.max_tabs <= 32:
@@ -201,10 +202,12 @@ def main():
         parser.error("--public-network requires a local --image")
     if args.allow_private_network and args.image:
         parser.error("--allow-private-network is only available for native workers")
+    if args.linux_sandbox and (args.image or sys.platform != "linux"):
+        parser.error("--linux-sandbox requires a native Linux worker")
 
     def spawn():
         return Browser(args.dashdom, image=args.image, public=args.public_network,
-                       allow_private_network=args.allow_private_network)
+                       allow_private_network=args.allow_private_network, linux_sandbox=args.linux_sandbox)
 
     serve(Broker(spawn, args.max_tabs), sys.stdin.buffer, sys.stdout.buffer)
 

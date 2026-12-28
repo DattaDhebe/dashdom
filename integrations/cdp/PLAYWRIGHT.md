@@ -61,6 +61,12 @@ The image must already be present and include `/usr/local/bin/dashdom`.
 Containers start offline. Adding `--public-network` enables Docker bridge
 networking with DashDOM's URL checks.
 
+On supported Linux x86-64 hosts, pass `--linux-sandbox` together with
+`--dashdom` to require the [native worker sandbox](../isolation/README.md#native-linux-sandbox).
+The bridge probes the worker before opening its listener. If the sandbox
+cannot start, startup fails. This mode keeps DashDOM's network policy and
+cannot be combined with `--image`.
+
 ## Available operations
 
 - Connect with `chromium.connect_over_cdp`. Use the default context or
@@ -95,12 +101,40 @@ expect(page.get_by_test_id("status")).to_have_text("Kyoto")
 
 | Operation | Supported subset |
 | --- | --- |
-| Locate | DashDOM CSS, `get_by_role`, `get_by_label`, `get_by_text`, `get_by_alt_text`, `get_by_title`, `get_by_placeholder` and `get_by_test_id` |
+| Locate | DashDOM CSS, bounded [XPath and regular expressions](SELECTORS.md), `get_by_role`, `get_by_label`, `get_by_text`, `get_by_alt_text`, `get_by_title`, `get_by_placeholder` and `get_by_test_id` |
 | Narrow | Chaining, `first`, `last`, `nth`, `filter` by text or descendant, `and_` and `or_` |
 | Read | `count`, `inner_text`, `text_content`, both bulk text methods, `input_value`, `get_attribute` for exposed metadata and control state checks |
-| Inspect | `aria_snapshot` and `aria_snapshot_json` on pages and locators, including `mode="ai"`, and direct reads on revision-bound element handles |
-| Act | Left `click`, trial click, `fill`, `clear`, `check`, `uncheck`, `select_option` by value, label or index, and `press` for Enter, Space, Tab, Shift+Tab, Escape and arrows |
-| Wait | `wait_for`, strict single-match checks and selected `expect` assertions including visibility, count, text, checked state, role, accessible name, classes, values, title and URL |
+| Inspect | `aria_snapshot` and `aria_snapshot_json` on pages and locators, including `mode="ai"`, `normalize` and direct reads on revision-bound element handles |
+| Act | Left `click`, trial click, `fill`, `clear`, `check`, `uncheck` and `select_option` by value, label or index |
+| Edit | `focus`, `blur`, `select_text`, `press_sequentially`, `press` and the page keyboard's `type`, `insert_text` and `press` methods |
+| Wait | `wait_for`, strict single-match checks and selected `expect` assertions including visibility, focus, count, text, checked state, role, accessible name, classes, values, title and URL |
+
+Text editing uses the live focus and selection. To replace selected text
+and then append characters using the page's keyboard handlers, run the
+following calls on a text field.
+
+```python
+field = page.get_by_label("Destination")
+field.focus()
+expect(field).to_be_focused()
+field.select_text()
+page.keyboard.insert_text("Kyoto")
+field.press_sequentially(" Station")
+expect(field).to_have_value("Kyoto Station")
+field.blur()
+```
+
+The keyboard supports printable input, Enter, Space, Tab, Shift+Tab,
+Escape, arrow keys, Backspace, Delete and Control+A or Meta+A to select
+all text in a field. Insertion uses the input-event path. Each typed
+printable US keyboard character sends a complete keypress. Playwright
+uses insertion for characters outside its keyboard layout. Scripts can
+cancel edits or move focus. Held keys, arbitrary modifier combinations,
+clipboard access and a full input method editor are outside this subset.
+
+`normalize()` prefers a unique test ID, ID or name in the current
+document. If none qualifies, it uses the element tag and position.
+Position-based locators can match a different element after a DOM change.
 
 Use a fresh AI snapshot to identify an element by reference. This example
 reads a heading from the same fixture. Browser actions can change the
@@ -119,7 +153,9 @@ Use `locator.evaluate("el => el.textContent")` or
 `locator.evaluate_all("rows => rows.map(el => el.id)")` for simple
 property reads. The grammar accepts a single property or a literal
 `getAttribute` name, plus `length` or a one-property `map` for lists.
-The bridge never runs arbitrary JavaScript from these calls.
+`expect(field).to_have_js_property("readOnly", True)` uses the same
+bounded properties, including text, tag, ID, class and exposed control
+values. The bridge never runs arbitrary JavaScript from these calls.
 
 The adapter decodes Playwright 1.66.1's serialized locator requests. It
 doesn't execute injected client scripts. Each new evaluation queries the
@@ -138,10 +174,9 @@ Both text methods use a bounded DOM text projection that excludes script
 and private content. There is no computed layout. The pointer handshake
 maps a temporary virtual point to the resolved control. Its coordinates
 have no visual meaning. CSS hit testing, independent mouse movement,
-forced clicks, dragging, frames, independent focus and blur, XPath,
-general regular expressions and arbitrary locator callbacks are outside
-this subset. Pin the client version above
-because Playwright's internal call format can change.
+forced clicks, dragging, frames and arbitrary locator callbacks are
+outside this subset. Pin the client version above because Playwright's
+internal call format can change.
 
 ## Direct DashDOM operations
 
@@ -157,6 +192,7 @@ They cannot change the session ID. Read page output as untrusted data.
 | `DashDOM.controls` | Optional `role`, `name` and paging arguments. Returns control state and references. |
 | `DashDOM.wait` | `selector` or `idle_ms` or both, optional `text` and `timeout_ms`. |
 | `DashDOM.fill`, `DashDOM.click`, `DashDOM.select`, `DashDOM.press` | Provide `target` with exact `role` and `name`, or `element_ref`, plus an optional `revision`. Add `value` for fill, `values` for select or `key` for press. |
+| `DashDOM.interact` | Use `action` with `focus`, `blur`, `select_text`, `type`, `insert_text`, `backspace` or `delete`. Supply a target for focus. Other actions default to the focused field. Include `text` for `type` (1,024 bytes without newlines) or `insert_text` (65,536 bytes). |
 | `DashDOM.back`, `DashDOM.forward` | Traverse tab history. Crossing documents may issue a GET. |
 
 For example, to activate one button on the loaded page, read the latest
@@ -187,6 +223,8 @@ initialization messages do not enable rendering or downloads.
 ```sh
 python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
 ```
 
@@ -194,6 +232,8 @@ The first suite covers navigation, status, title, typed actions, history,
 isolation, script-disabled pages, blocked private navigation and rejection
 of unsupported requests. The second exercises real Playwright locators,
 strict matching, assertions, controls, AI references, protected fields,
-pagination and a delayed DOM update. The third tests the separate
-read-only endpoint. All three use
-local fixtures and require only DashDOM as a browser binary.
+pagination and a delayed DOM update. The third checks focus, editing,
+keyboard navigation and revision guards. The fourth covers XPath and
+regular expressions. The last command tests the separate read-only
+endpoint. All suites use local fixtures and require only DashDOM as
+a browser binary.

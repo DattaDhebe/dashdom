@@ -31,13 +31,16 @@ def container_args(image, name, slot, public):
 
 
 class Worker(DashDOM):
-    def __init__(self, binary, *, allow_private_network=False, image=None, public=False):
+    def __init__(self, binary, *, allow_private_network=False, image=None, public=False, linux_sandbox=False):
+        if linux_sandbox and (image or sys.platform != "linux"):
+            raise ValueError("The Linux sandbox requires a native Linux worker")
         slot = next(SLOTS)
         if slot > 65535:
             raise RuntimeError("Worker limit reached. Restart the broker.")
         if image and allow_private_network:
             raise ValueError("Container workers require the default browser network policy")
         self.container = None
+        self._guard = None
         self._closing = Lock()
         self._closed = False
         self.folder = tempfile.TemporaryDirectory(prefix="dashdom-worker-")
@@ -47,6 +50,15 @@ class Worker(DashDOM):
                 name = "dashdom-" + secrets.token_hex(16)
                 cmd = container_args(image, name, slot, public)
                 self.container = name
+                if sys.platform == "linux":
+                    # A separate pipe has one writer in this broker. On an
+                    # abrupt broker exit, EOF triggers cleanup even if the
+                    # Docker client or browser is still waiting for a reply.
+                    self._guard = subprocess.Popen(
+                        [sys.executable, "-I", "-B", "-S",
+                         str(Path(__file__).with_name("container_guard.py")), name],
+                        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        start_new_session=True, close_fds=True, cwd=self.folder.name)
                 env = None  # Docker client only. No host environment is forwarded to the image.
             else:
                 trusted = shutil.which(os.fspath(binary))
@@ -60,6 +72,10 @@ class Worker(DashDOM):
                 env.update(TOKIO_WORKER_THREADS="2", DASHDOM_WORKER_SLOT=str(slot),
                            HOME=self.folder.name, TEMP=self.folder.name, TMP=self.folder.name,
                            TMPDIR=self.folder.name)
+                if linux_sandbox:
+                    env["MALLOC_ARENA_MAX"] = "2"
+                    cmd = [sys.executable, "-I", "-B", "-S",
+                           str(Path(__file__).with_name("linux_sandbox.py")), str(os.getpid()), *cmd]
             self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                           stderr=subprocess.DEVNULL, shell=False, env=env,
                                           close_fds=True, cwd=self.folder.name,
@@ -89,4 +105,8 @@ class Worker(DashDOM):
                         subprocess.run(["docker", "rm", "--force", self.container],
                                        capture_output=True, timeout=10)
                 finally:
-                    self.folder.cleanup()
+                    try:
+                        if self._guard:
+                            self._guard.communicate(input=b"x", timeout=12)
+                    finally:
+                        self.folder.cleanup()

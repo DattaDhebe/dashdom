@@ -40,6 +40,7 @@ TOOLS = {
     "DashDOM.fill": ("dashdom_fill", CONTROL | {"value"}, {"view": "text"}),
     "DashDOM.select": ("dashdom_select", CONTROL | {"values"}, {"view": "text"}),
     "DashDOM.press": ("dashdom_press", CONTROL | {"key"}, {"view": "text"}),
+    "DashDOM.interact": ("dashdom_interact", CONTROL | {"action", "text"}, {"view": "text"}),
     "DashDOM.back": ("dashdom_go_back", set(), {}),
     "DashDOM.forward": ("dashdom_go_forward", set(), {}),
 }
@@ -105,8 +106,8 @@ class Document:
         await self.emit("Runtime.executionContextCreated", context=context)
         return number
 
-    async def call(self, name, **params):
-        return await asyncio.to_thread(self.tab.call, name, **params)
+    async def call(self, tool, /, **params):
+        return await asyncio.to_thread(self.tab.call, tool, **params)
 
     async def navigate(self, params):
         require(params.keys() <= {"url", "frameId", "referrer", "referrerPolicy"})
@@ -316,10 +317,15 @@ class Browser:
 
 
 @asynccontextmanager
-async def endpoint(binary, *, allow_private_network=False, image=None, public=False):
+async def endpoint(binary, *, allow_private_network=False, image=None, public=False, linux_sandbox=False):
+    if linux_sandbox and image:
+        raise ValueError("The native Linux sandbox requires a local DashDOM binary")
+
     def spawn():
-        return Worker(binary, allow_private_network=allow_private_network, image=image, public=public)
-    if image:
+        return Worker(binary, allow_private_network=allow_private_network, image=image, public=public,
+                      linux_sandbox=linux_sandbox)
+
+    if image or linux_sandbox:
         probe = await asyncio.to_thread(spawn)
         try:
             version = probe.server_info["serverInfo"]["version"]
@@ -352,12 +358,16 @@ async def main():
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--dashdom", type=Path)
     backend.add_argument("--image", help="Use one existing local Docker image per page")
+    parser.add_argument("--linux-sandbox", action="store_true", help="Require the native Linux worker sandbox")
     parser.add_argument("--public-network", action="store_true", help="Permit container egress with engine checks")
     args = parser.parse_args()
     if args.public_network and not args.image:
         parser.error("--public-network requires --image")
+    if args.linux_sandbox and args.image:
+        parser.error("--linux-sandbox requires --dashdom and cannot be combined with --image")
     async with endpoint(args.dashdom.resolve(strict=True) if args.dashdom else None,
-                        image=args.image, public=args.public_network) as address:
+                        image=args.image, public=args.public_network,
+                        linux_sandbox=args.linux_sandbox) as address:
         print(address, flush=True)
         await asyncio.Event().wait()
 

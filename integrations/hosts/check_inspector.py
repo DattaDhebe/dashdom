@@ -13,7 +13,7 @@ VERSION = "2.21.0"
 TOOLS = {
     "dashdom_" + tool for tool in (
         "navigate snapshot text article table controls changes extract fill select click "
-        "press click_link wait go_back go_forward close_page close_session"
+        "press interact click_link wait go_back go_forward close_page close_session"
     ).split()
 }
 

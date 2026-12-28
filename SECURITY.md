@@ -35,6 +35,14 @@ working directory and independent browser memory. It retains the host
 account's filesystem and OS permissions. The ordinary `dashdom mcp`
 command still uses a single process.
 
+On supported Linux x86-64 hosts, `--linux-sandbox` starts workers under
+[Landlock and seccomp](integrations/isolation/#native-linux-sandbox).
+The launcher restricts filesystem operations and process creation,
+limits CPU and virtual memory and fails startup if confinement fails.
+It shares the host network and kernel. See the
+[architecture and deployment modes](docs/ARCHITECTURE.md) before using
+the broker to process untrusted documents.
+
 For stronger separation, the optional Linux container runs with a read-only
 root filesystem, no host mounts or capabilities, CPU and memory quotas and
 networking disabled by default. Enabling `--public-network` selects Docker

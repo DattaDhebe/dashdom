@@ -191,13 +191,28 @@ impl Dom {
     }
 
     pub fn reference(&self, reference: &str) -> Result<usize, String> {
+        self.resolve_reference(reference, false)
+    }
+
+    pub fn focusable_reference(&self, reference: &str) -> Result<usize, String> {
+        self.resolve_reference(reference, true)
+    }
+
+    pub fn focus_reference(&self) -> Option<String> {
+        self.active()
+            .map(|index| format!("g{}-e{}", self.generation, index))
+    }
+
+    fn resolve_reference(&self, reference: &str, focus_only: bool) -> Result<usize, String> {
         let stale = "element reference is stale or invalid";
         let index = reference
             .strip_prefix(&format!("g{}-e", self.generation))
             .and_then(|s| s.parse().ok())
             .ok_or(stale)?;
         let element = self.element(index).map_err(|_| stale)?;
-        if !element.ancestors().any(|n| n.value().is_document()) || !INTERACTIVE.matches(&element) {
+        if !element.ancestors().any(|n| n.value().is_document())
+            || !(INTERACTIVE.matches(&element) || (focus_only && self.can_focus(element)))
+        {
             return Err(stale.into());
         }
         Ok(index)
@@ -705,6 +720,7 @@ impl Dom {
                 return Ok(json!(self.select_values(index as usize, &values)?));
             }
             "focusable" => return Ok(json!(self.can_focus(el))),
+            "selectionChanged" => self.charge(0)?,
             "fieldDisabled" => return Ok(json!(self.field_disabled(el)?)),
             "focus" => {
                 let next = (key == "true").then_some(index as usize);

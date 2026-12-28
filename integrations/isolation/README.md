@@ -33,11 +33,51 @@ Windows.
 }
 ```
 
-Native workers have separate temporary working directories, a minimal
+Default native workers have separate temporary working directories, a minimal
 environment and independent browser memory. They run as the broker user
 with that account's OS permissions. They have no OS-level resource quotas
 or filesystem sandbox. The browser's network policy applies. Reserve
 `--allow-private-network` for trusted native fixtures.
+
+## Native Linux sandbox
+
+Use `--linux-sandbox` for a restricted native worker on x86_64 Linux.
+Run as an unprivileged user with 64-bit Python 3.11+, Landlock ABI 4+
+enabled and `libseccomp.so.2`. The launcher targets Ubuntu 24.04's glibc
+paths. A missing kernel feature, filter, required library or executable
+stops worker initialization. There is no retry in ordinary native mode.
+
+```sh
+python3 -B integrations/isolation/serve.py --dashdom target/release/dashdom --linux-sandbox
+python3 -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v
+```
+
+The [launcher](linux_sandbox.py) sets `no_new_privs` before installing
+the following restrictions in a fresh single-threaded process.
+
+- [Landlock](https://docs.kernel.org/userspace-api/landlock.html) allows
+  opening only the selected binary, the system loader, individual runtime
+  libraries and resolver configuration files for reading. Execution is
+  limited to the binary and loader. There is no writable directory.
+  The browser retains its inherited stdio pipes.
+- [libseccomp](https://github.com/seccomp/libseccomp) blocks new processes
+  while allowing worker threads. The filter also blocks UNIX socket
+  creation, ptrace, namespace changes and selected file metadata changes.
+- Each worker can use at most two eligible logical CPUs and 120 cumulative
+  CPU seconds for the lifetime of the tab. Hard limits cap virtual address
+  space at 1 GiB and open file descriptors at 256. Tokio uses two worker
+  threads. Other helper threads share those limits. Use Docker when a
+  per-tab PID limit is required. File growth and core dumps are disabled.
+  Stricter inherited limits are preserved. The [parent-death signal](https://man7.org/linux/man-pages/man2/PR_SET_PDEATHSIG.2const.html)
+  terminates the worker when its spawning thread exits.
+
+The browser retains the native outbound network policy. Landlock denies
+explicit TCP bind. These controls share the host kernel, network and PID
+namespace. Filesystem metadata such as path existence can remain visible.
+Use separate OS accounts and host egress controls where required.
+`--linux-sandbox` and `--image` are mutually exclusive. The Linux test
+checks actual denied operations on temporary fixtures, process limits
+after exec and tab isolation under the same restrictions.
 
 ## Run a local Linux container per tab
 
@@ -55,8 +95,11 @@ The broker uses the operator's Docker CLI. Choose a trusted local Docker
 daemon and image. The worker launch uses `--pull=never` and adds no host
 mounts. The example image runs as UID and GID 65532. Each container gets
 a read-only root filesystem, no additional privileges, all capabilities
-dropped, private IPC disabled, one CPU of quota, 768 MiB memory with no
+dropped, IPC mode `none`, one CPU of quota, 768 MiB memory with no
 extra swap, 64 processes, 256 file descriptors and no core dumps.
+Docker removes exited containers automatically. On Linux a separate
+guard watches for broker exit and requests removal of its individual
+worker on unexpected EOF. This cleanup requires a responsive Docker daemon.
 
 Containers start with `--network none`. For public browsing append
 `--public-network` to the broker command. This enables Docker bridge

@@ -71,12 +71,36 @@ Keep `target/dedicated-build.log` and the complete `target/dedicated-linux/`
 directory. It contains `host.json` with the operator attestation, start time,
 limits, executable hashes and commands, plus logs for each phase started.
 The `smoke/` and `compare/` directories hold each phase's raw observations,
-worker stderr and completed reports. Recompute the comparison from its raw
-observations with the same checkout.
+worker stderr and completed reports. After the comparison, the launcher writes
+`evidence.json` with SHA-256 hashes of these files, both phase logs and
+`host.json`. Record the printed index digest separately with the reservation
+and build records.
+
+## Verify a saved run offline
+
+Use the measured source checkout with Python 3.11 or newer. The evidence
+directory can move to another machine or operating system. Verification
+reads both raw logs, recomputes both reports in memory, checks recorded
+commands and executable hashes, and compares the kernel, CPU, affinity,
+cgroup limits and build details across phases. Source and harness hashes
+must match the local checkout, allowing LF or CRLF line endings. The
+verifier leaves the evidence untouched and never launches either browser.
 
 ```sh
-python3 -B benchmarks/report.py target/dedicated-linux/compare
+python3 -B scripts/dedicated_linux.py verify --out target/dedicated-linux
 ```
+
+When an independently recorded digest is available, supply it as
+`--index-sha256 "$SAVED_DIGEST"`. Without that pin, a replacement bundle
+with a newly generated index can pass internal consistency checks. Even
+with a pin, replay cannot prove physical exclusivity or remeasure the host.
+The operator's reservation records remain necessary.
+
+Missing, inconsistent or incorrect evidence causes a nonzero exit. A
+complete, correct run that misses a timing threshold prints `verified=true`
+and `accepted=false` and exits with status 1. Only an accepted comparison
+returns zero. To preserve the recorded file hashes, avoid regenerating
+reports in the evidence directory.
 
 Review `correct`, `accepted` and both trials against the
 [measurement gates](BENCHMARKS.md#measurements-and-gates) before making any

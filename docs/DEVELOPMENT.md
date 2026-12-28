@@ -1,8 +1,9 @@
 # DashDOM source build
 
-These checks exercise the current branch. Build a local executable first.
-On Windows use `target/release/dashdom.exe`. Existing v0.6.0 packages
-do not contain these changes.
+Build the v0.7.0 engine from the repository root. On Windows use
+`target/release/dashdom.exe`. Keep the Python integrations and executable
+on the same version. The [architecture guide](ARCHITECTURE.md) describes
+which process owns each document and how commands reach the engine.
 
 ```sh
 cargo build --locked --release
@@ -20,11 +21,19 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 | Discover related documents | `crawl URL --max-pages 10 --concurrency 2 --delay-ms 500` | Add `--javascript --overview` for dynamic links and data. [Save and resume a queue](CRAWLING.md). |
 | Diagnose a failed read | `--json-errors navigate URL` | Use the code and stage on stderr to decide what to do next. |
 | Keep several tabs open | `dashdom mcp` | Send a different `session_id` for each isolated tab. |
+| Edit a field step by step | `dashdom_interact` over MCP | Focus a text field, select or type text, then check the new revision and state. |
 
 See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [crawling](SPEC.md#static-crawling-source-build) and
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
+
+The full v0.7.0 stdio server exposes [19 MCP tools](SPEC.md#mcp-contract).
+Use `tools/list` to check a connected server. Use `dashdom_fill` to set a
+field in one call. Choose [`dashdom_interact`](SPEC.md#focus-and-text-editing)
+for focus, blur, selection, text insertion, per-character events and deletion.
+Use `dashdom_press` for navigation keys or form submission. Handlers can
+cancel an edit, move focus or submit a request.
 
 - The [Python and Node.js clients](../integrations/clients/) can exchange
   named tab profiles. Opening a profile explicitly loads each saved URL.
@@ -37,12 +46,17 @@ Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 - The [CDP bridge](../integrations/cdp/) offers a small read-only subset
   over a local WebSocket. It cannot execute arbitrary client scripts.
   The separate [Playwright bridge](../integrations/cdp/PLAYWRIGHT.md)
-  runs one worker per page. A stock Playwright client can locate by CSS,
-  text, label, role or test ID, filter matches and act on form controls.
-  The bridge supports selected assertions. It cannot determine occlusion
-  or reproduce layout-dependent actions.
+  runs one worker per page. A stock Playwright client can use CSS, roles,
+  text, labels, test IDs and bounded [XPath and regular expressions](../integrations/cdp/SELECTORS.md).
+  The bridge supports editing, selected assertions and accessibility
+  snapshots with revision-bound references. Playwright support is partial.
+  Frames, arbitrary client JavaScript, screenshots and layout-dependent
+  interaction remain unsupported.
 - The [isolated MCP server](../integrations/isolation/) runs each named
-  tab in a separate worker. Optional Linux containers start offline.
+  tab in a separate worker. The standard `dashdom mcp` command keeps
+  sessions in one process. Separate native workers use the launcher's
+  privileges by default. Both the isolated MCP and Playwright servers
+  offer an optional native Linux sandbox or offline-by-default containers.
   Read the [deployment boundaries](../SECURITY.md) before enabling networking.
 - [Linux resource limits](../integrations/limits/) bound reads and crawls.
   [MCP Inspector](../integrations/hosts/) exercises a separate client.
@@ -71,9 +85,39 @@ is unnecessary for these tests.
 
 ```sh
 python -m pip install -r integrations/cdp/requirements.txt playwright==1.66.1
+python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
 ```
+
+The tests drive local pages through the unmodified client. Check the event
+order, canceled edits, Unicode caret movement and stale reference errors
+as well as the final field value. The first command after installation
+tests the separate read-only endpoint.
+
+### Verify Linux worker restrictions
+
+On an x86-64 Linux host with Landlock ABI 4+, `libseccomp.so.2` and
+64-bit Python 3.11+, run the [native sandbox check](../integrations/isolation/README.md#native-linux-sandbox)
+as an unprivileged user. The launcher targets Ubuntu 24.04 library paths.
+
+```sh
+python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v
+python -B integrations/limits/test_limits.py --dashdom target/release/dashdom -v
+```
+
+The first check exercises restricted workers, denied operations and
+independent sessions. The second tests resource limits for CLI reads and
+crawls. To run the Playwright bridge with the native restrictions, add
+`--linux-sandbox` to its `--dashdom` command. If the required restrictions
+cannot be installed, startup fails. The native sandbox shares host
+namespaces and preserves the browser's outbound network policy. It does
+not provide full browser sandbox parity. Run the [container checks](../integrations/isolation/README.md#check-isolation)
+separately when using `--image`.
+
+### Interpret website results
 
 The [public compatibility runner](../benchmarks/compat/) has 100 candidate
 HTTPS pages. Live collection is opt-in. It fetches permitted pages once

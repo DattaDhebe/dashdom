@@ -3,6 +3,8 @@ import json
 import re
 
 from locator_query import normalize, require, LocatorError
+from locator_limits import Work
+from locator_patterns import Pattern
 
 UNDEFINED = object()
 NO_RESULT = "--playwright--no--result--value--"
@@ -112,6 +114,28 @@ def field_value(row):
     return row["value"]
 
 
+def element_property(row, prop):
+    if prop in ("textContent", "innerText"):
+        return content(row)
+    if prop == "value":
+        return field_value(row)
+    if prop in ("tagName", "nodeName"):
+        return row["tag"].upper()
+    if prop == "localName":
+        return row["tag"]
+    if prop in ("checked", "disabled"):
+        return row[prop]
+    if prop in ("id", "className", "title", "href"):
+        return row["attributes"].get("class" if prop == "className" else prop, "")
+    if prop == "readOnly":
+        require(row["tag"] in ("input", "textarea"))
+        return "readonly" in row["attributes"]
+    if prop in ("name", "placeholder"):
+        require(row["tag"] in ("input", "textarea"))
+        return row["attributes"].get(prop, "")
+    raise LocatorError("Unsupported element property")
+
+
 def property_read(rows, expression, many):
     """Recognize a small grammar of property projections. Never evaluate JavaScript."""
     identifier = r"[A-Za-z_$][A-Za-z0-9_$]{0,48}"
@@ -127,21 +151,9 @@ def property_read(rows, expression, many):
     attribute = re.fullmatch(r"""getAttribute\((['"])([\w:-]+)\1\)""", prop)
 
     def read(row):
-        if prop in ("textContent", "innerText"):
-            return content(row)
-        if prop == "value":
-            return field_value(row)
-        if prop in ("tagName", "nodeName"):
-            return row["tag"].upper()
-        if prop == "localName":
-            return row["tag"]
-        if prop in ("checked", "disabled"):
-            return row[prop]
-        if prop in ("id", "className", "title", "href"):
-            return row["attributes"].get("class" if prop == "className" else prop, "")
         if attribute:
             return row["attributes"].get(attribute[2].lower())
-        raise LocatorError("Unsupported element property")
+        return element_property(row, prop)
 
     return [read(row) for row in rows] if many else read(rows[0])
 
@@ -159,8 +171,17 @@ def callback(row, args):
     raise LocatorError("Unsupported locator read")
 
 
-def expect_text(got, spec):
-    require(isinstance(got, str) and "string" in spec, "Only string expectations are supported")
+def expect_text(got, spec, work=None):
+    require(isinstance(got, str))
+    if isinstance(spec.get("regexSource"), str):
+        flags = spec.get("regexFlags", "")
+        require(isinstance(flags, str), "Unsupported regular expression")
+        if spec.get("ignoreCase") is True and "i" not in flags:
+            flags += "i"
+        if spec.get("ignoreCase") is False:
+            flags = flags.replace("i", "")
+        return Pattern(spec["regexSource"], flags, work).search(got)
+    require(isinstance(spec.get("string"), str), "Unsupported text expectation")
     expected = spec["string"]
     if spec.get("normalizeWhiteSpace"):
         got, expected = normalize(got), normalize(expected)
@@ -172,16 +193,17 @@ def expect_text(got, spec):
 def expectation(rows, options, document=None):
     expr = options["expression"]
     values = options.get("expectedText") or []
+    work = Work()
     if expr in ("to.have.title", "to.have.url"):
         got = document["title" if expr == "to.have.title" else "url"]
-        matches = expect_text(got, values[0])
+        matches = expect_text(got, values[0], work)
     elif expr == "to.have.count":
         got = len(rows)
         matches = got == options["expectedNumber"]
     elif expr in ("to.contain.class", "to.contain.class.array", "to.have.class.array"):
         got = [row["attributes"].get("class", "") for row in rows]
         if expr == "to.have.class.array":
-            matches = len(got) == len(values) and all(expect_text(a, b) for a, b in zip(got, values))
+            matches = len(got) == len(values) and all(expect_text(a, b, work) for a, b in zip(got, values))
         else:
             matches = len(got) == len(values) and all(set(v["string"].split()) <= set(a.split())
                                                        for a, v in zip(got, values))
@@ -192,9 +214,9 @@ def expectation(rows, options, document=None):
             got = [content(row) for row in rows]
         if expr == "to.contain.text.array":
             actual = iter(got)
-            matches = all(any(expect_text(item, v) for item in actual) for v in values)
+            matches = all(any(expect_text(item, v, work) for item in actual) for v in values)
         else:
-            matches = len(got) == len(values) and all(expect_text(a, b) for a, b in zip(got, values))
+            matches = len(got) == len(values) and all(expect_text(a, b, work) for a, b in zip(got, values))
     elif not rows:
         got = UNDEFINED
         matches = expr in ("to.be.hidden", "to.be.detached")
@@ -215,6 +237,10 @@ def expectation(rows, options, document=None):
         elif expr == "to.have.attribute" and not values:
             got = row["attributes"].get(options["expressionArg"])
             matches = got is not None
+        elif expr == "to.have.property":
+            got = element_property(row, options["expressionArg"])
+            expected = options["expectedValue"]
+            matches = type(got) is type(expected) and got == expected
         else:
             if expr == "to.have.text":
                 got = content(row)
@@ -229,5 +255,5 @@ def expectation(rows, options, document=None):
                        "to.have.attribute.value": options.get("expressionArg")}.get(expr)
                 require(key)
                 got = row["attributes"].get(key)
-            matches = got is not None and bool(values) and expect_text(got, values[0])
+            matches = got is not None and bool(values) and expect_text(got, values[0], work)
     return {"matches": matches, "log": "", "received": {"value": got, "ariaSnapshot": UNDEFINED}}

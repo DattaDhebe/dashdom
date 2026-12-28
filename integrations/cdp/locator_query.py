@@ -3,14 +3,9 @@
 import json
 import re
 
-
-class LocatorError(Exception):
-    """Only fixed messages may be sent back to the client."""
-
-
-def require(condition, message="Unsupported locator operation"):
-    if not condition:
-        raise LocatorError(message)
+from locator_limits import LocatorError, Work, require
+from locator_patterns import Pattern
+from locator_xpath import Path, Tree
 
 
 def normalize(value):
@@ -25,44 +20,41 @@ def aria_ref(row, revision):
     return f"e{revision}{index.zfill(7)}"
 
 
-def matches(value, expression):
+def matcher(expression, work=None):
     """Playwright encodes its string selectors as a JSON string and i/s suffix."""
     require(isinstance(expression, str) and len(expression) <= 4096)
     if expression.startswith("/"):
-        # Accept literal patterns with ^/$ anchors, but never execute an
-        # arbitrary client-supplied regular expression in the bridge.
         end = expression.rfind("/")
-        require(end > 0 and expression[end+1:] in ("", "i", "u", "iu"))
-        needle = expression[1:end]
-        start, finish = needle.startswith("^"), needle.endswith("$")
-        needle = needle.removeprefix("^").removesuffix("$")
-        require(not any(c in needle for c in r"\.*?+|(){}[]^$"), "Unsupported regular expression")
-        if "i" in expression[end+1:]:
-            value, needle = value.casefold(), needle.casefold()
-        return (value == needle if start and finish else value.startswith(needle) if start
-                else value.endswith(needle) if finish else needle in value)
+        require(end > 0, "Unsupported regular expression")
+        return Pattern(expression[1:end], expression[end+1:], work).search
     if expression.startswith('"'):
         needle, end = json.JSONDecoder().raw_decode(expression)
         suffix = expression[end:]
         require(suffix in ("", "i", "s"))
         if suffix != "i":
-            return normalize(value) == normalize(needle)
+            return lambda value: normalize(value) == normalize(needle)
     else:
         needle = expression
-    return normalize(needle).casefold() in normalize(value).casefold()
+    return lambda value: normalize(needle).casefold() in normalize(value).casefold()
 
 
-def role_filter(source):
+def matches(value, expression):
+    return matcher(expression)(value)
+
+
+def role_filter(source, work=None):
     name = source.partition("[")[0]
     require(re.fullmatch(r"[a-zA-Z][\w-]{0,48}", name))
     rest = source[len(name):]
     attrs = {}
     while rest:
-        attr = re.match(r'\[([a-z-]+)(?:=("(?:[^"\\]|\\.)*"[is]?|/[^/]+/[iu]*|true|false|\d+))?\]', rest)
+        attr = re.match(r'\[([a-z-]+)(?:=("(?:[^"\\]|\\.)*"[is]?|/(?:[^/\\]|\\.)*/[imsu]*|true|false|\d+))?\]', rest)
         require(attr and attr[1] in ("checked", "disabled", "selected", "pressed", "expanded",
                                      "level", "include-hidden", "name"))
         attrs[attr[1]] = attr[2] or "true"
         rest = rest[attr.end():]
+
+    test_name = matcher(attrs["name"], work) if "name" in attrs else None
 
     def keep(row):
         if not row["visible"] and attrs.get("include-hidden") != "true":
@@ -74,7 +66,7 @@ def role_filter(source):
             if key == "include-hidden":
                 continue
             if key == "name":
-                if not matches(row["name"], target):
+                if not test_name(row["name"]):
                     return False
             elif key == "level":
                 if row["attributes"].get("aria-level", tag[1:]) != target:
@@ -89,24 +81,27 @@ def role_filter(source):
     return keep
 
 
-def filter_rows(rows, name, source):
+def filter_rows(rows, name, source, work=None):
     if name in ("internal:role", "role"):
-        keep = role_filter(source)
+        keep = role_filter(source, work)
         return [row for row in rows if keep(row)]
     if name == "internal:label":
+        test = matcher(source, work)
         return [row for row in rows
                 if (row["tag"] in ("input", "textarea", "select", "button")
                     or row["attributes"].get("aria-label") or row["attributes"].get("aria-labelledby"))
-                and matches(row["name"], source)]
+                and test(row["name"])]
     if name in ("internal:attr", "internal:testid"):
         attr = re.fullmatch(r'\[([\w:-]+)=(.+)\]', source)
         require(attr)
+        test = matcher(attr[2], work)
         return [row for row in rows if attr[1] in row["attributes"]
-                and matches(row["attributes"][attr[1]], attr[2])]
+                and test(row["attributes"][attr[1]])]
     if name in ("internal:text", "text", "internal:has-text", "internal:has-not-text"):
         require(not any(row.get("text_truncated") for row in rows), "Text query exceeded the read limit")
+        test = matcher(source, work)
         chosen = [row for row in rows if row["tag"] not in ("script", "style", "head", "template")
-                  and matches(row["text"], source) != (name == "internal:has-not-text")]
+                  and test(row["text"]) != (name == "internal:has-not-text")]
         if name in ("internal:text", "text"):
             # Text engines prefer the smallest matching element.
             ancestors = {ref for row in chosen for ref in row["ancestors"]}
@@ -124,6 +119,16 @@ class Query:
         self.revision = None
         self.cache = {}
         self.remaining = 32
+        self.work = Work()
+        self.tree = None
+
+    async def xpath(self, source, rows, mode=None):
+        path = Path(source)
+        if self.tree is None:
+            self.tree = Tree(await self.css("*"), self.work)
+        if mode:
+            return [row for row in rows if bool(self.tree.select(path, row)) == (mode == "internal:has")]
+        return self.tree.query(path, rows)
 
     async def css(self, selector):
         if selector in self.cache:
@@ -172,6 +177,8 @@ class Query:
             require(isinstance(name, str) and isinstance(source, str) and len(source) <= 4096)
             if name == "internal:describe":
                 require(rows is not None)
+            elif name == "xpath":
+                rows = await self.xpath(source, rows)
             elif name == "aria-ref":
                 require(rows is None and re.fullmatch(r"e[0-9]{8,26}", source))
                 rows = [r for r in await self.css("*") if r["visible"]
@@ -183,7 +190,14 @@ class Query:
                 rows = [rows[at]] if -len(rows) <= at < len(rows) else []
             elif name in ("internal:has", "internal:has-not", "internal:and", "internal:or"):
                 require(rows is not None)
-                subset = await self.resolve(part["body"]["parsed"], depth + 1)
+                nested = part["body"]["parsed"]
+                require(isinstance(nested, dict) and isinstance(nested.get("parts"), list)
+                        and nested["parts"] and isinstance(nested["parts"][0], dict))
+                if name in ("internal:has", "internal:has-not") and nested["parts"][0]["name"] == "xpath":
+                    require(len(nested["parts"]) == 1, "Unsupported scoped XPath filter")
+                    rows = await self.xpath(nested["parts"][0]["source"], rows, name)
+                    continue
+                subset = await self.resolve(nested, depth + 1)
                 if name in ("internal:has", "internal:has-not"):
                     parents = {ref for row in subset for ref in row["ancestors"]}
                     rows = [row for row in rows if
@@ -197,7 +211,7 @@ class Query:
                         rows = [row for row in await self.css("*") if row["reference"] in refs]
             elif name in ("internal:has-text", "internal:has-not-text", "visible"):
                 require(rows is not None)
-                rows = filter_rows(rows, name, source)
+                rows = filter_rows(rows, name, source, self.work)
             else:
                 visible = name == "css" and source.endswith(":visible")
                 if visible:
@@ -208,5 +222,5 @@ class Query:
                     candidates = [row for row in candidates if parents.intersection(row["ancestors"])]
                 if visible:
                     candidates = [row for row in candidates if row["visible"]]
-                rows = candidates if name == "css" else filter_rows(candidates, name, source)
+                rows = candidates if name == "css" else filter_rows(candidates, name, source, self.work)
         return rows

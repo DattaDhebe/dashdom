@@ -35,7 +35,7 @@ PAGE = b"""<!doctype html><title>Routes</title><main>
 </main>"""
 
 
-class NativeLocators(unittest.IsolatedAsyncioTestCase):
+class LocatorFixture(unittest.IsolatedAsyncioTestCase):
     @asynccontextmanager
     async def page(self, html=PAGE):
         requests = []
@@ -61,6 +61,8 @@ class NativeLocators(unittest.IsolatedAsyncioTestCase):
             finally:
                 await browser.close()
 
+
+class NativeLocators(LocatorFixture):
     async def test_reads_states_and_strictness(self):
         async with self.page() as p:
             heading = p.get_by_role("heading", name="Stations", level=1)
@@ -143,8 +145,8 @@ class NativeLocators(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await p.locator("input").get_attribute("value"))
             with self.assertRaisesRegex(Error, "input value is unavailable"):
                 await p.locator("input").input_value()
-            with self.assertRaisesRegex(Error, "Unsupported selector engine"):
-                await p.locator("xpath=//input").count()
+            self.assertEqual(await p.locator("xpath=//input").count(), 1)
+            self.assertIsNone(await p.locator("xpath=//input").get_attribute("value"))
 
     async def test_unsupported_actions_leave_state_unchanged(self):
         async with self.page() as p:

@@ -1,0 +1,87 @@
+# DashDOM architecture
+
+DashDOM turns an HTTP(S) document into a live HTML tree. A client can
+read that tree, change a control and wait for the result without a graphics
+pipeline. The CLI, Rust library and MCP server share the same browser engine.
+
+![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
+
+## Choose a process boundary
+
+| Entry point | Where state lives | When it ends |
+| --- | --- | --- |
+| [CLI and Rust](../src/lib.rs) | In the calling process. A crawl can keep a queue and run several bounded page loads. | At process exit or when the Rust browser is dropped. A saved queue can survive exit. |
+| [Native MCP](../src/mcp.rs) | Named sessions share a process. Each has its own page, cookies, storage and history. | Closing a page retains session state. Closing a session drops it. |
+| [Isolated MCP](../integrations/isolation/) | A Python stdio broker starts one worker per named session. Four workers are allowed by default. | Closing a session, a timeout or a lost worker discards that tab. Calls are serialized across the broker. |
+| [Playwright](../integrations/cdp/PLAYWRIGHT.md) | The loopback CDP bridge assigns each page its own worker. Even pages in one context have separate browser state. | Closing the page stops its worker. Disconnecting closes all remaining pages. |
+
+Use the isolated MCP server or the Playwright bridge for separate workers.
+Both are in the source tree. The released executable also works by itself
+as a standard MCP server. The [connection guide](CLIENTS.md) describes
+client setup and the [isolation guide](../integrations/isolation/) includes
+the commands to build and run optional worker environments.
+
+## Follow a form edit
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant C as Playwright bridge
+    participant W as Page worker
+    participant D as DOM and QuickJS
+    A->>C: Locate the Station field
+    C->>W: Extract locator records
+    W->>D: Read matching nodes under one revision
+    D-->>C: Role, name, reference and revision
+    A->>C: Type text
+    C->>W: Resolve and send the guarded action
+    W->>D: Check reference, state and revision
+    alt Element or page changed
+        W-->>C: Reject the stale action
+        C-->>A: Read the current page again
+    else Current editable control
+        D->>D: Dispatch key and input events
+        D-->>W: Updated page state
+        W-->>C: Return the new revision
+        C-->>A: Read the result or wait for a condition
+    end
+```
+
+A locator is a query. A reference identifies one node. The
+[selector adapter](../integrations/cdp/SELECTORS.md) can resolve a query
+again after the page changes. Element handles and accessibility references
+stay tied to their original revision. Changing focus, editing a field or
+loading another document can invalidate a previous observation. Check the
+current state before repeating an action that may have submitted a form.
+
+## Inside the worker
+
+1. [Network admission](../src/security.rs) checks the destination.
+   [HTTP transport](../src/network.rs) handles redirects, response limits,
+   cookies and the relevant origin rules. A page cannot turn on private
+   networking or enable cross-origin modules.
+2. [Document loading](../src/browser.rs) creates a new DOM and reads
+   [content restrictions](../src/content_policy.rs). The HTML insertion
+   context matters when a script replaces table cells or form content.
+3. [QuickJS](../src/script.rs) runs supported scripts and delivers events,
+   timers and network results to the [DOM bindings](../src/web.js).
+   JavaScript can be disabled. The CDP client has no general-purpose
+   JavaScript execution endpoint.
+4. [Locator records](../src/document/semantics/locators.rs) and
+   [MCP tools](SPEC.md#mcp-contract) expose bounded structured reads and
+   guarded actions. The engine has no CSS layout, pixel hit testing or
+   screenshot output.
+
+## What the operating system enforces
+
+| Worker mode | Enforced boundary | What remains shared |
+| --- | --- | --- |
+| Native | Separate memory, minimal environment and temporary working directory | Host account permissions, network and kernel |
+| Linux x64 sandbox | Landlock file rules, seccomp filters, no new privileges, CPU affinity and resource limits. Setup must succeed before the worker runs. | Host kernel, network and PID namespace |
+| Docker | Unprivileged user, read-only root, dropped capabilities, CPU, memory and process limits. Networking is off by default. | Host kernel. Enabling bridge networking requires host-level egress controls for stronger restrictions. |
+
+Use a separate deployment for each trust boundary. The broker controls
+worker launch and must stay trusted. No mode promises complete browser
+isolation. See [deployment guidance](../SECURITY.md), the
+[compatibility tests](DEVELOPMENT.md) and the
+[dedicated benchmark procedure](DEDICATED_LINUX.md).

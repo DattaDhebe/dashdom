@@ -4,13 +4,16 @@ DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
 graphical rendering. The `Browser` API, `dashdom navigate` and `dashdom mcp`
 share the same engine and [compatibility limits](#engine-and-compatibility).
+This contract describes v0.7.0. See the [architecture](ARCHITECTURE.md)
+for the boundaries between the engine, clients and optional workers.
 
 ## MCP contract
 
 See [Connect an AI agent](CLIENTS.md) for host-specific setup, the SDK
 example, protocol versions and the single-command alternative.
 
-The local stdio server uses the [Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)
+The local stdio server exposes 19 tools through the
+[Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)
 and newline-framed JSON-RPC. Initialize the connection, send
 `notifications/initialized`, and use `tools/list` for exact schemas. Success
 returns `structuredContent` plus a JSON text block. Check `isError` before
@@ -29,20 +32,21 @@ and discards a failed worker without automatically repeating the action.
 
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
-| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`. Source builds also accept `idle_ms` and `timeout_ms` | Load HTTP(S), run supported scripts by default and return the requested view |
+| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`, `idle_ms` and `timeout_ms` | Load HTTP(S), run supported scripts by default and return the requested view |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
 | `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
 | `dashdom_article` | Optional `offset`, `limit`, `revision` | Read ordered blocks and source links from the main article. Available since v0.3.0 |
 | `dashdom_table` | Optional `index`, `offset`, `limit`, `revision` | Read a visible HTML table as column labels and data rows. Available since v0.3.0 |
 | `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
-| `dashdom_extract` | `selector`, optional `limit` from 1 to 100, default 20, optional `text_only`. Source builds add [locator mode](#locator-records) | Source URL and ordered elements or strings |
+| `dashdom_extract` | CSS `selector`, optional `limit` from 1 to 100, `text_only` or `locator`. [Locator mode](#locator-records) adds `offset` and `revision` | Source URL and ordered elements or strings. Default limit 20, or 100 for locator records |
 | `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `view` | Set a field or select an enabled option by value and dispatch input and change |
 | `dashdom_select` | `element_ref` or `target`, `values`, optional `revision`, `view` | Replace the selection of a native select by value, or clear a multi-select with an empty array |
 | `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
+| `dashdom_interact` | `action`, optional `element_ref` or `target`, `text`, `revision` and `view` | [Focus, blur, select or edit text](#focus-and-text-editing). Focus requires a target. Other actions default to the focused control |
 | `dashdom_click` | `element_ref` or `target`, optional `revision`, `view` | Dispatch click and run supported default actions including link or form navigation |
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
-| `dashdom_wait` | `selector`, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000. Source builds accept `idle_ms` alone or with a selector | Return the requested view when all conditions hold. Text requires a selector |
+| `dashdom_wait` | `selector` or `idle_ms` or both, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Return the requested view when all conditions hold. Text requires a selector |
 | `dashdom_go_back`, `dashdom_go_forward` | None | Traverse a live route in place or reload a different document using GET |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
@@ -115,7 +119,7 @@ before treating a crawl as complete. Page text can contain private data.
 
 ### Locator records
 
-The source build supports an additional `dashdom_extract` mode used by the
+The `dashdom_extract` tool has a locator mode used by the
 [Playwright bridge](../integrations/cdp/PLAYWRIGHT.md). For example, an
 MCP `tools/call` request can use these parameters.
 
@@ -138,6 +142,14 @@ and supported inline styles. The engine has no coordinates or hit testing.
 - Script bodies and recognized private input values are omitted. Content
   and attributes supplied by a page can still include personal information.
   A record for a non-control does not imply support for clicking it.
+
+The optional Python bridge accepts a stock Playwright 1.66.1 client via
+`chromium.connect_over_cdp`. It resolves native locators and supports
+selected actions, assertions and accessibility snapshots. Its bounded
+[XPath and regular expression support](../integrations/cdp/SELECTORS.md)
+applies to Playwright calls. MCP `selector` arguments still use CSS.
+Full Playwright compatibility remains open. The bridge cannot inspect
+pixel geometry, test occlusion, enter frames or run arbitrary client code.
 
 ### Relative URLs (source build)
 
@@ -289,8 +301,8 @@ on a revision error. The Rust API exposes `Browser::controls`,
   or wrapping labels, then button or link content. Matching is exact and
   case sensitive after whitespace normalization. A query can inspect
   unnamed controls. Named actions require a nonempty name.
-- Supply exactly one reference or `target` object. Named actions resolve
-  against the current DOM, checking uniqueness across all pages. Ambiguity,
+- For an explicit target, supply exactly one reference or `target` object.
+  Named actions require a unique match in the current document. Ambiguity,
   absence, disabled controls and read-only fills fail before dispatch.
   Passing a revision guards the operation against intervening mutations.
   Recheck the page after a failed action before deciding to submit again.
@@ -312,9 +324,9 @@ with `browser::Key`, including `Key::ShiftTab` for `Shift+Tab`.
 | Key | Default behavior |
 | --- | --- |
 | `Tab`, `Shift+Tab` | Move forward or backward through supported native controls in the document. A radio group contributes one stop, preferring the checked member. |
-| `ArrowRight`, `ArrowDown`, `ArrowLeft`, `ArrowUp` | Move and select within a named radio group. Hidden and disabled choices are skipped. Horizontal direction reverses under an explicit RTL direction. |
+| `ArrowRight`, `ArrowDown`, `ArrowLeft`, `ArrowUp` | Move and select within a named radio group. Hidden and disabled choices are skipped. Horizontal direction reverses under an explicit RTL direction. Left and right also move the caret or collapse the selection in a text field. |
 | `Enter` | Activate a link or button, insert a line break in a textarea or attempt implicit form submission from a text input. |
-| `Space` | Activate a button, radio or checkbox on key release. Append a space to an editable text field. |
+| `Space` | Activate a button, radio or checkbox on key release. Insert a space at the caret or replace selected text in an editable text field. |
 | `Escape` | Deliver key events for a page handler. |
 
 For example, after opening a form, select a radio option and submit from
@@ -334,9 +346,44 @@ attempting another action. Radio grouping uses form ownership and a
 nonempty, case-sensitive name. Form serialization respects explicit
 `form` attributes and stops with an error above 4,096 controls.
 
-These gestures cover a subset of browser defaults. Text editing appends
-at the end. There is no caret or selection model, native validation UI,
-IME composition or general shortcut simulation.
+### Focus and text editing
+
+Use `dashdom_interact` to keep a caret or selection between calls. Its
+Rust equivalent is `Browser::interact(target, action, text, revision)`
+with `browser::Interaction`. Supply either an `element_ref` or an exact
+`target` for `focus`. Other actions also accept these arguments and use
+the currently focused control if both are absent. An omitted target with
+no focused control fails. Pass the latest revision to guard against a
+page change, including a change of focus.
+
+| `action` | Behavior |
+| --- | --- |
+| `focus`, `blur` | Move focus to the target or remove focus from it. A focusable element with `tabindex` can be addressed by reference. |
+| `select_text` | Select all text in an input or textarea that supports text editing. |
+| `insert_text` | Insert `text` at the caret or replace the selection without generating individual key presses. Limit 65,536 UTF-8 bytes. |
+| `type` | Send key events for each character in `text`. Limit 1,024 UTF-8 bytes. Carriage returns and line feeds are rejected. Use `dashdom_press` for Enter. |
+| `backspace`, `delete` | Remove the selected text or one Unicode code point before or after the caret. |
+
+Pass `text` only for `insert_text` and `type`. Both require it. After navigating
+to the [example booking form](booking.html), run these calls in the same
+session to replace the passenger nickname and release focus.
+
+```json
+[
+  {"name":"dashdom_interact","arguments":{"action":"focus","target":{"role":"textbox","name":"Passenger nickname"}}},
+  {"name":"dashdom_interact","arguments":{"action":"select_text"}},
+  {"name":"dashdom_interact","arguments":{"action":"type","text":"Kai","view":"summary"}},
+  {"name":"dashdom_interact","arguments":{"action":"blur","view":"text"}}
+]
+```
+
+Scripts can cancel `beforeinput` or redirect focus. A successful call
+can therefore leave the value unchanged. A changed field emits `input`
+on edit and `change` on loss of focus. Handlers may make requests or
+submit a form. Check the resulting state before repeating an action.
+Selection offsets use UTF-16 code units. The engine handles surrogate
+pairs at a normal caret but lacks full grapheme navigation, IME
+composition, native validation UI and general shortcut simulation.
 
 ### Multi-select controls
 
@@ -375,7 +422,7 @@ The option collection is limited to 4,096 entries.
 
 Scripts can call `history.pushState` and `history.replaceState` with
 JSON-compatible state up to 64 KiB and a same-origin HTTP(S) URL up to
-16 KiB. State is serialized as JSON. The source build omits object properties
+16 KiB. State is serialized as JSON. DashDOM omits object properties
 whose value is `undefined` and stores `undefined` array slots or a top-level
 `undefined` as `null`. Read it with `history.state`.
 The current URL drives `document.URL` and `location`. It also resolves
@@ -476,14 +523,14 @@ MathML, layout or additional framework APIs may fail.
 
 ### Choose how much to return
 
-| `view` | Result for navigation, fill, select, press, click and wait |
+| `view` | Result for navigation, fill, select, press, interact, click and wait |
 | --- | --- |
 | `full` or omitted | Existing bounded snapshot |
 | `summary` | URL and revision |
 | `text` | URL, revision, title and bounded body text |
 | `refs` | URL, revision and the snapshot's first 100 controls with tag, reference and text. Text is empty for input, textarea and select |
-| `overview` (source) | A combined content preview, product data, first table and named controls |
-| `markdown` (source) | URL, revision and a Markdown preview in `markdown` |
+| `overview` | A combined content preview, product data, first table and named controls |
+| `markdown` | URL, revision and a Markdown preview in `markdown` |
 
 `Browser::overview` uses one document revision. It reads up to eight article
 blocks with source links, 16 controls and three rows of the first visible
@@ -558,7 +605,7 @@ the complete example with different catalogs and both response orders.
   since asynchronous work can continue after load. `--no-js` or
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
-- **URL parsing in the source build.** Scripts can use `new URL(input, base)`,
+- **URL parsing.** Scripts can use `new URL(input, base)`,
   `URL.parse`, `URL.canParse`, component setters and a live `url.searchParams`.
   Pass an explicit absolute base for a relative input. Parsing and editing a
   URL do not issue a request or change the document address. Network rules
@@ -577,7 +624,7 @@ the complete example with different catalogs and both response orders.
 - **Limits of compatibility.** No complete DOM, browser event ordering, CSS
   rendering, frames, service workers, arbitrary headers or cross-document
   JavaScript location navigation.
-  A click, press, select or fill can trigger navigation within the same turn.
+  A click, press, select, edit or fill can trigger navigation within the same turn.
   Cross-document navigation from page startup, timers or network callbacks
   produces an explicit error.
   Unsupported scripts may
@@ -588,8 +635,8 @@ the complete example with different catalogs and both response orders.
 
 ### Document content policy
 
-Source builds read enforced `Content-Security-Policy` headers on HTML loads,
-including crawls. They also read `<meta http-equiv="Content-Security-Policy">`
+DashDOM reads enforced `Content-Security-Policy` headers on HTML loads,
+including crawls. It also reads `<meta http-equiv="Content-Security-Policy">`
 in the document head. DashDOM applies those meta restrictions to the whole
 document before scripts run. Each policy must allow an operation. New
 document loads replace the previous policy.
@@ -630,10 +677,10 @@ differently from a graphical browser. The limits are 16 policy lists and
 | Cancellation | MCP request cancellation interrupts waits and outstanding navigation. Closing a session cancels its outstanding operations. Replacing or dropping a page stops the worker and pending jobs |
 
 The script deadline is cooperative. Parsing, native callbacks and allocations
-outside QuickJS have separate bounds. No process-wide memory ceiling or OS
-sandbox is provided. A cancelled call cannot undo already delivered network
-requests or earlier page mutations. A failed navigation retains the previous
-document, but requests may have updated cookies or storage.
+outside QuickJS have separate bounds. The standard binary has no process-wide
+memory ceiling or built-in OS sandbox. A cancelled call cannot undo network
+requests already sent or earlier page mutations. A failed navigation retains
+the previous document, but requests may have updated cookies or storage.
 
 No host filesystem, environment or process functions are installed in page
 JavaScript. Common credential query keys, credential-like fragments and
@@ -644,6 +691,15 @@ SameSite semantics and CORS have limited support. Do not expose one
 server as a shared multi-user service. `--allow-private-network` relaxes the
 destination policy for every tab in that process and belongs only in a
 controlled fixture environment.
+
+The optional [worker integrations](../integrations/isolation/) run one
+process per MCP session or Playwright page. Native workers run with the
+launcher's OS permissions by default. On supported x86-64 Linux hosts,
+`--linux-sandbox` adds filesystem, system call and resource restrictions.
+Alternatively, `--image` starts a restricted local container with networking
+off by default. Both options share the host kernel. They do not provide
+full browser sandbox parity or a multi-user security boundary. See the
+[deployment guidance](../SECURITY.md) before choosing a worker mode.
 
 ## Developer checks
 
@@ -671,7 +727,7 @@ uses a disposable profile with no model request. Pass `--client-archive FILE.tgz
 to use a native Codex CLI 0.177.4 npm archive. The probe checks the pinned
 platform SHA-512 and extracts only the executable into the temporary
 directory. CI runs it separately after the independent package checks.
-It requires all 18 tools and checks a two-field form workflow, text search, network
+It checks tool discovery, a two-field form workflow, text search, network
 requests, session cleanup and app server exit. The test client is excluded
 from the DashDOM package.
 

@@ -4,7 +4,7 @@ For the current source build, choose the connection that fits the client.
 
 | Client | Connection and session behavior |
 | --- | --- |
-| Any stdio MCP host | `dashdom mcp` keeps named sessions in one process. The [isolated worker configuration](../integrations/isolation/) runs each session in a separate process or a restricted Linux container. |
+| Any stdio MCP host | `dashdom mcp` keeps named sessions in one process. The [isolated worker configuration](../integrations/isolation/) runs each session in a fresh process with optional Linux sandbox or container restrictions. |
 | Playwright | [Connect over CDP](../integrations/cdp/PLAYWRIGHT.md) and use native role, text, label and CSS locators. Each page has its own worker and independent storage. |
 | Python or Node.js | [Use the local clients](../integrations/clients/) to save named tabs, read structured data or act on a live page. |
 
@@ -16,6 +16,24 @@ returns a markup-based accessibility tree. Resolve an emitted reference
 with `page.locator("aria-ref=" + ref)`. Refresh the tree after an update.
 The [locator guide](../integrations/cdp/PLAYWRIGHT.md#native-playwright-locators)
 shows which actions, assertions and reads are available.
+
+For a plain MCP client, check `tools/list` for `dashdom_interact`. To
+replace the text of one labeled field, send these three
+`tools/call` parameter objects in order. Check each response before
+continuing. Focus and input handlers can change the page.
+
+```json
+[
+  {"name":"dashdom_interact","arguments":{"action":"focus","target":{"role":"textbox","name":"Station"}}},
+  {"name":"dashdom_interact","arguments":{"action":"select_text"}},
+  {"name":"dashdom_interact","arguments":{"action":"insert_text","text":"Kyoto"}}
+]
+```
+
+Omitting a target applies the edit to the focused field. When the page can
+change asynchronously, send the observed `element_ref` and latest `revision`
+with each action. See [browser architecture](ARCHITECTURE.md) for the
+request flow and trust boundaries.
 
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install a plugin, extension or skill from GitHub](../integrations/README.md)
 

@@ -132,7 +132,26 @@
             }
         }
     }
-    const nodes = new Map();
+    const nodes = new Map(), selections = new WeakMap(), edited = new WeakMap();
+    function textField(el) {
+        return el.tagName === "TEXTAREA" || (el.tagName === "INPUT" &&
+            ["","text","tel","search","password","url","email"].includes(el.type.toLowerCase()));
+    }
+    function range(el) {
+        return selections.get(el) ?? {start:0, end:0, direction:"none"};
+    }
+    function setRange(el, start, end, direction) {
+        if (!textField(el)) throw Error("not a text field");
+        const length = el.value.length;
+        const clamp = n => Math.min(length, Math.max(0, Math.trunc(Number(n)) || 0));
+        end = clamp(end);
+        start = Math.min(end, clamp(start));
+        if (direction !== "forward" && direction !== "backward") direction = "none";
+        const before = range(el);
+        if (start === before.start && end === before.end && direction === before.direction) return;
+        invoke("selectionChanged", el.index);
+        selections.set(el, {start, end, direction});
+    }
     function node(handle) {
         const [index, kind] = Array.isArray(handle) ? handle : [handle, 1];
         if (index == null) return null;
@@ -338,7 +357,23 @@
         }
         set value(v) {
             if (this.tagName === "SELECT") invoke("selectValue", this.index, v);
-            else this.setAttribute("value", v);
+            else {
+                const value = String(v), changed = textField(this) && value !== this.value;
+                this.setAttribute("value", value);
+                if (changed) selections.set(this, {start:value.length, end:value.length, direction:"none"});
+            }
+        }
+        get selectionStart() { return textField(this) ? range(this).start : null; }
+        set selectionStart(n) { setRange(this, n, Math.max(n, this.selectionEnd), this.selectionDirection); }
+        get selectionEnd() { return textField(this) ? range(this).end : null; }
+        set selectionEnd(n) { setRange(this, this.selectionStart, n, this.selectionDirection); }
+        get selectionDirection() { return textField(this) ? range(this).direction : null; }
+        set selectionDirection(v) { setRange(this, this.selectionStart, this.selectionEnd, v); }
+        setSelectionRange(start, end, direction) { setRange(this, start, end, direction); }
+        select() {
+            if (!textField(this)) return;
+            setRange(this, 0, this.value.length);
+            this.dispatchEvent(new Event("select", {bubbles:true}));
         }
         get form() { return node(invoke("form", this.index)); }
         get checked() { return invoke("checked", this.index); }
@@ -680,6 +715,11 @@
         }
         if (old) {
             invoke("focus", old.index, false);
+            if (edited.has(old)) {
+                const original = edited.get(old);
+                edited.delete(old);
+                if (old.value !== original) notify(old, "change", null, true);
+            }
             notify(old, "blur", next);
             notify(old, "focusout", next, true);
         }
@@ -706,6 +746,81 @@
         else if (fields.filter(f => f.tagName === "INPUT" && blockingTypes.has(f.type.toLowerCase())).length <= 1)
             form.requestSubmit();
     }
+    // Selection offsets are UTF-16 units. A single delete at a normal
+    // caret removes a whole code point, including a surrogate pair.
+    function stepCaret(value, at, delta) {
+        let i = Math.max(0, Math.min(value.length, at + delta));
+        if (i > 0 && i < value.length && value.charCodeAt(i) >= 0xdc00 &&
+            value.charCodeAt(i) <= 0xdfff && value.charCodeAt(i-1) >= 0xd800 &&
+            value.charCodeAt(i-1) <= 0xdbff) i += delta;
+        return i;
+    }
+    function editSelection(el, data, inputType, current) {
+        const writable = () => current() && el.isConnected && !el.hasAttribute("readonly") &&
+            !invoke("fieldDisabled", el.index) && textField(el);
+        if (!writable()) return;
+        const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
+        if (!el.dispatchEvent(before) || !writable()) return;
+        const value = el.value;
+        let {start, end} = range(el);
+        if (start === end) {
+            if (inputType === "deleteContentBackward") start = stepCaret(value, start, -1);
+            if (inputType === "deleteContentForward") end = stepCaret(value, end, 1);
+        }
+        let replacement = data ?? "";
+        if (inputType === "insertLineBreak") replacement = "\n";
+        if (el.tagName === "INPUT") replacement = replacement.replace(/[\r\n]/g, "");
+        else replacement = replacement.replace(/\r\n?/g, "\n");
+        const maximum = el.getAttribute("maxlength");
+        if (maximum != null && /^\d+$/.test(maximum)) {
+            const room = Math.max(0, Number(maximum) - value.length + end - start);
+            if (replacement.length > room) {
+                replacement = replacement.slice(0, room);
+                if (/[\uD800-\uDBFF]$/.test(replacement)) replacement = replacement.slice(0,-1);
+            }
+        }
+        if (start === end && replacement === "") return;
+        const next = value.slice(0,start) + replacement + value.slice(end);
+        if (next.length > 65536) throw Error("field length limit exceeded");
+        if (!edited.has(el)) edited.set(el, value);
+        el.value = next;
+        setRange(el, start + replacement.length, start + replacement.length);
+        el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
+    }
+    function interact(el, action, text) {
+        if (!el.isConnected || !invoke("focusable", el.index)) return "control cannot be focused";
+        if (action === "blur") { el.blur(); return ""; }
+        if (action !== "focus" && !textField(el)) return "expected a text field";
+        el.focus();
+        const origin = submissions;
+        const current = () => document.activeElement === el && !navigation && submissions === origin;
+        if (!current()) return "control lost focus before dispatch";
+        if (action === "focus") return "";
+        if (action === "select_text") { el.select(); return ""; }
+        if (el.hasAttribute("readonly")) return "control is read-only";
+        if (action === "insert_text") {
+            editSelection(el, text, "insertText", current);
+            return "";
+        }
+        const erase = action === "backspace" || action === "delete";
+        const keys = erase ? [action === "backspace" ? "Backspace" : "Delete"] : text;
+        for (const key of keys) {
+            if (!current()) return "control lost focus while typing";
+            const code = erase ? key : /^[a-z]$/i.test(key) ? "Key" + key.toUpperCase() :
+                /^[0-9]$/.test(key) ? "Digit" + key : key === " " ? "Space" : "";
+            const keyCode = erase ? (key === "Backspace" ? 8 : 46) : key.toUpperCase().charCodeAt(0);
+            const fire = (target, type) => target.dispatchEvent(new KeyboardEvent(type, {
+                key, code, shiftKey:/^[A-Z]$/.test(key), bubbles:true, cancelable:true,
+                keyCode:type === "keypress" ? key.charCodeAt(0) : keyCode
+            }));
+            if (fire(el, "keydown") && current() && (erase || fire(el, "keypress")) && current()) {
+                editSelection(el, erase ? null : key, !erase ? "insertText" :
+                    key === "Backspace" ? "deleteContentBackward" : "deleteContentForward", current);
+            }
+            fire(document.activeElement || document, "keyup");
+        }
+        return "";
+    }
     const keyCodes = {Tab:9, Enter:13, Escape:27, Space:32, ArrowLeft:37, ArrowUp:38, ArrowRight:39, ArrowDown:40};
     function press(el, gesture) {
         const shiftKey = gesture === "Shift+Tab";
@@ -728,20 +843,21 @@
                     next.focus();
                     if (key !== "Tab" && document.activeElement === next && !next.checked) next.click();
                 }
+            } else if (textField(el) && (key === "ArrowLeft" || key === "ArrowRight")) {
+                const {start, end} = range(el);
+                const left = key === "ArrowLeft";
+                const pos = start === end ? stepCaret(el.value, start, left ? -1 : 1) : left ? start : end;
+                setRange(el, pos, pos);
             } else if ((key === "Enter" || key === " ") && dispatch(el, "keypress") && current()) {
                 const line = key === "Enter";
                 const text = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && blockingTypes.has(type));
                 if (text && !el.hasAttribute("readonly")) {
                     const inputType = line ? "insertLineBreak" : "insertText";
                     const data = line ? null : " ";
-                    const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
-                    if (el.dispatchEvent(before) && current()) {
-                        if (line && el.tagName === "INPUT") implicitSubmit(el);
-                        else {
-                            el.value += line ? "\n" : " ";
-                            el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
-                        }
-                    }
+                    if (line && el.tagName === "INPUT") {
+                        const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
+                        if (el.dispatchEvent(before) && current()) implicitSubmit(el);
+                    } else editSelection(el, data, inputType, current);
                 } else if (line && (button || el.tagName === "A")) el.click();
                 else if (line && (radio || checkbox || text)) implicitSubmit(el);
             }
@@ -839,6 +955,8 @@
             const callback = pending.get(event.id);
             pending.delete(event.id);
             callback?.(event);
+        } else if (event.type === "interact") {
+            return interact(node(event.index), event.action, event.text);
         } else if (event.type === "fill" || event.type === "select" || event.type === "click" || event.type === "press") {
             const el = node(event.index);
             if (!el.isConnected) return "element reference is stale";
@@ -864,7 +982,11 @@
                     const values = event.type === "select" ? event.values : [event.value];
                     const changed = invoke("select", el.index, stringify(values));
                     if (!changed && event.type === "select") return "";
-                } else el.value = event.value;
+                } else {
+                    edited.delete(el);
+                    el.value = event.value;
+                    if (textField(el)) setRange(el, el.value.length, el.value.length);
+                }
                 emitInput(el);
             }
         } else if (event.type === "flush") {

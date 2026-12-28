@@ -11,15 +11,18 @@ import subprocess
 import sys
 from threading import Thread
 import unittest
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve
+from container_guard import guard
 from isolated_worker import container_args
 from dashdom import DashDOM, DashDOMError
 
 DASHDOM = None
 IMAGE = None
+LINUX_SANDBOX = False
 
 
 def call(broker, tab="default", tool="dashdom_snapshot", **args):
@@ -105,6 +108,24 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             container_args("--privileged", "test", 1, False)
 
+    def test_linux_sandbox_cannot_downgrade_to_other_modes(self):
+        with patch.object(subprocess, "Popen") as popen:
+            with self.assertRaises(ValueError):
+                serve.Browser("dashdom", image="local", linux_sandbox=True)
+            with patch.object(sys, "platform", "win32"), self.assertRaises(ValueError):
+                serve.Browser("dashdom", linux_sandbox=True)
+            popen.assert_not_called()
+
+    def test_docker_guard_only_removes_its_own_container_on_eof(self):
+        name = "dashdom-" + "f" * 32
+        with patch.object(subprocess, "run") as run:
+            guard(name, BytesIO(b"x"))
+            with self.assertRaises(ValueError):
+                guard("other", BytesIO())
+            run.assert_not_called()
+            guard(name, BytesIO())
+            run.assert_called_once_with(["docker", "rm", "--force", name], timeout=10, check=False)
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
@@ -142,6 +163,8 @@ class NativeTests(unittest.TestCase):
     def test_stdio_tabs_do_not_share_cookies_or_references(self):
         cmd = [sys.executable, "-B", str(Path(serve.__file__)), "--dashdom", DASHDOM,
                "--allow-private-network", "--max-tabs", "2"]
+        if LINUX_SANDBOX:
+            cmd.append("--linux-sandbox")
         with site() as url, subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
             with DashDOM(_child=child) as client:
                 a, b = client.tab("a"), client.tab("b")
@@ -167,7 +190,8 @@ class NativeTests(unittest.TestCase):
             self.assertEqual(child.returncode, 0)
 
     def test_dead_worker_is_discarded_without_disturbing_its_peer(self):
-        broker = initialize(lambda: serve.Browser(DASHDOM, allow_private_network=True))
+        broker = initialize(lambda: serve.Browser(
+            DASHDOM, allow_private_network=True, linux_sandbox=LINUX_SANDBOX))
         self.addCleanup(broker.close)
         with site() as url:
             def load(tab):
@@ -185,7 +209,8 @@ class NativeTests(unittest.TestCase):
             self.assertNotEqual(load("one")["elements"][0]["reference"], first["elements"][0]["reference"])
 
     def test_worker_timeout_stops_only_the_affected_tab(self):
-        broker = initialize(lambda: serve.Browser(DASHDOM, allow_private_network=True))
+        broker = initialize(lambda: serve.Browser(
+            DASHDOM, allow_private_network=True, linux_sandbox=LINUX_SANDBOX))
         self.addCleanup(broker.close)
         with site() as url:
             call(broker, "one", "dashdom_navigate", url=url + "/read")
@@ -197,6 +222,47 @@ class NativeTests(unittest.TestCase):
             self.assertNotIn("one", broker.tabs)
             self.assertIsNotNone(worker._proc.poll())
             self.assertEqual(call(broker, "two")["structuredContent"]["revision"], peer["revision"])
+
+
+class LinuxTests(unittest.TestCase):
+    def setUp(self):
+        if not LINUX_SANDBOX:
+            self.skipTest("supply --linux-sandbox for mandatory kernel checks")
+
+    def test_kernel_denies_unlisted_reads_writes_and_new_processes(self):
+        with TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "readable"
+            fixture.write_bytes(b"fixture")
+            subprocess.run([sys.executable, "-I", "-B", "-S",
+                            str(Path(__file__).with_name("sandbox_probe.py")),
+                            str(Path(DASHDOM).resolve()), str(fixture)], check=True, timeout=15)
+            self.assertEqual(fixture.read_bytes(), b"fixture")
+            self.assertFalse((Path(tmp) / "output").exists())
+
+    def test_worker_exec_inherits_limits_and_filters(self):
+        import os
+        import resource
+        with site() as url, serve.Browser(DASHDOM, linux_sandbox=True, allow_private_network=True) as worker:
+            pid = worker._proc.pid
+            status = Path(f"/proc/{pid}/status").read_text()
+            for name, expected in (("NoNewPrivs", 1), ("Seccomp", 2)):
+                self.assertRegex(status, rf"(?m)^{name}:\s+{expected}$")
+            for kind, maximum in ((resource.RLIMIT_AS, 1024**3), (resource.RLIMIT_NOFILE, 256),
+                                  (resource.RLIMIT_CPU, 120), (resource.RLIMIT_CORE, 0)):
+                self.assertIn(resource.prlimit(pid, kind)[1], range(maximum + 1))
+            self.assertLessEqual(len(os.sched_getaffinity(pid)), 2)
+            page = worker.tab().read(url.replace("127.0.0.1", "localhost") + "/read")
+            self.assertEqual(page["title"], "empty")
+
+    def test_missing_kernel_support_is_fatal(self):
+        from linux_sandbox import filesystem
+        libc = Mock()
+        libc.syscall.return_value = 3
+        with self.assertRaisesRegex(RuntimeError, "Landlock"):
+            filesystem(libc, DASHDOM)
+        libc.syscall.return_value = -1
+        with self.assertRaises(OSError):
+            filesystem(libc, DASHDOM)
 
 
 class DockerTests(unittest.TestCase):
@@ -231,6 +297,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--dashdom")
     parser.add_argument("--image")
+    parser.add_argument("--linux-sandbox", action="store_true")
     options, rest = parser.parse_known_args()
     DASHDOM, IMAGE = options.dashdom, options.image
+    LINUX_SANDBOX = options.linux_sandbox
+    if LINUX_SANDBOX and (sys.platform != "linux" or not DASHDOM):
+        parser.error("--linux-sandbox requires --dashdom and a Linux host")
     unittest.main(argv=[sys.argv[0], *rest], verbosity=2)

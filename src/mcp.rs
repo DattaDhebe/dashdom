@@ -12,7 +12,9 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    browser::{Browser, BrowserError, ControlTarget, Key, NavigationOptions, StorageProfile},
+    browser::{
+        Browser, BrowserError, ControlTarget, Interaction, Key, NavigationOptions, StorageProfile,
+    },
     document::PageSnapshot,
     security::NetworkPolicy,
 };
@@ -252,6 +254,16 @@ struct PressArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct InteractArgs {
+    #[serde(flatten)]
+    control: ActionArgs,
+    action: Interaction,
+    /// Required for insert_text (up to 65536 bytes) or type (1024 bytes, no newlines).
+    text: Option<String>,
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ChangesArgs {
     since: u64,
     session_id: Option<String>,
@@ -290,6 +302,7 @@ enum Action {
     Select(ActionArgs, Vec<String>),
     Click(ActionArgs),
     Press(ActionArgs, Key),
+    Interact(InteractArgs),
     Link(String),
     Wait(WaitArgs),
     Back,
@@ -410,6 +423,20 @@ impl Action {
                 browser.press(args.resolve()?, key, args.revision).await?,
                 args.view,
             ),
+            Self::Interact(args) => {
+                let control = args.control;
+                let target = if control.target.is_none() && control.element_ref.is_none() {
+                    None
+                } else {
+                    Some(control.resolve()?)
+                };
+                (
+                    browser
+                        .interact(target, args.action, args.text.as_deref(), control.revision)
+                        .await?,
+                    control.view,
+                )
+            }
             Self::Link(reference) => (browser.click_link(&reference).await?, View::Full),
             Self::Wait(args) => {
                 let ms = args.timeout_ms.unwrap_or(5000);
@@ -684,6 +711,18 @@ impl BrowserServer {
             Action::Press(args.action, args.key),
         )
         .await
+    }
+
+    #[tool(
+        description = "Focus, blur, select text, insert or type text, backspace or delete. Omit the target to use the currently focused control except for focus. Page handlers may send requests."
+    )]
+    async fn dashdom_interact(
+        &self,
+        Parameters(mut args): Parameters<InteractArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Interact(args))
+            .await
     }
 
     #[tool(description = "Follow a current page link by reference. Reject stale references.")]

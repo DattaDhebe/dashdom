@@ -5,6 +5,7 @@ structured selector data and the bounded operations below reach DashDOM.
 """
 
 import json
+import re
 import secrets
 from dataclasses import dataclass
 
@@ -28,7 +29,7 @@ class LocatorRuntime:
         self.page = page
         self.handles = {}
         self.retained = 0
-        self.pointer = self.keyboard = None
+        self.pointer = None
         self.point = None
         self.down = False
         self.trial = None
@@ -68,8 +69,6 @@ class LocatorRuntime:
                         self.pointer = self.point = None
                         self.down = False
                         self.trial = None
-                    if self.keyboard is handle:
-                        self.keyboard = None
                 return {}
             elif method == "Runtime.callFunctionOn":
                 return await self.function(params)
@@ -112,6 +111,9 @@ class LocatorRuntime:
                 return await self.mouse(params)
             elif method == "Input.dispatchKeyEvent":
                 return await self.key(params)
+            elif method == "Input.insertText":
+                require(params.keys() == {"text"} and isinstance(params["text"], str))
+                return await self.edit("insert_text", text=params["text"])
         except (IndexError, AttributeError, OverflowError) as error:
             raise LocatorError("Malformed locator request") from error
         return None
@@ -134,28 +136,49 @@ class LocatorRuntime:
             await self.act(handle, "click")
         return {}
 
-    async def key(self, params):
-        if params["type"] == "keyUp" or params["key"] == "Shift":
-            return {}
-        require(self.keyboard and params["type"] in ("rawKeyDown", "keyDown"))
-        key = params["key"]
-        modifiers = params.get("modifiers", 0)
-        if modifiers == 8 and key == "Tab":
-            key = "Shift+Tab"
-        else:
-            require(not modifiers)
-        if key == " ":
-            key = "Space"
-        require(key in ("Enter", "Space", "Tab", "Shift+Tab", "Escape",
-                        "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"))
-        handle, self.keyboard = self.keyboard, None
-        await self.act(handle, "press", key=key)
+    async def edit(self, action, **options):
+        # Keyboard events do not carry an element handle. The engine applies
+        # each edit to the current focus, which scripts or Tab may change.
+        data = await self.page.call("dashdom_interact", action=action, view="text", **options)
+        await self.page.update_url(data["url"])
         return {}
 
-    async def act(self, handle, action, **kwargs):
+    async def key(self, params):
+        kind = params["type"]
+        key = params["key"]
+        modifiers = params.get("modifiers", 0)
+        require(isinstance(key, str) and key and type(modifiers) is int)
+        require(kind in ("rawKeyDown", "keyDown", "keyUp"))
+        # The engine sends keydown and keyup together for each keypress.
+        if kind == "keyUp" or key in ("Shift", "Control", "Meta"):
+            return {}
+        if modifiers in (2, 4) and key in ("a", "A"):
+            return await self.edit("select_text")
+        if modifiers == 8 and key == "Tab":
+            key = "Shift+Tab"
+        elif len(key) == 1 and key != " ":
+            require(kind == "keyDown" and modifiers in (0, 8) and params.get("text") == key
+                    and key.isprintable(), "Unsupported keyboard input")
+            return await self.edit("type", text=key)
+        else:
+            require(modifiers == 0, "Unsupported keyboard shortcut")
+        if key in ("Backspace", "Delete"):
+            return await self.edit(key.lower())
+        require(key in ("Enter", " ", "Tab", "Shift+Tab", "Escape",
+                        "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"), "Unsupported key")
+        query = Query(self.page)
+        active = [row for row in await query.css("*") if row["focused"]]
+        require(len(active) == 1, "No focused control")
+        row = active[0]
+        data = await self.page.call("dashdom_press", key="Space" if key == " " else key,
+                                    element_ref=row["reference"], revision=query.revision, view="text")
+        await self.page.update_url(data["url"])
+        return {}
+
+    async def act(self, handle, operation, **kwargs):
         row = handle.value
         require(row["visible"] and not row["disabled"], "Element is hidden or disabled")
-        result = await self.page.call("dashdom_" + action, element_ref=row["reference"],
+        result = await self.page.call("dashdom_" + operation, element_ref=row["reference"],
                                       revision=handle.revision, view="text", **kwargs)
         await self.page.update_url(result["url"])
 
@@ -226,6 +249,8 @@ class LocatorRuntime:
         row = rows[0] if rows else None
         if expression == "({ elements }) => elements.length":
             return answer(len(rows))
+        if expression == "({ elements }) => elements[0]":
+            return self.store("node", row, query.revision) if row else answer(UNDEFINED)
         if expression == "({ elements }) => elements":
             require(len(rows) <= 1000)
             return self.store("list", rows, query.revision)
@@ -265,9 +290,14 @@ class LocatorRuntime:
             query = Query(self.page)
             query.revision = handle.revision
             return answer(await snapshot(query, row, args))
+        if "injected.generateSelectorSimple(node)" in expression:
+            return answer(await self.normalized_selector(handle))
         if "injected.focusNode(node," in expression:
-            require(args is True, "Independent focus is unavailable")
-            self.keyboard = handle
+            require(args is True or args is UNDEFINED)
+            await self.act(handle, "interact", action="focus")
+            return answer("done")
+        if expression == "([injected, node]) => injected.blurNode(node)":
+            await self.act(handle, "interact", action="blur")
             return answer("done")
         if "injected.setupHitTargetInterceptor(" in expression:
             point = args["hitPoint"]
@@ -282,6 +312,10 @@ class LocatorRuntime:
         for key in states:
             if key != "stable" and not state(row, key)["matches"]:
                 return answer({"missingState": key})
+        if "injected.selectText(node)" in expression:
+            require(row["tag"] in ("input", "textarea"), "Text selection requires an input or textarea")
+            await self.act(handle, "interact", action="select_text")
+            return answer("done")
         if "injected.fill(node," in expression:
             if not state(row, "editable")["matches"]:
                 return answer({"missingState": "editable"})
@@ -296,3 +330,24 @@ class LocatorRuntime:
             return answer(values)
         require("elementStates2" in expression)
         return answer(UNDEFINED)
+
+    async def normalized_selector(self, handle):
+        query = Query(self.page)
+        query.revision = handle.revision
+        row = handle.value
+        # Emit only a selector we have checked against the same revision.
+        # Never inject unescaped markup from a page into selector syntax.
+        for attribute in ("data-testid", "id", "name"):
+            value = row["attributes"].get(attribute, "")
+            if re.fullmatch("[A-Za-z0-9_:-]{1,128}", value):
+                candidate = f'[{attribute}="{value}"]'
+                found = await query.css(candidate)
+                if len(found) == 1 and found[0]["reference"] == row["reference"]:
+                    return candidate
+        tag = row["tag"]
+        require(re.fullmatch("[a-z][a-z0-9-]{0,63}", tag))
+        siblings = await query.css(tag)
+        for index, candidate in enumerate(siblings):
+            if candidate["reference"] == row["reference"]:
+                return tag if len(siblings) == 1 else f"{tag} >> nth={index}"
+        raise LocatorError("Stale locator handle")

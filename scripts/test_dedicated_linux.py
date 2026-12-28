@@ -1,6 +1,6 @@
 """Offline preflight and launch tests. Never start a worker or a hardware job."""
 
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dedicated_linux as bench
+import dedicated_evidence as evidence
+from test_bench import synthetic_run
 
 
 class PreflightTests(unittest.TestCase):
@@ -56,11 +58,13 @@ class PreflightTests(unittest.TestCase):
         with patch.object(Path, "read_text", return_value="flags : hypervisor"):
             with self.assertRaisesRegex(ValueError, "hypervisor"):
                 bench.check_host()
-        with patch.object(Path, "read_text", side_effect=["flags : sse", "0::/scope"]), \
+        with patch.object(Path, "read_text", side_effect=["model name : test\nflags : sse", "0::/scope"]), \
                 patch.object(bench, "read_limits", return_value={}) as limits, \
                 patch.object(bench.os, "sched_getaffinity", return_value={1, 0}, create=True), \
                 patch.object(bench.platform, "release", return_value="test"):
-            self.assertEqual(bench.check_host()["affinity"], [0, 1])
+            host = bench.check_host()
+            self.assertEqual(host["affinity"], [0, 1])
+            self.assertEqual(host["cpu"], "test")
             limits.assert_called_once_with("0::/scope", Path("/sys/fs/cgroup"))
 
     def test_rejects_unverified_binary(self):
@@ -143,6 +147,134 @@ class LauncherTests(unittest.TestCase):
                 "--dashdom", str(bench.ROOT / "target/release/dashdom"),
                 "--lightpanda", str(bench.ROOT / "target/lightpanda"),
                 "--out", str(self.out / mode)])
+
+
+class ReplayTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Synthetic observations exist only in this temporary test directory.
+        tmp = TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.out = Path(tmp.name)
+        data = list(synthetic_run())
+        meta = data[0]
+        root = bench.ROOT
+        sources = {p.relative_to(root).as_posix(): bench.sha(p)
+                   for p in (root / "Cargo.toml", *(root / "src").rglob("*")) if p.is_file()}
+        meta.update(platform="Linux-6.8.0-x86_64-with-glibc2.39", cpu="test", cpu_count=4,
+                    commit="c" * 40, python="test", rustc="test", sources=sources,
+                    cargo_lock=bench.sha(root / "Cargo.lock"),
+                    harness={p.name: bench.sha(p) for p in (root / "benchmarks").glob("*.py")})
+        host = dict(kernel="6.8.0", architecture="x86_64", virtualization="none", cpu="test", cpu_count=4,
+                    limits=meta["limits"].copy(), affinity=[1, 2])
+        meta["limits"]["affinity"] = host["affinity"]
+        binaries = {"dashdom": "a" * 64, "lightpanda": bench.LP_SHA256}
+        paths = {"dashdom": "/work/target/release/dashdom", "lightpanda": "/work/target/lightpanda"}
+        for name, path in paths.items():
+            meta["binaries"][name] = dict(file=path, sha256=binaries[name],
+                                          version="test" if name == "dashdom" else bench.LIGHTPANDA)
+        manifest = dict(host=host, commands={}, exclusive_host_attested=True, binaries=binaries,
+                        cwd="/work", started_utc="2026-01-01T00:00:00+00:00", workload=bench.FROZEN_SHA256,
+                        lightpanda=bench.LIGHTPANDA, lightpanda_sha256=bench.LP_SHA256)
+        for mode in ("smoke", "compare"):
+            command = ["/usr/bin/python3", "-B", "benchmarks/run.py", mode, "--dashdom", paths["dashdom"],
+                       "--lightpanda", paths["lightpanda"], "--out", "/work/results/" + mode]
+            manifest["commands"][mode] = command
+            meta.update(argv=command[2:], mode=mode)
+            events = data if mode == "compare" else [e for e in data if e["kind"] in ("meta", "complete")
+                                                      or (e.get("trial") == 1 and e.get("block", 0) == 0)]
+            phase = cls.out / mode
+            phase.mkdir()
+            for e in events:
+                if e["kind"] == "start":
+                    (phase / f"{e['trial']}-{e['engine']}-{e['slot']}.stderr").touch()
+            raw = "".join(json.dumps(e) + "\n" for e in events)
+            (phase / "raw.jsonl").write_text(raw, encoding="utf-8")
+            report = json.dumps(evidence.analyze(events))
+            (phase / "report.json").write_text(report)
+            (cls.out / f"{mode}.log").write_text(report)
+        (cls.out / "host.json").write_text(json.dumps(manifest))
+        cls.digest = bench.write_index(cls.out)
+
+    @contextmanager
+    def modified(self, path, data, refresh=True):
+        file = self.out / path
+        index = self.out / evidence.INDEX
+        old, old_index = file.read_bytes(), index.read_bytes()
+        try:
+            file.write_bytes(data)
+            if refresh:
+                index.write_text(json.dumps(evidence.inventory(self.out, complete=True)))
+            yield
+        finally:
+            file.write_bytes(old)
+            index.write_bytes(old_index)
+
+    def test_relocated_replay_preserves_evidence_without_dispatch(self):
+        stdout = StringIO()
+        with redirect_stdout(stdout), patch.object(bench.subprocess, "run") as run:
+            self.assertEqual(bench.main(["verify", "--out", str(self.out), "--index-sha256", self.digest]), 0)
+            run.assert_not_called()
+        result = json.loads(stdout.getvalue())
+        self.assertTrue(result["verified"] and result["accepted"] and result["index_pinned"])
+        self.assertEqual(bench.sha(self.out / evidence.INDEX), self.digest)
+        self.assertEqual(evidence.inventory(self.out, True), json.loads((self.out / evidence.INDEX).read_bytes()))
+
+    def test_digest_and_external_pin_reject_modified_logs(self):
+        path = "compare/1-lightpanda-0.stderr"
+        for refresh in (False, True):
+            with self.subTest(refresh=refresh), self.modified(path, b"changed", refresh):
+                with self.assertRaisesRegex(ValueError, "digest"):
+                    evidence.verify(self.out, self.digest)
+
+    def test_consistent_timing_failure_still_returns_nonzero(self):
+        events = [json.loads(line) for line in (self.out / "compare/raw.jsonl").read_bytes().splitlines()]
+        for event in events:
+            if event["kind"] == "sample" and event["engine"] == "dashdom":
+                event["elapsed_ns"] = 110
+        report = json.dumps(evidence.analyze(events)).encode()
+        raw = b"".join(json.dumps(e).encode() + b"\n" for e in events)
+        stdout = StringIO()
+        with self.modified("compare/raw.jsonl", raw), self.modified("compare/report.json", report), \
+                self.modified("compare.log", report), redirect_stdout(stdout):
+            self.assertEqual(bench.main(["verify", "--out", str(self.out)]), 1)
+        result = json.loads(stdout.getvalue())
+        self.assertTrue(result["verified"])
+        self.assertFalse(result["accepted"])
+
+    def test_rejects_changed_manifest_even_with_new_index(self):
+        for key, value in (("virtualization", "kvm"), ("affinity", [0]), ("kernel", "other"),
+                           ("limits", {"cpu.max": "max 100000", "memory.max": "1000"})):
+            manifest = json.loads((self.out / "host.json").read_bytes())
+            manifest["host"][key] = value
+            with self.subTest(key=key), self.modified("host.json", json.dumps(manifest).encode()):
+                with self.assertRaises(ValueError):
+                    evidence.verify(self.out)
+
+    def test_checks_both_binaries_commands_sources_and_paired_environment(self):
+        name = "smoke/raw.jsonl"
+        header, rest = (self.out / name).read_bytes().split(b"\n", 1)
+        for key in ("sha256", "argv", "sources", "cpu", "commit"):
+            meta = json.loads(header)
+            if key == "sha256":
+                meta["binaries"]["dashdom"][key] = "b" * 64
+            elif key == "argv":
+                meta["argv"][0] = "other.py"
+            elif key == "sources":
+                del meta[key]["Cargo.toml"]
+            else:
+                meta[key] = "different host"
+            with self.subTest(key=key), self.modified(name, json.dumps(meta).encode() + b"\n" + rest):
+                with self.assertRaises(ValueError):
+                    evidence.verify(self.out)
+
+    def test_rejects_incomplete_raw_data_or_forged_reports(self):
+        for name in ("smoke", "compare"):
+            raw = f"{name}/raw.jsonl"
+            partial = b"\n".join((self.out / raw).read_bytes().splitlines()[:-1])
+            for file, value in ((raw, partial), (f"{name}/report.json", b"{}"), (f"{name}.log", b"{}")):
+                with self.subTest(file=file), self.modified(file, value), self.assertRaises(ValueError):
+                    evidence.verify(self.out)
 
 
 if __name__ == "__main__":

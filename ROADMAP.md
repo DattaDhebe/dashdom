@@ -71,6 +71,10 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   and a [private reporting and response process](SECURITY.md).
 - [x] Apply [document restrictions](docs/SPEC.md#document-content-policy) to scripts,
   connections, forms and base URLs. Offer a worker per Playwright page or MCP session.
+- [x] Offer Linux x64 workers with Landlock, seccomp and resource limits.
+  Document the [architecture](docs/ARCHITECTURE.md) and worker lifetimes.
+- [x] Support focus, blur, selection, caret edits, keyboard entry and
+  [bounded selector expressions](integrations/cdp/SELECTORS.md) in Playwright.
 - [ ] Expand CSP support and OS isolation. Track the remaining [deployment limits](SECURITY.md).
 
 ## Clients and distribution

@@ -67,7 +67,12 @@ jobs:
           python -B integrations/cdp/test_bridge.py --dashdom target/release/dashdom -v
           python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
           python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
           python -B integrations/limits/test_limits.py --dashdom target/release/dashdom -v
+      - name: Verify Linux sandbox restrictions and isolated session state
+        if: matrix.os == 'ubuntu-24.04'
+        run: python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v
       - name: Verify the isolated browser image offline
         if: matrix.os == 'ubuntu-24.04'
         run: |
@@ -308,14 +313,15 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          This DashDOM developer preview includes 18 MCP tools, a JSON CLI, a Rust library and QuickJS.
+          This DashDOM developer preview includes 19 MCP tools, a JSON CLI, a Rust library and QuickJS.
 
-          ## New in 0.6.0
+          ## New in 0.7.0
 
-          * Load JavaScript on demand with `import()`. Static and dynamic requests share the page module cache.
-          * Resolve package names, path prefixes and scoped mappings with inline import maps placed before the first module.
-          * Enable anonymous cross-origin module GETs with `--allow-cross-origin-modules` for trusted sites. By default modules remain same-origin. Foreign servers must grant CORS access and their scripts run with the page's privileges.
-          * Render and update an HTML component tree. A pinned Preact 10.26.4 exercise checks clicks and history in both loading modes. Framework coverage is partial.
+          * Crawl a site with bounded concurrency, robots rules and resumable checkpoints. Use `--javascript` for dynamic discovery, `--overview` for structured output and `--idle-ms` to wait for quiet pages.
+          * Use `dashdom_interact` for focus, text selection, insertion and typing. Read paged locator records with `dashdom_extract`.
+          * Run the [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/cdp/PLAYWRIGHT.md) from the tagged source for native locators, form actions and accessibility snapshots. It uses one worker per page. Rendering and arbitrary client scripts remain unsupported.
+          * Run the optional [isolated MCP server](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/isolation/README.md) from the tagged source. Choose separate processes, restricted Linux x64 workers or a local Docker image. The standard executable keeps MCP sessions in one process.
+          * Enforce selected document content policies and preserve table cells when inserting HTML fragments. All 987 pinned URL constructor tests now pass.
           * Try the [train exercise](https://dattadhebe.github.io/dashdom/routes.html). Choose Bike space and Step-free access, find trains and use Show stops to load the intermediate stop.
 
           ## Install
@@ -324,7 +330,7 @@ jobs:
           * For hosts that import local MCP bundles, choose the .mcpb file. For npm, install the .tgz file.
           * Check SHA256SUMS before use. Run dashdom --version, then connect your agent over stdio with dashdom mcp.
 
-          DashDOM supports a subset of browser APIs. It has no graphical window or OS-level sandbox. Treat page content as untrusted.
+          DashDOM supports a subset of browser APIs. The standard binary has no built-in OS sandbox. Keep private networking off for untrusted sites. The Python integrations are distributed in the source archive.
 
           [Install and verify](https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md) · [Connect an agent](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md) · [Browser limits](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md)
           NOTES

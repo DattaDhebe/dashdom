@@ -40,6 +40,78 @@ fn log(client: &mut Client) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn edit_selection_respects_focus_range_cancellation_and_unicode() {
+    let mut client = page(
+        r#"
+        <input aria-label="City" value="Rome"><input aria-label="Country" readonly>
+        <script>
+        const city = document.querySelector('input'), log = document.getElementById('log');
+        city.onfocus = () => city.setSelectionRange(0, 4);
+        city.onbeforeinput = e => { if (e.data === '!') e.preventDefault(); };
+        city.oninput = () => log.textContent = city.value + ':' + city.selectionStart;
+        city.onchange = () => log.textContent += ' changed';
+        city.onblur = () => log.textContent += ' blurred';
+        </script>"#,
+    )
+    .await;
+    let tool = "dashdom_interact";
+    let target = json!({"role":"textbox","name":"City"});
+    client.error(tool, json!({"action":"insert_text","text":"a"}));
+    let focus = client.call(tool, json!({"action":"focus","target":target}));
+    client.call(
+        tool,
+        json!({"action":"type","text":"A!😀B","revision":focus["revision"]}),
+    );
+    assert_eq!(log(&mut client), "A😀B:4");
+    client.error(
+        tool,
+        json!({"action":"backspace","revision":focus["revision"]}),
+    );
+    press(&mut client, "textbox", "City", "ArrowLeft");
+    client.call(tool, json!({"action":"backspace"}));
+    assert_eq!(log(&mut client), "AB:1");
+    client.call(tool, json!({"action":"delete"}));
+    assert_eq!(log(&mut client), "A:1");
+    client.call(tool, json!({"action":"select_text"}));
+    client.call(tool, json!({"action":"insert_text","text":"東京"}));
+    client.call(tool, json!({"action":"blur"}));
+    assert_eq!(log(&mut client), "東京:2 changed blurred");
+    client.error(
+        tool,
+        json!({"action":"type","target":{"role":"textbox","name":"Country"},"text":"X"}),
+    );
+    client.error(
+        tool,
+        json!({"action":"focus","target":target,"text":"unused"}),
+    );
+    client.error(
+        tool,
+        json!({"action":"type","target":target,"text":"a".repeat(1025)}),
+    );
+    client.error(tool, json!({"action":"type","target":target,"text":"\n"}));
+    client.error(tool, json!({"action":"type","target":target}));
+    assert_eq!(log(&mut client), "東京:2 changed blurred");
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typing_stops_when_a_handler_changes_the_focused_control() {
+    let mut client = page(r#"
+        <input aria-label="City"><input id="next">
+        <script>
+        const first = document.querySelector('input'), next = document.getElementById('next');
+        first.onkeydown = () => next.focus();
+        for (const field of [first, next]) field.oninput = () => document.getElementById('log').textContent = 'unexpected';
+        </script>"#).await;
+    client.error(
+        "dashdom_interact",
+        json!({"action":"type","text":"abc","target":{"role":"textbox","name":"City"}}),
+    );
+    assert_eq!(log(&mut client), "");
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn captures_on_the_original_path_even_when_target_moves() {
     let mut client = page(r#"
         <section><button>Go</button></section>

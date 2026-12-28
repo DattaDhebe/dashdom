@@ -1,12 +1,12 @@
 [package]
 name = "dashdom"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering."
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/DattaDhebe/dashdom"
-documentation = "https://github.com/DattaDhebe/dashdom/blob/main/SPEC.md"
+documentation = "https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md"
 keywords = ["headless-browser", "mcp", "web-automation", "javascript", "ai-agents"]
 categories = ["web-programming", "command-line-utilities"]
 include = [

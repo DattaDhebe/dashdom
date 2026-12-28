@@ -1,4 +1,4 @@
-"""Plan, check or run the frozen paired benchmark on a reserved physical Linux host."""
+"""Plan, check, run or verify the paired benchmark on a reserved physical Linux host."""
 
 import argparse
 from datetime import datetime, timezone
@@ -10,7 +10,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "benchmarks"))
+from dedicated_evidence import verify, write_index
 from mcp_client import LIGHTPANDA, LP_SHA256
 from run import sha
 from workload import FROZEN_SHA256, workload_digest
@@ -38,10 +40,13 @@ def check_host():
     probe = subprocess.run(["systemd-detect-virt"], text=True, capture_output=True, timeout=10)
     if probe.returncode != 1 or probe.stdout.strip() != "none" or probe.stderr.strip():
         raise ValueError("VM, container or inconclusive systemd-detect-virt result")
-    if "hypervisor" in Path("/proc/cpuinfo").read_text().split():
+    cpuinfo = Path("/proc/cpuinfo").read_text()
+    if "hypervisor" in cpuinfo.split():
         raise ValueError("CPU reports a hypervisor")
+    model = next((line.partition(":")[2].strip() for line in cpuinfo.splitlines()
+                  if line.startswith("model name")), None)
     limits = read_limits(Path("/proc/self/cgroup").read_text(), Path("/sys/fs/cgroup"))
-    return dict(kernel=platform.release(), architecture=platform.machine(),
+    return dict(kernel=platform.release(), architecture=platform.machine(), cpu=model, cpu_count=os.cpu_count(),
                 virtualization=probe.stdout.strip(), limits=limits,
                 affinity=sorted(os.sched_getaffinity(0)))
 
@@ -58,16 +63,23 @@ def check_binaries(paths):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("mode", choices=("plan", "check", "run"),
-                        help="plan offline, check prerequisites without running browsers, or measure")
+    parser.add_argument("mode", choices=("plan", "check", "run", "verify"),
+                        help="plan offline, check prerequisites, measure or replay saved evidence")
     parser.add_argument("--out", type=Path, default=Path("target/dedicated-linux"))
     parser.add_argument("--exclusive-host", action="store_true",
                         help="I have reserved this physical host exclusively for this measurement")
+    parser.add_argument("--index-sha256", help="pin a separately retained evidence digest for verify")
     args = parser.parse_args(argv)
     if args.mode == "run" and not args.exclusive_host:
         parser.error("run requires --exclusive-host after reserving the entire machine")
 
     out = args.out.resolve()
+    if args.mode == "verify":
+        result = verify(out, args.index_sha256)
+        print(json.dumps(result, indent=2))
+        return 0 if result["accepted"] else 1
+    if args.index_sha256 is not None:
+        parser.error("--index-sha256 is only valid with verify")
     paths = {"dashdom": ROOT / "target/release/dashdom", "lightpanda": ROOT / "target/lightpanda"}
     commands = {
         mode: [sys.executable, "-B", "benchmarks/run.py", mode,
@@ -95,6 +107,8 @@ def main(argv=None):
         print(f"Running {mode}, logging to {log}", flush=True)
         with log.open("xb") as stream:
             result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+        if mode == "compare":
+            print(f"Evidence index SHA-256  {write_index(out)}", flush=True)
         if result.returncode:
             print(f"{mode} failed. Keep {out} for review.", file=sys.stderr)
             return result.returncode

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc">
+  <title id="title">How DashDOM processes a browser request</title>
+  <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy, HTML DOM and optional QuickJS runtime. A worker can run natively, with Linux restrictions or inside Docker. The caller receives structured results without pixels.</desc>
+  <defs>
+    <linearGradient id="sea" x2="1" y2="1">
+      <stop stop-color="#062d36"/><stop offset="1" stop-color="#0b4247"/>
+    </linearGradient>
+    <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.15" fill="#8adacf" opacity=".17"/>
+    </pattern>
+    <marker id="end" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="8" refY="5" orient="auto">
+      <path d="M0 1 9 5 0 9Z" fill="#f9af61"/>
+    </marker>
+    <style>
+      text{font-family:Arial,"Liberation Sans",sans-serif;fill:#fff8e8;font-size:22px}
+      .caps{font-size:16px;font-weight:bold;letter-spacing:2.5px;fill:#95d9cf}
+      .heading{font-size:34px;font-weight:bold;letter-spacing:-.4px}
+      .title{font-size:24px;font-weight:bold}
+      .note{font-size:19px;fill:#b2dbd6}
+      .line{fill:none;stroke:#f9af61;stroke-width:3;stroke-linejoin:round;marker-end:url(#end)}
+      .icon{fill:none;stroke:#f9af61;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+      .card{fill:#103c43;stroke:#367078;stroke-width:1.4}
+      .ink{fill:#0a3037}
+      .sub{font-size:19px;fill:#36565a}
+    </style>
+  </defs>
+  <rect width="1200" height="632" rx="24" fill="url(#sea)"/>
+  <rect width="1200" height="632" rx="24" fill="url(#grid)"/>
+  <g transform="translate(36 27)">
+    <path d="M0 6 32 16 66 0 38 25 24 22Z" fill="#ffb95d"/>
+    <path d="M24 22 38 25 66 0 30 35Z" fill="#ed743a"/>
+  </g>
+  <text class="heading" x="119" y="60">Inside DashDOM</text>
+  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   0.7</text>
+  <path d="M36 85H1164" stroke="#428284"/>
+  <text class="caps" x="36" y="126">01   ENTRY POINT</text>
+  <text class="caps" x="402" y="126">02   PROCESS MODEL</text>
+  <text class="caps" x="805" y="126">03   RUST ENGINE</text>
+  <g>
+    <rect class="card" x="36" y="150" width="301" height="92" rx="13"/>
+    <path class="icon" d="M57 186 68 196 57 206M73 206H87"/>
+    <text class="title" x="105" y="188">CLI, Rust or MCP</text>
+    <text class="note" x="105" y="216">Direct access</text>
+    <path class="line" d="M337 196H387"/>
+    <rect class="card" x="393" y="150" width="337" height="92" rx="13"/>
+    <text class="title" x="417" y="188">One process</text>
+    <text class="note" x="417" y="216">MCP tabs share a process</text>
+    <path class="line" d="M730 196H792"/>
+  </g>
+  <g>
+    <rect class="card" x="36" y="267" width="301" height="92" rx="13"/>
+    <path class="icon" d="M57 302H67V324H57M86 302H76V324H86M62 313H81"/>
+    <text class="title" x="105" y="305">Isolated MCP</text>
+    <text class="note" x="105" y="333">Local stdio broker</text>
+    <path class="line" d="M337 313H387"/>
+    <rect class="card" x="36" y="377" width="301" height="92" rx="13"/>
+    <g class="icon">
+      <circle cx="71" cy="423" r="12"/><path d="M71 404V417M71 429V442M52 423H65M77 423H90"/>
+    </g>
+    <text class="title" x="105" y="415">Playwright</text>
+    <text class="note" x="105" y="443">Local CDP bridge</text>
+    <path class="line" d="M337 423H387"/>
+    <rect x="393" y="267" width="337" height="284" rx="13" fill="#0b494b" stroke="#67c4b5" stroke-width="1.7" stroke-dasharray="6 5"/>
+    <g class="icon">
+      <rect x="414" y="299" width="29" height="24" rx="4"/><path d="M420 293H449V317"/>
+      <rect x="414" y="409" width="29" height="24" rx="4"/><path d="M420 403H449V427"/>
+    </g>
+    <text class="title" x="465" y="305">Worker per tab</text>
+    <text class="note" x="465" y="333">One named session</text>
+    <path d="M417 366H704" stroke="#4a938d"/>
+    <text class="title" x="465" y="415">Worker per page</text>
+    <text class="note" x="465" y="443">Fresh browser state</text>
+    <rect x="406" y="475" width="311" height="63" rx="8" fill="#06383e"/>
+    <text class="note" x="561" y="500" text-anchor="middle">Native process, Linux sandbox</text>
+    <text class="note" x="561" y="524" text-anchor="middle">or a restricted container</text>
+    <path class="line" d="M730 313H792"/>
+    <path class="line" d="M730 423H792"/>
+  </g>
+  <g>
+    <rect x="798" y="150" width="366" height="401" rx="15" fill="#fdf4de"/>
+    <text class="ink title" x="826" y="199">HTTP(S) transport</text>
+    <text class="sub" x="826" y="229">URL, DNS and redirect checks</text>
+    <path d="M825 253H1137M825 383H1137" stroke="#c5bca7" stroke-width="1.5"/>
+    <text class="ink title" x="826" y="298">HTML DOM + QuickJS</text>
+    <text class="sub" x="826" y="328">Content policy, scripts, forms</text>
+    <text class="sub" x="826" y="354">and navigation history</text>
+    <text class="ink title" x="826" y="428">Structured results</text>
+    <text class="sub" x="826" y="458">Text, data, references</text>
+    <text class="sub" x="826" y="483">and a page revision</text>
+    <path d="M826 515H1132" stroke="#de7338" stroke-width="5"/>
+  </g>
+  <path class="line" d="M980 551V588H54V479"/>
+  <rect x="194" y="568" width="609" height="40" rx="20" fill="#0a393f"/>
+  <text x="499" y="595" text-anchor="middle" style="font-size:20px;fill:#ffe0b3">The client reads the result before taking the next action.</text>
+</svg>

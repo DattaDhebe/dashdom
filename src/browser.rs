@@ -189,12 +189,27 @@ pub enum Key {
     Escape,
 }
 
+/// A DOM focus or text editing action. Only Type and InsertText carry text.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "snake_case")]
+pub enum Interaction {
+    Focus,
+    Blur,
+    SelectText,
+    InsertText,
+    Type,
+    Backspace,
+    Delete,
+}
+
 enum Gesture<'a> {
     Click,
     Link,
     Fill(&'a str),
     Select(&'a [String]),
     Press(Key),
+    Interact(Interaction, Option<&'a str>),
 }
 
 enum Load {
@@ -672,6 +687,43 @@ impl Browser {
             .await
     }
 
+    /// Focus a control or edit its selection. An omitted target means the
+    /// currently focused control, captured together with its page revision.
+    pub async fn interact(
+        &mut self,
+        target: Option<ControlTarget<'_>>,
+        action: Interaction,
+        text: Option<&str>,
+        revision: Option<u64>,
+    ) -> Result<PageSnapshot, BrowserError> {
+        match (action, text) {
+            (Interaction::InsertText, Some(t)) if t.len() <= 65536 => {}
+            (Interaction::Type, Some(t)) if t.len() <= 1024 && !t.contains(['\n', '\r']) => {}
+            (Interaction::Type | Interaction::InsertText, _) | (_, Some(_)) => {
+                return Err(BrowserError::Document(
+                    "invalid interaction text or length".into(),
+                ));
+            }
+            _ => {}
+        }
+        let gesture = Gesture::Interact(action, text);
+        if let Some(target) = target {
+            return self.activate(target, gesture, revision).await;
+        }
+        if matches!(action, Interaction::Focus) {
+            return Err(BrowserError::Document("focus requires a target".into()));
+        }
+        let (reference, current) = self.state()?.read(|d| (d.focus_reference(), d.revision))?;
+        let reference =
+            reference.ok_or_else(|| BrowserError::Document("no focused control".into()))?;
+        self.activate(
+            ControlTarget::Reference(&reference),
+            gesture,
+            Some(revision.unwrap_or(current)),
+        )
+        .await
+    }
+
     async fn activate(
         &mut self,
         target: ControlTarget<'_>,
@@ -679,16 +731,33 @@ impl Browser {
         revision: Option<u64>,
     ) -> Result<PageSnapshot, BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
-        let fill = matches!(gesture, Gesture::Fill(_) | Gesture::Select(_));
+        let fill = matches!(
+            gesture,
+            Gesture::Fill(_)
+                | Gesture::Select(_)
+                | Gesture::Interact(
+                    Interaction::Type
+                        | Interaction::InsertText
+                        | Interaction::Delete
+                        | Interaction::Backspace,
+                    _
+                )
+        );
         let (index, base, href, inline_click, guard) = page.state.read(|d| {
             if revision.is_some_and(|v| v != d.revision) {
                 return Err(BrowserError::UnknownRevision);
             }
             let index = match target {
                 ControlTarget::Reference(reference) => {
-                    let index = d
-                        .reference(reference)
-                        .map_err(BrowserError::InvalidElementReference)?;
+                    let index = if matches!(
+                        gesture,
+                        Gesture::Interact(Interaction::Focus | Interaction::Blur, _)
+                    ) {
+                        d.focusable_reference(reference)
+                    } else {
+                        d.reference(reference)
+                    }
+                    .map_err(BrowserError::InvalidElementReference)?;
                     d.check_control_state(index, fill)
                         .map_err(BrowserError::Document)?;
                     index
@@ -739,6 +808,9 @@ impl Browser {
             );
         }
         let event = match gesture {
+            Gesture::Interact(action, text) => {
+                json!({"type":"interact","action":action,"index":index,"text":text})
+            }
             Gesture::Press(key) => json!({"type":"press", "index":index, "key":key}),
             Gesture::Fill(value) => json!({"type":"fill", "index":index, "value":value}),
             Gesture::Select(values) => json!({"type":"select", "index":index, "values":values}),

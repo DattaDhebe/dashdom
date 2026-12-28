@@ -43,6 +43,14 @@ These charts describe the measured Windows build. The
 [dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
 when a physical host is available. No dedicated-host result has been recorded.
 
+## Browser architecture
+
+[![How DashDOM routes CLI, MCP and Playwright requests to the Rust browser engine](assets/architecture.svg)](docs/ARCHITECTURE.md)
+
+The [architecture guide](docs/ARCHITECTURE.md) follows a field edit from
+the locator to the live DOM. It explains which state belongs to a tab,
+how revisions prevent stale actions and where OS restrictions apply.
+
 ## What works in the source build
 
 Build from this checkout for the features below. The published v0.6.0
@@ -50,9 +58,9 @@ packages predate them.
 
 | Task | Verified behavior |
 | --- | --- |
-| [Drive a page with Playwright](integrations/cdp/PLAYWRIGHT.md) | Locate by CSS, role, label, text or test ID. Filter matches, wait, fill, select, check and click. The CDP bridge supports a subset of Playwright and has no layout or hit testing. |
+| [Drive a page with Playwright](integrations/cdp/PLAYWRIGHT.md) | Locate by CSS, role, label, text, test ID or [supported XPath and regex patterns](integrations/cdp/SELECTORS.md). Focus, type, select text, edit, check and click. The bridge has no layout or hit testing. |
 | [Inspect a page for an agent](integrations/cdp/PLAYWRIGHT.md#native-playwright-locators) | Read a structured accessibility snapshot with `aria_snapshot_json(mode="ai")`. Use its references to target a node. Read a fresh snapshot after a change. |
-| [Separate agent sessions](integrations/isolation/) | Give each MCP tab its own worker. Playwright uses one worker per page. A local Linux container can add resource limits and a read-only filesystem. |
+| [Separate agent sessions](integrations/isolation/) | Give each MCP tab its own worker. Playwright uses one worker per page. Choose native processes, Linux x64 with Landlock and seccomp, or restricted Docker containers. |
 | [Parse URLs](docs/results/compat-windows/urls-current.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
 | [Run JavaScript workflows](docs/results/site-audit/#local-javascript-regression) | **15/15** local tasks passed in DashDOM, Chrome, Edge and Firefox. The suite includes ten scripted cases, including an invoice that now retains table cells during a DOM update. |
 
@@ -249,9 +257,10 @@ Connect with `chromium.connect_over_cdp(address)` and use calls such as
 python -B integrations/isolation/serve.py --dashdom target/release/dashdom --max-tabs 4
 ```
 
-Use the [MCP configuration and Linux image instructions](integrations/isolation/)
-to run this server from an agent. The ordinary `dashdom mcp` command
-still keeps all sessions in one process.
+Use the [MCP configuration and isolation guide](integrations/isolation/)
+to run this server from an agent. Add `--linux-sandbox` to either Python
+launcher on compatible Linux x64 hosts. Missing protections stop worker
+startup. The ordinary `dashdom mcp` command keeps all sessions in one process.
 
 ### Read an article and compare table rows
 

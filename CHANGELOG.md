@@ -1,6 +1,18 @@
 # DashDOM releases
 
-## Unreleased
+## [0.7.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0) · 2026-12-29
+
+### Browser automation and isolation
+
+- Add `dashdom_interact`, the nineteenth MCP tool. Focus or blur a control,
+  select text and edit at the caret. Respect canceled input and focus changes.
+  Playwright clients can type, insert Unicode text, use editing shortcuts and
+  query with [bounded XPath and regular expressions](integrations/cdp/SELECTORS.md).
+- Add an opt-in [Linux x64 sandbox](integrations/isolation/#native-linux-sandbox)
+  with restricted file access, system calls and resource use. The
+  [architecture diagram](docs/ARCHITECTURE.md) compares worker modes.
+- Add offline verification of paired hardware measurements and their
+  evidence files. A dedicated Linux run remains pending.
 
 - Use [native Playwright locators](integrations/cdp/PLAYWRIGHT.md) over CDP
   for common reads, form actions, waits and assertions. Add paged,
