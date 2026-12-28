@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dashdom": {
+      "command": "dashdom",
+      "args": ["mcp"]
+    }
+  }
+}

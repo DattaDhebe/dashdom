@@ -1,5 +1,7 @@
 # Connect an AI agent
 
+[Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install a plugin, extension or skill from GitHub](../integrations/README.md)
+
 DashDOM works locally. Install the [executable](INSTALL.md) on the
 machine or in the container that runs your agent. The model provider
 doesn't affect which browser tools are available.
@@ -147,7 +149,9 @@ pwsh -File scripts/package.ps1 -SkipBuild -CheckMcpSdk
 | Independent Python JSON-RPC client | [Recorded comparison](BENCHMARKS.md#compact-mcp-replies-on-windows) uses 2025-06-18. |
 | Official TypeScript MCP client 2.6.0 | [SDK check](../examples/mcp-client/check.mjs) negotiates 2025-11-25, discovers the tools and submits a Japanese form once. It also exercises the standalone CLI. |
 | Codex CLI 0.177.4 | [Separate host probe](../scripts/check_codex.py) uses a temporary profile and verifies the result and server requests. |
-| Claude Desktop, Claude Code, Cursor, Gemini CLI and GitHub Copilot | Setup examples based on the linked documentation. These hosts have not been run in this verification. |
+| Claude Code 2.1.351 | Validated the marketplace and plugin in a temporary profile, installed the plugin and confirmed the local MCP server connected. |
+| GitHub Copilot CLI 1.0.129 | Installed the plugin in an isolated profile. The client found one skill and listed DashDOM under plugin servers. |
+| Claude Desktop, Cursor, Gemini CLI, VS Code, Cline, Windsurf and OpenCode | Setup instructions based on vendor documentation. We checked the agent picker and Gemini's server command separately from those host applications. |
 
 See [the verification log](../PROGRESS.md#agent-interoperability) for versions
 and tested platforms. The test runs its local site in a dedicated process

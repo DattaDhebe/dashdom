@@ -39,6 +39,8 @@ jobs:
         run: npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
       - name: Check workload and statistical gates
         run: python -B benchmarks/test_bench.py -v
+      - name: Check agent installation manifests and the published MCP catalog
+        run: python -B scripts/check_integrations.py
       - name: Replay the Windows browser comparison and verify the README chart
         run: python -B scripts/render_browsers.py --check
       - name: Check compact reply accounting and replay saved MCP conversations

@@ -1,0 +1,15 @@
+{
+  "name": "dashdom-plugins",
+  "description": "Connect your agent to the DashDOM headless browser on this machine.",
+  "owner": {
+    "name": "Datta Dhebe",
+    "url": "https://github.com/DattaDhebe"
+  },
+  "plugins": [
+    {
+      "name": "dashdom",
+      "source": "./integrations/dashdom",
+      "description": "Browse pages, fill forms and extract text with a local DashDOM installation."
+    }
+  ]
+}

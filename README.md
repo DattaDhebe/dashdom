@@ -175,6 +175,20 @@ scripts require unsupported APIs.
 
 ## Connect your agent
 
+[Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)
+
+The project provides a plugin for **Claude Code, GitHub Copilot CLI and
+Codex**, a [Gemini CLI extension](gemini-extension.json) and a portable
+[Agent Skill](integrations/dashdom/skills/dashdom/SKILL.md). Install the browser
+first. If you already connected DashDOM, keep a single registration.
+
+```sh
+npx skills add DattaDhebe/dashdom --skill dashdom
+```
+
+The skill teaches compatible agents to use an existing browser connection.
+Clients that require a hosted MCP URL need a separate local runner.
+
 | What your agent can do | How to use DashDOM |
 | --- | --- |
 | Launch a local MCP server | Set the command to `dashdom` and arguments to `["mcp"]`. Keep it running across calls for forms, tabs and history. |

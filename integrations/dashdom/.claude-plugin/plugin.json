@@ -1,0 +1,12 @@
+{
+  "name": "dashdom",
+  "version": "0.1.0",
+  "description": "Browse pages, fill forms and extract text with a local DashDOM installation.",
+  "author": {
+    "name": "Datta Dhebe",
+    "url": "https://github.com/DattaDhebe"
+  },
+  "homepage": "https://dattadhebe.github.io/dashdom/",
+  "repository": "https://github.com/DattaDhebe/dashdom",
+  "license": "MIT"
+}

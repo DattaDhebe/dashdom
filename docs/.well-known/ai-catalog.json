@@ -1,0 +1,37 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "identifier": "https://dattadhebe.github.io/dashdom/",
+    "displayName": "DashDOM",
+    "documentationUrl": "https://github.com/DattaDhebe/dashdom"
+  },
+  "entries": [
+    {
+      "identifier": "https://github.com/DattaDhebe/dashdom",
+      "type": "application/mcp-server+json",
+      "version": "0.1.0",
+      "data": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "io.github.DattaDhebe/dashdom",
+        "title": "DashDOM",
+        "description": "Browse pages, fill multilingual forms and extract JavaScript results with a local headless browser.",
+        "version": "0.1.0",
+        "repository": {
+          "url": "https://github.com/DattaDhebe/dashdom",
+          "source": "github"
+        },
+        "websiteUrl": "https://github.com/DattaDhebe/dashdom",
+        "packages": [
+          {
+            "registryType": "mcpb",
+            "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.mcpb",
+            "fileSha256": "602c328dea32dc6299c70b25b5f1585e5ad39c0ec0301007958242bbef73384e",
+            "transport": {
+              "type": "stdio"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Connect an AI agent to DashDOM locally. Choose an MCP client for setup instructions or use the JSON command line.">
+<link rel="icon" href="icons/dashdom.svg">
+<title>Connect your agent · DashDOM</title>
+<style>
+  :root {--ink:#082f35;--muted:#496268;--link:#06685c;--rule:#c7d4c9;background:#faf6ea;color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+  * {box-sizing:border-box}
+  body {width:92%;max-width:66rem;margin:auto;padding-bottom:1.5rem;overflow-wrap:anywhere}
+  a {color:var(--link);font-weight:650;text-underline-offset:.2em}
+  :focus-visible {outline:3px solid currentColor;outline-offset:.2rem}
+  nav,footer,.line,.brand {display:flex;align-items:center;gap:.7rem 1rem;flex-wrap:wrap}
+  nav,footer {font-size:.94rem;padding:1.15rem 0;border-bottom:1px solid var(--rule)}
+  .brand {margin-right:auto;color:inherit;font-size:1.32rem;letter-spacing:-.04em;text-decoration:none;gap:.55rem}
+  h1,h2,h3,p,pre {margin:0}
+  h1 {font-size:clamp(2.55rem,6vw,4.6rem);line-height:1;letter-spacing:-.06em}
+  h2 {font-size:1.5rem;letter-spacing:-.035em;line-height:1.2}
+  h3 {font-size:1.04rem}
+  p {color:var(--muted);margin-top:.55rem}
+  header {margin:2.4rem 0 1.75rem}
+  .line {justify-content:space-between}
+  button,select,#language,.download {font:inherit;font-weight:650;color:inherit;cursor:pointer;border-radius:.6rem;border:1px solid var(--rule);background:transparent;min-height:2.65rem;padding:.48rem .85rem;text-decoration:none}
+  button:hover,#language:hover {background:#dfeadd}
+  .picker {display:grid;grid-template-columns:14rem minmax(0,1fr);gap:1.5rem}
+  label,.tag {font:700 .84rem/1.5 ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase}
+  label {display:block;color:var(--muted);padding:.4rem .85rem}
+  select {display:none}
+  #clients button {display:flex;gap:.3rem;justify-content:space-between;align-items:center;width:100%;text-align:left;border-color:transparent}
+  #clients button[aria-pressed=true] {background:#cceadf;color:#075448}
+  #clients button[aria-pressed=true]::after {content:'→';font-size:1.15rem;line-height:1}
+  #clients button:nth-last-child(2) {margin-top:.65rem}
+  .shell {background:var(--ink);color:#fff6de;padding:clamp(1.15rem,3vw,2rem);border-radius:1.25rem}
+  .shell h2 {font-size:clamp(1.5rem,3vw,1.95rem)}
+  .shell p {color:#c6ded7}
+  .shell a {color:#91ebd8}
+  .shell button,.shell .download {background:#ff9e58;color:var(--ink);border:none;min-width:6rem}
+  .shell button:hover,.shell .download:hover {background:#ffb67f}
+  .shell :focus-visible {outline-color:#fff6de}
+  .tag {color:#ffb47d}
+  .snippet {background:#041f24;padding:1rem 1.1rem;border-radius:.8rem;margin:1.1rem 0}
+  .snippet .line {margin-bottom:.7rem}
+  .snippet span {color:#c6ded7;font-size:.94rem}
+  pre,code {font:600 .95rem/1.5 ui-monospace,Consolas,monospace}
+  pre {color:#91ebd8;white-space:pre-wrap}
+  .prompt {border-top:1px solid #476468;padding-top:1rem;margin-top:1.2rem}
+  .prompt p {color:#fff6de}
+  #feedback:empty {display:none}
+  #details {margin-top:1.4rem;font-size:.94rem}
+  .notes {display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin:2.2rem 0}
+  footer {border-top:1px solid var(--rule);border-bottom:none;justify-content:space-between}
+  [hidden] {display:none}
+  @media(max-width:47rem) {
+    header {margin:1.6rem 0}
+    nav .optional,#clients {display:none}
+    .picker,.notes {grid-template-columns:minmax(0,1fr);gap:1rem}
+    label {padding:.3rem 0}
+    select {display:block;width:100%;background:#faf6ea}
+    .snippet {padding:.85rem}
+    pre {font-size:.86rem}
+  }
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="./" data-local><img src="icons/dashdom.svg" width="36" alt="">DashDOM</a>
+  <a href="install.html" data-local data-es="Instalar">Install</a>
+  <a href="challenges.html" class="optional" data-local data-es="Retos de programación">Developer challenges</a>
+  <a id="language" href="?lang=es" lang="es">Español</a>
+</nav>
+<main>
+  <header>
+    <h1 data-es="Conecta tu agente">Connect your agent</h1>
+    <p data-es="Elige dónde se ejecuta tu agente para conectar DashDOM mediante MCP local o la línea de comandos.">Choose where your agent runs to connect DashDOM over local MCP or the command line.</p>
+  </header>
+  <noscript><a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md">Read the setup guide on GitHub</a></noscript>
+  <div class="picker" id="picker" hidden>
+    <div>
+      <label id="label" for="agent" data-es="Tu cliente">Your client</label>
+      <select id="agent"></select>
+      <div id="clients" role="group" aria-labelledby="label"></div>
+    </div>
+    <section class="shell" aria-labelledby="name">
+      <div class="line">
+        <h2 id="name" aria-live="polite"></h2>
+        <span class="tag" id="mode"></span>
+      </div>
+      <p id="prereq"><a href="install.html" data-local data-es="Instala DashDOM">Install DashDOM</a>
+        <span data-es="en el equipo o contenedor del agente. Comprueba que pueda ejecutar dashdom desde su PATH.">on the agent’s machine or in its container. Make sure it can find dashdom on its PATH.</span>
+      </p>
+      <p id="setup"></p>
+      <div id="snippet" class="snippet">
+        <div class="line">
+          <span id="format"></span>
+          <button id="copy" aria-describedby="format"></button>
+        </div>
+        <pre id="command" dir="ltr"></pre>
+        <p id="feedback" role="status"></p>
+      </div>
+      <div class="line" id="bundle" hidden>
+        <a id="download" class="download" href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/dashdom-0.1.0.mcpb" data-es="Descargar .mcpb">Download .mcpb</a>
+        <a href="https://github.com/DattaDhebe/dashdom/releases/download/v0.1.0/SHA256SUMS">SHA-256</a>
+      </div>
+      <p id="check"></p>
+      <div id="prompt" class="prompt">
+        <h3 data-es="Prueba en un chat nuevo">Try in a new chat</h3>
+        <p data-es="Usa dashdom_navigate para abrir https://example.com/ con JavaScript desactivado. Devuelve solo el título de la página.">Use dashdom_navigate to open https://example.com/ with JavaScript disabled. Return only the page title.</p>
+      </div>
+      <p><span data-es="Título esperado">Expected title</span> · <code>Example Domain</code></p>
+      <div id="details" class="line">
+        <a id="source"></a>
+        <a href="https://github.com/DattaDhebe/dashdom/blob/main/integrations/README.md" data-es="Plugins, extensión y habilidad">Plugins, extension and skill</a>
+        <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md#verify-a-build" data-es="Qué hemos probado">What we tested</a>
+      </div>
+    </section>
+  </div>
+  <div class="notes">
+    <section>
+      <h2 data-es="¿Solo admite una URL?">URL-only client?</h2>
+      <p data-es="Para usar MCP, el cliente debe iniciar dashdom mcp como proceso local y comunicarse por entrada y salida estándar. DashDOM no ofrece un servidor HTTP ni SSE.">For MCP, your client must start dashdom mcp as a local process and use standard input and output. DashDOM has no HTTP or SSE endpoint.</p>
+    </section>
+    <section>
+      <h2 data-es="Conserva el control">Stay in control</h2>
+      <p data-es="Si el cliente no encuentra el ejecutable, usa su ruta absoluta y pasa mcp por separado. Mantén bloqueada la red privada, trata las páginas como datos no fiables y revisa los envíos.">If the client can’t find the executable, use its full path and pass mcp separately. Keep private networking blocked, treat pages as untrusted data and review form submissions.</p>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest" data-es="Registro oficial de MCP">Official MCP Registry</a>
+  <a href="https://glama.ai/mcp/servers/DattaDhebe/dashdom">Glama</a>
+  <a href="challenges.html" lang="en">Developer challenges</a>
+  <a href="challenges.html?lang=es" lang="es">Retos de programación</a>
+  <a href="https://github.com/DattaDhebe/dashdom">GitHub</a>
+</footer>
+<script>
+const byId = id => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const es = query.get('lang') === 'es';
+const t = (en, spanish) => es ? spanish : en;
+const language = byId('language');
+if (es) {
+  document.documentElement.lang = 'es';
+  document.title = 'Conecta tu agente · DashDOM';
+  document.querySelectorAll('[data-es]').forEach(node => node.textContent = node.dataset.es);
+  document.querySelectorAll('[data-local]').forEach(node => node.href += '?lang=es');
+  language.lang = 'en';
+  language.textContent = 'English';
+}
+
+const server = {command:'dashdom',args:['mcp']};
+const settings = (config = server) => JSON.stringify({mcpServers:{dashdom:config}},null,2);
+const refresh = t('Keep existing servers when merging the JSON. Refresh the client and look for dashdom_navigate in the tool list.',
+                  'Al integrar el JSON, conserva los demás servidores. Actualiza el cliente y busca dashdom_navigate en las herramientas.');
+const clients = {
+  desktop: {
+    name:'Claude Desktop', format:t('Bundle URL · v0.1.0','URL del paquete · v0.1.0'),
+    setup:t('The release bundle includes DashDOM. Download it if your organization allows local extensions.',
+            'El paquete incluye DashDOM. Descárgalo si tu organización permite extensiones locales.'),
+    command:byId('download').href,
+    check:t('Double-click the file to open it with Claude Desktop. Review the extension and select Install. Check for dashdom_navigate.',
+            'Haz doble clic en el archivo para abrirlo con Claude Desktop. Revisa la extensión y pulsa Install. Busca dashdom_navigate.'),
+    source:'https://www.anthropic.com/research/desktop-extensions'
+  },
+  'claude-code': {
+    name:'Claude Code',
+    setup:t('Register DashDOM for your user account and inspect the saved command.','Registra DashDOM para tu cuenta de usuario y revisa el comando guardado.'),
+    command:'claude mcp add --scope user --transport stdio dashdom -- dashdom mcp\nclaude mcp get dashdom',
+    check:t('In Claude Code, run /mcp to check the connection.','En Claude Code, ejecuta /mcp para comprobar la conexión.'),
+    source:'https://code.claude.com/docs/en/mcp'
+  },
+  codex: {
+    name:'Codex CLI',
+    setup:t('Add a local server to your Codex configuration. The second command shows the saved entry.',
+            'Añade un servidor local a tu configuración de Codex. El segundo comando muestra la entrada guardada.'),
+    command:'codex mcp add dashdom -- dashdom mcp\ncodex mcp get dashdom',
+    check:t('Start a new Codex session and check for dashdom_navigate.','Inicia una sesión nueva de Codex y busca dashdom_navigate.'),
+    source:'https://learn.chatgpt.com/docs/developer-commands'
+  },
+  cursor: {
+    name:'Cursor', format:'JSON',
+    setup:t('Use ~/.cursor/mcp.json for every project or .cursor/mcp.json for the current project.',
+            'Usa ~/.cursor/mcp.json para todos los proyectos o .cursor/mcp.json para el proyecto actual.'),
+    command:settings(), check:refresh,
+    source:'https://cursor.com/guides/coding-agent-mcp'
+  },
+  vscode: {
+    name:'VS Code · Copilot', format:'JSON',
+    setup:t('For the Copilot harness, use ~/.copilot/mcp-config.json or $COPILOT_HOME/mcp-config.json if set. The wildcard exposes all tools under your approval settings.',
+            'Para Copilot, usa ~/.copilot/mcp-config.json o $COPILOT_HOME/mcp-config.json si está definido. El asterisco habilita todas las herramientas según tus permisos.'),
+    command:settings({type:'stdio',...server,tools:['*']}), check:refresh,
+    source:'https://code.visualstudio.com/docs/agents/reference/mcp-configuration'
+  },
+  gemini: {
+    name:'Gemini CLI',
+    setup:t('Register a local server for your user account and list connections.','Registra un servidor local para tu cuenta de usuario y consulta las conexiones.'),
+    command:'gemini mcp add --scope user --transport stdio dashdom dashdom mcp\ngemini mcp list',
+    check:t('Run the check in a trusted folder. Gemini can show local servers as disconnected elsewhere.',
+            'Haz la prueba en una carpeta de confianza. En otras carpetas, Gemini puede mostrar los servidores locales como desconectados.'),
+    source:'https://geminicli.com/docs/tools/mcp-server/'
+  },
+  cline: {
+    name:'Cline', format:'JSON',
+    setup:t('In the Cline extension, open MCP Servers → Configure → Configure MCP Servers.',
+            'En la extensión de Cline, abre MCP Servers → Configure → Configure MCP Servers.'),
+    command:settings({...server,disabled:false,autoApprove:[]}), check:refresh,
+    source:'https://docs.cline.bot/mcp/mcp-overview'
+  },
+  windsurf: {
+    name:'Windsurf', format:'JSON',
+    setup:t('For Windsurf with Cascade, open ~/.codeium/windsurf/mcp_config.json.',
+            'En Windsurf con Cascade, abre ~/.codeium/windsurf/mcp_config.json.'),
+    command:settings(), check:refresh,
+    source:'https://docs.windsurf.com/es/windsurf/cascade/mcp', link:'Windsurf · Español'
+  },
+  opencode: {
+    name:'OpenCode',
+    setup:t('In your project, use the OpenCode v2 CLI to add a local server and check its status.',
+            'En el proyecto, usa la línea de comandos de OpenCode v2 para añadir un servidor local y consultar su estado.'),
+    command:'opencode mcp add dashdom -- dashdom mcp\nopencode mcp list',
+    check:t('Look for dashdom in the list of connected servers.','Busca dashdom en la lista de servidores conectados.'),
+    source:'https://opencode.ai/docs/mcp-servers/'
+  },
+  mcp: {
+    name:t('Custom MCP client','Cliente MCP propio'), format:t('SDK · stdio options','SDK · opciones de stdio'),
+    setup:t('Pass these launch options to your MCP SDK’s stdio client transport. Keep the process open for the task.',
+            'Pasa estas opciones al transporte stdio de tu cliente MCP. Mantén el proceso abierto durante la tarea.'),
+    command:JSON.stringify(server,null,2),
+    check:t('Connect the client, list tools and call dashdom_navigate with {"url":"https://example.com/","javascript":false}. Check isError before reading structuredContent.',
+            'Conecta el cliente, enumera las herramientas y llama a dashdom_navigate con {"url":"https://example.com/","javascript":false}. Comprueba isError antes de leer structuredContent.'),
+    source:'https://ts.sdk.modelcontextprotocol.io/v2/clients/connect', link:'TypeScript SDK'
+  },
+  cli: {
+    name:'JSON CLI',
+    setup:t('For an agent with shell access, run a single command to read a page title without JavaScript.',
+            'Si tu agente tiene acceso a la terminal, ejecuta un comando para leer el título de una página sin JavaScript.'),
+    command:'dashdom navigate https://example.com/ --no-js --extract title',
+    check:t('Check for exit code 0 before parsing JSON on stdout. Each command starts a new session.',
+            'Comprueba que el código de salida sea 0 antes de leer el JSON de stdout. Cada comando inicia una sesión nueva.'),
+    source:'https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md', link:t('CLI guide','Guía de la CLI')
+  }
+};
+const agent = byId('agent');
+const copy = byId('copy');
+const command = byId('command');
+const feedback = byId('feedback');
+const buttons = [];
+for (const [id, client] of Object.entries(clients)) {
+  agent.add(new Option(client.name,id));
+  const button = document.createElement('button');
+  button.textContent = client.name;
+  button.value = id;
+  button.onclick = () => {agent.value = id; display();};
+  buttons.push(button);
+  byId('clients').append(button);
+}
+function display() {
+  const id = agent.value;
+  const client = clients[id];
+  for (const button of buttons) button.setAttribute('aria-pressed',button.value === id);
+  byId('mode').textContent = id === 'cli' ? 'CLI · JSON' : 'MCP · stdio';
+  byId('prereq').hidden = id === 'desktop';
+  byId('bundle').hidden = id !== 'desktop';
+  byId('prompt').hidden = id === 'mcp' || id === 'cli';
+  for (const key of ['name','setup','command','check']) byId(key).textContent = client[key];
+  byId('format').textContent = client.format || 'Terminal';
+  byId('source').href = client.source;
+  byId('source').textContent = client.link || t('Client documentation','Documentación del cliente');
+  copy.textContent = t('Copy','Copiar');
+  feedback.textContent = '';
+  const path = '?agent=' + id;
+  language.href = path + (es ? '' : '&lang=es');
+  if (location.protocol.startsWith('http')) history.replaceState(null,'',path + (es ? '&lang=es' : ''));
+}
+copy.onclick = async () => {
+  const id = agent.value;
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    if (agent.value === id) feedback.textContent = t('Copied to clipboard.','Copiado al portapapeles.');
+  } catch {
+    if (agent.value !== id) return;
+    const range = document.createRange();
+    range.selectNodeContents(command);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    feedback.textContent = t('Copy the selected text with Ctrl+C or ⌘C.','Copia el texto seleccionado con Ctrl+C o ⌘C.');
+  }
+};
+const selected = query.get('agent');
+if (Object.hasOwn(clients,selected)) agent.value = selected;
+agent.onchange = display;
+display();
+byId('picker').hidden = false;
+</script>
+</body>
+</html>

@@ -121,7 +121,7 @@
   <div class="notes">
     <section><h2 data-es="Conecta tu agente">Connect your agent</h2>
       <p data-es="Para MCP local, usa el comando dashdom con el argumento mcp. Verifica que aparezca dashdom_navigate.">Use the command dashdom with the argument mcp for local stdio. Check that dashdom_navigate appears in the tool list.</p>
-      <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md" data-es="Guía de clientes MCP">MCP client guide</a>
+      <a id="agents" href="agents.html" data-es="Elegir un agente →">Choose your agent →</a>
     </section>
     <section><h2 data-es="Prueba antes de instalar">Try before installing</h2>
       <p data-es="Practica con selectores, etiquetas en varios idiomas y resultados asíncronos. Los ejemplos se ejecutan en tu navegador.">Practice selectors, multilingual labels and asynchronous results. The examples run in your browser.</p>
@@ -154,6 +154,7 @@ if(es) {
   document.title = 'Instalar DashDOM';
   document.querySelectorAll('[data-es]').forEach(n => n.textContent = n.dataset.es);
   for (const id of ['practice','try']) byId(id).href = 'challenges.html?lang=es';
+  byId('agents').href = 'agents.html?lang=es';
   document.querySelector('.brand').href = './?lang=es';
 }
 const method = byId('method');

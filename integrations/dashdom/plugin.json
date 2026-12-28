@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dashdom",
+  "version": "0.1.0",
+  "description": "Browse pages, fill forms and extract text with a local DashDOM installation.",
+  "author": {
+    "name": "Datta Dhebe",
+    "url": "https://github.com/DattaDhebe"
+  },
+  "homepage": "https://dattadhebe.github.io/dashdom/agents.html",
+  "repository": "https://github.com/DattaDhebe/dashdom",
+  "license": "MIT",
+  "keywords": ["browser", "headless", "mcp", "web-automation"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "DashDOM",
+        "shortDescription": "Browse and extract content with the local DashDOM browser.",
+        "longDescription": "Use the installed DashDOM CLI to read JavaScript-updated pages, find controls by name, fill forms and extract structured content over local MCP.",
+        "developerName": "Datta Dhebe",
+        "brandColor": "#0B6159",
+        "defaultPrompt": ["Use DashDOM to open https://example.com/ and report its page title."]
+      }
+    }
+  }
+}

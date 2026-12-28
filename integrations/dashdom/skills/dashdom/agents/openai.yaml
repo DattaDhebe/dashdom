@@ -1,0 +1,3 @@
+interface:
+  display_name: "DashDOM"
+  short_description: "Browse and extract live DOM content with DashDOM"

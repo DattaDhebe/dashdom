@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="ai-catalog" type="application/ai-catalog+json" href="https://dattadhebe.github.io/dashdom/.well-known/ai-catalog.json">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Pick a CSS selector, inspect the matches and narrow the results in a two-step DashDOM demo. Uses a built-in HTML sample.">
 <meta name="color-scheme" content="light dark">
@@ -172,6 +173,7 @@ footer a:last-child{margin-left:auto}
   <p class="note" data-es="Esta simulación usa el selector CSS de tu navegador sobre un ejemplo local. No se conecta al servidor MCP. DashDOM también permite a los agentes leer páginas que se actualizan con JavaScript.">This simulation uses your browser’s CSS selector engine on a built-in example. It makes no MCP calls. DashDOM also lets agents read pages that update with JavaScript.</p>
 </main>
 <footer>
+  <a id="agents" href="./agents.html" data-es="Conecta tu agente">Connect an agent</a>
   <a href="./browsers.html" data-es="Comparar navegadores">Compare browsers</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/src/document.rs" data-es="Ver el código en Rust">See the Rust code</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Funciones actuales">Current features</a>
@@ -250,6 +252,7 @@ function render() {
   document.documentElement.lang = t('en','es');
   el('challenges').href = './challenges.html' + t('', '?lang=es');
   el('install').href = './install.html' + t('', '?lang=es');
+  el('agents').href = './agents.html' + t('', '?lang=es');
   document.title = 'DashDOM · ' + t('CSS selector challenge','Reto de selectores CSS');
   el('language').textContent = t('Español','English');
   el('language').lang = t('es','en');
