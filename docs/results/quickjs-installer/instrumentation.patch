@@ -1,0 +1,135 @@
+diff --git a/base/src/script.rs b/base/src/script.rs
+--- a/base/src/script.rs
++++ b/base/src/script.rs
+@@ -716,4 +716,51 @@
+     use super::*;
+
++    #[tokio::test]
++    async fn browser_constants_have_fresh_immutable_descriptors() {
++        const CHECK: &str = r#"
++            const groups = [
++                [Event, {NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}],
++                [DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8, NOT_SUPPORTED_ERR:9,
++                    INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}],
++                [Node, {ELEMENT_NODE:1, TEXT_NODE:3, COMMENT_NODE:8, DOCUMENT_NODE:9,
++                    DOCUMENT_FRAGMENT_NODE:11}],
++                [XMLHttpRequest, {UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}]
++            ];
++            for (const [type, values] of groups) {
++                for (const target of [type, type.prototype]) {
++                    const names = Object.keys(target).filter(key => Object.hasOwn(values, key));
++                    if (names.join() !== Object.keys(values).join() || "oldRealm" in target)
++                        throw new Error("constant order or isolation");
++                    for (const [key, value] of Object.entries(values)) {
++                        const d = Object.getOwnPropertyDescriptor(target, key);
++                        if (d.value !== value || !d.enumerable || d.writable || d.configurable)
++                            throw new Error("constant descriptor");
++                    }
++                    target.oldRealm = true;
++                }
++            }
++            if ("defineConstants" in globalThis) throw new Error("exposed binding helper");
++        "#;
++        for generation in 1..=2 {
++            let url = Url::parse("https://example.org/").unwrap();
++            let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
++            let source = Source {
++                kind: Kind::Classic,
++                src: None,
++                code: CHECK.into(),
++            };
++            let network = Network::new(crate::security::NetworkPolicy::new(false));
++            let _page = Script::start(
++                state,
++                vec![source],
++                Arc::new(network),
++                Default::default(),
++                true,
++            )
++            .await
++            .unwrap();
++        }
++    }
++
+     #[test]
+     fn binding_budget_is_scoped_and_errors_are_sanitized() {
+@@ -771,2 +818,5 @@
+     }
+ }
++
++#[cfg(test)]
++mod quick150;
+diff --git a/work/src/script.rs b/work/src/script.rs
+--- a/work/src/script.rs
++++ b/work/src/script.rs
+@@ -783,4 +783,51 @@
+     }
+
++    #[tokio::test]
++    async fn browser_constants_have_fresh_immutable_descriptors() {
++        const CHECK: &str = r#"
++            const groups = [
++                [Event, {NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}],
++                [DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8, NOT_SUPPORTED_ERR:9,
++                    INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}],
++                [Node, {ELEMENT_NODE:1, TEXT_NODE:3, COMMENT_NODE:8, DOCUMENT_NODE:9,
++                    DOCUMENT_FRAGMENT_NODE:11}],
++                [XMLHttpRequest, {UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}]
++            ];
++            for (const [type, values] of groups) {
++                for (const target of [type, type.prototype]) {
++                    const names = Object.keys(target).filter(key => Object.hasOwn(values, key));
++                    if (names.join() !== Object.keys(values).join() || "oldRealm" in target)
++                        throw new Error("constant order or isolation");
++                    for (const [key, value] of Object.entries(values)) {
++                        const d = Object.getOwnPropertyDescriptor(target, key);
++                        if (d.value !== value || !d.enumerable || d.writable || d.configurable)
++                            throw new Error("constant descriptor");
++                    }
++                    target.oldRealm = true;
++                }
++            }
++            if ("defineConstants" in globalThis) throw new Error("exposed binding helper");
++        "#;
++        for generation in 1..=2 {
++            let url = Url::parse("https://example.org/").unwrap();
++            let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
++            let source = Source {
++                kind: Kind::Classic,
++                src: None,
++                code: CHECK.into(),
++            };
++            let network = Network::new(crate::security::NetworkPolicy::new(false));
++            let _page = Script::start(
++                state,
++                vec![source],
++                Arc::new(network),
++                Default::default(),
++                true,
++            )
++            .await
++            .unwrap();
++        }
++    }
++
+     #[test]
+     fn binding_budget_is_scoped_and_errors_are_sanitized() {
+@@ -838,2 +885,18 @@
+     }
+ }
++
++#[cfg(test)]
++mod quick150;
++#[test]
++fn bytecode_sizes() {
++    let vm = Runtime::new().unwrap();
++    let ctx = Context::full(&vm).unwrap();
++    let source = concat!("export default ", include_str!("web.js"));
++    let default = ctx.with(|ctx| {
++        let m = Module::declare(ctx, "dashdom:web", source).unwrap();
++        m.write(Default::default()).unwrap().len()
++    });
++    let stripped = compile_installer(CancellationToken::new()).unwrap().len();
++    println!("STRIP_BYTES={} {}", default, stripped);
++    assert!(default > stripped);
++}

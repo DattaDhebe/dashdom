@@ -16,24 +16,37 @@ fn check(html: &Html, limit: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn parse_chunks(mut source: &str, chunk: usize, limit: usize) -> Result<Html, String> {
+fn parts(mut source: &str, chunk: usize) -> impl Iterator<Item = &str> {
     debug_assert!(chunk >= 4);
-    // html5ever 0.39 tests the leading character of each feed for a BOM.
-    // A literal interior U+FEFF must remain visible even at a chunk boundary.
-    let html = if source.len() <= chunk || source.contains('\u{feff}') {
+    std::iter::from_fn(move || {
+        if source.is_empty() {
+            return None;
+        }
+        let mut end = source.len().min(chunk);
+        while !source.is_char_boundary(end) {
+            end -= 1;
+        }
+        let (part, rest) = source.split_at(end);
+        source = rest;
+        Some(part)
+    })
+}
+
+fn parse_chunks(source: &str, chunk: usize, limit: usize) -> Result<Html, String> {
+    // html5ever 0.39 checks for a BOM on every feed, including restarts
+    // after scripts. Only new feed boundaries could drop an extra U+FEFF.
+    let html = if source.len() <= chunk
+        || parts(source, chunk)
+            .skip(1)
+            .any(|part| part.starts_with('\u{feff}'))
+    {
         Html::parse_document(source)
     } else {
         let sink = HtmlTreeSink::new(Html::new_document());
         let mut parser = html5ever::parse_document(sink, Default::default());
-        while !source.is_empty() {
-            let mut end = source.len().min(chunk);
-            while !source.is_char_boundary(end) {
-                end -= 1;
-            }
-            let (part, rest) = source.split_at(end);
+        for part in parts(source, chunk) {
             parser.process(part.into());
             check(&parser.tokenizer.sink.sink.0.borrow(), limit)?;
-            source = rest;
         }
         parser.finish()
     };
@@ -46,6 +59,15 @@ fn parse_chunks(mut source: &str, chunk: usize, limit: usize) -> Result<Html, St
 mod tests {
     use super::*;
 
+    fn check_splits(markup: &str) {
+        let expected = Html::parse_document(markup);
+        for chunk in 4..markup.len() {
+            let actual = parse_chunks(markup, chunk, 100).unwrap();
+            assert_eq!(actual.tree, expected.tree, "chunk {chunk} for {markup}");
+            assert_eq!(actual.quirks_mode, expected.quirks_mode);
+        }
+    }
+
     #[test]
     fn incremental_tree_matches_tags_scripts_entities_and_legacy_newlines() {
         for markup in [
@@ -57,12 +79,20 @@ mod tests {
             "<style>body { color:red }</style><i>ab<b>c</i> d</b><pre>\r\nline\rend\nlast",
             "test\u{feff}content<script>a()</script>\u{feff}tail",
         ] {
-            let expected = Html::parse_document(markup);
-            for chunk in 4..markup.len() {
-                let actual = parse_chunks(markup, chunk, 100).unwrap();
-                assert_eq!(actual.tree, expected.tree, "chunk {chunk} for {markup}");
-                assert_eq!(actual.quirks_mode, expected.quirks_mode);
-            }
+            check_splits(markup);
+        }
+    }
+
+    #[test]
+    fn incremental_byte_order_marks_match_one_feed_at_every_boundary() {
+        for markup in [
+            "\u{feff}<title>lead</title><p>middle\u{feff}text",
+            "\u{feff}\u{feff}<p>💡\u{feff}字\u{feff}\u{feff}more",
+            "<div title='x\u{feff}y'>body\u{feff}</div>",
+            "<script>run()</script>\u{feff}after",
+            "<meta charset=utf-8>\u{feff}end",
+        ] {
+            check_splits(markup);
         }
     }
 

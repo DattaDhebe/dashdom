@@ -230,3 +230,28 @@ project pages do not count toward the public website target.
    workflows before testing. Separate unreachable sources from incorrect
    answers and record all attempts. The static replay, scripted examples
    and local automation suite answer different questions.
+
+## Publishing each version
+
+1. Put one release version, its changelog, limitations and source changes
+   in a tested commit. Record its full Git ID. Keep the next version's
+   work on a separate branch until distribution verification is complete.
+2. After the checks above, tag that exact commit with the matching
+   `vMAJOR.MINOR.PATCH` and publish the tag. Verify the release job, the
+   native archives, the npm release archive and the MCP Registry record.
+   Use a new patch version for a correction to published code.
+3. Pin verified hashes in the installer and container builds. When updating
+   `server.json`, update the corresponding setup examples in `docs/agents.html`
+   and `docs/install.html` in the same commit. Run
+   `python -B benchmarks/compat/project_pages.py --current --dashdom PATH`
+   against the downloaded executable before pushing. Keep previous wheel
+   versions available and add new download links as their assets become
+   available.
+4. Check the installer, container and public installation jobs. Upgrade
+   from the previous stable release in clean npm and Python environments.
+   Keep all native measurements, including missed targets. Follow the
+   [offline verification example](results/v1.4.0/#verify-a-local-copy)
+   with the new version and save its checksums and executable hashes.
+5. Publish the verified download index, README and benchmark reports.
+   Compare the public pages with the committed files before updating
+   external references. Use the exact measured source in benchmark links.

@@ -555,7 +555,7 @@ impl PageLoop {
                 .to_string()
             },
         )?;
-        let install = browser_installer(ctx)?;
+        let install = browser_installer(ctx, &self.token)?;
         let location = crate::document::location_fields(url);
         install.call((
             host,
@@ -566,21 +566,45 @@ impl PageLoop {
     }
 }
 
-/// Share the compiled installer across navigations. Every page evaluates the
-/// module in its own runtime before any page script can run.
-fn browser_installer<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<Function<'js>> {
-    static BYTECODE: OnceLock<Vec<u8>> = OnceLock::new();
-    let module = if let Some(bytes) = BYTECODE.get() {
-        // SAFETY: The only writer below compiles the bundled source with this
-        // very QuickJS build. The immutable bytes outlive every page. No
-        // file, network or page-controlled data is loaded as bytecode.
-        unsafe { Module::load(ctx.clone(), bytes)? }
-    } else {
+// Keep the source-bearing module out of every page, including the first
+// one. The short-lived compiler has no host bindings and runs no JS.
+fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
+    let compiler = Runtime::new()?;
+    compiler.set_memory_limit(HEAP_BYTES);
+    compiler.set_max_stack_size(512 * 1024);
+    let until = Instant::now() + BINDING_BUDGET;
+    compiler.set_interrupt_handler(Some(Box::new(move || {
+        stop.is_cancelled() || Instant::now() >= until
+    })));
+    let context = Context::full(&compiler)?;
+    context.with(|ctx| {
         let source = concat!("export default ", include_str!("web.js"));
-        let module = Module::declare(ctx.clone(), "dashdom:web", source)?;
-        let _ = BYTECODE.set(module.write(Default::default())?);
-        module
+        let module = Module::declare(ctx, "dashdom:web", source)?;
+        module.write(rquickjs::module::WriteOptions {
+            strip_source: true,
+            strip_debug: true,
+            ..Default::default()
+        })
+    })
+}
+
+/// Every page evaluates the same installer bytecode in its own runtime.
+/// Only the bundled functions have native-style source and no debug lines.
+fn browser_installer<'js>(
+    ctx: &Ctx<'js>,
+    stop: &CancellationToken,
+) -> rquickjs::Result<Function<'js>> {
+    static BYTECODE: OnceLock<Vec<u8>> = OnceLock::new();
+    let bytes = if let Some(bytes) = BYTECODE.get() {
+        bytes
+    } else {
+        let bytes = compile_installer(stop.clone())?;
+        BYTECODE.get_or_init(|| bytes)
     };
+    // SAFETY: The only writer compiles the bundled source with this very
+    // QuickJS build. The immutable bytes outlive every page. No file,
+    // network or page-controlled data is loaded as bytecode.
+    let module = unsafe { Module::load(ctx.clone(), bytes)? };
     let (module, ready) = module.eval()?;
     ready.finish::<()>()?;
     module.get("default")
@@ -714,6 +738,96 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn fresh_tabs_share_installer_bytes_but_keep_page_source_and_state_local() {
+        const CLASSIC: &str = r##"
+            function pageView(x) { /* page source */ return x + 1; }
+            if (pageView.toString() !== "function pageView(x) { /* page source */ return x + 1; }")
+                throw new Error("lost page source");
+            if (!Function.prototype.toString.call(document.querySelector).includes("[native code]"))
+                throw new Error("unexpected installer source");
+            if (Node.prototype.oldTab || globalThis.oldTab || document.body.id)
+                throw new Error("tab state leaked");
+            Node.prototype.oldTab = globalThis.oldTab = true;
+            document.body.id = "active";
+            document.addEventListener("ready", () => {
+                document.title = document.querySelector("#active").id + pageView(4);
+            });
+        "##;
+        const MODULE: &str = r#"
+            function run() { document.dispatchEvent(new Event("ready")); }
+            if (run.toString() !== 'function run() { document.dispatchEvent(new Event("ready")); }')
+                throw new Error("lost module source");
+            run();
+        "#;
+        let mut tabs = Vec::new();
+        for generation in 1..=2 {
+            let url = Url::parse("https://example.org/").unwrap();
+            let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
+            let sources = [(Kind::Classic, CLASSIC), (Kind::Module, MODULE)]
+                .into_iter()
+                .map(|(kind, code)| Source {
+                    kind,
+                    src: None,
+                    code: code.into(),
+                })
+                .collect();
+            let network = Arc::new(Network::new(crate::security::NetworkPolicy::new(false)));
+            let page = Script::start(state.clone(), sources, network, Default::default(), true)
+                .await
+                .unwrap();
+            assert_eq!(state.read(|dom| dom.snapshot().title).unwrap(), "active5");
+            tabs.push(page);
+        }
+    }
+
+    #[tokio::test]
+    async fn browser_constants_have_fresh_immutable_descriptors() {
+        const CHECK: &str = r#"
+            const groups = [
+                [Event, {NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}],
+                [DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8, NOT_SUPPORTED_ERR:9,
+                    INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}],
+                [Node, {ELEMENT_NODE:1, TEXT_NODE:3, COMMENT_NODE:8, DOCUMENT_NODE:9,
+                    DOCUMENT_FRAGMENT_NODE:11}],
+                [XMLHttpRequest, {UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}]
+            ];
+            for (const [type, values] of groups) {
+                for (const target of [type, type.prototype]) {
+                    const names = Object.keys(target).filter(key => Object.hasOwn(values, key));
+                    if (names.join() !== Object.keys(values).join() || "oldRealm" in target)
+                        throw new Error("constant order or isolation");
+                    for (const [key, value] of Object.entries(values)) {
+                        const d = Object.getOwnPropertyDescriptor(target, key);
+                        if (d.value !== value || !d.enumerable || d.writable || d.configurable)
+                            throw new Error("constant descriptor");
+                    }
+                    target.oldRealm = true;
+                }
+            }
+            if ("defineConstants" in globalThis) throw new Error("exposed binding helper");
+        "#;
+        for generation in 1..=2 {
+            let url = Url::parse("https://example.org/").unwrap();
+            let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
+            let source = Source {
+                kind: Kind::Classic,
+                src: None,
+                code: CHECK.into(),
+            };
+            let network = Network::new(crate::security::NetworkPolicy::new(false));
+            let _page = Script::start(
+                state,
+                vec![source],
+                Arc::new(network),
+                Default::default(),
+                true,
+            )
+            .await
+            .unwrap();
+        }
+    }
 
     #[test]
     fn binding_budget_is_scoped_and_errors_are_sanitized() {

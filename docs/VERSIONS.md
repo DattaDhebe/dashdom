@@ -101,6 +101,13 @@ three formats with full and changed-only output.
 
 ## v1.5.0 · Throughput and memory
 
+Source builds support [conditional static GETs](SPEC.md#conditional-static-navigation-source-build)
+and [DNS rechecks](SPEC.md#dns-rechecks-source-build). The [JavaScript setup
+experiment](results/quickjs-installer/) measured the built-in bindings in
+fresh runtimes. Warm setup took about 24% less time in both series.
+Cold results varied. Use the [static CLI test](../benchmarks/PARSER.md)
+to check extraction, elapsed time and peak process memory together.
+
 The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
 reads with a per-origin limit. The [short overlap trial](results/engine-1638528/#concurrent-sessions-and-connections)
 used four persistent MCP processes and a separate driver. It checks 100

@@ -217,20 +217,39 @@ current state before repeating an action that may have submitted a form.
    guarded actions. The engine has no CSS layout, pixel hit testing or
    screenshot output.
 
+### JavaScript startup
+
+Scripted pages each get a new QuickJS runtime. The process caches only
+the bytecode for its own [browser bindings](../src/web.js). A temporary
+compiler runs without page data or host bindings. It omits source and
+debug information from that bytecode, then each page loads the same
+installer into a fresh runtime. The compiler has a heap limit and a
+cancellation deadline. No page supplies bytecode.
+
+This changes how a built-in method looks to a script. Its
+`Function.prototype.toString` result contains `[native code]`, and its
+internal source locations are unavailable. Classic scripts and modules
+written by the page retain their source. The [paired experiment](results/quickjs-installer/)
+measures cold and warm setup independently of navigation.
+
 ### Large HTML documents
 
 The transport enforces the existing 8 MiB input and decoded limits and
 finishes character decoding before parsing. For documents larger than
 32 KiB the [parser](../src/document/incremental.rs) feeds html5ever up to
 32 KiB of UTF-8 per step. It checks the 100,000-node limit after each
-step and at EOF. Small documents and decoded HTML containing U+FEFF use
-a single input to preserve the tokenizer's handling of byte order marks.
+step and at EOF. Small documents use a single parser input. DashDOM checks
+only the proposed chunk boundaries for byte order marks. If a later chunk
+would begin with U+FEFF, it feeds the whole document at once to preserve
+the tokenizer's handling of that character.
 
 Ordinary navigation and static crawls release the decoded string before
 indexing the DOM. A static comparison can still borrow the response for
 its scripted pass. Scripts start after parsing and content policy checks.
 Clients receive the complete document. Network delivery, parser input
 and script execution remain separate stages.
+The [CLI comparison](../benchmarks/PARSER.md) measures the whole read,
+including startup, transfer, parsing and extraction.
 
 ## Navigation history
 

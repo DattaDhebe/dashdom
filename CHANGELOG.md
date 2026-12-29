@@ -10,6 +10,9 @@
 - Feed large decoded HTML documents to the parser in 32 KiB chunks.
   Check the node limit between chunks and release the input buffer
   before indexing the document.
+- Reduce the [cached JavaScript installer](docs/ARCHITECTURE.md#javascript-startup)
+  by omitting the built-in methods' source and debug locations. Page
+  scripts and modules keep their own source.
 - Allow requests on a warm origin to proceed while a separate HTTP
   client is waiting for DNS resolution.
 - Set [a DNS recheck interval](docs/SPEC.md#dns-rechecks-source-build)
