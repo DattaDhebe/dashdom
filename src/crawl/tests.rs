@@ -79,6 +79,13 @@ impl Site {
                         "/allowed" => "301 Found\nLocation: /guide/final\n\n",
                         "/guide/final" => "200 OK\n\nFinal",
                         "/live" => "200 OK\n\n<title>Initial</title><body><script src='/load.js'></script>",
+                        "/compare" => r#"200 OK
+
+<main><p>Loading</p><p>Other</p></main>
+<script>setTimeout(() => {
+  document.querySelector("p").textContent = navigator.language;
+  document.querySelector("main").id = "done";
+}, 15)</script>"#,
                         "/load.js" => r#"200 OK
 Content-Type: application/javascript
 
@@ -149,6 +156,56 @@ fn options() -> CrawlOptions {
         delay_ms: 0,
         ..CrawlOptions::default()
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn extraction_uses_one_response_and_the_ready_revision() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let url = format!("{}/compare", site.origin);
+    let mut settings = CrawlSettings {
+        language: Some("fr-CA".into()),
+        extract: Some(CrawlExtraction {
+            selector: "main p".into(),
+            limit: 1,
+            compare_static: true,
+        }),
+        javascript: Some(ScriptOptions {
+            idle_ms: 5,
+            wait_for: Some("#done".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let policy = NetworkPolicy::new(true);
+    let result = crawl_with(&url, policy, options(), settings.clone())
+        .await
+        .unwrap();
+    let page = &result.pages[0];
+    assert_eq!(page.error, None);
+    let control = page.control.as_ref().unwrap();
+    assert_eq!(control.texts, ["Loading"]);
+    assert_eq!(control.script_candidates, 1);
+    assert!(control.initialized);
+    assert_eq!(page.texts.as_ref().unwrap(), &["fr-CA"]);
+    assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/compare"]);
+
+    settings.javascript = None;
+    assert!(crawl_with(&url, policy, options(), settings.clone())
+        .await
+        .is_err());
+    settings.extract.as_mut().unwrap().compare_static = false;
+    let result = crawl_with(&url, policy, options(), settings.clone())
+        .await
+        .unwrap();
+    assert_eq!(result.pages[0].texts.as_ref().unwrap(), &["Loading"]);
+    assert!(result.pages[0].control.is_none());
+    site.requests.lock().unwrap().clear();
+    settings.extract.as_mut().unwrap().selector = "[".into();
+    assert!(matches!(
+        crawl_with(&url, policy, options(), settings).await,
+        Err(BrowserError::InvalidSelector(_))
+    ));
+    assert!(site.requests.lock().unwrap().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

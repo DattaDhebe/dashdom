@@ -1,5 +1,40 @@
 # Browser compatibility checks
 
+## Public reads with JavaScript
+
+The [live runner](live_workflows.py) fixes 100 read tasks across ten groups
+and eleven language settings before any requests. It uses the reviewed
+selectors and retains every original host, including earlier access failures.
+Each task opens one URL and checks for a case-insensitive text fragment in
+one of the first 100 matching elements after 300 ms of DOM and network quiet.
+The runner collapses whitespace and compares with the same response before
+scripts run. It counts matches that were already present separately from
+matches that appeared after scripts ran.
+
+```sh
+python -B benchmarks/compat/live_workflows.py
+python -B benchmarks/compat/test_live_workflows.py
+# Optional live audit on a compatible non-root Linux host
+python -B benchmarks/compat/live_workflows.py --live --dashdom target/release/dashdom --output public-js-read.json
+```
+
+The first two commands run offline. The explicit live audit starts up to
+four independent [confined workers](../../integrations/isolation/linux_sandbox.py).
+Each uses HTTPS, anonymous same-origin GETs, robots rules, at least two
+seconds between requests, up to three document attempts including redirects,
+eight script requests and an 80-second process limit. It follows no links.
+Only classifications, declared site identifiers, counters and run metadata
+are recorded. A timeout, denial or failed expectation stays in the denominator.
+An initialization failure can retain a static match but earns no settled read.
+
+These are public information retrieval tasks. Even a successful scripted
+read does not establish that the site requires JavaScript, that all of its
+scripts succeeded or that its interactive features work. The corpus favors
+documentation and public information. Keep local action workflows,
+static replay and public reads separate.
+
+## Static replay
+
 The [corpus](sites.csv) lists 100 candidate public HTTPS pages on distinct
 hosts. Each row specifies a language, CSS selector and expected text fragment.
 These are test inputs. A site counts as checked only if the run collected its

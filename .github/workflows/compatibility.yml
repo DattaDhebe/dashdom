@@ -1,0 +1,42 @@
+name: Public JavaScript read workflows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/dashdom-v1-stability]
+
+permissions:
+  contents: read
+
+jobs:
+  public-read:
+    if: >-
+      github.repository == 'DattaDhebe/dashdom' &&
+      (github.event_name == 'workflow_dispatch' ||
+       contains(github.event.head_commit.message, '[live-compat]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify fixed plan and crawler
+        run: |
+          python -B benchmarks/compat/live_workflows.py
+          python -B benchmarks/compat/test_live_workflows.py
+          cargo test --locked --release --lib crawl::
+          cargo build --release --locked --bin dashdom
+      - name: Read 100 sites in fresh confined processes
+        run: python -B benchmarks/compat/live_workflows.py --live --dashdom target/release/dashdom --output target/public-js-read.json
+      - name: Save classified outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: public-js-read
+          path: target/public-js-read.json
+          if-no-files-found: error
+          retention-days: 30

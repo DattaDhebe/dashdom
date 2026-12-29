@@ -7,6 +7,7 @@ collects the links they add.
 ```sh
 dashdom crawl https://example.org/ --max-pages 5 --max-depth 1
 dashdom crawl https://example.org/ --javascript --overview --idle-ms 250 --max-subrequests 12
+dashdom crawl https://example.org/ --javascript --language fr-CA --extract "main h2" --limit 5 --compare-static
 ```
 
 Each run reads `robots.txt`, checks the seed and every discovered destination,
@@ -25,12 +26,29 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--concurrency` | 2 | 1–8 requests in flight, shared by documents and scripts |
 | `--delay-ms` | 500 | 0–60000 ms between starts, including script requests |
 | `--overview` | off | Add a bounded structured preview to each HTML result |
+| `--language` | en | Use a language tag for requests and `navigator.language` |
+| `--extract` | unset | Return the text of each CSS match in document order |
+| `--limit` | 100 | Return 1–100 matches per page. Requires `--extract` |
+| `--compare-static` | off | Add a before-script control. Requires `--extract` and `--javascript` |
 | `--javascript` | off | Use a fresh JavaScript tab for every HTML page |
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5000 ms of DOM and network quiet. Requires `--javascript` |
 | `--wait-for` | unset | A CSS selector that must match on every HTML page. Requires `--javascript` |
 
 ## JavaScript and extraction
+
+With `--extract`, read `pages[].texts` after the readiness check. An empty
+array means no matches. A failed read has an error and no result array.
+The optional `control.texts` comes from the same response before script
+execution, without another page fetch. The crawler retains this control if
+script initialization or the subsequent wait fails. `control.initialized`
+tracks initialization and `control.script_candidates` counts eligible
+script elements. Neither field proves that a script changed the document.
+
+The crawler honors the longer of the requested delay, applicable
+`Crawl-delay` and `Request-rate` intervals. For example, `Request-rate: 3/10`
+requires at least 3,334 ms between starts. An unsupported rate or one that
+requires more than 60 seconds between requests stops the crawl.
 
 The crawler passes each fetched document directly to the normal script loader.
 Script assets, module imports, fetch and XHR can make anonymous same-origin

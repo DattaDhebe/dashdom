@@ -191,10 +191,15 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--max-depth` | 2 | 0–10 link hops, with the seed at depth 0 |
 | `--concurrency` | 2 | 1–8 concurrent requests |
 | `--delay-ms` | 500 | 0–60000 milliseconds between request starts across all workers |
+| `--language` | en | Request and script language tag |
+| `--extract` | unset | CSS selector for the ordered per-page `texts` array |
+| `--limit` | 100 | 1–100 texts per page when extracting |
+| `--compare-static` | off | Requires `--extract` and `--javascript`. Adds a [same-response control](CRAWLING.md#javascript-and-extraction) |
 
 The crawler first checks `/robots.txt`, following at most five same-origin
 redirects. It honors DashDOM or wildcard user-agent groups, allow and
-disallow patterns and a longer crawl delay. A missing file (404 or 410)
+disallow patterns and the strictest applicable crawl delay or request rate.
+A missing file (404 or 410)
 allows traversal. Unavailable rules and unsupported delays above 60 seconds
 stop the crawl. The rules lookup is separate from the page budget.
 Each HTML page contributes at most 256 candidate links. URLs are limited

@@ -43,6 +43,8 @@ jobs:
         shell: bash
         run: |
           python -B benchmarks/compat/test_compat.py -v
+          python -B benchmarks/compat/test_live_workflows.py -v
+          python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q
           python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
           python -B scripts/test_dedicated_linux.py -v

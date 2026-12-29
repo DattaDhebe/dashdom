@@ -64,6 +64,10 @@ impl Default for CrawlOptions {
 pub struct CrawlSettings {
     /// Include the engine's bounded, structured preview for each HTML page.
     pub overview: bool,
+    /// Accept-Language for documents and scripts, also used by navigator.language.
+    pub language: Option<String>,
+    /// Read ordered, bounded element texts in the same revision as the links.
+    pub extract: Option<CrawlExtraction>,
     /// Execute JS in a fresh, anonymous tab for each HTML document.
     pub javascript: Option<ScriptOptions>,
     /// Additional attempts per document URL on a transient GET failure (0–3).
@@ -73,6 +77,35 @@ pub struct CrawlSettings {
     pub checkpoint: Option<PathBuf>,
     /// Read one trusted queue file from an earlier invocation.
     pub resume: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CrawlExtraction {
+    pub selector: String,
+    /// One to 100 matches per HTML document.
+    pub limit: usize,
+    /// Also read the original response before running any script.
+    pub compare_static: bool,
+}
+
+impl CrawlExtraction {
+    fn texts(&self, dom: &Dom) -> Result<Vec<String>, String> {
+        Ok(dom
+            .extract(&self.selector, self.limit)?
+            .into_iter()
+            .map(|element| element.text)
+            .collect())
+    }
+}
+
+/// A static control from the exact response used to create the live document.
+#[derive(Debug, Serialize)]
+pub struct StaticControl {
+    pub texts: Vec<String>,
+    /// Script candidates after content policy checks, before network fetches.
+    pub script_candidates: usize,
+    /// Distinguish initialization failures from subsequent readiness failures.
+    pub initialized: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -145,6 +178,10 @@ pub struct CrawledPage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub overview: Option<Overview>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub texts: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub control: Option<StaticControl>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<&'static str>,
 }
 
@@ -196,6 +233,7 @@ impl Pace {
 pub(crate) struct Access {
     origin: url::Origin,
     overview: bool,
+    extract: Option<CrawlExtraction>,
     rules: Robots,
     pace: AsyncMutex<Pace>,
     slots: Arc<Semaphore>,
@@ -356,6 +394,18 @@ async fn visit(
     let html = read_bounded_body(response, true).await?;
     drop(permit);
     if let Some(js) = &access.scripts {
+        if let Some(extraction) = access.extract.as_ref().filter(|e| e.compare_static) {
+            // Drop the control tree before constructing the script runtime.
+            // Both reads use one response, one set of headers and one request.
+            let mut dom =
+                Dom::new(url.clone(), status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
+            dom.apply_policy(content.clone());
+            page.control = Some(StaticControl {
+                texts: extraction.texts(&dom).map_err(BrowserError::Document)?,
+                script_candidates: dom.scripts().len(),
+                initialized: false,
+            });
+        }
         let tab = Browser::from_crawl(
             network.for_crawl(access.clone()),
             crate::network::ResponseBody {
@@ -366,6 +416,9 @@ async fn visit(
             },
         )
         .await?;
+        if let Some(control) = &mut page.control {
+            control.initialized = true;
+        }
         let ready = tab
             .wait_for(
                 js.wait_for.as_deref(),
@@ -378,6 +431,9 @@ async fn visit(
         return tab.read_page(0, Some(ready.revision), |dom| {
             page.title = ready.title;
             page.text = ready.text;
+            if let Some(extraction) = &access.extract {
+                page.texts = Some(extraction.texts(dom)?);
+            }
             if access.overview {
                 page.overview = Some(dom.overview()?);
             }
@@ -389,6 +445,9 @@ async fn visit(
     let snapshot = dom.snapshot();
     page.title = snapshot.title;
     page.text = snapshot.text;
+    if let Some(extraction) = &access.extract {
+        page.texts = Some(extraction.texts(&dom).map_err(BrowserError::Document)?);
+    }
     if access.overview {
         page.overview = Some(dom.overview().map_err(BrowserError::Document)?);
     }
@@ -487,6 +546,15 @@ pub async fn crawl_with(
     if settings.retries > 3 {
         return Err(invalid("expected 0–3 retries per document URL"));
     }
+    if let Some(extraction) = &settings.extract {
+        if !(1..=100).contains(&extraction.limit) {
+            return Err(invalid("expected 1–100 extracted elements per page"));
+        }
+        if extraction.compare_static && settings.javascript.is_none() {
+            return Err(invalid("static comparison requires JavaScript"));
+        }
+        crate::document::selector(&extraction.selector).map_err(BrowserError::InvalidSelector)?;
+    }
     let mut seed = policy.parse_url(seed)?;
     seed.set_fragment(None);
     if seed.as_str().len() > MAX_URL {
@@ -502,8 +570,9 @@ pub async fn crawl_with(
             crate::document::selector(selector).map_err(BrowserError::InvalidSelector)?;
         }
     }
+    let network =
+        Network::new(policy).for_language(settings.language.as_deref().unwrap_or("en"))?;
     let mut frontier = Frontier::new(&seed, options, &settings)?;
-    let network = Network::new(policy);
     let mut pace = Pace {
         last: None,
         delay: Duration::from_millis(options.delay_ms),
@@ -526,6 +595,7 @@ pub async fn crawl_with(
     let access = Arc::new(Access {
         origin: seed.origin(),
         overview: settings.overview,
+        extract: settings.extract,
         rules,
         pace: AsyncMutex::new(pace),
         slots: Arc::new(Semaphore::new(options.concurrency)),
@@ -569,6 +639,8 @@ pub async fn crawl_with(
                     title: String::new(),
                     text: String::new(),
                     overview: None,
+                    texts: None,
+                    control: None,
                     error: None,
                 };
                 let found = visit(

@@ -37,6 +37,7 @@ impl Robots {
             } else if name.eq_ignore_ascii_case("disallow")
                 || name.eq_ignore_ascii_case("allow")
                 || name.eq_ignore_ascii_case("crawl-delay")
+                || name.eq_ignore_ascii_case("request-rate")
             {
                 has_fields = true;
                 if group != 0 && !value.is_empty() {
@@ -56,6 +57,21 @@ impl Robots {
                     .filter(|n| (0.0..=60.0).contains(n))
                     .ok_or_else(|| invalid("invalid or unsupported robots.txt crawl-delay"))?;
                 result.delay = result.delay.max(Duration::from_secs_f64(seconds));
+            } else if name.eq_ignore_ascii_case("request-rate") {
+                // Apply a uniform minimum spacing instead of allowing a burst.
+                let rate = value.split_once('/').and_then(|(count, seconds)| {
+                    let count = count.trim().parse::<u32>().ok()?;
+                    let seconds = seconds.trim().parse::<u32>().ok()?;
+                    if count == 0 || seconds == 0 {
+                        return None;
+                    }
+                    let ms = (1000 * u64::from(seconds)).div_ceil(u64::from(count));
+                    (ms <= 60000).then_some(Duration::from_millis(ms))
+                });
+                result.delay =
+                    result.delay.max(rate.ok_or_else(|| {
+                        invalid("invalid or unsupported robots.txt request-rate")
+                    })?);
             } else {
                 result
                     .rules
@@ -130,6 +146,17 @@ fn matches(rule: &str, path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn request_rates_use_the_strictest_applicable_interval() {
+        let rules = Robots::parse(
+            "User-agent: *\nRequest-rate: 0/10\nUser-agent: DashDOM\nCrawl-delay: 2\nRequest-rate: 3/10\nRequest-rate: 2/1",
+        ).unwrap();
+        assert_eq!(rules.delay, Duration::from_millis(3334));
+        for rate in ["0/1", "0/0", "1/61", "10", "1/2 1800-1900"] {
+            assert!(Robots::parse(&format!("User-agent: *\nRequest-rate: {rate}")).is_err());
+        }
+    }
 
     #[test]
     fn choose_groups_merge_and_respect_specificity() {

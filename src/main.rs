@@ -1,7 +1,7 @@
 use clap::{Args, Parser, Subcommand};
 use dashdom::{
     browser::{Browser, BrowserError, NavigationOptions, StorageProfile},
-    crawl::{crawl_with, CrawlOptions, CrawlSettings, ScriptOptions},
+    crawl::{crawl_with, CrawlExtraction, CrawlOptions, CrawlSettings, ScriptOptions},
     mcp,
     security::NetworkPolicy,
 };
@@ -75,6 +75,18 @@ struct CrawlArgs {
     /// Include a structured overview for each HTML page.
     #[arg(long)]
     overview: bool,
+    /// Set Accept-Language and navigator.language for all pages in this crawl.
+    #[arg(long, value_name = "TAG")]
+    language: Option<String>,
+    /// Collect ordered element texts from each HTML page.
+    #[arg(long, value_name = "CSS")]
+    extract: Option<String>,
+    /// Maximum extracted texts per page (1–100, default 100).
+    #[arg(long, requires = "extract", value_parser = clap::value_parser!(u8).range(1..=100))]
+    limit: Option<u8>,
+    /// Also extract before scripts run, from the same document response.
+    #[arg(long, requires_all = ["javascript", "extract"])]
+    compare_static: bool,
     /// Maximum script GETs across this invocation (0–128, default 32).
     #[arg(long, requires = "javascript")]
     max_subrequests: Option<usize>,
@@ -227,6 +239,12 @@ async fn main() {
             };
             let settings = CrawlSettings {
                 overview: args.overview,
+                language: args.language,
+                extract: args.extract.map(|selector| CrawlExtraction {
+                    selector,
+                    limit: args.limit.unwrap_or(100).into(),
+                    compare_static: args.compare_static,
+                }),
                 retries: args.retries,
                 javascript: args.javascript.then(|| {
                     let defaults = ScriptOptions::default();
