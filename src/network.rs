@@ -141,11 +141,21 @@ impl CookieStore for Cookies {
     }
 }
 
+struct DnsCheck {
+    addresses: Box<[SocketAddr]>,
+    expires: std::time::Instant,
+}
+
+struct PinnedClient {
+    client: Client,
+    check: Option<Box<DnsCheck>>,
+}
+
 // Each tab (or crawl) owns one set of pinned clients. Never hold the map
 // lock across DNS, TLS client setup or any await.
 #[derive(Default)]
 struct OriginClients {
-    ready: StdMutex<HashMap<String, Client>>,
+    ready: StdMutex<HashMap<String, PinnedClient>>,
     building: Mutex<()>,
 }
 
@@ -153,7 +163,15 @@ impl OriginClients {
     fn lookup(&self, key: &str) -> Result<Option<Client>, BrowserError> {
         let ready = self.ready.lock().unwrap();
         match ready.get(key) {
-            Some(client) => Ok(Some(client.clone())),
+            Some(pin)
+                if pin
+                    .check
+                    .as_ref()
+                    .is_some_and(|check| std::time::Instant::now() >= check.expires) =>
+            {
+                Ok(None)
+            }
+            Some(pin) => Ok(Some(pin.client.clone())),
             None if ready.len() >= MAX_CACHED_ORIGIN_CLIENTS => Err(BrowserError::TooManyOrigins),
             None => Ok(None),
         }
@@ -162,7 +180,7 @@ impl OriginClients {
     async fn get_or_build(
         &self,
         url: &Url,
-        build: impl std::future::Future<Output = Result<Client, BrowserError>>,
+        build: impl std::future::Future<Output = Result<PinnedClient, BrowserError>>,
     ) -> Result<Client, BrowserError> {
         // The callers already validated this HTTP(S) URL. Its canonical
         // authority includes nondefault ports and excludes the path/query.
@@ -176,11 +194,22 @@ impl OriginClients {
         if let Some(client) = self.lookup(key)? {
             return Ok(client);
         }
-        let client = build.await?;
-        self.ready
-            .lock()
-            .unwrap()
-            .insert(key.to_owned(), client.clone());
+        let next = build.await?;
+        let mut ready = self.ready.lock().unwrap();
+        // Expired pins still own their slot. Only the same validated address
+        // set can renew one. Never serve an expired entry on lookup failure.
+        if let Some(pin) = ready.get(key) {
+            match (&pin.check, &next.check) {
+                (Some(old), Some(new)) if old.addresses == new.addresses => {}
+                _ => {
+                    return Err(BrowserError::Dns(
+                        "address set changed, start a new session to resolve again".into(),
+                    ))
+                }
+            }
+        }
+        let client = next.client.clone();
+        ready.insert(key.to_owned(), next);
         Ok(client)
     }
 }
@@ -650,8 +679,12 @@ impl Network {
             .await
     }
 
-    async fn build_client(&self, host: Host<&str>, port: u16) -> Result<Client, BrowserError> {
-        let mut resolved = match host {
+    async fn build_client(
+        &self,
+        host: Host<&str>,
+        port: u16,
+    ) -> Result<PinnedClient, BrowserError> {
+        let resolved = match host {
             Host::Ipv4(address) => vec![SocketAddr::new(IpAddr::V4(address), port)],
             Host::Ipv6(address) => vec![SocketAddr::new(IpAddr::V6(address), port)],
             Host::Domain(domain) => lookup_host((domain, port))
@@ -659,6 +692,14 @@ impl Network {
                 .map_err(|error| BrowserError::Dns(error.to_string()))?
                 .collect::<Vec<_>>(),
         };
+        self.pin_client(host, resolved)
+    }
+
+    fn pin_client(
+        &self,
+        host: Host<&str>,
+        mut resolved: Vec<SocketAddr>,
+    ) -> Result<PinnedClient, BrowserError> {
         resolved.sort();
         resolved.dedup();
         if resolved.is_empty() {
@@ -679,12 +720,20 @@ impl Network {
                 "/",
                 env!("CARGO_PKG_VERSION")
             ));
+        let mut check = None;
         if let Host::Domain(domain) = host {
             builder = builder.resolve_to_addrs(domain, &resolved);
+            if let Some(interval) = self.policy.dns_recheck {
+                check = Some(Box::new(DnsCheck {
+                    addresses: resolved.into_boxed_slice(),
+                    expires: std::time::Instant::now() + interval,
+                }));
+            }
         }
-        builder
+        let client = builder
             .build()
-            .map_err(|error| BrowserError::Http(error.to_string()))
+            .map_err(|error| BrowserError::Http(error.to_string()))?;
+        Ok(PinnedClient { client, check })
     }
 }
 
@@ -939,6 +988,99 @@ mod tests {
         future.poll(&mut Context::from_waker(Waker::noop()))
     }
 
+    fn permanent_pin(client: &Client) -> PinnedClient {
+        PinnedClient {
+            client: client.clone(),
+            check: None,
+        }
+    }
+
+    fn expire(cache: &OriginClients, url: &Url) {
+        let mut ready = cache.ready.lock().unwrap();
+        let key = &url[..url::Position::BeforePath];
+        ready.get_mut(key).unwrap().check.as_mut().unwrap().expires = std::time::Instant::now();
+    }
+
+    #[tokio::test]
+    async fn expired_dns_pins_require_identical_validated_answers() {
+        let policy = NetworkPolicy::new(false).with_dns_recheck(30).unwrap();
+        let url = policy.parse_url("https://example.org/start").unwrap();
+        let host = url.host().unwrap();
+        let network = Network::new(policy);
+        let cache = &network.clients;
+        let a = "1.1.1.1:443".parse().unwrap();
+        let b = "8.8.8.8:443".parse().unwrap();
+        let local = "127.0.0.1:443".parse().unwrap();
+        let pin = |answers| network.pin_client(host.clone(), answers);
+        cache
+            .get_or_build(&url, ready(pin(vec![b, a])))
+            .await
+            .unwrap();
+        let mut hit = std::pin::pin!(cache.get_or_build(&url, pending()));
+        assert!(matches!(step(hit.as_mut()), Poll::Ready(Ok(_))));
+        expire(cache, &url);
+        for failure in [
+            pin(vec![]),
+            pin(vec![a, b, local]),
+            pin(vec![a]),
+            pin(vec![b]),
+            Err(BrowserError::Dns("offline".into())),
+        ] {
+            assert!(cache.get_or_build(&url, ready(failure)).await.is_err());
+            assert!(cache.lookup("https://example.org").unwrap().is_none());
+            assert_eq!(cache.ready.lock().unwrap().len(), 1);
+        }
+        cache
+            .get_or_build(&url, ready(pin(vec![a, b, a])))
+            .await
+            .unwrap();
+        assert!(cache.lookup("https://example.org").unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn cancelled_dns_recheck_cannot_extend_an_expired_pin() {
+        let policy = NetworkPolicy::new(false).with_dns_recheck(60).unwrap();
+        let url = policy.parse_url("https://example.org/").unwrap();
+        let network = Network::new(policy);
+        let cache = &network.clients;
+        let pin = || network.pin_client(url.host().unwrap(), vec!["1.1.1.1:443".parse().unwrap()]);
+        cache.get_or_build(&url, ready(pin())).await.unwrap();
+        expire(cache, &url);
+        {
+            let mut refresh = std::pin::pin!(cache.get_or_build(&url, pending()));
+            assert!(step(refresh.as_mut()).is_pending());
+        }
+        let (release, gate) = tokio::sync::oneshot::channel();
+        let mut retry = std::pin::pin!(cache.get_or_build(&url, async { gate.await.unwrap() }));
+        let mut duplicate = std::pin::pin!(cache.get_or_build(&url, pending()));
+        assert!(step(retry.as_mut()).is_pending());
+        assert!(step(duplicate.as_mut()).is_pending());
+        assert!(release.send(pin()).is_ok());
+        assert!(matches!(step(retry.as_mut()), Poll::Ready(Ok(_))));
+        assert!(matches!(step(duplicate.as_mut()), Poll::Ready(Ok(_))));
+    }
+
+    #[test]
+    fn dns_checks_only_apply_to_opted_in_domain_names() {
+        let default = NetworkPolicy::new(false);
+        for invalid in [0, 29, 86401] {
+            assert!(default.clone().with_dns_recheck(invalid).is_err());
+        }
+        let addr = "1.1.1.1:443".parse().unwrap();
+        let network = Network::new(default.clone());
+        assert!(network
+            .pin_client(Host::Domain("example.org"), vec![addr])
+            .unwrap()
+            .check
+            .is_none());
+        let network = Network::new(default.with_dns_recheck(86400).unwrap());
+        assert!(network
+            .pin_client(Host::Ipv4("1.1.1.1".parse().unwrap()), vec![addr])
+            .unwrap()
+            .check
+            .is_none());
+    }
+
     #[tokio::test]
     async fn origin_keys_reuse_only_the_same_normalized_authority() {
         let network = Network::new(NetworkPolicy::new(true));
@@ -967,7 +1109,7 @@ mod tests {
         let cold = policy.parse_url("https://other.example.org/").unwrap();
         let client = Client::builder().no_proxy().build().unwrap();
         cache
-            .get_or_build(&warm, ready(Ok(client.clone())))
+            .get_or_build(&warm, ready(Ok(permanent_pin(&client))))
             .await
             .unwrap();
 
@@ -978,7 +1120,8 @@ mod tests {
             assert!(matches!(step(hit.as_mut()), Poll::Ready(Ok(_))));
         } // Dropping the uncompleted miss releases the builder permit.
         assert_eq!(cache.ready.lock().unwrap().len(), 1);
-        let mut retry = std::pin::pin!(cache.get_or_build(&cold, ready(Ok(client))));
+        let mut retry =
+            std::pin::pin!(cache.get_or_build(&cold, ready(Ok(permanent_pin(&client)))));
         assert!(matches!(step(retry.as_mut()), Poll::Ready(Ok(_))));
     }
 
@@ -996,7 +1139,7 @@ mod tests {
                 .parse_url(&format!("https://example.org:{port}/"))
                 .unwrap();
             cache
-                .get_or_build(&url, ready(Ok(client.clone())))
+                .get_or_build(&url, ready(Ok(permanent_pin(&client))))
                 .await
                 .unwrap();
         }
@@ -1013,7 +1156,7 @@ mod tests {
         ] {
             assert!(pending.is_pending());
         }
-        release.send(client).unwrap();
+        assert!(release.send(permanent_pin(&client)).is_ok());
         assert!(matches!(step(first.as_mut()), Poll::Ready(Ok(_))));
         assert!(matches!(step(duplicate.as_mut()), Poll::Ready(Ok(_))));
         assert!(matches!(

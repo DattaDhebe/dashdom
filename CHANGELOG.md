@@ -9,6 +9,9 @@
   and control fields when only text is requested.
 - Allow requests on a warm origin to proceed while a separate HTTP
   client is waiting for DNS resolution.
+- Set [a DNS recheck interval](docs/SPEC.md#dns-rechecks-source-build)
+  for long sessions. If the original address set changes, the request
+  stops before connecting.
 - Opt in to [conditional static reads](docs/SPEC.md#conditional-static-navigation-source-build)
   in the same tab. Reuse an explicitly public document only after the
   server confirms its strong ETag.

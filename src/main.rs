@@ -25,6 +25,9 @@ struct Cli {
     /// Require HTTPS for navigation, redirects, crawls and subrequests.
     #[arg(long, global = true)]
     https_only: bool,
+    /// Recheck the original DNS address set on demand every 30 to 86400 seconds.
+    #[arg(long, global = true, value_name = "SECONDS", value_parser = clap::value_parser!(u32).range(30..=86400))]
+    dns_recheck_seconds: Option<u32>,
     #[command(flatten)]
     origins: OriginArgs,
     /// Allow anonymous cross-origin JavaScript module requests subject to CORS.
@@ -289,6 +292,9 @@ impl Cli {
         let mut policy = NetworkPolicy::new(self.allow_private_network)
             .with_https_only(self.https_only)
             .with_cross_origin_modules(self.allow_cross_origin_modules);
+        if let Some(seconds) = self.dns_recheck_seconds {
+            policy = policy.with_dns_recheck(seconds)?;
+        }
         let command = match &self.command {
             Command::Mcp(args) => args,
             Command::Crawl(args) => &args.origins,
@@ -544,6 +550,25 @@ mod tests {
             let error = cli.network_policy().unwrap_err();
             assert_eq!(error.diagnostic()["code"], "policy");
             assert!(!error.to_string().contains("secret"));
+        }
+    }
+
+    #[test]
+    fn dns_recheck_requires_an_explicit_bounded_interval() {
+        let flag = "--dns-recheck-seconds";
+        let cli = Cli::try_parse_from(["dashdom", "mcp"]).unwrap();
+        assert_eq!(cli.dns_recheck_seconds, None);
+        for value in ["0", "29", "-1", "86401", "1.5"] {
+            assert!(Cli::try_parse_from(["dashdom", "mcp", flag, value]).is_err());
+        }
+        for args in [
+            ["dashdom", flag, "30", "mcp"],
+            ["dashdom", "mcp", flag, "86400"],
+        ] {
+            let cli = Cli::try_parse_from(args).unwrap();
+            assert!(cli.dns_recheck_seconds.is_some());
+            assert!(!cli.allow_private_network);
+            cli.network_policy().unwrap();
         }
     }
 

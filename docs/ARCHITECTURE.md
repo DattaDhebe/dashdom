@@ -111,6 +111,13 @@ Each tab or crawl has a bounded set of HTTP clients, with addresses pinned
 to the origin. A request for an existing client can proceed during another
 origin's DNS lookup. Requests for new clients serialize and recheck the
 capacity limit after waiting. Cancelling a lookup leaves the slot available.
+
+An optional [DNS recheck interval](SPEC.md#dns-rechecks-source-build)
+limits how long a tab can start requests without checking a domain again.
+The first request after expiry takes the same lock as a new client.
+Requests for that origin wait for a verified match. Expired entries
+retain their slot and original address set even if the lookup fails.
+
 A connection can serve multiple requests. Each navigation fetches a fresh
 response by default. With [conditional static reads](SPEC.md#conditional-static-navigation-source-build)
 enabled, a tab can hold one public HTML response of at most 128 KiB.

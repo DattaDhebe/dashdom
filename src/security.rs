@@ -25,6 +25,7 @@ pub struct NetworkPolicy {
     allow_private_network: bool,
     https_only: bool,
     pub(crate) allow_cross_origin_modules: bool,
+    pub(crate) dns_recheck: Option<std::time::Duration>,
     allowed_origins: Option<Arc<[Origin]>>,
 }
 
@@ -38,8 +39,21 @@ impl NetworkPolicy {
             allow_private_network,
             https_only: false,
             allow_cross_origin_modules: false,
+            dns_recheck: None,
             allowed_origins: None,
         }
+    }
+
+    /// On the first request after this interval, require the system resolver
+    /// to confirm the original address set. A changed set needs a new tab.
+    pub fn with_dns_recheck(mut self, seconds: u32) -> Result<Self, UrlPolicyError> {
+        if !(30..=86_400).contains(&seconds) {
+            return Err(UrlPolicyError::Invalid(
+                "expected a DNS recheck interval of 30 to 86400 seconds".into(),
+            ));
+        }
+        self.dns_recheck = Some(std::time::Duration::from_secs(seconds.into()));
+        Ok(self)
     }
 
     /// Require HTTPS for all outgoing requests, including redirect hops.

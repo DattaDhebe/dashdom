@@ -1083,6 +1083,29 @@ Settings are supplied when starting the broker. Individual calls cannot
 change them. macOS supports CPU and file limits only. An independent
 security review is still pending.
 
+### DNS rechecks (source build)
+
+By default each tab or crawl pins the validated addresses of each origin
+for its lifetime. For a long-lived process, set a maximum interval between
+checks when starting requests.
+
+```sh
+dashdom mcp --dns-recheck-seconds 300
+```
+
+Use 30–86,400 whole seconds. Rust callers can use
+`NetworkPolicy::with_dns_recheck(seconds)`. On the first request after
+expiry, DashDOM asks the system resolver again, checks every address
+against the network policy and requires the same set as before. Order and
+duplicates do not matter. Success replaces the transport for new requests.
+An unavailable or changed answer stops the request. No expired connection
+is used as a fallback. A later request can recheck the original set.
+If the site has permanently rotated addresses, start a new session or
+crawl. Existing requests can finish within their original deadlines.
+
+This interval controls DashDOM's client cache. The operating system may
+cache DNS answers independently. IP literals need no resolver lookup.
+
 ## Boundaries and limits
 
 | Resource | Current policy |
