@@ -1,5 +1,7 @@
 //! All page loads and script requests go through the same checked transport.
+mod events;
 use encoding_rs::{CoderResult, Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252, X_USER_DEFINED};
+use events::RequestLog;
 use reqwest::{
     cookie::CookieStore,
     header::{self, HeaderValue},
@@ -137,6 +139,7 @@ impl CookieStore for Cookies {
 
 #[derive(Clone)]
 pub(crate) struct Network {
+    pub(crate) events: RequestLog,
     pub(crate) content: ContentPolicy,
     policy: NetworkPolicy,
     crawl: Option<Arc<crate::crawl::Access>>,
@@ -186,6 +189,7 @@ impl Request {
 impl Network {
     pub fn new(policy: NetworkPolicy) -> Self {
         Self {
+            events: RequestLog::default(),
             policy,
             content: ContentPolicy::default(),
             crawl: None,
@@ -230,10 +234,17 @@ impl Network {
         &self,
         request: Request,
         source: Option<&Url>,
+        xhr: bool,
     ) -> Result<(Url, u16, String), BrowserError> {
-        self.fetch_for(request, source, Destination::Connect)
+        let mut event = self.events.start(&request, source, xhr);
+        let response = self
+            .fetch_for(request, source, Destination::Connect)
             .await
-            .map(ResponseBody::parts)
+            .map(ResponseBody::parts);
+        if let Some(event) = &mut event {
+            event.finish(response.as_ref().ok().map(|(_, status, _)| *status));
+        }
+        response
     }
 
     pub async fn fetch_for(
@@ -266,7 +277,13 @@ impl Network {
             .header(header::ACCEPT_LANGUAGE, &self.language)
             .send()
             .await
-            .map_err(|error| BrowserError::Http(error.without_url().to_string()))
+            .map_err(|error| {
+                if error.is_timeout() {
+                    BrowserError::Timeout
+                } else {
+                    BrowserError::Http(error.without_url().to_string())
+                }
+            })
     }
 
     // Apply the same admission rules before module-cache lookup and at each HTTP hop.

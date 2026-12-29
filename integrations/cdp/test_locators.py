@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from playwright_bridge import endpoint
 from locator_aria import match_snapshot
 from locator_limits import LocatorError, Work
+from locator_query import Query
 
 BINARY = None
 PAGE = b"""<!doctype html><title>Routes</title><main>
@@ -48,6 +49,33 @@ class SnapshotLimits(unittest.TestCase):
                      {**leaf, "name": {"pattern": "(?=abc)"}}):
             with self.subTest(spec=spec), self.assertRaises(LocatorError):
                 match_snapshot([], spec, Work())
+
+
+class ScanLimits(unittest.IsolatedAsyncioTestCase):
+    async def test_partial_results_never_hide_a_changed_revision_or_exhausted_budget(self):
+        class Page:
+            async def update_url(self, url):
+                pass
+
+            async def call(self, tool, **args):
+                self.calls.append(args)
+                offset = args.get("offset", 0)
+                rows = [{"role": "button", "name": "Buy" if i == 0 else "Skip",
+                         "visible": True, "tag": "button"} for i in range(offset, offset + 100)]
+                return {"revision": 2 if offset and self.changed else 1, "url": "about:blank",
+                        "elements": rows, "truncated": True, "next_offset": offset + 100}
+
+        parsed = {"parts": [{"name": "internal:role", "source": 'button[name="Buy"s]'}]}
+        for changed, expected, error in [(True, 2, "revision changed"), (False, 32, "scan limit exceeded")]:
+            with self.subTest(changed=changed):
+                page = Page()
+                page.calls, page.changed = [], changed
+                with self.assertRaisesRegex(LocatorError, error):
+                    await Query(page).resolve(parsed)
+                self.assertEqual(len(page.calls), expected)
+                self.assertEqual(page.calls[0]["selector"], "button,input,[role]")
+                self.assertEqual(page.calls[-1]["revision"], 1)
+                self.assertEqual(page.calls[-1]["offset"], 100 * (expected - 1))
 
 
 class LocatorFixture(unittest.IsolatedAsyncioTestCase):
@@ -318,6 +346,43 @@ class NativeLocators(LocatorFixture):
             await p.get_by_role("button", name="Ready").wait_for(state="attached")
             self.assertEqual(await p.locator("p").count(), 106)
             self.assertEqual(await p.locator("p").last.inner_text(), "Last")
+
+    async def test_large_document_role_and_text_actions(self):
+        html = (b"<main><div role='button'>Duplicate</div>" + b"<p>Long list entry</p>" * 1250
+                + b"""<button>Duplicate</button><section><button id="buy">Choose</button></section>
+                  <output id="out">Ready</output><script>
+                  document.querySelector('#buy').onclick = () => {
+                    document.querySelector('#out').textContent = 'Chosen';
+                  };
+                  </script></main>""")
+        async with self.page(html) as p:
+            duplicate = p.get_by_role("button", name="Duplicate")
+            self.assertEqual(await duplicate.count(), 2)
+            with self.assertRaisesRegex(Error, "strict mode violation"):
+                await p.get_by_text("Duplicate", exact=True).click()
+            with self.assertRaisesRegex(Error, "Locator scan limit exceeded"):
+                await p.get_by_role("paragraph").count()
+            chosen = p.get_by_text("Choose", exact=True)
+            self.assertEqual(await chosen.get_attribute("id"), "buy")
+            handle = await chosen.element_handle()
+            await p.locator("section").get_by_role("button", name="Choose").click()
+            self.assertEqual(await p.locator("#out").inner_text(), "Chosen")
+            with self.assertRaisesRegex(Error, "Stale locator handle"):
+                await handle.inner_text()
+            await handle.dispose()
+
+    async def test_truncated_leaf_cannot_be_ignored_as_a_possible_duplicate(self):
+        html = b"<p>" + b"Z" * 5000 + b"Choose</p><button>Choose</button>"
+        async with self.page(html) as p:
+            with self.assertRaisesRegex(Error, "Text query exceeded the read limit"):
+                await p.get_by_text("Choose").count()
+
+    async def test_live_option_state_across_locator_batches(self):
+        html = (b"<select multiple><option selected>First</option>" + b"<option>Other</option>" * 110
+                + b"<option>Last</option></select>")
+        async with self.page(html) as p:
+            await p.get_by_role("listbox").select_option(label="Last")
+            self.assertEqual(await p.get_by_role("option", selected=True).inner_text(), "Last")
 
 
 if __name__ == "__main__":

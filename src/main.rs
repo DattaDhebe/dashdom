@@ -54,6 +54,9 @@ struct CrawlArgs {
     /// Maximum page requests including redirects (1–100).
     #[arg(long, default_value_t = 10)]
     max_pages: usize,
+    /// Additional attempts per document for transient GET failures (0–3).
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=3))]
+    retries: u8,
     /// Maximum link hops from the starting page (0–10).
     #[arg(long, default_value_t = 2)]
     max_depth: usize,
@@ -78,10 +81,10 @@ struct CrawlArgs {
     /// Require this CSS selector on each HTML page before collecting links.
     #[arg(long, requires = "javascript", value_name = "CSS")]
     wait_for: Option<String>,
-    /// Save query-free queue files after each completed batch.
+    /// Save a query-free queue after each document attempt.
     #[arg(long, value_name = "NEW_DIR")]
     checkpoint: Option<std::path::PathBuf>,
-    /// Resume a trusted queue from the same seed, depth and JavaScript mode.
+    /// Resume a trusted queue with the same seed, depth, JavaScript mode and retries.
     #[arg(long, value_name = "FILE")]
     resume: Option<std::path::PathBuf>,
 }
@@ -220,6 +223,7 @@ async fn main() {
             };
             let settings = CrawlSettings {
                 overview: args.overview,
+                retries: args.retries,
                 javascript: args.javascript.then(|| {
                     let defaults = ScriptOptions::default();
                     ScriptOptions {

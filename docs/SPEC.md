@@ -4,7 +4,7 @@ DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
 graphical rendering. The `Browser` API, `dashdom navigate` and `dashdom mcp`
 share the same engine and [compatibility limits](#engine-and-compatibility).
-This contract describes v0.8.0. See the [architecture](ARCHITECTURE.md)
+This contract describes v0.9.0. See the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
 ## MCP contract
@@ -12,7 +12,7 @@ for the boundaries between the engine, clients and optional workers.
 See [Connect an AI agent](CLIENTS.md) for host-specific setup, the SDK
 example, protocol versions and the single-command alternative.
 
-The local stdio server exposes 20 tools through the
+The local stdio server exposes 22 tools (20 in v0.8.0) through the
 [Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)
 and newline-framed JSON-RPC. Initialize the connection, send
 `notifications/initialized`, and use `tools/list` for exact schemas. Success
@@ -32,6 +32,8 @@ and discards a failed worker without automatically repeating the action.
 
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
+| `dashdom_workflow` | `url`, `selector`, optional [actions and waits](#one-call-workflows) | Return only the final URL, revision and extracted texts. Available since v0.9.0 |
+| `dashdom_network` | Optional `after` and `document_id` | [Recent fetch and XHR results](#network-completions) for one document. Available since v0.9.0 |
 | `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`, `idle_ms` and `timeout_ms` | Load HTTP(S), run supported scripts by default and return the requested view |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
 | `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
@@ -51,6 +53,65 @@ and discards a failed worker without automatically repeating the action.
 | `dashdom_history` | Optional `action`, `entry_id` for `go`, optional `revision` for `go` or `reload` | List redacted entries, traverse to an existing ID or reload the current document in place |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
+
+### One-call workflows
+
+Use `dashdom_workflow` when the desired fields are known in advance. For a
+read, pass just the HTTP(S) URL and extraction selector. This example
+adds an action and a readiness condition to a search page.
+
+```json
+{
+  "name": "dashdom_workflow",
+  "arguments": {
+    "url": "https://example.org/search",
+    "fields": [{"name": "Destination", "value": "Kyoto"}],
+    "submit": "Search",
+    "wait_selector": "#results li",
+    "selector": "#results li a",
+    "limit": 10
+  }
+}
+```
+
+The engine validates selectors and limits before loading. It resolves all
+requested native textboxes and the optional button by unique accessible
+name on the loaded page before the first edit. A cross-origin landing page
+cannot receive these actions. Each edit rechecks identity and revision.
+Use separate calls for dependent fields that appear only after an edit.
+Earlier actions can persist on failure or cancellation. Inspect the
+session before repeating anything that could submit data.
+
+The optional `fields` list accepts up to eight distinct names and 65,536
+UTF-8 bytes of values in total. Navigation accepts `language` and
+`javascript`. After actions, `wait_text` requires `wait_selector`.
+`idle_ms` may be used alone or with the selector. The optional
+`timeout_ms` applies to this wait only and defaults to 5,000 ms.
+The result contains `url`, `revision` and `texts` in document order.
+`limit` defaults to 20 and accepts 1–100. The session stays open.
+
+### Network completions
+
+Call `dashdom_network` with no arguments for up to 64 recent same-origin
+fetch and XHR completions. Continue with the returned `document_id` and
+`cursor` as `after`. A replacement document invalidates that cursor.
+The result reports `truncated` when older records have rolled off and
+`scheduled` while the page still has queued JavaScript tasks, including
+timers. An idle network can still have a scheduled timer.
+
+Each event has an increasing `id`, the original `method`, endpoint `url`,
+`kind` (`Fetch` or `XHR`), HTTP `status` and `cancelled`. A null status
+indicates failure or cancellation. Query strings, fragments, credentials,
+headers, bodies and redirect details are omitted. Paths can contain
+private data. Endpoints longer than 2,048 bytes after redaction, malformed
+or cross-origin targets and requests cancelled before transport are omitted.
+The tool never issues a request.
+
+Page scripts can use `AbortController` with `fetch` or call
+`XMLHttpRequest.abort()`. Cancellation cannot undo a request already
+received by the server.
+
+### Navigation history
 
 Call `dashdom_history` with no arguments to list up to 50 entries in the
 active tab. The result includes `current_index` (zero based), `entries`
@@ -125,6 +186,7 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | CLI option | Default | Limits |
 | --- | ---: | --- |
 | `--max-pages` | 10 | 1–100 page requests including redirects and failures |
+| `--retries` | 0 | 0–3 additional attempts per document for [transient failures](CRAWLING.md). Each attempt consumes a page request. Available since v0.9.0 |
 | `--max-depth` | 2 | 0–10 link hops, with the seed at depth 0 |
 | `--concurrency` | 2 | 1–8 concurrent requests |
 | `--delay-ms` | 500 | 0–60000 milliseconds between request starts across all workers |
@@ -627,6 +689,11 @@ the complete example with different catalogs and both response orders.
   since asynchronous work can continue after load. `--no-js` or
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
+- **Cancellation.** The source engine supports `AbortController`,
+  `AbortSignal.abort()`, `any()`, `timeout()`, `throwIfAborted()` and listeners
+  registered with a signal. Fetch accepts a signal. XHR supports asynchronous
+  GET and POST, abort, reuse, ready states 0, 1 and 4 and buffered responses.
+  Streaming progress and synchronous XHR remain unsupported.
 - **URL parsing.** Scripts can use `new URL(input, base)`,
   `URL.parse`, `URL.canParse`, component setters and a live `url.searchParams`.
   Pass an explicit absolute base for a relative input. Parsing and editing a

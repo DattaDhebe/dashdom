@@ -84,6 +84,7 @@ impl Stores {
 struct Activity {
     requests: usize,
     awaiting_module: bool,
+    scheduled: bool,
     // Detect a request that both started and finished between two reads.
     epoch: u64,
 }
@@ -107,6 +108,11 @@ impl State {
 
     pub fn read<T>(&self, f: impl FnOnce(&Dom) -> T) -> Result<T, BrowserError> {
         self.read_activity(|dom, _| f(dom))
+    }
+
+    /// A queued timer can start a new request even when the network is idle.
+    pub(crate) fn scheduled(&self) -> bool {
+        self.turn.lock().is_ok_and(|activity| activity.scheduled)
     }
 
     /// The quiet epoch is available only after network work and module
@@ -155,6 +161,7 @@ impl State {
 #[derive(Deserialize)]
 struct Effects {
     tasks: Vec<Task>,
+    aborted: Vec<u32>,
     navigation: Option<Request>,
 }
 #[derive(Deserialize)]
@@ -162,6 +169,10 @@ struct Task {
     id: u32,
     delay: Option<u64>,
     request: Option<Request>,
+    #[serde(default)]
+    xhr: bool,
+    #[serde(default)]
+    cancellable: bool,
 }
 
 type Reply = oneshot::Sender<Result<Option<Request>, String>>;
@@ -292,6 +303,7 @@ impl PageLoop {
                 .bind(&ctx, &url)
                 .map_err(|_| "could not install browser APIs")?;
             let mut work = JoinSet::new();
+            let mut cancellations = HashMap::<u32, CancellationToken>::new();
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
@@ -325,7 +337,12 @@ impl PageLoop {
                 let completed = lazy.is_some()
                     || (event["type"] == "task"
                         && (event.get("status").is_some() || event.get("error").is_some()));
-                let result = dispatch_turn(
+                if event["type"] == "task" {
+                    if let Some(id) = event["id"].as_u64() {
+                        cancellations.remove(&(id as u32));
+                    }
+                }
+                let mut result = dispatch_turn(
                     &ctx,
                     &dispatch,
                     initial,
@@ -342,7 +359,17 @@ impl PageLoop {
                 budget = budget
                     .checked_sub(queued)
                     .ok_or("page task limit exceeded")?;
-                if tasks.len() + queued > 32 {
+                // An abort during the initiating JS turn must prevent even a
+                // POST from being sent. Later aborts drop the transport future.
+                for id in &result.aborted {
+                    if let Some(token) = cancellations.remove(id) {
+                        token.cancel();
+                    }
+                }
+                result
+                    .tasks
+                    .retain(|task| !result.aborted.contains(&task.id));
+                if tasks.len() + requests.len() + result.tasks.len() > 32 {
                     return Err(String::from("too many pending tasks"));
                 }
                 let started =
@@ -360,8 +387,27 @@ impl PageLoop {
                     modules.schedule(name, tasks);
                 }
                 for task in result.tasks {
-                    tasks.spawn(task.run(self.network.clone(), url.clone()));
+                    let id = task.id;
+                    let request = task.request.is_some();
+                    let cancellable = task.cancellable;
+                    let job = task.run(self.network.clone(), url.clone());
+                    if cancellable {
+                        let token = CancellationToken::new();
+                        cancellations.insert(id, token.clone());
+                        tasks.spawn(async move {
+                            // The normal completion path retires exactly one
+                            // pending request even if the response races abort.
+                            match token.run_until_cancelled(job).await {
+                                Some(result) => result,
+                                None if request => json!({"type":"task","id":id,"error":"aborted"}),
+                                None => json!({"type":"task","id":id}),
+                            }
+                        });
+                    } else {
+                        tasks.spawn(job);
+                    }
                 }
+                activity.scheduled = !tasks.is_empty();
                 self.state.changed.notify_waiters();
                 Ok(result.navigation)
             };
@@ -551,7 +597,7 @@ impl Task {
     async fn run(self, network: Arc<Network>, origin: Url) -> Value {
         let id = self.id;
         if let Some(request) = self.request {
-            match network.fetch(request, Some(&origin)).await {
+            match network.fetch(request, Some(&origin), self.xhr).await {
                 Ok((url, status, body)) => json!({
                     "type":"task","id":id,"url":url.as_str(),"status":status,"body":body
                 }),

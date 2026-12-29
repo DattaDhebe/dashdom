@@ -1,6 +1,11 @@
 # Connect an AI agent
 
-For DashDOM v0.8.0, choose the connection that fits the client.
+Check the connected server with `tools/list`. DashDOM v0.9.0 adds
+[`dashdom_workflow`](SPEC.md#one-call-workflows) for one-call extraction
+and [`dashdom_network`](SPEC.md#network-completions) to inspect completed
+requests.
+
+For DashDOM v0.9.0, choose the connection that fits the client.
 
 | Client | Connection and session behavior |
 | --- | --- |
@@ -8,7 +13,7 @@ For DashDOM v0.8.0, choose the connection that fits the client.
 | Playwright | [Connect over CDP](../integrations/cdp/PLAYWRIGHT.md) and use native role, text, label and CSS locators. Each page has its own worker and independent storage. |
 | Python or Node.js | [Use the local clients](../integrations/clients/) to save named tabs, read structured data or act on a live page. |
 
-The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.8.0.zip)
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.9.0.zip)
 contains the Python launchers. Point them at a matching installed executable
 or follow the [source build instructions](DEVELOPMENT.md).
 

@@ -444,7 +444,10 @@ impl Browser {
         let mut dom =
             Dom::new(url.clone(), status, &html, generation).map_err(BrowserError::Document)?;
         dom.apply_policy(content);
-        Arc::make_mut(&mut network).content = dom.content.clone();
+        let active = Arc::make_mut(&mut network);
+        active.content = dom.content.clone();
+        // A replaced page's late completions must stay with the old document.
+        active.events = Default::default();
         let (mut history, at) = match load {
             Load::History(index, history) => (history, Some(index)),
             _ => (self.history().0, None),
@@ -658,6 +661,25 @@ impl Browser {
     pub fn source_url(&self) -> Result<String, BrowserError> {
         self.state()?
             .read(|dom| crate::security::redact_url(&dom.url))
+    }
+
+    pub(crate) fn network_events(
+        &self,
+        document_id: Option<u64>,
+        after: u64,
+    ) -> Result<Value, BrowserError> {
+        let state = self.state()?;
+        let generation = state.read(|dom| dom.generation)?;
+        if document_id.is_some_and(|id| id != generation) || (after > 0 && document_id.is_none()) {
+            return Err(BrowserError::UnknownRevision);
+        }
+        let mut result = self
+            .network
+            .events
+            .read(after, state.scheduled())
+            .ok_or(BrowserError::UnknownRevision)?;
+        result["document_id"] = json!(generation);
+        Ok(result)
     }
 
     pub async fn click_link(&mut self, reference: &str) -> Result<PageSnapshot, BrowserError> {

@@ -1,4 +1,4 @@
-"""Check that two independent CLI runs consume one bounded JavaScript crawl queue."""
+"""Check JavaScript crawling, document retries and checkpoint recovery across CLI runs."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -40,6 +40,7 @@ ROUTES = {
     "/next": ("text/html", CHILD),
     "/label.js": ("text/javascript", "export const label = 'Fresh';"),
     "/redirect": ("text/plain", ""),
+    "/recover": ("text/html", "<title>Recovered</title>"),
 }
 
 
@@ -55,6 +56,11 @@ class Site(BaseHTTPRequestHandler):
         self.server.calls.append("unexpected cookie" if self.headers.get("Cookie") else self.path)
         if self.path not in ROUTES:
             return self.send_error(404)
+        if self.path == "/recover" and self.server.calls.count(self.path) == 1:
+            self.send_response(503)
+            self.send_header("Retry-After", "0")
+            self.end_headers()
+            return
         mime, body = ROUTES[self.path]
         body = body.encode()
         self.send_response(302 if self.path == "/redirect" else 200)
@@ -71,9 +77,9 @@ def check(binary, site, folder):
     seed = f"http://127.0.0.1:{site.server_port}/"
     calls = site.calls
 
-    def invoke(*args, ok=True):
+    def invoke(*args, ok=True, url=seed):
         proc = subprocess.run([binary, "--json-errors", "--allow-private-network", "crawl",
-                               seed, "--delay-ms", "1", *args], capture_output=True, timeout=40)
+                               url, "--delay-ms", "1", *args], capture_output=True, timeout=40)
         if (proc.returncode == 0) != ok:
             raise RuntimeError(f"Unexpected exit {proc.returncode} for {args}: {proc.stderr[-500:]}")
         return json.loads(proc.stdout) if ok else None
@@ -83,6 +89,7 @@ def check(binary, site, folder):
           "--overview", "--concurrency", "1", "--max-subrequests", "3"]
     invoke("--idle-ms", "10", ok=False)
     invoke("--max-subrequests", "20", ok=False)
+    invoke("--retries", "4", ok=False)
     assert not calls
     static = invoke()
     assert len(static["pages"]) == 1 and static["pages"][0]["title"] == "Initial"
@@ -115,6 +122,23 @@ def check(binary, site, folder):
     assert calls[5:] == ["/robots.txt", "/next", "/label.js"], calls
     assert saved.read_bytes() == contents
     print("Two scripted runs used 8 anonymous GETs. Queue exhausted without repeating the seed.")
+
+    calls.clear()
+    retry_url = seed + "recover"
+    retry_dir = folder / "retry"
+    attempts = ["--max-pages", "1", "--retries", "1"]
+    busy = invoke(*attempts, "--checkpoint", retry_dir, url=retry_url)
+    assert busy["truncated"] and not busy["pages"] and busy["progress"]["pending"] == 1
+    assert busy["retry_failures"][0]["status"] == 503
+    pending = retry_dir / busy["progress"]["last_checkpoint"]
+    assert calls == ["/robots.txt", "/recover"]
+    done = invoke(*attempts, "--resume", pending, "--checkpoint", folder / "done", url=retry_url)
+    assert not done["truncated"] and "retry_failures" not in done
+    assert done["progress"]["pending"] == 0 and done["progress"]["last_checkpoint"] == "batch-002.json"
+    assert len(done["pages"]) == 1 and done["pages"][0]["attempt"] == 2
+    assert done["pages"][0]["title"] == "Recovered"
+    assert calls == ["/robots.txt", "/recover", "/robots.txt", "/recover"]
+    print("A saved HTTP 503 retry succeeded after resume with one document attempt per invocation.")
 
 
 def main():

@@ -18,6 +18,8 @@ mod multilingual;
 mod select;
 #[path = "mcp_stdio/text.rs"]
 mod text;
+#[path = "mcp_stdio/workflow.rs"]
+mod workflow;
 
 use std::{
     env,

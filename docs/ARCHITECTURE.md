@@ -15,6 +15,14 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 | [Isolated MCP](../integrations/isolation/) | A Python stdio broker starts one worker per named session. Four workers are allowed by default. | Closing a session, a timeout or a lost worker discards that tab. Calls are serialized across the broker. |
 | [Playwright](../integrations/cdp/PLAYWRIGHT.md) | The loopback CDP bridge assigns each page its own worker. Even pages in one context have separate browser state. | Closing the page stops its worker. Disconnecting closes all remaining pages. |
 
+The source bridge routes CDP commands into one ordered queue per page.
+Multiple attached sessions for the same page share that queue. Other
+pages run independently. A document owns its [network completion log](../src/network/events.rs),
+so late requests from a replaced page cannot enter the new log.
+The [workflow tool](../src/mcp/workflow.rs) holds the normal session lock
+from navigation through extraction. A failed step stops the workflow
+without rolling back earlier page actions.
+
 Use the isolated MCP server or the Playwright bridge for separate workers.
 Both are in the source tree. The released executable also works by itself
 as a standard MCP server. The [connection guide](CLIENTS.md) describes

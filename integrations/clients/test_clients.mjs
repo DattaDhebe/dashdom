@@ -18,6 +18,15 @@ async function live(binary, origin) {
     const page = await second.read(origin + "/b?token=private-node#private-node", {idle_ms: 100});
     assert.equal(page.control_total, 2);
     assert.match((await second.wait("#status", {text: "ready"})).text, /ready/);
+    const stored = JSON.parse(await readFile("live-python.json", "utf8")).tabs.at(-1);
+    assert.equal(stored.language, "fr");
+    assert.equal(stored.javascript, false);
+    const flow = browser.tab("workflow");
+    const result = await flow.workflow(origin + "/search", "#status", {
+      language: "ja", wait_selector: "#status", wait_text: "ready"
+    });
+    assert.deepEqual(result.texts, ["ready"]);
+    assert.deepEqual((await flow.network()).events, []);
     await assert.rejects(tab.read(origin.replace("://", "://user:private-password@")));
     await browser.saveProfile("live-node.json");
     assert.doesNotMatch(await readFile("live-node.json", "utf8"), /private-/);

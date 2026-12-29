@@ -1,0 +1,224 @@
+//! Exercise cancellation in a live QuickJS page, including the HTTP transport.
+use dashdom::{browser::Browser, security::NetworkPolicy};
+use std::time::Duration;
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    net::{TcpListener, TcpStream},
+    time::timeout,
+};
+
+const DEADLINE: Duration = Duration::from_secs(4);
+
+async fn accept(listener: &TcpListener, path: &str) -> TcpStream {
+    timeout(DEADLINE, async {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut lines = BufReader::new(&mut socket).lines();
+        let line = lines.next_line().await.unwrap().unwrap();
+        assert_eq!(line, format!("GET {path} HTTP/1.1"));
+        while !lines.next_line().await.unwrap().unwrap().is_empty() {}
+        socket
+    })
+    .await
+    .expect("expected HTTP request")
+}
+
+async fn reply(mut socket: TcpStream, body: &str) {
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    socket.write_all(response.as_bytes()).await.unwrap();
+}
+
+async fn page(script: &str) -> (Browser, TcpListener) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let body = format!(
+        r#"<!doctype html><p id="status"></p><button>Search</button>
+        <script>const output = document.querySelector('#status'); {script}</script>"#
+    );
+    let mut tab = Browser::new(NetworkPolicy::new(true));
+    let (result, ()) = tokio::join!(tab.navigate(&url), async {
+        reply(accept(&listener, "/").await, &body).await;
+    });
+    result.unwrap();
+    (tab, listener)
+}
+
+async fn settled(tab: &Browser, expected: &str) {
+    let snapshot = tab
+        .wait_for(
+            Some("#status"),
+            Some(expected),
+            Some(Duration::from_millis(10)),
+            DEADLINE,
+        )
+        .await
+        .unwrap();
+    assert_eq!(snapshot.text, format!("{expected} Search"));
+}
+
+async fn disconnected(mut socket: TcpStream) {
+    let closed = timeout(DEADLINE, socket.read(&mut [0]))
+        .await
+        .expect("aborted HTTP request still connected");
+    assert!(matches!(closed, Ok(0) | Err(_)));
+}
+
+#[tokio::test]
+async fn abort_reason_events_composition_and_listener_lifetime() {
+    let (tab, _) = page(
+        r#"
+        const controller = new AbortController(), {signal} = controller;
+        const other = new AbortController(), reason = {tag:'superseded'};
+        const both = AbortSignal.any([signal, other.signal, signal]);
+        const nested = AbortSignal.any([both]);
+        const target = new EventTarget(), fire = () => target.dispatchEvent(new Event('test'));
+        let calls = 0;
+        target.addEventListener('test', () => ++calls, {signal});
+        target.addEventListener('test', () => ++calls, {signal:AbortSignal.abort()});
+        const removed = () => ++calls;
+        target.addEventListener('test', removed, {signal});
+        target.removeEventListener('test', removed);
+        fire();
+        const log = [];
+        signal.onabort = event => log.push(event.target === signal && both.aborted && nested.aborted);
+        both.addEventListener('abort', () => log.push(both.reason === reason));
+        controller.abort(reason);
+        controller.abort('ignored');
+        other.abort();
+        fire();
+        try { nested.throwIfAborted(); } catch (e) { log.push(e === reason); }
+        const fallback = other.signal.reason;
+        log.push(fallback instanceof DOMException && fallback.name === 'AbortError'
+                 && fallback.code === DOMException.ABORT_ERR);
+        log.push(AbortSignal.any([signal,other.signal]).reason === reason);
+        log.push(AbortSignal.abort(null).reason === null && !AbortSignal.any([]).aborted);
+        output.textContent = calls + ':' + log.join(',');
+        "#,
+    )
+    .await;
+    settled(&tab, "1:true,true,true,true,true,true").await;
+}
+
+#[tokio::test]
+async fn pre_aborted_and_same_turn_posts_never_reach_the_server() {
+    let (tab, listener) = page(
+        r#"
+        const ctrl = new AbortController();
+        ctrl.signal.addEventListener('abort', e => e.stopImmediatePropagation());
+        const post = signal => fetch('/save', {method:'POST', body:'never', signal})
+            .then(() => 'unexpected', e => e === signal.reason ? 'cancelled' : e.name);
+        Promise.all([post(AbortSignal.abort(null)), post(ctrl.signal),
+                     post({aborted:true}), post(ctrl.signal)])
+            .then(results => output.textContent = results.join(','));
+        ctrl.abort('cancelled');
+        "#,
+    )
+    .await;
+    settled(&tab, "cancelled,cancelled,TypeError,cancelled").await;
+    assert!(timeout(Duration::from_millis(50), listener.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn cleared_timers_release_pending_slots_without_cancelling_fetches() {
+    let (tab, listener) = page(
+        r#"
+        const response = fetch('/data');
+        clearTimeout(1); // The internal fetch id is not a user timer.
+        for (let i = 0; i < 40; ++i) {
+            const timer = setTimeout(() => output.textContent = 'stale', 60000);
+            clearTimeout(timer);
+        }
+        const delayed = setTimeout(() => output.textContent = 'stale', 60000);
+        response.then(async result => {
+            clearTimeout(delayed);
+            output.textContent = await result.text();
+        });
+        "#,
+    )
+    .await;
+    reply(accept(&listener, "/data").await, "current").await;
+    settled(&tab, "current").await;
+}
+
+#[tokio::test]
+async fn superseded_search_drops_transport_and_releases_idle_wait() {
+    let (mut tab, listener) = page(
+        r#"
+        const ctrl = new AbortController();
+        const first = fetch('/slow', {signal:AbortSignal.any([ctrl.signal])})
+            .then(() => 'stale result', e => e.name);
+        document.querySelector('button').onclick = async () => {
+            ctrl.abort();
+            const latest = await fetch('/new');
+            output.textContent = (await first) + ':' + (await latest.text());
+        };
+        "#,
+    )
+    .await;
+    let slow = accept(&listener, "/slow").await;
+    let button = tab.snapshot().unwrap().elements[0].reference.clone();
+    tab.click(&button).await.unwrap();
+    reply(accept(&listener, "/new").await, "latest").await;
+    // The old endpoint never sends a response. A JS-only Promise.race would
+    // keep the page busy until the transport deadline and leave the socket open.
+    settled(&tab, "AbortError:latest").await;
+    disconnected(slow).await;
+}
+
+#[tokio::test]
+async fn xhr_abort_fires_once_and_another_send_can_complete_on_the_same_object() {
+    let (mut tab, listener) = page(
+        r#"
+        const xhr = new XMLHttpRequest(), log = [];
+        xhr.onreadystatechange = () => {
+            if (xhr.readyState === XMLHttpRequest.DONE) log.push('done:' + xhr.status);
+        };
+        xhr.onabort = () => log.push('abort');
+        xhr.onerror = () => log.push('error');
+        xhr.onload = () => log.push(xhr.response.answer);
+        xhr.onloadend = () => { log.push('end'); output.textContent = log.join(','); };
+        xhr.open('GET', '/slow');
+        xhr.send();
+        document.querySelector('button').onclick = () => {
+            xhr.abort();
+            xhr.abort();
+            log.push(xhr.readyState + ':' + xhr.status);
+            xhr.open('GET', '/superseded');
+            xhr.send();
+            xhr.open('GET', '/new');
+            xhr.responseType = 'json';
+            xhr.send();
+        };
+        "#,
+    )
+    .await;
+    let slow = accept(&listener, "/slow").await;
+    let button = tab.snapshot().unwrap().elements[0].reference.clone();
+    tab.click(&button).await.unwrap();
+    reply(accept(&listener, "/new").await, r#"{"answer":"latest"}"#).await;
+    settled(&tab, "done:0,abort,end,0:0,done:200,latest,end").await;
+    disconnected(slow).await;
+}
+
+#[tokio::test]
+async fn timeout_and_abort_before_reading_a_buffered_response() {
+    let (tab, listener) = page(
+        r#"
+        const ctrl = new AbortController(), timeout = AbortSignal.timeout(0);
+        const expired = new Promise(resolve => timeout.addEventListener('abort',
+            () => resolve(timeout.reason.name + ':' + timeout.reason.code)));
+        fetch('/body', {signal:ctrl.signal}).then(async response => {
+            ctrl.abort('no longer needed');
+            const result = await response.json().catch(e => e);
+            output.textContent = result + ':' + (await expired);
+        });
+        "#,
+    )
+    .await;
+    reply(accept(&listener, "/body").await, "42").await;
+    settled(&tab, "no longer needed:TimeoutError:23").await;
+}

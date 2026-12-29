@@ -1,6 +1,6 @@
 # DashDOM source build
 
-Build the v0.8.0 engine from the repository root. On Windows use
+Build the engine from the repository root. On Windows use
 `target/release/dashdom.exe`. Keep the Python integrations and executable
 on the same version. The [architecture guide](ARCHITECTURE.md) describes
 which process owns each document and how commands reach the engine.
@@ -28,7 +28,10 @@ See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 
-The full v0.8.0 stdio server exposes [20 MCP tools](SPEC.md#mcp-contract).
+The source build exposes [22 MCP tools](SPEC.md#mcp-contract). The v0.8.0
+release exposes 20. The new [workflow](SPEC.md#one-call-workflows)
+combines a load, optional actions and extraction. Use the
+[completion log](SPEC.md#network-completions) to inspect recent subrequests.
 Use `tools/list` to check a connected server. Use `dashdom_fill` to set a
 field in one call. Choose [`dashdom_interact`](SPEC.md#focus-and-text-editing)
 for focus, blur, selection, text insertion, per-character events and deletion.
@@ -163,6 +166,15 @@ a failure when an app fails to mount or navigate. The [Preact fixture](../script
 also covers lazy imports. Each is a small app, with no graphical rendering.
 
 ## Measure the engine
+
+For the new single-call extraction path, run
+`python -B scripts/check_workflow_replies.py target/debug/dashdom`.
+This loopback check uses the four frozen extraction cases, both seeds
+and 40 scored blocks per seed. It verifies each result and request
+sequence, then counts all MCP reply bytes and calls after warm-up.
+Both workers use the same binary. Byte totals include JSON-RPC framing
+and can vary with port and request ID lengths. They measure transport
+volume only.
 
 For a paired Lightpanda comparison, use the [dedicated Linux runbook](DEDICATED_LINUX.md).
 The `plan` command and mocked preflight tests work without dedicated hardware.

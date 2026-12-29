@@ -326,15 +326,13 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          This DashDOM developer preview includes 20 MCP tools, a JSON CLI, a Rust library and QuickJS.
+          ## New in 0.9.0
 
-          ## New in 0.8.0
-
-          * Use `dashdom_history` to list redacted entries, visit a stable ID or reload in place. A reload uses GET and preserves forward history.
-          * Use native Back, Forward, Reload, scoped locators and ARIA snapshot assertions through the [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/cdp/PLAYWRIGHT.md). Layout and arbitrary client scripts remain unsupported.
-          * Limit each Windows worker to one process, 768 MiB of committed memory and 120 seconds of user CPU time with `--windows-job`. See the [worker policies](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/isolation/README.md) for Linux, Windows and Docker.
-          * Run scripts that populate select controls using `new Option()` and `select.add()`. The setup pages now have offline regression checks.
-          * Inspect [compatibility evidence](https://github.com/DattaDhebe/dashdom/tree/v0.8.0/docs/results/site-audit) and [dedicated benchmark preparation](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/docs/DEDICATED_LINUX.md). Broad website compatibility and dedicated performance remain unverified.
+          * Run Playwright page commands independently and locate roles and text on larger documents. [See the supported operations](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/integrations/cdp/PLAYWRIGHT.md).
+          * Load, fill, submit, wait and extract with `dashdom_workflow`. Check fetch and XHR completions with `dashdom_network`. The [MCP server](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/docs/SPEC.md) now exposes 22 tools.
+          * Cancel outdated requests with AbortController or XMLHttpRequest.abort(). Network events are reported at completion.
+          * Save [crawl progress](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/docs/CRAWLING.md) after each committed attempt. Use --retries for bounded retries of transient document failures. Rust callers using CrawlSettings literals should add `retries: 0` for the prior behavior.
+          * Exercise five more local JavaScript workflows. Broad website coverage remains unverified.
 
           ## Install
 

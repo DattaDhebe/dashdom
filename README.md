@@ -53,11 +53,24 @@ The [architecture guide](docs/ARCHITECTURE.md) follows a field edit from
 the locator to the live DOM. It explains which state belongs to a tab,
 how revisions prevent stale actions and where OS restrictions apply.
 
-## What works in v0.8.0
+## New in v0.9.0
 
-The executable includes the crawler, JavaScript engine and 20 MCP tools.
-The [v0.8.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.8.0.zip)
-includes the optional Python launchers for Playwright and isolated workers.
+The executable includes the crawler, JavaScript engine and 22 MCP tools.
+The [v0.9.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.9.0.zip)
+includes the matching Python bridge and optional isolated workers.
+
+- **Agent workflows** can load a page, fill named fields, click one button,
+  wait and extract text in a single [`dashdom_workflow` call](docs/SPEC.md#one-call-workflows).
+- **Playwright** can read another tab while a page loads, find roles and
+  text beyond the first 1,000 nodes and observe [fetch and XHR completions](integrations/cdp/PLAYWRIGHT.md#network-events).
+- **JavaScript** can cancel outdated requests with `AbortController` or
+  `XMLHttpRequest.abort()`. MCP clients can inspect recent results with
+  [`dashdom_network`](docs/SPEC.md#network-completions).
+- **Crawls** save progress after each committed result. Use
+  [`--retries 1`](docs/CRAWLING.md) to retry transient document failures
+  within your page budget.
+
+## Browser capabilities
 
 | Task | Verified behavior |
 | --- | --- |
@@ -138,16 +151,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.8.0 developer preview** download for the machine running your agent.
+Choose a **v0.9.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -157,34 +170,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:0.8.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:0.9.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.8.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.9.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.8.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.9.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -242,7 +255,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v0.8.0 executable
+`target/release/dashdom` with the path to your installed v0.9.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh

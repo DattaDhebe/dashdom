@@ -42,6 +42,19 @@ def matches(value, expression):
     return matcher(expression)(value)
 
 
+# Supersets of the native roles in document/semantics/locators.rs. Explicit
+# roles can occur on any tag. Never interpolate a client's role into CSS.
+ROLE_TAGS = {
+    "button": "button,input", "checkbox": "input", "radio": "input",
+    "textbox": "input,textarea", "searchbox": "input", "spinbutton": "input",
+    "listbox": "select", "combobox": "select", "option": "select,option",
+    "heading": "h1,h2,h3,h4,h5,h6", "link": "a", "img": "img",
+    "list": "ol,ul", "listitem": "li", "paragraph": "p", "navigation": "nav",
+    "row": "tr", "cell": "td", "rowheader": "th", "columnheader": "th",
+    "main": "main", "article": "article", "dialog": "dialog", "table": "table", "form": "form",
+}
+
+
 def role_filter(source, work=None):
     name = source.partition("[")[0]
     require(re.fullmatch(r"[a-zA-Z][\w-]{0,48}", name))
@@ -81,7 +94,8 @@ def role_filter(source, work=None):
                 if bool(actual) != (target == "true"):
                     return False
         return True
-    return keep
+    tags = ROLE_TAGS.get(name)
+    return (tags + ",[role]" if tags else "*"), keep
 
 
 def mark_labels(rows):
@@ -110,9 +124,6 @@ def mark_labels(rows):
 
 
 def filter_rows(rows, name, source, work=None):
-    if name in ("internal:role", "role"):
-        keep = role_filter(source, work)
-        return [row for row in rows if keep(row)]
     if name == "internal:label":
         test = matcher(source, work)
         return [row for row in rows if row.get("labelled") and test(row["name"])]
@@ -122,16 +133,11 @@ def filter_rows(rows, name, source, work=None):
         test = matcher(attr[2], work)
         return [row for row in rows if attr[1] in row["attributes"]
                 and test(row["attributes"][attr[1]])]
-    if name in ("internal:text", "text", "internal:has-text", "internal:has-not-text"):
+    if name in ("internal:has-text", "internal:has-not-text"):
         require(not any(row.get("text_truncated") for row in rows), "Text query exceeded the read limit")
         test = matcher(source, work)
-        chosen = [row for row in rows if row["tag"] not in ("script", "style", "head", "template")
-                  and test(row["text"]) != (name == "internal:has-not-text")]
-        if name in ("internal:text", "text"):
-            # Text engines prefer the smallest matching element.
-            ancestors = {ref for row in chosen for ref in row["ancestors"]}
-            chosen = [row for row in chosen if row["reference"] not in ancestors]
-        return chosen
+        return [row for row in rows if row["tag"] not in ("script", "style", "head", "template")
+                and test(row["text"]) != (name == "internal:has-not-text")]
     if name == "visible":
         return [row for row in rows if row["visible"] == (source == "true")]
     raise LocatorError("Unsupported selector engine")
@@ -156,41 +162,90 @@ class Query:
             return [row for row in rows if bool(self.tree.select(path, row)) == (mode == "internal:has")]
         return self.tree.query(path, rows)
 
-    async def css(self, selector):
+    async def batches(self, selector, *, filtered=False):
         if selector in self.cache:
-            return self.cache[selector]
-        rows = []
+            yield self.cache[selector]
+            return
+        offset = 0
+        # Option positions only make sense in a scan that also includes
+        # every sibling option and its owning select.
+        options = selector in ("*", ROLE_TAGS["option"] + ",[role]")
+        selections = {}
         while True:
             self.remaining -= 1
-            require(self.remaining >= 0 and len(rows) < 1000, "Locator scan limit exceeded")
+            require(self.remaining >= 0 and (filtered or offset < 1000), "Locator scan limit exceeded")
             args = dict(selector=selector, locator=True, limit=100)
             if self.revision is not None:
                 args["revision"] = self.revision
-            if rows:
-                args["offset"] = len(rows)
+            if offset:
+                args["offset"] = offset
             data = await self.page.call("dashdom_extract", **args)
             require("revision" in data and "truncated" in data, "DashDOM locator support required")
             if self.revision is None:
                 self.revision = data["revision"]
                 await self.page.update_url(data["url"])
             require(self.revision == data["revision"], "Locator revision changed")
-            rows.extend(data["elements"])
+            rows = data["elements"]
+            require(len(rows) <= 100, "Invalid locator page")
+            offset += len(rows)
+            if data["truncated"]:
+                require(rows and data.get("next_offset") == offset, "Incomplete locator scan")
+            if options:
+                # A select may be on an earlier page than its options. Keep
+                # only the live state, never the static selected attribute.
+                for row in rows:
+                    if "options" in row:
+                        selections[row["reference"]] = iter([o["selected"] for o in row["options"]])
+                    elif row["tag"] == "option":
+                        owner = next((selections[r] for r in row["ancestors"] if r in selections), None)
+                        if owner is not None:
+                            selected = next(owner, None)
+                            require(selected is not None, "Incomplete select options")
+                            row["selected"] = selected
+            yield rows
             if not data["truncated"]:
                 break
-            require(data["elements"] and data.get("next_offset") == len(rows), "Incomplete locator scan")
+
+    async def css(self, selector):
+        if selector in self.cache:
+            return self.cache[selector]
+        rows = []
+        async for batch in self.batches(selector):
+            rows.extend(batch)
+            require(len(rows) <= 1000, "Locator scan limit exceeded")
         if selector == "*":
             mark_labels(rows)
-            # The live selection belongs to the select control. A static
-            # selected attribute can be out of date after select_option().
-            options = {row["reference"]: iter(row["options"]) for row in rows if "options" in row}
-            for row in rows:
-                if row["tag"] == "option":
-                    owner = next((options[r] for r in row["ancestors"] if r in options), None)
-                    if owner is not None:
-                        option = next(owner, None)
-                        require(option is not None, "Incomplete select options")
-                        row["selected"] = option["selected"]
         self.cache[selector] = rows
+        return rows
+
+    async def semantic(self, name, source, roots):
+        # Inspect up to the shared call budget without materializing a full
+        # document. Always finish the scan before deciding strictness.
+        key = (name, source)
+        text = name in ("internal:text", "text")
+        if key not in self.cache:
+            if text:
+                selector = "*"
+                test = matcher(source, self.work)
+
+                def keep(row):
+                    return row["tag"] not in ("script", "style", "head", "template") and (
+                        row["text_truncated"] or test(row["text"]))
+            else:
+                selector, keep = role_filter(source, self.work)
+            rows = []
+            async for batch in self.batches(selector, filtered=True):
+                rows.extend(row for row in batch if keep(row))
+                require(len(rows) <= 1000, "Locator scan limit exceeded")
+            if text:
+                # Even a truncated ancestor cannot be the smallest match
+                # when a known matching descendant appears on a later page.
+                ancestors = {ref for row in rows if not row["text_truncated"] for ref in row["ancestors"]}
+                rows = [row for row in rows if row["reference"] not in ancestors]
+            self.cache[key] = rows
+        rows = self.within(roots, self.cache[key])
+        if text:
+            require(not any(row["text_truncated"] for row in rows), "Text query exceeded the read limit")
         return rows
 
     def within(self, roots, candidates, direct=False):
@@ -283,6 +338,8 @@ class Query:
             elif name in ("internal:has-text", "internal:has-not-text", "visible"):
                 require(rows is not None)
                 rows = filter_rows(rows, name, source, self.work)
+            elif name in ("internal:role", "role", "internal:text", "text"):
+                rows = await self.semantic(name, source, rows)
             else:
                 visible = name == "css" and source.endswith(":visible")
                 if visible:

@@ -101,7 +101,7 @@ pub(crate) struct Dom {
     has_base_elements: bool,
     nodes: Vec<NodeId>,
     indices: HashMap<NodeId, usize>,
-    generation: u64,
+    pub(crate) generation: u64,
     pub revision: u64,
     budget: usize,
     forms: std::sync::OnceLock<forms::Forms>,

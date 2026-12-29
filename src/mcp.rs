@@ -1,4 +1,7 @@
+mod workflow;
+
 use std::{collections::HashMap, sync::Arc};
+use workflow::WorkflowArgs;
 
 use rmcp::{
     handler::server::wrapper::Parameters, model::CallToolResult, schemars, service::RequestContext,
@@ -91,6 +94,15 @@ struct NavigateArgs {
     #[serde(default)]
     view: View,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
+    session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct NetworkArgs {
+    /// Continue after this completion cursor. Supply its document_id as well.
+    after: Option<u64>,
+    document_id: Option<u64>,
     session_id: Option<String>,
 }
 
@@ -313,6 +325,8 @@ struct Session {
 
 enum Action {
     Navigate(NavigateArgs),
+    Workflow(WorkflowArgs),
+    Network(NetworkArgs),
     Snapshot,
     Text(TextArgs),
     Article(ArticleArgs),
@@ -336,6 +350,10 @@ enum Action {
 impl Action {
     async fn run(self, browser: &mut Browser) -> Result<Value, BrowserError> {
         let (snapshot, view) = match self {
+            Self::Workflow(args) => return args.run(browser).await,
+            Self::Network(args) => {
+                return browser.network_events(args.document_id, args.after.unwrap_or(0));
+            }
             Self::Navigate(args) => {
                 let ms = args.timeout_ms.unwrap_or(5000);
                 if !(1..=30000).contains(&ms)
@@ -586,6 +604,18 @@ impl BrowserServer {
     }
 
     #[tool(
+        description = "Load a URL and extract CSS matches as texts in one call. Optionally fill named textboxes, click one named submit button and wait for a selector or quiet page. Each action runs at most once. Earlier actions may persist on error. Do not automatically retry."
+    )]
+    async fn dashdom_workflow(
+        &self,
+        Parameters(mut args): Parameters<WorkflowArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Workflow(args))
+            .await
+    }
+
+    #[tool(
         description = "Load an HTTP(S) page. Use idle_ms for asynchronous content. Language and script settings persist in this tab."
     )]
     async fn dashdom_navigate(
@@ -594,6 +624,19 @@ impl BrowserServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         self.perform(args.session_id.take(), context, Action::Navigate(args))
+            .await
+    }
+
+    #[tool(
+        description = "Read up to 64 recent same-origin fetch and XHR completions in this document. Includes method, endpoint without query or fragment, status or failure. Continue using document_id and cursor as after.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn dashdom_network(
+        &self,
+        Parameters(mut args): Parameters<NetworkArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::Network(args))
             .await
     }
 

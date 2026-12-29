@@ -5,6 +5,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 
 from playwright.async_api import async_playwright, Error
@@ -15,9 +16,40 @@ import playwright_bridge as bridge
 BINARY = None
 
 
+class CommandQueueTests(unittest.IsolatedAsyncioTestCase):
+    async def test_bounded_page_queues_discard_unstarted_commands_on_close(self):
+        browser = bridge.Browser(None, "test", None)
+        started, both_started = [], asyncio.Event()
+
+        async def hold(reply, method, params):
+            started.append(reply["id"])
+            if len(started) == 2:
+                both_started.set()
+            await asyncio.Event().wait()
+
+        browser.execute = hold
+        worker = SimpleNamespace(tools=[], tab=lambda name: None, close=lambda: None)
+        first, second, third = [bridge.Document(browser, "default", worker) for _ in range(3)]
+        # No yield until both queues are full. No command may outlive its target.
+        for page in (first, second):
+            for index in range(32):
+                page.enqueue({"id": index}, "Page.getFrameTree", {})
+            with self.assertRaises(bridge.ProtocolError):
+                page.enqueue({"id": 32}, "Page.getFrameTree", {})
+        with self.assertRaises(bridge.ProtocolError):
+            third.enqueue({"id": 0}, "Page.getFrameTree", {})
+        await asyncio.wait_for(both_started.wait(), 1)
+        self.assertEqual(browser.pending, 64)
+        await asyncio.gather(first.close(), second.close(), third.close())
+        self.assertEqual(browser.pending, 0)
+        self.assertEqual(started, [0, 0])
+        self.assertTrue(first.runner.cancelled() and second.runner.cancelled())
+
+
 class BrowserTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.requests = []
+        self.arrived, self.release = asyncio.Event(), asyncio.Event()
 
         async def serve(reader, writer):
             request = await reader.readuntil(b"\r\n\r\n")
@@ -41,8 +73,26 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                   history.pushState({}, '', '/chosen');
                 };
               </script>"""
-            status = {b"/missing": b"404 Not Found", b"/static": b"202 Accepted"}.get(
-                self.requests[-1], b"200 OK")
+            path = request.split()[1].split(b"?")[0]
+            if path == b"/events":
+                page = b"""<!doctype html><title>Events</title>
+                  <script>window.cancel = new AbortController()</script>
+                  <button onclick="fetch('/slow?q=secret#hash',{method:'POST',body:'private'})">Load</button>
+                  <button onclick="fetch('/slow',{signal:window.cancel.signal}).catch(()=>{})">Start</button>
+                  <button onclick="window.cancel.abort()">Cancel</button>
+                  <button onclick="const x=new XMLHttpRequest();x.open('GET','/missing?token=secret');x.send()">XHR</button>
+                  <button onclick="fetch('/broken').catch(()=>{})">Fail</button>"""
+            elif path == b"/slow":
+                self.arrived.set()
+                await self.release.wait()
+                if reader.at_eof():
+                    writer.close()
+                    return
+            elif path == b"/broken":
+                writer.close()
+                return
+            status = {b"/missing": b"404 Not Found", b"/static": b"202 Accepted",
+                      b"/slow": b"201 Created"}.get(path, b"200 OK")
             writer.write(b"HTTP/1.1 " + status + b"\r\nConnection: close\r\nContent-Type: text/html\r\n"
                          + f"Content-Length: {len(page)}\r\n\r\n".encode() + page)
             await writer.drain()
@@ -52,6 +102,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.url = f"http://127.0.0.1:{self.server.sockets[0].getsockname()[1]}/"
 
     async def asyncTearDown(self):
+        self.release.set()
         self.server.close()
         await self.server.wait_closed()
 
@@ -63,6 +114,74 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                 yield browser
             finally:
                 await browser.close()
+
+    async def test_tab_progress_and_same_target_order(self):
+        async with self.browser(local=True) as browser:
+            context = browser.contexts[0]
+            first, second = await context.new_page(), await context.new_page()
+            await first.goto(self.url + "events")
+            await second.goto(self.url)
+            attached = await context.new_cdp_session(first)
+            slow = asyncio.create_task(first.goto(self.url + "slow"))
+            await asyncio.wait_for(self.arrived.wait(), 5)
+            queued = asyncio.create_task(attached.send("Page.getFrameTree"))
+            try:
+                self.assertEqual(await asyncio.wait_for(second.title(), 3), "Timetable")
+                self.assertFalse(queued.done())
+                self.assertFalse(slow.done())
+            finally:
+                self.release.set()
+                await slow
+            self.assertEqual((await queued)["frameTree"]["frame"]["url"], self.url + "slow")
+
+    async def test_cancelled_fetch_emits_one_failure(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(5000)
+            await page.goto(self.url + "events")
+            failed, responses = [], []
+            page.on("requestfailed", lambda request: failed.append(request.url))
+            page.on("response", lambda response: responses.append(response.url))
+            async with page.expect_event("requestfailed"):
+                await page.get_by_role("button", name="Start").click()
+                await asyncio.wait_for(self.arrived.wait(), 3)
+                await page.get_by_role("button", name="Cancel").click()
+            self.release.set()
+            self.assertEqual(await page.title(), "Events")
+            self.assertEqual(failed, [self.url + "slow"])
+            self.assertEqual(responses, [])
+
+    async def test_subrequest_completion_events(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(5000)
+            await page.goto(self.url + "events")
+            events = []
+            for event in ("request", "response", "requestfinished", "requestfailed"):
+                page.on(event, lambda item, name=event: events.append((name, item.url)))
+            async with page.expect_response(self.url + "slow") as received:
+                await page.get_by_role("button", name="Load").click()
+                await asyncio.wait_for(self.arrived.wait(), 3)
+                self.assertEqual(events, [])
+                self.release.set()
+            response = await received.value
+            await response.finished()
+            self.assertEqual((response.status, response.request.resource_type), (201, "fetch"))
+            self.assertEqual(response.request.method, "POST")
+            self.assertEqual(response.headers, {})
+            self.assertIsNone(response.request.post_data)
+            async with page.expect_response(self.url + "missing") as missing:
+                await page.get_by_role("button", name="XHR").click()
+            other = await missing.value
+            await other.finished()
+            self.assertEqual((other.status, other.request.resource_type), (404, "xhr"))
+            async with page.expect_event("requestfailed") as failure:
+                await page.get_by_role("button", name="Fail").click()
+            self.assertEqual((await failure.value).url, self.url + "broken")
+            self.assertEqual(events, [
+                (name, self.url + path) for path in ("slow", "missing")
+                for name in ("request", "response", "requestfinished")
+            ] + [("request", self.url + "broken"), ("requestfailed", self.url + "broken")])
 
     async def test_navigate_and_act(self):
         async with self.browser(local=True) as browser:

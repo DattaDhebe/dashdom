@@ -19,6 +19,14 @@ impl Drop for Site {
 }
 
 impl Site {
+    fn checkpoint_dir(&self) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "dashdom-crawl-{}-{}",
+            std::process::id(),
+            self.origin.rsplit(':').next().unwrap()
+        ))
+    }
+
     async fn new(robots: &'static str) -> Self {
         let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", server.local_addr().unwrap());
@@ -38,7 +46,12 @@ impl Site {
                         }
                     }
                     let path = headers.split_ascii_whitespace().nth(1).unwrap();
-                    log.lock().unwrap().push(path.to_owned());
+                    let first = {
+                        let mut log = log.lock().unwrap();
+                        let first = !log.iter().any(|p| p == path);
+                        log.push(path.to_owned());
+                        first
+                    };
                     if headers.to_ascii_lowercase().contains("\r\ncookie:") {
                         return;
                     }
@@ -87,6 +100,20 @@ document.body.innerHTML = "<p id='ready'>" + (document.cookie || localStorage.ge
                         "/label.js" => "200 OK\nContent-Type: application/javascript\n\nexport const label = 'Fresh';",
                         "/queue" => "200 OK\n\n<a href='/resume'>Next</a><a href='/q?secret=omit'>Skip</a>",
                         "/resume" => "200 OK\n\nDone <a href='/queue'>Home</a>",
+                        "/recover" if first => "503 Busy\nRetry-After: 0\n\n",
+                        "/recover" => "200 OK\n\nReady <a href='/recover#same'>Self</a>",
+                        "/always-busy" => "429 Slow Down\n\n",
+                        "/over-limit" => "503 Busy\nRetry-After: 61\n\n",
+                        "/retry-links" => "200 OK\n\n<a href='/recover'>Next</a><a href='/recover#2'>Duplicate</a><a href='/private'>Forbidden</a><a href='/missing'>Gone</a>",
+                        "/retry-script" => "200 OK\n\n<body><script>fetch('/always-busy').catch(() => {});</script>",
+                        "/interrupted" => "200 OK\n\n<a href='/fast'>First</a><a href='/slow'>Second</a>",
+                        "/fast" => "200 OK\n\nCommitted",
+                        "/slow" if first => {
+                            // Let the test interrupt the crawl with this request in flight.
+                            let _ = stream.fill_buf().await;
+                            return;
+                        }
+                        "/slow" => "200 OK\n\nRecovered",
                         "/pair" => "200 OK\n\n<a href='/one'>A</a><a href='/two'>B</a>",
                         "/one" | "/two" => {
                             if tokio::time::timeout(Duration::from_secs(3), pair.wait())
@@ -205,11 +232,7 @@ async fn resume_skips_completed_pages_and_revalidates_robots_and_input() {
     let site = Site::new("200 OK\n\nUser-agent: *\nDisallow: /private").await;
     let seed = format!("{}/queue", site.origin);
     let policy = NetworkPolicy::new(true);
-    let dir = std::env::temp_dir().join(format!(
-        "dashdom-crawl-{}-{}",
-        std::process::id(),
-        site.origin.rsplit(':').next().unwrap()
-    ));
+    let dir = site.checkpoint_dir();
     let save = CrawlSettings {
         overview: true,
         checkpoint: Some(dir.clone()),
@@ -347,6 +370,228 @@ async fn workers_overlap_and_page_budget_is_global() {
     assert!(report.truncated);
     assert_eq!(report.pages.len(), 1);
     assert_eq!(site.requests.lock().unwrap().len(), 6);
+}
+
+#[test]
+fn retries_respect_server_delays_and_the_transient_status_list() {
+    let mut headers = header::HeaderMap::new();
+    for status in [408, 429, 500, 502, 503, 504] {
+        assert_eq!(
+            retry_after_ms(StatusCode::from_u16(status).unwrap(), &headers),
+            Some(0)
+        );
+    }
+    for status in [301, 401, 403, 404, 409, 501, 505] {
+        assert_eq!(
+            retry_after_ms(StatusCode::from_u16(status).unwrap(), &headers),
+            None
+        );
+    }
+    let busy = StatusCode::SERVICE_UNAVAILABLE;
+    for invalid in [
+        "+1",
+        "1.5",
+        "61",
+        "Fri, 31 Dec 2099 23:59:59 GMT",
+        "18446744073709551615",
+    ] {
+        headers.insert(header::RETRY_AFTER, invalid.parse().unwrap());
+        assert_eq!(retry_after_ms(busy, &headers), None);
+    }
+    headers.insert(header::RETRY_AFTER, "60".parse().unwrap());
+    assert_eq!(retry_after_ms(busy, &headers), Some(60_000));
+    headers.append(header::RETRY_AFTER, "5".parse().unwrap());
+    assert_eq!(retry_after_ms(busy, &headers), None);
+}
+
+#[tokio::test]
+async fn retries_are_opt_in_and_apply_only_to_transient_document_gets() {
+    let site = Site::new("200 OK\n\nUser-agent: *\nDisallow: /private").await;
+    let policy = NetworkPolicy::new(true);
+    let busy = format!("{}/always-busy", site.origin);
+    let run = |retries| CrawlSettings {
+        retries,
+        ..Default::default()
+    };
+    assert!(crawl_with(&busy, policy, options(), run(4)).await.is_err());
+    let once = crawl(&busy, policy, options()).await.unwrap();
+    assert_eq!(once.pages[0].status, Some(429));
+    assert!(once.retry_failures.is_empty());
+    let serialized = serde_json::to_string(&once).unwrap();
+    assert!(!serialized.contains("attempt") && !serialized.contains("retry_failures"));
+    let over = crawl_with(
+        &format!("{}/over-limit", site.origin),
+        policy,
+        options(),
+        run(3),
+    )
+    .await
+    .unwrap();
+    assert_eq!(over.pages[0].status, Some(503));
+    assert!(over.retry_failures.is_empty());
+    let js = CrawlSettings {
+        javascript: Some(ScriptOptions {
+            idle_ms: 20,
+            ..ScriptOptions::default()
+        }),
+        ..run(3)
+    };
+    let script = crawl_with(
+        &format!("{}/retry-script", site.origin),
+        policy,
+        options(),
+        js,
+    )
+    .await
+    .unwrap();
+    assert_eq!(script.javascript.unwrap().subrequests, 1);
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        [
+            "/robots.txt",
+            "/always-busy",
+            "/robots.txt",
+            "/over-limit",
+            "/robots.txt",
+            "/retry-script",
+            "/always-busy"
+        ]
+    );
+    site.requests.lock().unwrap().clear();
+    let started = Instant::now();
+    let report = crawl_with(
+        &format!("{}/retry-links", site.origin),
+        policy,
+        CrawlOptions {
+            max_pages: 4,
+            ..options()
+        },
+        run(2),
+    )
+    .await
+    .unwrap();
+    assert!(started.elapsed() >= Duration::from_millis(250));
+    assert_eq!(report.blocked, 1);
+    assert!(!report.truncated);
+    assert_eq!(report.pages.len(), 3);
+    assert_eq!(report.retry_failures.len(), 1);
+    assert_eq!(report.retry_failures[0].status, Some(503));
+    assert_eq!(report.pages[1].status, Some(404));
+    assert_eq!(report.pages[2].text, "Ready Self");
+    assert_eq!(report.pages[2].attempt, 2);
+    let mut requests = site.requests.lock().unwrap().clone();
+    requests.sort();
+    assert_eq!(
+        requests,
+        [
+            "/missing",
+            "/recover",
+            "/recover",
+            "/retry-links",
+            "/robots.txt"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn checkpoints_preserve_the_page_budget_and_retry_limit() {
+    use std::fs;
+    let site = Site::new("404 Not Found\n\n").await;
+    let seed = format!("{}/always-busy", site.origin);
+    let policy = NetworkPolicy::new(true);
+    let dir = site.checkpoint_dir();
+    let opts = CrawlOptions {
+        max_pages: 1,
+        ..options()
+    };
+    let first = crawl_with(
+        &seed,
+        policy,
+        opts,
+        CrawlSettings {
+            retries: 1,
+            checkpoint: Some(dir.clone()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(first.truncated && first.pages.is_empty());
+    assert_eq!(first.retry_failures.len(), 1);
+    let progress = first.progress.unwrap();
+    assert_eq!(progress.pending, 1);
+    let path = dir.join(progress.last_checkpoint.unwrap());
+    let json: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let resume = |retries| CrawlSettings {
+        retries,
+        resume: Some(path.clone()),
+        ..Default::default()
+    };
+    assert!(crawl_with(&seed, policy, opts, resume(2)).await.is_err());
+    for (column, value) in [(2, 1), (2, 3), (3, 0), (3, 60_001)] {
+        let mut bad = json.clone();
+        bad["pending"][0][column] = value.into();
+        assert!(fs::write(&path, serde_json::to_vec(&bad).unwrap()).is_ok());
+        assert!(crawl_with(&seed, policy, opts, resume(1)).await.is_err());
+    }
+    fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+    let second = crawl_with(&seed, policy, opts, resume(1)).await.unwrap();
+    assert!(!second.truncated && second.retry_failures.is_empty());
+    assert_eq!(second.pages[0].status, Some(429));
+    assert_eq!(second.pages[0].attempt, 2);
+    assert_eq!(second.progress.unwrap().pending, 0);
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/robots.txt", "/always-busy", "/robots.txt", "/always-busy"]
+    );
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+
+#[tokio::test]
+async fn interrupting_a_batch_preserves_its_committed_prefix() {
+    use std::fs;
+    let site = Site::new("404 Not Found\n\n").await;
+    let seed = format!("{}/interrupted", site.origin);
+    let policy = NetworkPolicy::new(true);
+    let dir = site.checkpoint_dir();
+    let save = CrawlSettings {
+        checkpoint: Some(dir.clone()),
+        ..Default::default()
+    };
+    let first_seed = seed.clone();
+    let task = tokio::spawn(async move { crawl_with(&first_seed, policy, options(), save).await });
+    let path = dir.join("batch-002.json");
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !path.is_file() || site.requests.lock().unwrap().len() < 4 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    let second = crawl_with(
+        &seed,
+        policy,
+        options(),
+        CrawlSettings {
+            resume: Some(path.clone()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(second.pages.len(), 1);
+    assert_eq!(second.pages[0].text, "Recovered");
+    assert_eq!(second.progress.unwrap().pending, 0);
+    assert_eq!(
+        &site.requests.lock().unwrap()[4..],
+        ["/robots.txt", "/slow"]
+    );
+    fs::remove_file(dir.join("batch-001.json")).unwrap();
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(dir).unwrap();
 }
 
 #[tokio::test]

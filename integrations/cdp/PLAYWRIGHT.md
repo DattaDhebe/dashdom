@@ -79,9 +79,9 @@ configuration first. File and network permissions remain unchanged.
   context for static reads. Create, navigate and close pages.
 - `page.goto` reports the final redacted page URL and HTTP status on
   success. DashDOM rejects non-success document responses. The bridge
-  omits headers, response bodies, redirects and subrequest details.
+  omits headers, response bodies and redirect details.
   Transfer sizes and timing fields cannot be used for benchmarks.
-- With the v0.8.0 worker, `page.go_back()`, `page.go_forward()` and
+- With a v0.8.0 or later worker, `page.go_back()`, `page.go_forward()` and
   `page.reload()` use the tab's [native history](../../docs/SPEC.md#mcp-contract).
   A same-document traversal or an unavailable direction returns `None`.
   A document load returns its response. Reload fetches the current URL
@@ -93,6 +93,33 @@ configuration first. File and network permissions remain unchanged.
   extraction rules with a 4,000-character body preview. Client code
   is never evaluated. The adapter recognizes Playwright 1.66.1's
   serialized utility calls for these reads. Other versions may differ.
+
+## Network events
+
+With a v0.9.0 worker, each page runs independently. All CDP
+sessions attached to one page share an ordered queue. The bridge accepts
+up to 32 queued commands per page and 64 pending page operations across
+the connection. Excess commands receive an error.
+
+Use the regular Playwright event API to wait for JavaScript requests.
+Match against a URL without its query string or fragment.
+
+```python
+with page.expect_response("**/search") as pending:
+    page.get_by_role("button", name="Search").click()
+response = pending.value
+assert response.status == 200
+```
+
+The bridge reports same-origin fetch and XHR **at completion**. It emits
+`request`, `response` and `requestfinished` for HTTP responses, including
+4xx and 5xx. Transport failures and cancellations emit `request` and
+`requestfailed`. The original URL path, method, type and final status
+come from the [bounded document log](../../docs/SPEC.md#network-completions).
+The bridge checks while tasks remain, with a polling interval up to 250 ms.
+It can miss events after a document replacement or more than 64 completions
+between reads. Timing, interception, bodies, headers and streaming are
+unsupported. Workers without `dashdom_network` report documents only.
 
 ## Native Playwright locators
 
@@ -173,8 +200,10 @@ The adapter decodes Playwright 1.66.1's serialized locator requests. It
 doesn't execute injected client scripts. Each new evaluation queries the
 live document. A scan shares one revision across its pages and sends
 the same revision with the action, so changes can invalidate a target.
-The bridge caps a CSS scan at 1,000 elements, a locator evaluation at 32
-engine calls and a selector at 20 parts with three levels of nesting.
+The bridge caps a CSS scan at 1,000 elements. Role and text locators
+filter successive batches of up to 100 elements, retaining at most 1,000
+candidates. The complete evaluation shares a limit of 32 extraction calls.
+Selectors allow up to 20 parts with three levels of nesting.
 Each page retains at most 256 locator handles and 4 MiB of serialized
 handle data. `element_handles()` accepts up to 100 matches at a time.
 Text reads are bounded to 4,000 characters per element. Private fields

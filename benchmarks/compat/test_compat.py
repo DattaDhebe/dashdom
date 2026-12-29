@@ -316,10 +316,33 @@ class ComparisonTests(unittest.TestCase):
 
     def test_local_scripts_have_separate_nonempty_expected_results(self):
         cases = [case for case, _ in run.fixtures()]
-        self.assertEqual(len({case["id"] for case in cases}), 15)
-        self.assertEqual(len(cases), 15)
+        self.assertEqual(len({case["id"] for case in cases}), 20)
+        self.assertEqual(len(cases), 20)
         self.assertTrue(all(case["javascript"] and case["contains"]
                             for case in cases if case["group"] == "local_application"))
+
+    def test_workflows_require_one_exact_computed_result(self):
+        expected = {
+            "superseded-search": "AbortError | Montréal",
+            "history-roundtrip": "Archiv / Fahrplan",
+            "changing-filters": "पुणे + दिल्ली | pune,delhi",
+            "delegated-tabs": "Ofertas | 2 billetes",
+            "load-more": "東京 → 京都 → 大阪",
+        }
+        workflows = [(case, html) for case, html in run.fixtures() if case.get("exact")]
+        self.assertEqual({case["id"]: case["contains"] for case, _ in workflows}, expected)
+        engine = Mock()
+        for case, html in workflows:
+            with self.subTest(workflow=case["id"]):
+                answer = case["contains"]
+                self.assertEqual(case["group"], "local_application")
+                self.assertTrue(case["javascript"])
+                self.assertNotIn(answer.encode(), html)
+                engine.read.return_value = [answer]
+                self.assertEqual(run.measure(engine, "local", case)["result"], "pass")
+                for wrong in [[answer, answer], [answer + " stale"]]:
+                    engine.read.return_value = wrong
+                    self.assertEqual(run.measure(engine, "local", case)["result"], "content_mismatch")
 
     def test_review_retains_frozen_manifest_coverage_and_exclusions(self):
         cases = collect.sites()

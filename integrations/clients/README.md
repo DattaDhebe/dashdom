@@ -10,6 +10,17 @@ Each named tab has its own browsing session. Calls on the same name reuse
 that session. The Python client serializes requests. Node.js can dispatch
 separate tab calls concurrently. Private network access stays off by default.
 
+## Read known fields in one call
+
+With the matching source build, Python accepts
+`tab.workflow(url, "article h1", wait_selector="article h1")` and Node.js
+accepts `await tab.workflow(url, "article h1", {wait_selector: "article h1"})`.
+The result has `url`, `revision` and `texts`. Call `tab.network()` (await it in
+Node.js) for recent fetch and XHR completions. See the
+[workflow contract](../../docs/SPEC.md#one-call-workflows) before using
+form actions. Saving a profile preserves navigation settings, never the
+steps of a workflow.
+
 ## Find a train with Python
 
 Use `python -X utf8` if your terminal or output redirection uses a legacy

@@ -11,11 +11,12 @@ use crate::{
     network::{is_redirect, read_bounded_body, Network},
     security::{redact_url, NetworkPolicy},
 };
-use checkpoint::Frontier;
+use checkpoint::{Frontier, Job};
 use reqwest::{header, Response, StatusCode};
 use robots::Robots;
 use serde::Serialize;
 use std::{
+    collections::BTreeMap,
     path::PathBuf,
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -65,7 +66,10 @@ pub struct CrawlSettings {
     pub overview: bool,
     /// Execute JS in a fresh, anonymous tab for each HTML document.
     pub javascript: Option<ScriptOptions>,
-    /// Save a new immutable queue file after every completed batch.
+    /// Additional attempts per document URL on a transient GET failure (0–3).
+    /// Each attempt consumes one page from the invocation's global budget.
+    pub retries: u8,
+    /// Save a new immutable queue file after every committed document attempt.
     pub checkpoint: Option<PathBuf>,
     /// Read one trusted queue file from an earlier invocation.
     pub resume: Option<PathBuf>,
@@ -114,7 +118,11 @@ pub struct CrawlReport {
     pub blocked: usize,
     /// A page or per-document link limit cut short discovery.
     pub truncated: bool,
+    /// Final outcomes, at most one per distinct destination.
     pub pages: Vec<CrawledPage>,
+    /// Transient attempts put back on the queue. They also consume max_pages.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retry_failures: Vec<CrawledPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub javascript: Option<ScriptStats>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -125,6 +133,9 @@ pub struct CrawlReport {
 pub struct CrawledPage {
     pub url: String,
     pub depth: usize,
+    /// One-based attempt number for this URL, retained across checkpoints.
+    #[serde(skip_serializing_if = "is_first_attempt")]
+    pub attempt: u8,
     pub status: Option<u16>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub title: String,
@@ -135,6 +146,10 @@ pub struct CrawledPage {
     pub overview: Option<Overview>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<&'static str>,
+}
+
+fn is_first_attempt(attempt: &u8) -> bool {
+    *attempt == 1
 }
 
 fn invalid(message: &str) -> BrowserError {
@@ -265,6 +280,25 @@ struct Discovery {
     links: Vec<Url>,
     redirect: bool,
     truncated: bool,
+    retry_after_ms: Option<u64>,
+}
+
+fn retry_after_ms(status: StatusCode, headers: &header::HeaderMap) -> Option<u64> {
+    if !matches!(status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504) {
+        return None;
+    }
+    // Never shorten a server's requested delay. Decline to retry ambiguous
+    // values, HTTP dates and waits longer than the crawler's 60-second cap.
+    let mut values = headers.get_all(header::RETRY_AFTER).iter();
+    let Some(value) = values.next() else {
+        return Some(0);
+    };
+    let seconds = value.to_str().ok()?.trim();
+    if values.next().is_some() || !seconds.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let seconds = seconds.parse::<u64>().ok()?;
+    (seconds <= 60).then(|| seconds * 1000)
 }
 
 async fn visit(
@@ -275,19 +309,33 @@ async fn visit(
     page: &mut CrawledPage,
     follow_links: bool,
 ) -> Result<Discovery, BrowserError> {
-    let response = network.crawl_get(&access.origin, &url).await?;
+    let response = match network.crawl_get(&access.origin, &url).await {
+        Err(BrowserError::Timeout) => {
+            // Only timeouts before the document headers. Never replay script
+            // execution, subrequests or a readiness wait that timed out.
+            page.error = Some("timeout");
+            return Ok(Discovery {
+                retry_after_ms: Some(0),
+                ..Discovery::default()
+            });
+        }
+        result => result?,
+    };
     let status = response.status();
     page.status = Some(status.as_u16());
     if is_redirect(status) {
         return Ok(Discovery {
             links: vec![redirect(&response)?],
             redirect: true,
-            truncated: false,
+            ..Discovery::default()
         });
     }
     if !status.is_success() {
         page.error = Some("http_status");
-        return Ok(Discovery::default());
+        return Ok(Discovery {
+            retry_after_ms: retry_after_ms(status, response.headers()),
+            ..Discovery::default()
+        });
     }
     if let Some(value) = response.headers().get(header::CONTENT_TYPE) {
         let media = value
@@ -372,6 +420,40 @@ fn discover(dom: &Dom, origin: &url::Origin, follow_links: bool) -> Discovery {
     found
 }
 
+fn enqueue_links(
+    found: Discovery,
+    depth: usize,
+    rules: &Robots,
+    frontier: &mut Frontier,
+    report: &mut CrawlReport,
+) {
+    report.truncated |= found.truncated;
+    for link in found.links {
+        if frontier.seen.contains(&link) {
+            continue;
+        }
+        if frontier.seen.len() >= frontier.limit {
+            report.truncated = true;
+            break;
+        }
+        if !rules.allows(&link) {
+            report.blocked += 1;
+            continue;
+        }
+        if frontier.resumable() && link.query().is_some() {
+            frontier.skipped_queries += 1;
+            report.truncated = true;
+            continue;
+        }
+        frontier.seen.insert(link.clone());
+        if found.redirect {
+            frontier.queue.push_front(Job::first(link, depth));
+        } else {
+            frontier.queue.push_back(Job::first(link, depth + 1));
+        }
+    }
+}
+
 /// Crawl one origin in bounded breadth-first batches, following the first
 /// 256 eligible anchors per document. Fragments are ignored. Redirects, errors
 /// and non-HTML responses count toward the page limit. The robots.txt lookup
@@ -385,7 +467,7 @@ pub async fn crawl(
     crawl_with(seed, policy, options, CrawlSettings::default()).await
 }
 
-/// Opt in to JavaScript, checkpoints, or both. When saving a queue, max_pages
+/// Opt in to JavaScript, retries and checkpoints. When saving a queue, max_pages
 /// is a per-run limit. At most 100 distinct page URLs can enter one queue.
 pub async fn crawl_with(
     seed: &str,
@@ -401,6 +483,9 @@ pub async fn crawl_with(
         return Err(invalid(
             "expected 1–100 pages, depth 0–10, concurrency 1–8 and delay 0–60000 ms",
         ));
+    }
+    if settings.retries > 3 {
+        return Err(invalid("expected 0–3 retries per document URL"));
     }
     let mut seed = policy.parse_url(seed)?;
     seed.set_fragment(None);
@@ -430,6 +515,7 @@ pub async fn crawl_with(
         blocked: 0,
         truncated: false,
         pages: Vec::new(),
+        retry_failures: Vec::new(),
         javascript: None,
         progress: None,
     };
@@ -450,27 +536,35 @@ pub async fn crawl_with(
     });
     // Old permissions never transfer to a resumed invocation.
     let queued = frontier.queue.len();
-    frontier.queue.retain(|(url, _)| access.rules.allows(url));
+    frontier.queue.retain(|job| access.rules.allows(&job.url));
     report.blocked += queued - frontier.queue.len();
-    while let Some((_, depth)) = frontier.queue.front() {
-        if report.pages.len() == options.max_pages {
+    while let Some(first) = frontier.queue.front() {
+        let spent = report.pages.len() + report.retry_failures.len();
+        if spent == options.max_pages {
             report.truncated = true;
             break;
         }
-        let depth = *depth;
+        let depth = first.depth;
         let mut batch = JoinSet::new();
-        while batch.len() < options.concurrency
-            && report.pages.len() + batch.len() < options.max_pages
-            && frontier.queue.front().is_some_and(|(_, d)| *d == depth)
+        // Keep uncommitted work in the saved queue, even while in flight.
+        for (index, job) in frontier
+            .queue
+            .iter()
+            .take(options.concurrency.min(options.max_pages - spent))
+            .take_while(|job| job.depth == depth)
+            .cloned()
+            .enumerate()
         {
-            let (url, _) = frontier.queue.pop_front().unwrap();
             let (network, access) = (network.clone(), access.clone());
-            let index = batch.len();
-            let permit = access.start().await?;
             batch.spawn(async move {
+                if job.wait_ms != 0 {
+                    tokio::time::sleep(Duration::from_millis(job.wait_ms)).await;
+                }
+                let permit = access.start().await?;
                 let mut page = CrawledPage {
-                    url: redact_url(&url),
+                    url: redact_url(&job.url),
                     depth,
+                    attempt: job.attempt,
                     status: None,
                     title: String::new(),
                     text: String::new(),
@@ -481,7 +575,7 @@ pub async fn crawl_with(
                     &network,
                     &access,
                     permit,
-                    url,
+                    job.url.clone(),
                     &mut page,
                     depth < options.max_depth,
                 )
@@ -498,44 +592,33 @@ pub async fn crawl_with(
                     });
                     Discovery::default()
                 });
-                (index, page, found)
+                Ok::<_, BrowserError>((index, job, page, found))
             });
         }
-        // The fastest response must not monopolize the remaining link budget.
-        let mut results = Vec::new();
+        // Commit the ready prefix in discovery order. A slow sibling cannot
+        // erase earlier progress or let a faster page take the link budget.
+        let mut ready = BTreeMap::new();
+        let mut next = 0;
         while let Some(result) = batch.join_next().await {
-            results.push(result.map_err(|_| invalid("crawl worker failed"))?);
-        }
-        results.sort_by_key(|r| r.0);
-        for (_, page, found) in results {
-            report.pages.push(page);
-            report.truncated |= found.truncated;
-            for link in found.links {
-                if frontier.seen.contains(&link) {
-                    continue;
-                }
-                if frontier.seen.len() >= frontier.limit {
-                    report.truncated = true;
-                    break;
-                }
-                if !access.rules.allows(&link) {
-                    report.blocked += 1;
-                    continue;
-                }
-                if frontier.resumable() && link.query().is_some() {
-                    frontier.skipped_queries += 1;
-                    report.truncated = true;
-                    continue;
-                }
-                frontier.seen.insert(link.clone());
-                if found.redirect {
-                    frontier.queue.push_front((link, depth));
+            let (index, job, page, found) =
+                result.map_err(|_| invalid("crawl worker failed"))??;
+            ready.insert(index, (job, page, found));
+            while let Some((job, page, found)) = ready.remove(&next) {
+                next += 1;
+                frontier.queue.retain(|entry| entry.url != job.url);
+                if let Some(delay) = found
+                    .retry_after_ms
+                    .filter(|_| job.attempt <= settings.retries)
+                {
+                    frontier.reschedule(job, delay);
+                    report.retry_failures.push(page);
                 } else {
-                    frontier.queue.push_back((link, depth + 1));
+                    report.pages.push(page);
+                    enqueue_links(found, depth, &access.rules, &mut frontier, &mut report);
                 }
+                frontier.save()?;
             }
         }
-        frontier.save()?;
     }
     if access.scripts.is_some() {
         let over_budget = access.excess.load(Ordering::Relaxed);

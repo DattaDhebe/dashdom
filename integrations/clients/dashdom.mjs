@@ -139,7 +139,8 @@ export class DashDOM {
       if (tool === "dashdom_close_session" || tool === "dashdom_close_page") {
         this.#saved.delete(name);
       } else if ("url" in result) {
-        const settings = tool === "dashdom_navigate" ? args : this.#saved.get(name);
+        const navigation = tool === "dashdom_navigate" || tool === "dashdom_workflow";
+        const settings = navigation ? args : this.#saved.get(name);
         this.#saved.set(name, entry(name, result.url, settings?.language ?? "en",
                                    settings?.javascript ?? true));
       }
@@ -148,6 +149,8 @@ export class DashDOM {
     return {
       name, call,
       read: (url, options = {}) => call("dashdom_navigate", {view: this.view, ...options, url}),
+      workflow: (url, selector, options = {}) => call("dashdom_workflow", {...options, url, selector}),
+      network: (options = {}) => call("dashdom_network", options),
       click: (role, label, options = {}) => call("dashdom_click", {...options, target: {role, name: label}}),
       wait: (selector, options = {}) => call("dashdom_wait", {...options, selector}),
       close: () => call("dashdom_close_session")

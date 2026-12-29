@@ -78,7 +78,7 @@
         for (const entry of pending) {
             if (state.immediate) break;
             if (entry.capture !== capture || !list.has(entry)) continue;
-            if (entry.once) list.delete(entry);
+            if (entry.once) removeListener(list, entry);
             state.passive = entry.passive;
             const fn = entry.fn;
             if (typeof fn === "function") fn.call(current, event);
@@ -86,22 +86,33 @@
             state.passive = false;
         }
     }
+    function removeListener(list, entry) {
+        list.delete(entry);
+        entry.signal?.algorithms.delete(entry.remove);
+    }
     class EventTarget {
         constructor() { listeners.set(this, new Map()); }
         addEventListener(type, fn, options) {
             if (fn == null) return;
             type = String(type);
             const map = listeners.get(this), capture = captures(options);
+            const signal = signalState(options?.signal);
+            if (signal?.reason !== undefined) return;
             if (!map.has(type)) map.set(type, new Set());
             const list = map.get(type);
             for (const entry of list)
                 if (entry.fn === fn && entry.capture === capture) return;
-            list.add({fn, capture, once:!!options?.once, passive:!!options?.passive});
+            const entry = {fn, capture, once:!!options?.once, passive:!!options?.passive, signal};
+            list.add(entry);
+            if (signal) {
+                entry.remove = () => list.delete(entry);
+                signal.algorithms.add(entry.remove);
+            }
         }
         removeEventListener(type, fn, options) {
             const list = listeners.get(this).get(String(type)), capture = captures(options);
             for (const entry of list ?? [])
-                if (entry.fn === fn && entry.capture === capture) list.delete(entry);
+                if (entry.fn === fn && entry.capture === capture) removeListener(list, entry);
         }
         dispatchEvent(event) {
             const state = eventState.get(event);
@@ -131,6 +142,96 @@
                 state.stopped = state.immediate = state.passive = false;
             }
         }
+    }
+    class DOMException extends Error {
+        constructor(message = "", name = "Error") {
+            super(String(message));
+            this.name = String(name);
+        }
+        get code() {
+            return this.name === "AbortError" ? 20 : this.name === "TimeoutError" ? 23 :
+                this.name === "InvalidStateError" ? 11 : 0;
+        }
+    }
+    for (const target of [DOMException, DOMException.prototype])
+        for (const [key, value] of Object.entries({INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}))
+            Object.defineProperty(target, key, {value, enumerable:true});
+
+    // Cancellation runs before the abort event, independent of application
+    // listeners (including stopImmediatePropagation and synthetic events).
+    const signals = new WeakMap(), controllers = new WeakMap();
+    function signalState(signal) {
+        if (signal == null) return null;
+        const state = signals.get(signal);
+        if (!state) throw new TypeError("expected AbortSignal");
+        return state;
+    }
+    function abortSignal(signal, reason) {
+        const source = signals.get(signal);
+        if (source.reason !== undefined) return;
+        if (reason === undefined) reason = new DOMException("The operation was aborted.", "AbortError");
+        const affected = [signal, ...source.dependents];
+        for (const target of affected) {
+            const state = signals.get(target);
+            state.reason = reason;
+            for (const parent of state.sources) parent.dependents.delete(target);
+            state.sources.clear();
+        }
+        for (const target of affected) {
+            const state = signals.get(target);
+            for (const run of state.algorithms) run(reason);
+            state.algorithms.clear();
+            target.dispatchEvent(new Event("abort"));
+        }
+    }
+    class AbortSignal extends EventTarget {
+        constructor(key) {
+            if (key !== signals) throw new TypeError("Illegal constructor");
+            super();
+            signals.set(this, {reason:undefined, algorithms:new Set(), sources:new Set(), dependents:new Set()});
+            this.onabort = null;
+        }
+        get aborted() { return signals.get(this).reason !== undefined; }
+        get reason() { return signals.get(this).reason; }
+        throwIfAborted() {
+            const {reason} = signals.get(this);
+            if (reason !== undefined) throw reason;
+        }
+        static abort(reason) {
+            const signal = new AbortSignal(signals);
+            abortSignal(signal, reason);
+            return signal;
+        }
+        static timeout(milliseconds) {
+            const delay = Math.trunc(+milliseconds);
+            if (!Number.isSafeInteger(delay) || delay < 0) throw new TypeError("invalid timeout");
+            const signal = new AbortSignal(signals);
+            enqueue({delay}, () => abortSignal(signal, new DOMException("The operation timed out.", "TimeoutError")));
+            return signal;
+        }
+        static any(inputs) {
+            const states = [];
+            for (const input of inputs) {
+                const state = signalState(input);
+                if (!state) throw new TypeError("expected AbortSignal");
+                states.push(state);
+            }
+            const aborted = states.find(state => state.reason !== undefined);
+            if (aborted) return AbortSignal.abort(aborted.reason);
+            const signal = new AbortSignal(signals), {sources} = signals.get(signal);
+            for (const state of states) {
+                if (state.sources.size) {
+                    for (const parent of state.sources) sources.add(parent);
+                } else sources.add(state);
+            }
+            for (const parent of sources) parent.dependents.add(signal);
+            return signal;
+        }
+    }
+    class AbortController {
+        constructor() { controllers.set(this, new AbortSignal(signals)); }
+        get signal() { return controllers.get(this); }
+        abort(reason) { abortSignal(controllers.get(this), reason); }
     }
     const nodes = new Map(), selections = new WeakMap(), edited = new WeakMap();
     function textField(el) {
@@ -754,20 +855,31 @@
         };
     }
 
-    let next = 0, navigation = null, tasks = [];
+    let next = 0, navigation = null, tasks = [], aborted = [];
     const pending = new Map();
-    function enqueue(task, callback) {
+    function enqueue(task, callback, timer = false) {
         if (pending.size >= 128 || tasks.length >= 128) throw new Error("task limit exceeded");
         task.id = ++next;
-        pending.set(next, callback);
+        pending.set(next, {callback, timer});
         tasks.push(task);
         return next;
     }
+    function cancelTask(id) {
+        if (pending.delete(id)) aborted.push(id);
+    }
     function setTimeout(fn, delay, ...args) {
         if (typeof fn !== "function") throw new TypeError("expected function");
-        return enqueue({delay:Math.min(2147483647,Math.max(0,Math.trunc(Number(delay) || 0)))}, () => fn(...args));
+        delay = Math.min(2147483647,Math.max(0,Math.trunc(Number(delay) || 0)));
+        return enqueue({delay,cancellable:true}, () => fn(...args), true);
+    }
+    function clearTimeout(id) {
+        id = Number(id);
+        if (pending.get(id)?.timer) cancelTask(id);
     }
     function fetch(url, options = {}) {
+        return requestResource(url, options ?? {}, false);
+    }
+    function requestResource(url, options, xhr) {
         return new Promise((resolve, reject) => {
             const method = String(options.method || "GET").toUpperCase();
             if (!["GET","POST"].includes(method)) throw new TypeError("unsupported method");
@@ -775,35 +887,88 @@
             const encoding = options.body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "";
             const request = {url:invoke("resolveURL", -1, url), post:method === "POST", body:String(options.body ?? ""),
                 content_type:String(options.headers?.["Content-Type"] || options.headers?.["content-type"] || encoding)};
-            enqueue({request}, result => {
+            const signal = signalState(options.signal);
+            if (signal?.reason !== undefined) return reject(signal.reason);
+            const cancel = reason => {
+                cancelTask(id);
+                reject(reason);
+            };
+            const id = enqueue({request, xhr, cancellable:!!signal}, result => {
+                signal?.algorithms.delete(cancel);
                 if (result.error) return reject(new TypeError(result.error));
                 const {url, status, body} = result;
+                if (xhr) return resolve({status, body});
+                const read = () => {
+                    if (signal?.reason !== undefined) throw signal.reason;
+                    return body;
+                };
                 resolve({url, status, ok:status >= 200 && status < 300,
-                    text:async () => body, json:async () => parse(body)});
+                    text:async () => read(), json:async () => parse(read())});
             });
+            signal?.algorithms.add(cancel);
         });
     }
+    // Reopening an XHR silently cancels its previous send. Its queued promise
+    // handlers must not report a stale error or overwrite the new response.
+    const xhrRequests = new WeakMap();
+    function resetRequest(xhr) {
+        const controller = xhrRequests.get(xhr);
+        xhrRequests.delete(xhr);
+        controller?.abort();
+        xhr.status = 0;
+        xhr.response = null;
+        xhr.responseText = "";
+    }
     class XMLHttpRequest extends EventTarget {
-        constructor() { super(); this.readyState = 0; this.status = 0; this.responseText = ""; this.headers = {}; }
+        constructor() { super(); this.readyState = 0; this.headers = {}; resetRequest(this); }
         open(method, url, async = true) {
             if (!async) throw new Error("synchronous XHR unavailable");
-            this.method = method; this.url = invoke("resolveURL", -1, url); this.readyState = 1;
+            const target = invoke("resolveURL", -1, url);
+            resetRequest(this);
+            this.method = method; this.url = target; this.headers = {}; this.readyState = 1;
             this.dispatchEvent(new Event("readystatechange"));
         }
         setRequestHeader(key, value) { this.headers[key] = value; }
         send(body) {
-            fetch(this.url,{method:this.method, headers:this.headers, body}).then(async response => {
-                this.responseText = await response.text();
-                this.response = this.responseType === "json" ? parse(this.responseText) : this.responseText;
+            if (this.readyState !== 1 || xhrRequests.has(this))
+                throw new DOMException("Request is not ready to send.", "InvalidStateError");
+            const controller = new AbortController();
+            xhrRequests.set(this, controller);
+            const options = {method:this.method, headers:this.headers, body, signal:controller.signal};
+            requestResource(this.url, options, true).then(response => {
+                if (xhrRequests.get(this) !== controller) return;
+                xhrRequests.delete(this);
+                this.responseText = response.body;
+                this.response = response.body;
+                if (this.responseType === "json") {
+                    try { this.response = parse(response.body); } catch { this.response = null; }
+                }
                 this.status = response.status;
                 this.finish("load");
-            }, () => this.finish("error"));
+            }, () => {
+                if (xhrRequests.get(this) !== controller) return;
+                xhrRequests.delete(this);
+                this.finish("error");
+            });
+        }
+        abort() {
+            if (xhrRequests.has(this)) {
+                resetRequest(this);
+                this.finish("abort");
+            }
+            if (this.readyState === 4) {
+                resetRequest(this);
+                this.readyState = 0;
+            }
         }
         finish(event) {
             this.readyState = 4;
             for (const name of ["readystatechange", event, "loadend"]) this.dispatchEvent(new Event(name));
         }
     }
+    for (const target of [XMLHttpRequest, XMLHttpRequest.prototype])
+        for (const [key, value] of Object.entries({UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}))
+            Object.defineProperty(target, key, {value, enumerable:true});
     function emitInput(el) {
         for (const name of ["input","change"]) el.dispatchEvent(new Event(name, {bubbles:true}));
     }
@@ -1032,6 +1197,7 @@
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
+        AbortController, AbortSignal, DOMException,
         Document, HTMLElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
@@ -1039,7 +1205,7 @@
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){},
         localStorage:storage(0), sessionStorage:storage(1), fetch, XMLHttpRequest, FormData, URL, URLSearchParams,
-        setTimeout, clearTimeout:id => pending.delete(id),
+        setTimeout, clearTimeout,
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });
     return message => {
@@ -1054,9 +1220,9 @@
         } else if (event.type === "fragment") {
             changeFragment(event.url);
         } else if (event.type === "task") {
-            const callback = pending.get(event.id);
+            const task = pending.get(event.id);
             pending.delete(event.id);
-            callback?.(event);
+            task?.callback(event);
         } else if (event.type === "interact") {
             return interact(node(event.index), event.action, event.text);
         } else if (event.type === "fill" || event.type === "select" || event.type === "click" || event.type === "press") {
@@ -1092,8 +1258,9 @@
                 emitInput(el);
             }
         } else if (event.type === "flush") {
-            const output = stringify({tasks,navigation});
+            const output = stringify({tasks,navigation,aborted});
             tasks = [];
+            aborted = [];
             navigation = null;
             return output;
         }

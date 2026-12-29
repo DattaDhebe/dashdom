@@ -174,13 +174,20 @@ class Tab:
             if tool in {"dashdom_close_session", "dashdom_close_page"}:
                 b._saved.pop(self.name, None)
             elif "url" in result:
-                settings = arguments if tool == "dashdom_navigate" else b._saved.get(self.name, {})
+                navigation = tool in {"dashdom_navigate", "dashdom_workflow"}
+                settings = arguments if navigation else b._saved.get(self.name, {})
                 b._saved[self.name] = _entry(self.name, result["url"], settings.get("language", "en"),
                                              settings.get("javascript", True))
             return result
 
     def read(self, url, **options):
         return self.call("dashdom_navigate", url=url, **{"view": self.browser.view, **options})
+
+    def workflow(self, url, selector, **options):
+        return self.call("dashdom_workflow", url=url, selector=selector, **options)
+
+    def network(self, **options):
+        return self.call("dashdom_network", **options)
 
     def click(self, role, name, **options):
         return self.call("dashdom_click", target={"role": role, "name": name}, **options)

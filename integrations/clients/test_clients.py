@@ -130,6 +130,10 @@ class LiveClients(unittest.TestCase):
                     self.assertIn("chosen", tab.click("button", "Choose")["text"])
                     browser.tab("two").read(origin + "/b", idle_ms=100)
                     self.assertIn("ready", browser.tab("two").wait("#status", text="ready")["text"])
+                    flow = browser.tab("workflow")
+                    result = flow.workflow(origin + "/flow", "h1", language="fr", javascript=False)
+                    self.assertEqual(result["texts"], ["Timetable"])
+                    self.assertEqual(flow.network()["events"], [])
                     with self.assertRaises(DashDOMError):
                         tab.read(origin.replace("://", "://user:private-password@"))
                     browser.save_profile("live-python.json")
@@ -139,10 +143,13 @@ class LiveClients(unittest.TestCase):
                 with DashDOM(BINARY, allow_private_network=True) as restored:
                     pages = restored.restore_profile("live-node.json")
                     self.assertEqual(pages["one"]["url"], origin + "/a")
+                    self.assertEqual(pages["workflow"]["url"], origin + "/search")
+                    entry = json.loads(Path("live-node.json").read_text())["tabs"][-1]
+                    self.assertEqual((entry["language"], entry["javascript"]), ("ja", True))
                     self.assertIn("ready", restored.tab("one").wait("#status", text="ready")["text"])
                 self.assertEqual(site.requests, [(path, None) for path in [
-                    "/a?token=private-query", "/b", "/a", "/b", "/b?token=private-node",
-                    "/a", "/b"
+                    "/a?token=private-query", "/b", "/flow", "/a", "/b", "/flow",
+                    "/b?token=private-node", "/search", "/a", "/b", "/search"
                 ]])
             finally:
                 site.shutdown()

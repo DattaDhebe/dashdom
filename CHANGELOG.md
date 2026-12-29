@@ -1,5 +1,19 @@
 # DashDOM releases
 
+## [0.9.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.9.0) · 2026-12-29
+
+- Let Playwright pages progress independently. Find roles and text on
+  large pages and observe fetch and XHR completions with standard events.
+- Add `dashdom_workflow` and `dashdom_network` to MCP, with helpers in
+  the Python and Node.js clients. The source server now exposes 22 tools.
+- Support abort signals, cancelling fetch and XHR, and clearing pending
+  timers. Exercise cancellation and four more JavaScript workflows in
+  the [local compatibility suite](benchmarks/compat/).
+- Save crawler progress after each committed attempt and allow bounded
+  retries of transient document failures. Rust callers constructing
+  `CrawlSettings` directly should add `retries: 0` to keep the prior behavior
+  or use `..Default::default()`. The CLI defaults to zero retries.
+
 ## [0.8.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.8.0) · 2026-12-29
 
 - Add `dashdom_history`, the twentieth MCP tool. List redacted entries,

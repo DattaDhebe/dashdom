@@ -49,8 +49,11 @@ truncated value. Unions, namespaces, node-set expressions inside
 predicates, arbitrary functions and attribute or text-node results are
 unsupported.
 
-A scan allows at most 1,000 elements and 32 extraction calls on one
-revision. XPath has a 4,096-character limit, 256 tokens, 32 expanded
+CSS and XPath scans allow at most 1,000 elements. Role and text queries
+filter batches of up to 100 elements and retain up to 1,000 candidates.
+All steps share a 32-call budget and one revision. A truncated text
+candidate fails the lookup unless a confirmed matching descendant
+rules out that ancestor. XPath has a 4,096-character limit, 256 tokens, 32 expanded
 steps and a 250,000-unit traversal and comparison budget.
 
 ## Regular expressions

@@ -22,7 +22,7 @@ from locators import LocatorRuntime, LocatorError
 # They cannot grant permissions, intercept traffic, run client code or write files.
 INITIALIZERS = {
     "Page.enable", "Page.setLifecycleEventsEnabled", "Page.setFontFamilies",
-    "Log.enable", "Network.enable", "Runtime.runIfWaitingForDebugger",
+    "Log.enable", "Runtime.runIfWaitingForDebugger",
     "Inspector.enable", "Emulation.setFocusEmulationEnabled",
     "Emulation.setEmulatedMedia", "Emulation.setDeviceMetricsOverride",
     "Emulation.setVisibleSize", "Target.setAutoAttach",
@@ -92,6 +92,86 @@ class Document:
         self.document_id = None
         self.history_ids = {}
         self.next_history_id = 1
+        self.commands = asyncio.Queue(maxsize=32)
+        self.runner = None
+        self.network_supported = any(t["name"] == "dashdom_network" for t in worker.tools)
+        self.network_enabled = self.poll_network = False
+        self.cursor = 0
+
+    def enqueue(self, reply, method, params):
+        # Every attached CDP session for this target shares one FIFO. Browser
+        # control and other pages keep progressing while this worker blocks.
+        if self.commands.full() or self.browser.pending >= 64:
+            raise ProtocolError("Too many pending page operations")
+        self.commands.put_nowait((reply, method, params))
+        self.browser.pending += 1
+        if self.runner is None:
+            self.runner = asyncio.create_task(self.run())
+
+    async def run(self):
+        try:
+            delay = 0.025
+            while True:
+                if self.poll_network and self.commands.empty():
+                    try:
+                        command = await asyncio.wait_for(self.commands.get(), delay)
+                    except asyncio.TimeoutError:
+                        await self.network_events()
+                        delay = min(0.25, delay * 2)
+                        continue
+                else:
+                    command = await self.commands.get()
+                try:
+                    await self.browser.execute(*command)
+                finally:
+                    self.browser.pending -= 1
+                if self.poll_network:
+                    await self.network_events()
+                    delay = 0.025
+        except bridge.ConnectionClosed:
+            pass
+        except Exception:
+            # Never leave a live connection waiting for replies from a dead queue.
+            await self.browser.ws.close(1011, "Page worker failed")
+
+    async def close(self):
+        if self.runner is not None:
+            self.runner.cancel()
+            await asyncio.gather(self.runner, return_exceptions=True)
+        self.browser.pending -= self.commands.qsize()
+        await asyncio.to_thread(self.worker.close)
+
+    async def network_events(self):
+        self.poll_network = False
+        if self.document_id is None:
+            return
+        try:
+            data = await asyncio.to_thread(self.tab.call, "dashdom_network",
+                                           document_id=self.document_id, after=self.cursor)
+        except (DashDOMError, ValueError, OSError, TimeoutError):
+            # A failed document may no longer be readable. Never replay the
+            # action which triggered this optional observation.
+            return
+        self.cursor = data["cursor"]
+        self.poll_network = data["scheduled"]
+        for event in data["events"]:
+            request_id = identifier()
+            common = dict(requestId=request_id, loaderId=self.loader,
+                          frameId=self.target, type=event["kind"])
+            await self.emit("Network.requestWillBeSent", **common,
+                            timestamp=time.monotonic(), wallTime=time.time(),
+                            documentURL=self.url, initiator=dict(type="other"),
+                            request=dict(url=event["url"], method=event["method"], headers={}))
+            if event["status"] is None:
+                await self.emit("Network.loadingFailed", requestId=request_id,
+                                type=event["kind"], timestamp=time.monotonic(),
+                                canceled=event["cancelled"], errorText="Request failed")
+            else:
+                await self.emit("Network.responseReceived", **common, timestamp=time.monotonic(),
+                                hasExtraInfo=False, response=dict(url=event["url"], status=event["status"],
+                                                                  statusText="", headers={}))
+                await self.emit("Network.loadingFinished", requestId=request_id,
+                                timestamp=time.monotonic(), encodedDataLength=0)
 
     def info(self):
         return dict(type="page", targetId=self.target, title="", url=self.url, attached=True,
@@ -111,6 +191,12 @@ class Document:
         return number
 
     async def call(self, tool, /, **params):
+        if self.network_enabled and tool in (
+            "dashdom_navigate", "dashdom_fill", "dashdom_select", "dashdom_interact",
+            "dashdom_press", "dashdom_click", "dashdom_go_back", "dashdom_go_forward",
+            "dashdom_history", "dashdom_wait",
+        ):
+            self.poll_network = True
         if self.history_supported and tool in ("dashdom_click", "dashdom_press",
                                                 "dashdom_go_back", "dashdom_go_forward"):
             started, wall_time = time.monotonic(), time.time()
@@ -144,6 +230,7 @@ class Document:
 
     async def commit_load(self, data, started, wall_time, *, network=True):
         self.document_id = data.get("document_id")
+        self.cursor = 0
         self.url, self.loader = data["url"], identifier()
         self.epoch += 2
         self.locators = LocatorRuntime(self)
@@ -229,6 +316,9 @@ class Document:
             await self.emit("Page.navigatedWithinDocument", frameId=self.target, url=url)
 
     async def handle(self, method, params):
+        if method == "Network.enable":
+            self.network_enabled = self.poll_network = self.network_supported
+            return {}
         if method in INITIALIZERS:
             return {}
         result = await self.locators.dispatch(method, params)
@@ -286,12 +376,13 @@ class Browser:
         self.pages = {}
         self.sessions = {}
         self.parents = {}
+        self.pending = 0
 
     async def send(self, **fields):
         await self.ws.send(json.dumps(fields))
 
     async def close_page(self, page):
-        await asyncio.to_thread(page.worker.close)
+        await page.close()
         del self.pages[page.target]
         for session, owner in list(self.sessions.items()):
             if owner is page:
@@ -377,7 +468,21 @@ class Browser:
                 reply["sessionId"] = session
             method, params = request["method"], request.get("params", {})
             require(isinstance(method, str) and isinstance(params, dict))
-            reply["result"] = await self.handle(method, params, session)
+            page = self.sessions.get(session)
+            if page is not None:
+                page.enqueue(reply, method, params)
+                return
+        except (ProtocolError, LocatorError) as error:
+            reply["error"] = dict(code=-32601, message=str(error))
+        except (ValueError, KeyError, TypeError, RecursionError):
+            reply["error"] = dict(code=-32602, message="Invalid request")
+        else:
+            return await self.execute(reply, method, params)
+        await self.send(**reply)
+
+    async def execute(self, reply, method, params):
+        try:
+            reply["result"] = await self.handle(method, params, reply.get("sessionId"))
         except (ProtocolError, LocatorError) as error:
             reply["error"] = dict(code=-32601, message=str(error))
         except (ValueError, KeyError, TypeError, RecursionError):
@@ -416,8 +521,7 @@ async def endpoint(binary, *, allow_private_network=False, image=None, public=Fa
                     return
                 await browser.dispatch(message)
         finally:
-            await asyncio.gather(*(asyncio.to_thread(page.worker.close)
-                                   for page in browser.pages.values()))
+            await asyncio.gather(*(page.close() for page in browser.pages.values()))
 
     # Native Playwright sends a ~340 KiB selector utility on the first
     # locator call. It is recognized as a marker and never executed.

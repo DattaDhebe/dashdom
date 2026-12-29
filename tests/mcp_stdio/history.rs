@@ -79,6 +79,36 @@ impl Tab {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn network_cursor_is_bound_to_one_live_document() {
+    let mut tab = Tab::open(
+        r#"<script>fetch('/trains/data?query=private#fragment')</script>"#,
+        true,
+    )
+    .await;
+    tab.client.call("dashdom_wait", json!({"idle_ms":20}));
+    let tool = "dashdom_network";
+    let result = tab.client.call(tool, json!({}));
+    assert_eq!(result["cursor"], 1);
+    assert_eq!(result["scheduled"], false);
+    assert_eq!(
+        result["events"][0]["url"],
+        format!("{}/trains/data", tab.origin)
+    );
+    assert!(!result.to_string().contains("private"));
+    let next = json!({"document_id":result["document_id"], "after":result["cursor"]});
+    assert_eq!(tab.client.call(tool, next.clone())["events"], json!([]));
+    tab.client.error(tool, json!({"after":1}));
+    tab.client.error(tool, json!({"session_id":"second"}));
+    tab.client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/other", tab.origin)}),
+    );
+    tab.client.error(tool, next);
+    assert_eq!(tab.client.call(tool, json!({}))["events"], json!([]));
+    tab.finish(&["/", "/trains/data?query=private", "/other"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn history_ids_follow_entries_and_keep_state_private() {
     let mut tab = Tab::open(
         r#"<button onclick="history.pushState({a:'private-state'}, '', '/same?token=secret')">Add</button>

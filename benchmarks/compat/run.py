@@ -151,6 +151,114 @@ def application_fixtures():
     ]:
         yield dict(id=name, group="local_application", language=language, selector=selector,
                    contains=expected, javascript=True), html.encode("utf-8")
+    yield from workflow_fixtures()
+
+
+def workflow_fixtures():
+    """Observe one exact final result after several local JavaScript actions."""
+    for name, language, expected, html in [
+        ("superseded-search", "fr", "AbortError | Montréal",
+         """<output></output><script>
+         const cities = ['Montpellier', 'Montréal', 'Moncton'];
+         function search(prefix, signal, delay) {
+           return new Promise((resolve, reject) => {
+             const id = setTimeout(() => resolve(cities.filter(c => c.startsWith(prefix))), delay);
+             signal.addEventListener('abort', () => {
+               clearTimeout(id);
+               reject(signal.reason);
+             }, {once:true});
+           });
+         }
+         const previous = new AbortController();
+         const stale = search('Mon', previous.signal, 50).catch(error => error.name);
+         previous.abort();
+         const current = search('Montr', new AbortController().signal, 5);
+         Promise.all([stale, current]).then(([cancelled, matches]) => {
+           const result = document.querySelector('output');
+           result.textContent = cancelled + ' | ' + matches.join(', ');
+           result.id = 'ready';
+         });
+         </script>"""),
+        ("history-roundtrip", "de", "Archiv / Fahrplan",
+         """<output></output><script>
+         // Same URL keeps replay on the original document in every engine.
+         history.replaceState({view:'Archiv'}, '', location.href);
+         const route = {view:'Fahrplan'};
+         history.pushState(route, '', location.href);
+         route.view = 'Geändert';
+         const views = [];
+         addEventListener('popstate', event => {
+           views.push(event.state.view);
+           if (views.length === 1) {
+             setTimeout(() => history.forward(), 0);
+           } else {
+             const result = document.querySelector('output');
+             result.textContent = views.join(' / ');
+             result.id = 'ready';
+           }
+         });
+         setTimeout(() => history.back(), 5);
+         </script>"""),
+        ("changing-filters", "mr", "पुणे + दिल्ली | pune,delhi",
+         """<form><select name="city" multiple></select></form><output></output><script>
+         const form = document.querySelector('form'), picker = document.querySelector('select');
+         for (const [label, code] of [['पुणे', 'pune'], ['मुंबई', 'mumbai'], ['दिल्ली', 'delhi']]) {
+           picker.add(new Option(label, code));
+         }
+         picker.options[1].selected = true;
+         form.addEventListener('change', event => {
+           const labels = Array.from(event.target.selectedOptions, option => option.textContent);
+           const result = document.querySelector('output');
+           result.textContent = labels.join(' + ') + ' | ' + new FormData(form).getAll('city').join(',');
+           result.id = 'ready';
+         });
+         for (const option of picker.options) option.selected = option.value !== 'mumbai';
+         picker.dispatchEvent(new Event('change', {bubbles:true}));
+         </script>"""),
+        ("delegated-tabs", "es", "Ofertas | 2 billetes",
+         """<nav><button aria-controls="all" aria-selected="true">Todo</button>
+         <button aria-controls="deals" aria-selected="false"><span>Ofertas</span></button></nav>
+         <section id="all">5 billetes</section><section id="deals" hidden>2 billetes</section>
+         <output></output><script>
+         document.querySelector('nav').addEventListener('click', event => {
+           const tab = event.target.closest('button');
+           for (const item of document.querySelectorAll('nav button')) {
+             item.setAttribute('aria-selected', String(item === tab));
+             document.getElementById(item.getAttribute('aria-controls')).hidden = item !== tab;
+           }
+           const result = document.querySelector('output');
+           result.textContent = document.querySelector('button[aria-selected=true]').textContent +
+             ' | ' + Array.from(document.querySelectorAll('section:not([hidden])'), el => el.textContent).join(', ');
+           result.id = 'ready';
+         });
+         document.querySelector('button span').click();
+         </script>"""),
+        ("load-more", "ja", "東京 → 京都 → 大阪",
+         """<ul><li data-id="1">東京</li><li data-id="2">京都</li></ul>
+         <button>もっと見る</button><output></output><script>
+         const button = document.querySelector('button'), list = document.querySelector('ul');
+         button.addEventListener('click', () => {
+           button.disabled = true;
+           setTimeout(() => {
+             const seen = new Set(Array.from(list.querySelectorAll('li'), el => el.dataset.id));
+             for (const [id, name] of [['2', '京都'], ['3', '大阪']]) {
+               if (seen.has(id)) continue;
+               const row = document.createElement('li');
+               row.dataset.id = id;
+               row.textContent = name;
+               list.appendChild(row);
+             }
+             button.remove();
+             const result = document.querySelector('output');
+             result.textContent = Array.from(list.querySelectorAll('li[data-id]'), el => el.textContent).join(' → ');
+             result.id = 'ready';
+           }, 10);
+         });
+         button.click();
+         </script>"""),
+    ]:
+        yield dict(id=name, group="local_application", language=language, selector="output#ready",
+                   contains=expected, javascript=True, exact=True), html.encode("utf-8")
 
 
 class Replay(BaseHTTPRequestHandler):

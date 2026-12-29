@@ -1,5 +1,5 @@
 //! A checkpoint contains only canonical, query-free URLs and traversal metadata.
-//! Files are immutable. A partial final batch never destroys an earlier one.
+//! Files are immutable. A partial final write never destroys an earlier one.
 use super::{
     invalid, BrowserError, CrawlOptions, CrawlSettings, Progress, Url, MAX_PAGES, MAX_URL,
 };
@@ -21,7 +21,49 @@ struct QueueFile {
     max_depth: usize,
     javascript: bool,
     completed: Vec<String>,
-    pending: Vec<(String, usize)>,
+    pending: Vec<Pending>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retry: Option<RetryState>,
+}
+
+// Keep the compact version 1 tuple for new URLs. A retry also records
+// the next one-based attempt number and the full minimum wait.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Pending {
+    First(String, usize),
+    Retry(String, usize, u8, u64),
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct RetryState {
+    limit: u8,
+    requeued: usize,
+}
+
+#[derive(Clone)]
+pub(super) struct Job {
+    pub url: Url,
+    pub depth: usize,
+    pub attempt: u8,
+    pub wait_ms: u64,
+}
+
+impl Job {
+    pub fn first(url: Url, depth: usize) -> Self {
+        Self {
+            url,
+            depth,
+            attempt: 1,
+            wait_ms: 0,
+        }
+    }
+}
+
+fn backoff(attempt: u8) -> u64 {
+    // This is the upcoming retry, numbered 2 through 4.
+    250 << (attempt - 2)
 }
 
 fn bad_queue() -> BrowserError {
@@ -61,13 +103,14 @@ fn load(path: &Path) -> Result<QueueFile, BrowserError> {
 
 pub(super) struct Frontier {
     pub seen: HashSet<Url>,
-    pub queue: VecDeque<(Url, usize)>,
+    pub queue: VecDeque<Job>,
     pub limit: usize,
     pub skipped_queries: usize,
     seed: Url,
     max_depth: usize,
     javascript: bool,
     enabled: bool,
+    retry: Option<RetryState>,
     directory: Option<PathBuf>,
     last_checkpoint: Option<String>,
 }
@@ -97,6 +140,10 @@ impl Frontier {
             max_depth: options.max_depth,
             javascript: settings.javascript.is_some(),
             enabled,
+            retry: (settings.retries > 0).then_some(RetryState {
+                limit: settings.retries,
+                requeued: 0,
+            }),
             directory: settings.checkpoint.clone(),
             last_checkpoint: None,
         };
@@ -104,7 +151,7 @@ impl Frontier {
             frontier.restore(load(file)?)?;
         } else {
             frontier.seen.insert(seed.clone());
-            frontier.queue.push_back((seed.clone(), 0));
+            frontier.queue.push_back(Job::first(seed.clone(), 0));
         }
         if let Some(dir) = &frontier.directory {
             let mut builder = DirBuilder::new();
@@ -122,33 +169,79 @@ impl Frontier {
     }
 
     fn restore(&mut self, file: QueueFile) -> Result<(), BrowserError> {
-        if file.version != 1
-            || file.seed != self.seed.as_str()
+        if file.seed != self.seed.as_str()
             || file.javascript != self.javascript
             || file.max_depth != self.max_depth
             || file.completed.len() + file.pending.len() > MAX_PAGES
         {
             return Err(bad_queue());
         }
+        let requeued = match (file.version, file.retry, self.retry) {
+            (1, None, None) => 0,
+            (2, Some(saved), Some(expected)) if saved.limit == expected.limit => {
+                self.retry = Some(saved);
+                saved.requeued
+            }
+            _ => return Err(bad_queue()),
+        };
+        let completed = file.completed.len();
         for value in file.completed {
             if !self.seen.insert(parse_url(&value, &self.seed)?) {
                 return Err(bad_queue());
             }
         }
-        if !self.seen.contains(&self.seed) {
-            return Err(bad_queue());
-        }
-        for (value, depth) in file.pending {
+        let limit = self.retry.map_or(0, |state| state.limit);
+        let mut outstanding = 0;
+        for pending in file.pending {
+            let (value, depth, attempt, wait_ms) = match pending {
+                Pending::First(value, depth) => (value, depth, 1, 0),
+                Pending::Retry(value, depth, attempt, wait_ms) => {
+                    if !(2..=limit + 1).contains(&attempt)
+                        || !(backoff(attempt)..=60_000).contains(&wait_ms)
+                    {
+                        return Err(bad_queue());
+                    }
+                    outstanding += usize::from(attempt - 1);
+                    (value, depth, attempt, wait_ms)
+                }
+            };
             let url = parse_url(&value, &self.seed)?;
             if depth > self.max_depth
-                || self.queue.back().is_some_and(|(_, prev)| *prev > depth)
+                || (url == self.seed
+                    && (depth != 0 || attempt == 1 || completed != 0 || !self.queue.is_empty()))
+                || self.queue.back().is_some_and(|prev| prev.depth > depth)
                 || !self.seen.insert(url.clone())
             {
                 return Err(bad_queue());
             }
-            self.queue.push_back((url, depth));
+            self.queue.push_back(Job {
+                url,
+                depth,
+                attempt,
+                wait_ms,
+            });
+        }
+        if !self.seen.contains(&self.seed)
+            || (completed == 0 && self.queue.len() != 1)
+            || !(outstanding..=outstanding + completed * usize::from(limit)).contains(&requeued)
+        {
+            return Err(bad_queue());
         }
         Ok(())
+    }
+
+    pub fn reschedule(&mut self, mut job: Job, minimum_ms: u64) {
+        let state = self.retry.as_mut().expect("retries enabled");
+        state.requeued += 1;
+        job.attempt += 1;
+        job.wait_ms = minimum_ms.max(backoff(job.attempt));
+        // Let already discovered peers run first, keeping the depth order.
+        let at = self
+            .queue
+            .iter()
+            .take_while(|j| j.depth == job.depth)
+            .count();
+        self.queue.insert(at, job);
     }
 
     pub fn resumable(&self) -> bool {
@@ -159,7 +252,7 @@ impl Frontier {
         let Some(dir) = &self.directory else {
             return Ok(());
         };
-        let queued: HashSet<_> = self.queue.iter().map(|(url, _)| url).collect();
+        let queued: HashSet<_> = self.queue.iter().map(|job| &job.url).collect();
         let mut completed: Vec<_> = self
             .seen
             .iter()
@@ -167,9 +260,11 @@ impl Frontier {
             .map(Url::to_string)
             .collect();
         completed.sort_unstable();
-        let name = format!("batch-{:03}.json", completed.len());
+        let sequence = completed.len() + self.retry.map_or(0, |state| state.requeued);
+        let name = format!("batch-{sequence:03}.json");
         let file = QueueFile {
-            version: 1,
+            version: if self.retry.is_some() { 2 } else { 1 },
+            retry: self.retry,
             seed: self.seed.to_string(),
             javascript: self.javascript,
             max_depth: self.max_depth,
@@ -177,7 +272,14 @@ impl Frontier {
             pending: self
                 .queue
                 .iter()
-                .map(|(url, depth)| (url.to_string(), *depth))
+                .map(|job| {
+                    let url = job.url.to_string();
+                    if job.attempt == 1 {
+                        Pending::First(url, job.depth)
+                    } else {
+                        Pending::Retry(url, job.depth, job.attempt, job.wait_ms)
+                    }
+                })
                 .collect(),
         };
         let fail = || invalid("could not save crawl checkpoint");

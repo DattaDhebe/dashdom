@@ -10,7 +10,7 @@ or permanent wording.
 
 Use Python 3.11+ from the repository root. The first command tests the runner
 with mocked public requests. The second exercises a real DashDOM executable on
-15 local pages. On Windows add `.exe` to the executable path.
+20 local pages. On Windows add `.exe` to the executable path.
 
 ```sh
 python -B benchmarks/compat/test_compat.py -v
@@ -22,8 +22,22 @@ The original seven cases include five static pages, a timer and a module
 that clicks a button. Eight more local pages exercise JavaScript for
 invoice totals, multi-select form data, pagination links, click event order,
 missing-module recovery, replacement of Arabic content, storage writes
-and a fresh context. All use the same expected answers across engines.
-They are scored separately from public pages. For a longer workflow with
+and a fresh context.
+
+Five further workflows require a single exact result after whitespace
+normalization. Duplicates, stale content and extra matches fail the check.
+
+| Workflow | What the page does |
+| --- | --- |
+| `superseded-search` | Cancel a pending timer with `AbortController`, then render the result for a longer prefix. The data is in memory. |
+| `history-roundtrip` | Save two views at the same URL, mutate the original state object and verify both views on Back and Forward. |
+| `changing-filters` | Build a Marathi city picker, replace a previous selection and compare visible labels and submitted field values. |
+| `delegated-tabs` | Handle a click on a nested label and read the selected tab and visible panel. |
+| `load-more` | Append a delayed second page of results, skipping a repeated item and preserving order. |
+
+These workflows use the same answers across engines and run without
+subrequests. All 20 checks are scored separately from public pages.
+For a longer workflow with
 agent-driven actions, use [the train exercise](../../scripts/compare_routes.py).
 
 ## Replay project pages offline
