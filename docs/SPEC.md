@@ -1,4 +1,4 @@
-# DashDOM v1.2.1 reference
+# DashDOM v1.3.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -1051,7 +1051,9 @@ security review is still pending.
 | Scheduling | 300 ms interrupt deadline per JS turn including initial scripts (excluding module fetch time), 512 scheduled tasks per page, 32 pending at a time |
 | Cancellation | MCP request cancellation interrupts waits and outstanding navigation. Closing a session cancels its outstanding operations. Replacing or dropping a page stops the worker and pending jobs |
 
-The script deadline is cooperative. Parsing, native callbacks and allocations
+The bundled browser API installer has a separate one-second startup
+budget. The engine resets the deadline before running page code. The
+script deadline is cooperative. Parsing, native callbacks and allocations
 outside QuickJS have separate bounds. The standard binary has no process-wide
 memory ceiling or built-in OS sandbox. A cancelled call cannot undo network
 requests already sent or earlier page mutations. A failed navigation retains

@@ -34,15 +34,40 @@ def verified(folder):
     return timing, memory
 
 
+def check_readme(source, timing, memory, text):
+    """Check the lead comparison without treating historical runs as current."""
+    lead = text.split("## Benchmarks\n", 1)[-1].split("<details>", 1)[0]
+    measurements = timing["results"]
+    baseline = measurements["dashdom"]["block"]["median_ms"]
+    memory_bytes = memory["peak_private_bytes"]
+    for token in (f"engine-{source}/browser-times.svg", f"browsers.html?build={source}",
+                  f"**{baseline:.1f} ms**", f"**{memory_bytes['dashdom'] / 2**20:.1f} MiB**",
+                  f"**{memory_bytes['chrome'] / 2**20:.1f} MiB**"):
+        if token not in lead:
+            raise ValueError(f"Missing measured README value or link {token}")
+    for name, key in (("Chrome", "chrome"), ("Edge", "edge"), ("Brave", "brave"),
+                      ("Playwright Firefox", "firefox"), ("Playwright WebKit", "webkit")):
+        ratio = measurements[key]["block"]["median_ms"] / baseline
+        if f"{name} {ratio:.1f}×" not in lead:
+            raise ValueError(f"README chart description differs from the {name} measurement")
+        if name in ("Edge", "Playwright Firefox") and f"{name} **{ratio:.1f}×**" not in lead:
+            raise ValueError(f"README headline differs from the {name} measurement")
+        if name == "Chrome" and f"**{ratio:.1f}×** as long" not in lead:
+            raise ValueError("README headline differs from the Chrome measurement")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--readme", type=Path, help="check the lead comparison against this build")
     parser.add_argument("--render", action="store_true", help="write the measured animation")
     args = parser.parse_args()
     timing, memory = verified(args.folder)
     source = args.folder.resolve().name.removeprefix("engine-")
     if not re.fullmatch("[0-9a-f]{7,12}", source):
         parser.error("A source measurement folder must identify its commit")
+    if args.readme:
+        check_readme(source, timing, memory, args.readme.read_text(encoding="utf-8"))
     animation = render(timing, source_ref="SOURCE " + source)
     chart = args.folder / "browser-times.svg"
     if args.render:

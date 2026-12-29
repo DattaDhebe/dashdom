@@ -53,6 +53,7 @@ jobs:
           python -B integrations/cdp/matrix/render.py --check
           python -B scripts/replay_windows_build.py docs/results/engine-5fd2016
           python -B scripts/replay_windows_build.py docs/results/engine-cf23c3d
+          python -B scripts/replay_windows_build.py docs/results/engine-20b7a85 --readme README.md
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
@@ -402,15 +403,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.2.1
+          ## New in 1.3.0
 
-          * This is the first published 1.2 package. The 1.2.0 tag stopped at a same-URL navigation check. The [frame tests](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/integrations/cdp/test_frames.py) wait for the new document and check that each edit submits once.
-          * Inspect the [Playwright matrix](https://dattadhebe.github.io/dashdom/playwright.html). DashDOM passed 115 of 117 selected operations in both Python and Node.js on Linux and Windows. Chrome for Testing passed all 117 on Windows.
-          * Use [same-origin frame locators](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/integrations/cdp/matrix/FRAMES.md), follow click-triggered popups in isolated workers and observe delayed route changes and redacted redirects.
-          * Read filtered live markup and original HTML defaults after a form edit. Use held Shift, dispatch bounded events and check accessibility and form assertions.
-          * The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/docs/STABILITY.md) covers the CLI and all 22 MCP tools. Use the Python bridge from the matching v1.2.1 source archive.
+          * Limit native requests with `--allow-origin`. Restrict persistent tabs to individual sites or run one workflow per fresh worker with the [MCP broker](https://github.com/DattaDhebe/dashdom/tree/v1.3.0/integrations/isolation).
+          * Select permitted tools and audit permission decisions without recording arguments. Check [OS resource limits](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/integrations/isolation/REPORT.md) before deployment.
+          * Check script and connection paths against document policy and honor `nosniff` for classic JavaScript. Keep browser API initialization separate from the 300 ms page script budget.
+          * Review the [platform checks and browser comparison](https://github.com/DattaDhebe/dashdom/tree/v1.3.0/docs/results/engine-20b7a85). The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
 
           ## Known limitations
+
+          * The [independent assessment](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/integrations/isolation/REVIEW.md) is pending. These optional worker policies differ by OS. The macOS mode lacks memory and filesystem confinement. Use a separate deployment per trusted client.
+          * The Rust library's `NetworkPolicy` now uses explicit cloning when a caller reuses it.
 
           * The [paired checks](https://github.com/DattaDhebe/dashdom/tree/v1.2.1/docs/results/playwright) still flag a protected attribute and early load notification. Some frames and popups are intentionally blocked. The bridge does not provide full Playwright compatibility.
           * The [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remains unmet. The local API score measures a different workload.

@@ -2,16 +2,21 @@
 
 ## Latest development measurements
 
-The [v1.2.0 development build](results/engine-cf23c3d/#windows-timing-and-memory)
-completed a warm 20-task round in **163.4 ms** at the median.
-[Compare all six browsers](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d) across 80 rounds per browser. The
-separate memory run sampled **7.8 MiB** of private memory at its highest
-observation. The Windows GNU build shares an executable hash across both
-runs and the ten-session check. The downloadable Windows build uses MSVC.
+Each study used the same 20-task workload on a shared Windows workstation.
+Open a build to inspect both trials, the separate private-memory run and
+the ten-session check. The Windows GNU executable has the same digest in
+all three parts of each study. The downloadable Windows build uses MSVC.
 
-The [previous development run](results/engine-5fd2016/) recorded 142.9 ms
-and 8.4 MiB. These runs used the same workload on a shared workstation.
-Machine load varied, so the difference alone cannot isolate an engine change.
+| Development build | Median | Highest sampled private memory | All six browsers |
+| --- | ---: | ---: | --- |
+| [v1.3 · 20b7a85](results/engine-20b7a85/) | 106.2 ms | 7.9 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85) |
+| [v1.2 · cf23c3d](results/engine-cf23c3d/) | 163.4 ms | 7.8 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d) |
+| [v1.1 · 5fd2016](results/engine-5fd2016/) | 142.9 ms | 8.4 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=5fd2016) |
+
+Machine load varied. These cross-run differences cannot isolate an engine
+change. In the latest run, 95% of DashDOM rounds finished within 425.7 ms.
+The [report](results/engine-20b7a85/timing/report.json) includes the
+distribution for every browser. Speedups compare medians within one run.
 
 ## Release studies
 

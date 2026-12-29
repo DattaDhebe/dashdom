@@ -30,6 +30,8 @@ use crate::{
     network::{Network, Request},
 };
 
+// Only the bundled installer may use the longer cold-start budget.
+const BINDING_BUDGET: Duration = Duration::from_secs(1);
 const TURN_BUDGET: Duration = Duration::from_millis(300);
 const HEAP_BYTES: usize = 32 * 1024 * 1024;
 const MAX_TASKS: usize = 512;
@@ -273,6 +275,29 @@ struct PageLoop {
     token: CancellationToken,
 }
 
+fn with_binding_budget<T>(
+    deadline: &Cell<Instant>,
+    token: &CancellationToken,
+    install: impl FnOnce() -> rquickjs::Result<T>,
+) -> Result<T, &'static str> {
+    if token.is_cancelled() {
+        return Err("browser API installation cancelled");
+    }
+    deadline.set(Instant::now() + BINDING_BUDGET);
+    let result = install();
+    // QuickJS checks interrupts periodically. Check again on return and
+    // discard any unused time before the first page turn.
+    let now = Instant::now();
+    let expires = deadline.replace(now + TURN_BUDGET);
+    if token.is_cancelled() {
+        Err("browser API installation cancelled")
+    } else if now >= expires {
+        Err("browser API installation timed out")
+    } else {
+        result.map_err(|_| "could not install browser APIs")
+    }
+}
+
 impl PageLoop {
     fn run(mut self, handle: Handle, sources: Vec<Source>, ready: Reply) -> Result<(), String> {
         let vm = Runtime::new().map_err(|_| "cannot initialize JavaScript")?;
@@ -305,15 +330,12 @@ impl PageLoop {
             }
         };
         context.with(|ctx| {
-            // Installing the trusted web bindings is a separate bounded phase.
-            // A busy host or module preparation must not consume its budget.
-            // The first page script receives its own normal turn below.
-            deadline.set(Instant::now() + TURN_BUDGET);
             let imports = dynamic::Imports::install(&ctx, modules.clone());
-            let dispatch = match self.bind(&ctx, &url) {
+            let bindings = with_binding_budget(&deadline, &self.token, || self.bind(&ctx, &url));
+            let dispatch = match bindings {
                 Ok(dispatch) => dispatch,
-                Err(_) => {
-                    let _ = ready.send(Err("could not install browser APIs".into()));
+                Err(message) => {
+                    let _ = ready.send(Err(message.into()));
                     return Ok(());
                 }
             };
@@ -692,6 +714,33 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn binding_budget_is_scoped_and_errors_are_sanitized() {
+        let start = Instant::now();
+        let deadline = Cell::new(start);
+        let token = CancellationToken::new();
+        let bound = with_binding_budget(&deadline, &token, || {
+            assert!(deadline.get() >= start + Duration::from_secs(1));
+            Ok(())
+        });
+        assert_eq!(bound, Ok(()));
+        assert!(deadline.get() <= Instant::now() + Duration::from_millis(300));
+
+        let failed =
+            with_binding_budget::<()>(&deadline, &token, || Err(rquickjs::Error::Exception));
+        assert_eq!(failed, Err("could not install browser APIs"));
+        let expired = with_binding_budget(&deadline, &token, || {
+            deadline.set(Instant::now());
+            Ok(())
+        });
+        assert_eq!(expired, Err("browser API installation timed out"));
+        let cancelled = with_binding_budget(&deadline, &token, || {
+            token.cancel();
+            Ok(())
+        });
+        assert_eq!(cancelled, Err("browser API installation cancelled"));
+    }
 
     #[test]
     fn storage_replacement_counts_only_the_new_entry() {

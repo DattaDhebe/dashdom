@@ -58,6 +58,10 @@ include scripted actions, URL parsing and concurrent sessions.
 
 ## v1.3.0 · Browser isolation
 
+The [development checks](results/engine-20b7a85/) cover six native hosts,
+disposable workflows and site assignments. See the [review scope](../integrations/isolation/REVIEW.md)
+for the outstanding independent assessment.
+
 1. Check the Linux x64 and ARM64 workers, Windows process limits and
    available macOS restrictions on native hosts. Report the guarantees
    available on each platform before accepting a request.

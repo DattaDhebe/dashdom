@@ -1,5 +1,25 @@
 # DashDOM releases
 
+## 1.3.0 candidate
+
+- Limit HTTP(S) destinations with repeatable `--allow-origin` options for
+  CLI reads, MCP and crawls. Existing private-address and document
+  restrictions still apply. Rust callers reusing a `NetworkPolicy` now
+  need to clone it.
+- Add [site assignments](integrations/isolation/ORIGINS.md), disposable
+  workers, tool allowlists and bounded permission logs to the local MCP
+  broker. Sessions on the same connection share a trust boundary.
+- Verify [worker budgets](integrations/isolation/REPORT.md) on Linux and
+  Windows and add macOS CPU and file limits. The ordinary executable
+  retains host permissions. An [independent review](integrations/isolation/REVIEW.md)
+  remains pending.
+- Match explicit content-policy paths for scripts and connections.
+  Require a JavaScript MIME type on classic scripts with `nosniff`.
+  Limit trusted browser API initialization separately from page scripts.
+- Record [six-platform checks and matched Windows benchmarks](docs/results/engine-20b7a85/).
+  The development build completed all 1,600 measured tasks. These local
+  tasks cannot establish general website compatibility.
+
 ## [1.2.1](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.1) · 2026-12-30
 
 - Supersede the [v1.2.0 tag](https://github.com/DattaDhebe/dashdom/actions/runs/52601347819),

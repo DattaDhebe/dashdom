@@ -1,0 +1,16 @@
+{
+  "revision": "5967c3ce7f835c31e52b70f2e44d758095873353",
+  "source": "https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/url/resources/urltestdata.json",
+  "sha256": "3a3b289969b327a7801c62cc05001a441bb4b8acd64ef33c4b8b761f04640af3",
+  "cases": 987,
+  "skipped": 0,
+  "engines": {
+    "dashdom": {
+      "version": "dashdom 1.2.1",
+      "failures": {},
+      "passed": 987
+    }
+  },
+  "regressions": [],
+  "fixed": []
+}

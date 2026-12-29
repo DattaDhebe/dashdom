@@ -1,0 +1,571 @@
+{
+  "format": "dashdom-local-interactions-v1",
+  "mode": "local_examples",
+  "started_utc": "2026-12-29T20:15:21.557456+00:00",
+  "dashdom_sha256": "a2646ea8526429a048b359b0eb541a00e3b796a9271d9801f69c87d89ff9cce9",
+  "suite_sha256": "f404e663a2c927e541ca1600e423a72f1798e3d6a91a4649ef58c455a29cd107",
+  "broader_website_compatibility": "not_measured",
+  "public_corpus_credit": 0,
+  "cases": [
+    {
+      "id": "shipping-quote",
+      "group": "checkout",
+      "sha256": "25ba2e58aec7291a40b38ff3a32e86d1099235907ec1fd473891486e23306132",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "event-extras",
+      "group": "checkout",
+      "sha256": "2ffe8a6076e0b59c10ebf51db42f019e761e54a6c0906e41a3bb9cf1bbde060b",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "gift-address",
+      "group": "checkout",
+      "sha256": "260a82f20bed534ce84828e599051f14ce8293f342a5e2b2944742947946aef0",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "size-exchange",
+      "group": "checkout",
+      "sha256": "370a04962c77100863df2d965112f949971a1c325807241e855b4c51c8347073",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "wait-list",
+      "group": "checkout",
+      "sha256": "6ef65aff132bcbe088746afd43d29ae4924fe5c382ba44dd355e169fa70a54f4",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "workshop-swap",
+      "group": "checkout",
+      "sha256": "d36a03a3fc601d571dcca42acfa1b43aba14b3b9373f29bddebcd0fcebf4977b",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "invoice-toggle",
+      "group": "checkout",
+      "sha256": "194cd55a1ebe1a33d18e613b36945efa50aec252cac1346d72094964a770c037",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "mention-insert",
+      "group": "editors",
+      "sha256": "a84cdb4452ae8319c528ef680e2667dd6858eb4ba84bb8b3041cbb366099c386",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "edit-slug",
+      "group": "editors",
+      "sha256": "d54761256b5611276e74c81fa28157390fef693ee895fc2f687ecb51472867bf",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "repair-address",
+      "group": "editors",
+      "sha256": "a624046203d3938bc77349c1a1319e19e22cf5ea85e84152046abd0283f9b44a",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "dedupe-tags",
+      "group": "editors",
+      "sha256": "8b70ebb6e93e34cf006b7132404f086f9456212342019687192982a6e9a3b7d6",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "redact-note",
+      "group": "editors",
+      "sha256": "ce92a64f45d288529599db126282754ca78dd574437ae76e2a7c06687bbdc3a2",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "rename-section",
+      "group": "editors",
+      "sha256": "de8b3d3f0b2bc1a2a64fcd947f9c3f889b4a040e1a1d3a3552d32497b3b352bf",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "undo-draft",
+      "group": "editors",
+      "sha256": "899476d364a464b0e1f2e2c630dfbc218503c9b8efc454be99d59cc806abe30b",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "rank-offers",
+      "group": "catalog",
+      "sha256": "4e74ac86e0d83446a35cbeb6ecbaecf1b7f8a97da1d3fe5989c6076b4b77cb1f",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "library-filter",
+      "group": "catalog",
+      "sha256": "9bb9b2f9290f6875b92b1e4ff8aff757b7d59be014edb61b334d21b3c88e26a8",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "next-results",
+      "group": "catalog",
+      "sha256": "2892750e79b5b0014aa0b09e2ee2dd598f6387226081b989d2aaca25e9ed7fc6",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "compare-plans",
+      "group": "catalog",
+      "sha256": "bc586643b4759ab89c8117f292194c714f1bc2db1d236661030e2170e6878534",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "merge-inventory",
+      "group": "catalog",
+      "sha256": "0a5814ac6cc941799704934acf4241751a1e43a454333c1e72c87af38b71dc6d",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "resolve-alias",
+      "group": "catalog",
+      "sha256": "bff7ea0b1b21f5739599838f4990fae141ce3181680832613bd67a77490af617",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "basket-discount",
+      "group": "catalog",
+      "sha256": "cb404cc1d1777d8e3e7b37a71996f9ee994e6707b742b124c1aca7b3eee80673",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "print-badges",
+      "group": "fragments",
+      "sha256": "a475dd6200f379b10a5d2337353f07da4fb2784efc93db6025a8ffede4cd1372",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "insert-itinerary",
+      "group": "fragments",
+      "sha256": "2e2ce6e4262faeadcb345ac75c34dae68b5298af9765df8b1ae12e017db61ecf",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "promote-task",
+      "group": "fragments",
+      "sha256": "8d2c5816074bd32873a95b4f8bc7e7c7e960df2bfaa2ae22d0f9d361725df5c1",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "update-alert",
+      "group": "fragments",
+      "sha256": "16f09974f2604d1f70a80120b4f0c3185a38f09f8366866a867c225ceec198db",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "expand-reply",
+      "group": "fragments",
+      "sha256": "e4bd8dcb9311413ae406a1c3e2dbbb5fe77e13d041769443fcd7629a12a03379",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "draft-preview",
+      "group": "fragments",
+      "sha256": "41364389de68cf8bb63ed52888d1ba3d65eefa7332e72d707c68680a2246b1cb",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "budget-chart",
+      "group": "fragments",
+      "sha256": "357525d900912947c97301f6de0f5da8cacb0924dd82d1656dbfab7c51e6e2d8",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "delegate-removal",
+      "group": "events",
+      "sha256": "32a10ecdb0595090c57b7074ec30a583debce5a1e296e20ec7385b26c45c0d79",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "protect-seat",
+      "group": "events",
+      "sha256": "92c512e5eeebff4ec41f2f76a1fcd7034008a1bb03459cd93bb92b509a1447cf",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "cancel-subscription",
+      "group": "events",
+      "sha256": "44d5e79cbab9a83f882b52c26d4195c6c983b0559856668e724cc5d55f546e98",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "moderate-post",
+      "group": "events",
+      "sha256": "cef65a5271123165d667f290c41824b8949abe05b1d0291511b7f9c4731d42d4",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "inline-reply",
+      "group": "events",
+      "sha256": "6b68f9bdc678e362d5c8a5a6e4ef3d58d1e2bc2611e34c56b3c2cfbd9beba608",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "move-card",
+      "group": "events",
+      "sha256": "9aadc246fe9ce603ae439e5d475ffb2b05b8f7b853b6cc143a54b28f4bd829ae",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "shortcut-command",
+      "group": "events",
+      "sha256": "55cb653943e6fb34084979d5ddda37fb5c643ce67114e635b514eb27aba3d536",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "share-filter",
+      "group": "routing",
+      "sha256": "f8080966154ce2213c241428483b70a35fa3e6333d8e7e993b872b893e51d490",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "restore-facets",
+      "group": "routing",
+      "sha256": "2708985cb530dddbac2a8fc720538b333c13ecb305451a24aa21991f06ea98f1",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "edit-wizard",
+      "group": "routing",
+      "sha256": "edab5053aa1f10c8b4c55a6ecd2f7690f2e8a4e2dfd3768af62a83de39b37a90",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "route-breadcrumb",
+      "group": "routing",
+      "sha256": "5cdd919e269619e8f6197e60c87559bd6e808865f8bedbd75c1f564c054726b1",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "resume-cart",
+      "group": "routing",
+      "sha256": "d26708cc5d158761fdd7ea991276170a605d9c698ecc75ae61879a5f4ceeaf20",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "jump-section",
+      "group": "routing",
+      "sha256": "ac9753ac8da92280a578e0a2eb3bb925b0d9922deedf0a78cea8ecb057d766e0",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "remove-filter",
+      "group": "routing",
+      "sha256": "c66f44384f840d01e87f25af44ce4022c8b85ad2838d511df02de8c79edf0b72",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "recent-searches",
+      "group": "preferences",
+      "sha256": "27282608e9511447731a3f47117608ee3d1a713bd4b596d8f7b90c8ccc86edb8",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "restore-draft",
+      "group": "preferences",
+      "sha256": "737dfd4b7eb90997c43c7c79f33fd50b75a8e3926bde485fe8d520c67d02cc9c",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "temporary-locale",
+      "group": "preferences",
+      "sha256": "a4d8f6eabf118654a1d4194cc2e827f3207844a338e9b54b5212d252aae97fdf",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "dismiss-notice",
+      "group": "preferences",
+      "sha256": "afbba2a0e955f2892ea8b9a9844457fc8ecd96fbb74e85b92c424ce2a0b3d823",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "migrate-preferences",
+      "group": "preferences",
+      "sha256": "d49bf1ae665df65e2c3e6a4f32c64075d616bf83747b1aff317b7dc131e8972e",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "toggle-bookmark",
+      "group": "preferences",
+      "sha256": "2be3de7285a16154f7a21c069a8b61c2375260b7ced76d1b3ee68db2776bd734",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "resume-reading",
+      "group": "preferences",
+      "sha256": "368152ecade11548559e97c02f6cc4b776f1e9972833858d9b24d4b132aa3890",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "departures-board",
+      "group": "asynchronous",
+      "sha256": "b45fcdfc17514737435e3ab4812ff5c43af748a817f0c63f208b92ed7ca43f24",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "retry-transfer",
+      "group": "asynchronous",
+      "sha256": "2e637e622c92c78ba8558425f7de53bfaf8216239cd8be058247026e12e75f75",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "abort-upload",
+      "group": "asynchronous",
+      "sha256": "c337d5ec07419ab26e36a3ea622385a224139d87afd7dc43bab4ad7ffda69e5b",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "preview-payment",
+      "group": "asynchronous",
+      "sha256": "15ea35a582ac0d04dc296a67c7b469b42cc2891da6ba5fb9e216ae2df7d97a83",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "partial-import",
+      "group": "asynchronous",
+      "sha256": "845166202d879739a1cec10899eda9ef35155b9962e08955f9c34c29bb976cf7",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "expire-hold",
+      "group": "asynchronous",
+      "sha256": "5abeedb881f6eeae258c325b6dfa3a7620c8e49a50166766d6d461a311f1505d",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "load-chapters",
+      "group": "asynchronous",
+      "sha256": "b9d9fe562d79a4704aaaefdc1df08c91699c9b63663faf9a3831129f59089242",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "delayed-pickup",
+      "group": "asynchronous",
+      "sha256": "2a0fb2fc468f92697abbf90189c1e0fc0a4246060f5cb6891d7cdcd6d15b5711",
+      "engines": {
+        "dashdom": "pass"
+      }
+    }
+  ],
+  "versions": {
+    "dashdom": "dashdom 1.2.1"
+  },
+  "summary": {
+    "selected": 57,
+    "results": {
+      "dashdom": {
+        "pass": 57
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": null,
+    "verified_by_all_four": null
+  },
+  "groups": {
+    "checkout": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "editors": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "catalog": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "fragments": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "events": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "routing": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "preferences": {
+      "selected": 7,
+      "results": {
+        "dashdom": {
+          "pass": 7
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    },
+    "asynchronous": {
+      "selected": 8,
+      "results": {
+        "dashdom": {
+          "pass": 8
+        }
+      },
+      "all_passed": true,
+      "verified_by_all": null,
+      "verified_by_all_four": null
+    }
+  }
+}

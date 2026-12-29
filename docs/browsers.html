@@ -209,7 +209,8 @@
       <p id="runs" aria-label="Benchmark history">
         <a data-build="" href="browsers.html">v1.0.0</a> ·
         <a data-build="5fd2016" href="?build=5fd2016">v1.1 development</a> ·
-        <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a>
+        <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a> ·
+        <a data-build="20b7a85" href="?build=20b7a85">v1.3 development</a>
       </p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
@@ -308,7 +309,7 @@
   const count = n => n.toLocaleString('en-US');
 
   const selected = new URLSearchParams(location.search).get('build');
-  const development = ['5fd2016', 'cf23c3d'].includes(selected) ? selected : '';
+  const development = ['5fd2016', 'cf23c3d', '20b7a85'].includes(selected) ? selected : '';
   const link = byId('runs').querySelector('[data-build="' + development + '"]');
   link.setAttribute('aria-current', 'page');
   link.style.fontWeight = 'bold';
