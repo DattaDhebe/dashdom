@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Observe DOM edits with [MutationObserver](docs/SPEC.md#mutation-observers).
+  Read attribute and character data changes, drain pending records or
+  disconnect an observer. Delivery uses the existing page microtask queue.
+- Clone a buffered Fetch response to read it twice. Reading the same
+  non-null body again now rejects with `TypeError`. The [local comparison](docs/results/web-api/)
+  checks this behavior against three browsers.
+
 - Check 100 simultaneous sessions with a [loopback endurance test](benchmarks/compat/SOAK.md).
   Verify the duration, executable, peak memory, hourly release samples
   and clean shutdown before counting a full day.

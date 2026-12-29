@@ -138,6 +138,11 @@ proposed time, memory and speedup targets. Verify the
 
 ## v1.6.0 · JavaScript and web APIs
 
+The [16 local API cases](results/web-api/) check bounded
+[mutation observers](SPEC.md#mutation-observers) and buffered Fetch
+responses. All four engines matched the expected answers after the
+change. Framework tests and a broader web standards sample remain open.
+
 1. Extend module resolution, dynamic imports, import maps, custom element
    lifecycle callbacks, web components, MutationObserver and SPA history.
 2. Extend Web Storage, IndexedDB, workers and internationalization. Cover

@@ -2,6 +2,12 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.6 in development
+
+[MutationObserver and Response checks](docs/results/web-api/) improved
+from 0/16 to 16/16. All three reference browsers passed both runs.
+These local API tests do not measure website coverage.
+
 ## Version 1.5 in development
 
 The [shared Windows trial](docs/results/engine-5c0e7ed/) verified 9,600

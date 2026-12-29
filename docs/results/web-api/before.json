@@ -1,0 +1,179 @@
+{
+  "format": "dashdom-local-web-api-v1",
+  "started_utc": "2026-12-29T23:27:11.436106+00:00",
+  "suite_sha256": "84329dae6d641d988fd7b7f16c84dc71078a8b28d9b17d2c2c2501a97659f656",
+  "dashdom_sha256": "d1832c72f7f9baa2acb24e0f53e9e2d6cbff076edc1a6ded90a524417ee7850b",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 16,
+    "results": {
+      "dashdom": {
+        "content_mismatch": 16
+      },
+      "chrome": {
+        "pass": 16
+      },
+      "edge": {
+        "pass": 16
+      },
+      "firefox": {
+        "pass": 16
+      }
+    },
+    "all_passed": false,
+    "verified_by_all": 0,
+    "verified_by_all_four": 0
+  },
+  "cases": [
+    {
+      "id": "mutation-batch",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-filter",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-character",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-drain",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-reobserve",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-options",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-turns",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "mutation-document",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-text",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-clone",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-bad-json",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-null",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-empty",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-json",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-params",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "response-status",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}
