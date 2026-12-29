@@ -27,6 +27,9 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--pagination` | off | Prioritize explicit `rel=next` links from the same origin |
 | `--canonical` | off | Consider one unambiguous same-origin canonical URL after ordinary links |
 | `--concurrency` | 2 | 1–8 requests in flight, shared by documents and scripts |
+| `--respect-robots` | on | Explicitly request the built-in rules. There is no bypass |
+| `--require-robots` | off | Stop for a missing robots file, including 404 and 410 |
+| `--adaptive` | off | Slow all subsequent requests after HTTP 429 or 503 |
 | `--delay-ms` | 500 | 0–60000 ms between starts, including script requests |
 | `--overview` | off | Add a bounded structured preview to each HTML result |
 | `--language` | en | Use a language tag for requests and `navigator.language` |
@@ -306,3 +309,21 @@ async fn read_site(seed: &str) -> Result<(), dashdom::browser::BrowserError> {
     Ok(())
 }
 ```
+
+## Adaptive pacing
+
+Run `dashdom crawl https://example.org/ --adaptive --require-robots` to
+require an explicit robots response and react to a busy site. The base
+interval remains the larger of the CLI delay and the robots rules.
+HTTP 429 and 503 add a shared pause starting at 250 ms. Repeated busy
+responses double the penalty up to eight seconds. Successful responses
+halve the penalty until it clears. A numeric `Retry-After` of up to
+60 seconds can extend the pause. A longer, ambiguous or unsupported
+value stops the adaptive crawl. In that case, check the site policy
+and wait before starting another run.
+
+This affects future starts for documents, sitemap files and scripts.
+Already active requests can finish. The `pacing` report counts slowdowns
+and the longest requested pause. Use the same `--adaptive` setting on
+resume. Checkpoints save the remaining wait and current penalty.
+The full saved delay applies before the new robots request.

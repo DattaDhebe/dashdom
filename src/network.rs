@@ -425,6 +425,9 @@ impl Network {
                 .send()
                 .await
                 .map_err(|error| BrowserError::Http(error.without_url().to_string()))?;
+            if let Some(access) = &self.crawl {
+                access.observe(&response).await;
+            }
             if let Some(origin) = &cors_origin {
                 let mut values = response
                     .headers()

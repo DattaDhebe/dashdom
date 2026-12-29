@@ -234,6 +234,8 @@ jobs:
           python -B scripts/check_crawl.py $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl_exports.py $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_crawl_reference.py $env:DASHDOM_BIN
       - name: Record child CPU time and peak memory for one MCP launch
         if: runner.os != 'Windows'
         run: python -B benchmarks/compat/child_usage.py target/release/dashdom
@@ -337,6 +339,8 @@ jobs:
           python -B scripts/check_crawl.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl_exports.py $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_crawl_reference.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/engine_health.py --dashdom $exe --build release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

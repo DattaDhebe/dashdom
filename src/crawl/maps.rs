@@ -100,6 +100,7 @@ async fn fetch(network: &Network, access: &Access, url: &Url) -> Result<Payload,
         .crawl_get(&access.origin, url)
         .await
         .map_err(|_| Failure::Failed)?;
+    access.observe(&response).await;
     payload(response).await
 }
 

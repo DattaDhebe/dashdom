@@ -117,6 +117,7 @@ document.body.innerHTML = "<p id='ready'>" + (document.cookie || localStorage.ge
                         "/resume" => "200 OK\n\nDone <a href='/queue'>Home</a>",
                         "/recover" if first => "503 Busy\nRetry-After: 0\n\n",
                         "/recover" => "200 OK\n\nReady <a href='/recover#same'>Self</a>",
+                        "/limited" => "200 OK\n\n<a href='/always-busy'>Busy</a><a href='/guide/final'>Done</a>",
                         "/always-busy" => "429 Slow Down\n\n",
                         "/over-limit" => "503 Busy\nRetry-After: 61\n\n",
                         "/retry-links" => "200 OK\n\n<a href='/recover'>Next</a><a href='/recover#2'>Duplicate</a><a href='/private'>Forbidden</a><a href='/missing'>Gone</a>",
@@ -934,4 +935,106 @@ async fn export_omits_requeued_attempts_and_rejects_an_incompatible_resume() {
     assert_eq!(page["attempt"], 2);
     assert_eq!(page["status"], 200);
     fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn require_robots_rejects_missing_files_without_contacting_the_seed() {
+    for response in ["404 Not Found\n\n", "410 Gone\n\n"] {
+        let site = Site::new(response).await;
+        let seed = format!("{}/guide/final", site.origin);
+        let settings = CrawlSettings {
+            require_robots: true,
+            ..Default::default()
+        };
+        assert!(
+            crawl_with(&seed, NetworkPolicy::new(true), options(), settings)
+                .await
+                .is_err()
+        );
+        assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt"]);
+        let report = crawl(&seed, NetworkPolicy::new(true), options())
+            .await
+            .unwrap();
+        assert!(report.pacing.is_none());
+        assert_eq!(report.pages[0].status, Some(200));
+    }
+}
+
+#[tokio::test]
+async fn adaptive_cooldown_affects_other_documents_and_survives_restart() {
+    let site = Site::new("200 OK\n\nUser-agent: *\nAllow: /").await;
+    let seed = format!("{}/limited", site.origin);
+    let root = site.checkpoint_dir();
+    let policy = NetworkPolicy::new(true);
+    let settings = CrawlSettings {
+        checkpoint: Some(root.clone()),
+        adaptive: true,
+        ..Default::default()
+    };
+    let opts = CrawlOptions {
+        concurrency: 1,
+        max_pages: 2,
+        ..options()
+    };
+    let first = crawl_with(&seed, policy.clone(), opts, settings)
+        .await
+        .unwrap();
+    let stats = first.pacing.unwrap();
+    assert_eq!((stats.slowdowns, stats.longest_wait_ms), (1, 250));
+    assert_eq!(first.pages[1].status, Some(429));
+    let path = root.join(first.progress.unwrap().last_checkpoint.unwrap());
+    let mut again = CrawlSettings {
+        resume: Some(path),
+        ..Default::default()
+    };
+    assert!(crawl_with(&seed, policy.clone(), opts, again.clone())
+        .await
+        .is_err());
+    assert_eq!(site.requests.lock().unwrap().len(), 3);
+    again.adaptive = true;
+    let start = Instant::now();
+    let resumed = crawl_with(&seed, policy.clone(), opts, again)
+        .await
+        .unwrap();
+    assert!(start.elapsed() >= Duration::from_millis(250));
+    assert_eq!(resumed.pages.len(), 1);
+    assert_eq!(resumed.pages[0].status, Some(200));
+    std::fs::remove_dir_all(root).unwrap();
+    let settings = CrawlSettings {
+        adaptive: true,
+        ..Default::default()
+    };
+    let start = Instant::now();
+    let full = crawl_with(
+        &seed,
+        policy,
+        CrawlOptions {
+            max_pages: 3,
+            ..opts
+        },
+        settings,
+    )
+    .await
+    .unwrap();
+    assert!(start.elapsed() >= Duration::from_millis(250));
+    assert_eq!(full.pages[2].status, Some(200));
+}
+
+#[tokio::test]
+async fn adaptive_refuses_to_shorten_a_long_retry_after() {
+    let site = Site::new("200 OK\n\nUser-agent: *\nAllow: /").await;
+    let seed = format!("{}/over-limit", site.origin);
+    let settings = CrawlSettings {
+        adaptive: true,
+        retries: 1,
+        ..Default::default()
+    };
+    let error = crawl_with(&seed, NetworkPolicy::new(true), options(), settings)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Retry-After"));
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/robots.txt", "/over-limit"]
+    );
 }

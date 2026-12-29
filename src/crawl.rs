@@ -7,6 +7,9 @@ pub use export::ExportFormat;
 #[cfg(test)]
 mod map_tests;
 mod maps;
+mod pacing;
+use pacing::Pace;
+pub use pacing::PacingStats;
 mod robots;
 mod sitemap;
 pub use maps::SitemapStats;
@@ -71,6 +74,10 @@ impl Default for CrawlOptions {
 /// Optional features for [crawl_with]. Without these the crawl stays static.
 #[derive(Clone, Debug, Default)]
 pub struct CrawlSettings {
+    /// Require an explicit successful robots response even when the file is absent.
+    pub require_robots: bool,
+    /// Slow all requests to this origin on a 429 or 503 response.
+    pub adaptive: bool,
     /// Discover sitemap pages when committing the first successful depth-zero HTML page.
     pub sitemaps: bool,
     /// Prioritize explicit rel=next destinations within the ordinary queue.
@@ -188,6 +195,8 @@ pub struct Progress {
 
 #[derive(Debug, Serialize)]
 pub struct CrawlReport {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pacing: Option<PacingStats>,
     pub robots_status: u16,
     pub delay_ms: u64,
     /// Number of candidates skipped by robots.txt.
@@ -261,21 +270,6 @@ fn redirect(response: &Response) -> Result<Url, BrowserError> {
     Ok(url)
 }
 
-// A single clock covers every worker and every hop, including robots.txt.
-struct Pace {
-    last: Option<Instant>,
-    delay: Duration,
-}
-
-impl Pace {
-    async fn wait(&mut self) {
-        if let Some(last) = self.last {
-            sleep_until(last + self.delay).await;
-        }
-        self.last = Some(Instant::now());
-    }
-}
-
 // Waiting for the next start holds a slot. Return it after the body is
 // consumed and *before* executing scripts, even at concurrency one.
 pub(crate) struct Access {
@@ -294,6 +288,10 @@ pub(crate) struct Access {
 }
 
 impl Access {
+    pub(crate) async fn observe(&self, response: &Response) {
+        self.pace.lock().await.observe(response);
+    }
+
     async fn start(&self) -> Result<OwnedSemaphorePermit, BrowserError> {
         let permit = self
             .slots
@@ -301,8 +299,15 @@ impl Access {
             .acquire_owned()
             .await
             .map_err(|_| BrowserError::Timeout)?;
-        self.pace.lock().await.wait().await;
-        Ok(permit)
+        loop {
+            // Release the clock before sleeping. Another response may extend
+            // the delay while one or more requests are waiting for a turn.
+            let until = self.pace.lock().await.reserve()?;
+            match until {
+                Some(time) => sleep_until(time).await,
+                None => return Ok(permit),
+            }
+        }
     }
 
     pub(crate) async fn subrequest(&self, url: &Url) -> Result<OwnedSemaphorePermit, BrowserError> {
@@ -332,13 +337,15 @@ async fn permissions(
     network: &Network,
     seed: &Url,
     pace: &mut Pace,
-    sitemaps: bool,
+    settings: &CrawlSettings,
 ) -> Result<(u16, Robots), BrowserError> {
     let mut url = seed
         .join("/robots.txt")
         .map_err(|_| BrowserError::InvalidNavigationTarget)?;
     for _ in 0..=5 {
-        pace.wait().await;
+        while let Some(time) = pace.reserve()? {
+            sleep_until(time).await;
+        }
         let response = network.crawl_get(&seed.origin(), &url).await?;
         let status = response.status();
         if is_redirect(status) {
@@ -346,10 +353,12 @@ async fn permissions(
             continue;
         }
         let rules = match status {
-            StatusCode::NOT_FOUND | StatusCode::GONE => Robots::default(),
+            StatusCode::NOT_FOUND | StatusCode::GONE if !settings.require_robots => {
+                Robots::default()
+            }
             StatusCode::OK | StatusCode::NO_CONTENT => {
                 let text = read_bounded_body(response, false).await?;
-                Robots::parse(&text, sitemaps)?
+                Robots::parse(&text, settings.sitemaps)?
             }
             _ => {
                 return Err(BrowserError::Http(format!(
@@ -411,6 +420,7 @@ async fn visit(
         result => result?,
     };
     let status = response.status();
+    access.observe(&response).await;
     page.status = Some(status.as_u16());
     if is_redirect(status) {
         return Ok(Discovery {
@@ -700,12 +710,10 @@ pub async fn crawl_with(
     let network =
         Network::new(policy).for_language(settings.language.as_deref().unwrap_or("en"))?;
     let mut frontier = Frontier::new(&seed, options, &settings)?;
-    let mut pace = Pace {
-        last: None,
-        delay: Duration::from_millis(options.delay_ms),
-    };
-    let (robots_status, rules) = permissions(&network, &seed, &mut pace, settings.sitemaps).await?;
+    let mut pace = Pace::new(options.delay_ms, frontier.delay);
+    let (robots_status, rules) = permissions(&network, &seed, &mut pace, &settings).await?;
     let mut report = CrawlReport {
+        pacing: None,
         robots_status,
         delay_ms: pace.delay.as_millis() as u64,
         blocked: 0,
@@ -832,6 +840,7 @@ pub async fn crawl_with(
                         report.sitemaps = Some(stats);
                     }
                 }
+                frontier.delay = access.pace.lock().await.save()?;
                 frontier.save()?;
             }
         }
@@ -845,6 +854,7 @@ pub async fn crawl_with(
             over_budget,
         });
     }
+    report.pacing = access.pace.lock().await.stats.take();
     report.progress = frontier.progress();
     Ok(report)
 }

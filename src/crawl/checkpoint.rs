@@ -1,6 +1,7 @@
 //! A checkpoint contains only canonical, query-free URLs and traversal metadata.
 //! Files are immutable. A partial final write never destroys an earlier one.
 use super::journal::{Journal, Prefix};
+use super::pacing::SavedDelay;
 use super::{
     invalid, BrowserError, CrawlOptions, CrawlSettings, Progress, Relations, Url, MAX_PAGES,
     MAX_URL,
@@ -18,6 +19,8 @@ const MAX_FILE: u64 = 512 * 1024;
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct QueueFile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delay: Option<SavedDelay>,
     version: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     export: Option<Prefix>,
@@ -108,6 +111,7 @@ fn load(path: &Path) -> Result<QueueFile, BrowserError> {
 }
 
 pub(super) struct Frontier {
+    pub delay: Option<SavedDelay>,
     pub seen: HashSet<Url>,
     pub queue: VecDeque<Job>,
     pub limit: usize,
@@ -150,6 +154,7 @@ impl Frontier {
             ));
         }
         let mut frontier = Self {
+            delay: settings.adaptive.then(SavedDelay::default),
             seen: HashSet::new(),
             queue: VecDeque::new(),
             limit: if enabled {
@@ -211,6 +216,10 @@ impl Frontier {
     }
 
     fn restore(&mut self, file: QueueFile) -> Result<(), BrowserError> {
+        if file.delay.is_some() != self.delay.is_some() || file.delay.is_some_and(|d| !d.valid()) {
+            return Err(bad_queue());
+        }
+        self.delay = file.delay;
         if file.seed != self.seed.as_str()
             || file.relations != self.relations
             || file.javascript != self.javascript
@@ -332,6 +341,7 @@ impl Frontier {
                 .map(|j| j.prefix(completed.len()))
                 .transpose()?,
             retry: self.retry,
+            delay: self.delay,
             relations: self.relations,
             seed: self.seed.to_string(),
             javascript: self.javascript,

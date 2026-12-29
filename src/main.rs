@@ -78,6 +78,15 @@ struct CrawlArgs {
     /// Maximum link hops from the starting page (0–10).
     #[arg(long, default_value_t = 2)]
     max_depth: usize,
+    /// Apply robots.txt rules, including on redirects and scripts (always on).
+    #[arg(long)]
+    respect_robots: bool,
+    /// Stop even for a missing robots.txt (HTTP 404 or 410).
+    #[arg(long)]
+    require_robots: bool,
+    /// Increase origin-wide spacing after 429 or 503, recover on success.
+    #[arg(long)]
+    adaptive: bool,
     /// Discover pages from robots.txt sitemaps at depth one. Up to 8 extra GETs.
     #[arg(long)]
     sitemaps: bool,
@@ -287,6 +296,8 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 delay_ms: args.delay_ms,
             };
             let settings = CrawlSettings {
+                require_robots: args.require_robots,
+                adaptive: args.adaptive,
                 sitemaps: args.sitemaps,
                 pagination: args.pagination,
                 canonical: args.canonical,
