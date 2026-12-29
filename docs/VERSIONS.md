@@ -107,6 +107,9 @@ experiment](results/quickjs-installer/) measured the built-in bindings in
 fresh runtimes. Warm setup took about 24% less time in both series.
 Cold results varied. Use the [static CLI test](../benchmarks/PARSER.md)
 to check extraction, elapsed time and peak process memory together.
+The [large-page trial](results/cli-5c0e7ed/) measured an 18.6% drop
+in median peak working set on one optimized Windows fixture. The small
+page used 0.5% more memory.
 
 The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
 reads with a per-origin limit. The [batch scheduler](../integrations/clients/CRAWL_POOL.md)

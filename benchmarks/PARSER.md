@@ -1,5 +1,8 @@
 # Static HTML CLI comparison
 
+The [saved Windows comparison](../docs/results/cli-5c0e7ed/) includes
+four paired trials and a command to verify their results offline.
+
 Use [parser_cli.py](compat/parser_cli.py) to compare two native DashDOM builds on
 one idle machine. Use the same compiler, target, dependency lock and release
 settings for both builds. For a parser comparison, keep other changes out
