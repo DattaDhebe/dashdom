@@ -1,10 +1,11 @@
-# DashDOM developer preview
+# DashDOM v1.0.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
 graphical rendering. The `Browser` API, `dashdom navigate` and `dashdom mcp`
 share the same engine and [compatibility limits](#engine-and-compatibility).
-This contract describes v0.9.0. See the [architecture](ARCHITECTURE.md)
+See the [1.x stability policy](STABILITY.md) for the CLI and MCP guarantees
+and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
 ## MCP contract
@@ -519,7 +520,7 @@ references and JavaScript environment. Scripts can use `history.back()`,
 `history.forward()` and `history.go(delta)` for these entries. Traversal
 dispatches `popstate` and, when the fragment changes, `hashchange`.
 Fragment links and `location.hash` can also change the route. Events run
-synchronously in this preview. A push or replacement emits neither event.
+synchronously. A push or replacement emits neither event.
 Scripts cannot traverse into another document or reload with `go(0)`.
 Use the MCP history tools to cross documents. They issue a GET, so obtain
 fresh references after the load.
@@ -604,6 +605,15 @@ Forward step with one HTML request and one module request. It covers a small
 HTML component tree. `childNodes` and `attributes` are snapshots, and
 `createElementNS` supports the HTML namespace only. Applications using SVG,
 MathML, layout or additional framework APIs may fail.
+
+### Editing a live element
+
+Use `append()`, `prepend()` and `replaceChildren()` on elements to insert
+strings as text or move existing nodes. Calling `replaceChildren()` with
+no arguments empties the element. Moving a focused subtree clears the
+previous focus. Use `lastChild` and `previousSibling` to inspect the new
+order. Full browser focus event ordering and `DocumentFragment` support
+remain incomplete.
 
 ### Choose how much to return
 

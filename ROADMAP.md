@@ -1,20 +1,22 @@
 # DashDOM roadmap
 
 [PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
-An implemented preview feature can still have [compatibility limits](docs/SPEC.md).
+The [1.x stability policy](docs/STABILITY.md) defines the core interface.
+See the [browser reference](docs/SPEC.md) for web API coverage.
 
-## Version 0.8.0 and next steps
+## Version 1.0.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.
 The [changelog](CHANGELOG.md) lists releases. Optional Playwright and
 isolated worker launchers ship in the matching source archive.
 
-| Area | Available in 0.8.0 | Remaining work |
+| Area | Available in 1.0.0 | Remaining work |
 | --- | --- | --- |
 | Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/v0.8.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
 | Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs and recovery from worker failures |
 | Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
-| Quality | [Static comparison](docs/results/site-audit/), [15 local cases](docs/results/v0.8.0/), [acceptance criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Independent site and workflow samples, dedicated hardware |
+| Worker isolation | Verified Windows job quotas, Linux x64 restrictions and Docker policy checks before requests | Broader OS coverage, per-site isolation and independent review |
+| Quality | [100-site static comparison](docs/results/v0.9.0/), [script-on and script-off controls](benchmarks/compat/), [release criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Representative scripted site and workflow samples for the 90% target |
 
 ## Multilingual agent workflows
 

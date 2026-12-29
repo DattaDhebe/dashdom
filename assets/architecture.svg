@@ -31,7 +31,7 @@
     <path d="M24 22 38 25 66 0 30 35Z" fill="#ed743a"/>
   </g>
   <text class="heading" x="119" y="60">Inside DashDOM</text>
-  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   0.8</text>
+  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   1.0</text>
   <path d="M36 85H1164" stroke="#428284"/>
   <text class="caps" x="36" y="126">01   ENTRY POINT</text>
   <text class="caps" x="402" y="126">02   PROCESS MODEL</text>
@@ -40,11 +40,11 @@
     <rect class="card" x="36" y="150" width="301" height="92" rx="13"/>
     <path class="icon" d="M57 186 68 196 57 206M73 206H87"/>
     <text class="title" x="105" y="188">CLI, Rust or MCP</text>
-    <text class="note" x="105" y="216">Direct access</text>
+    <text class="note" x="105" y="216">JSON or library calls</text>
     <path class="line" d="M337 196H387"/>
     <rect class="card" x="393" y="150" width="337" height="92" rx="13"/>
     <text class="title" x="417" y="188">One process</text>
-    <text class="note" x="417" y="216">MCP tabs share a process</text>
+    <text class="note" x="417" y="216">22 MCP tools, shared process</text>
     <path class="line" d="M730 196H792"/>
   </g>
   <g>
@@ -69,7 +69,7 @@
     <text class="note" x="465" y="333">One named session</text>
     <path d="M417 366H704" stroke="#4a938d"/>
     <text class="title" x="465" y="415">Worker per page</text>
-    <text class="note" x="465" y="443">Fresh browser state</text>
+    <text class="note" x="465" y="443">Independent page tasks</text>
     <rect x="406" y="475" width="311" height="63" rx="8" fill="#06383e"/>
     <text class="note" x="561" y="500" text-anchor="middle">Native, Linux sandbox,</text>
     <text class="note" x="561" y="524" text-anchor="middle">Windows job or Docker</text>

@@ -335,13 +335,13 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 0.9.0
+          ## New in 1.0.0
 
-          * Run Playwright page commands independently and locate roles and text on larger documents. [See the supported operations](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/integrations/cdp/PLAYWRIGHT.md).
-          * Load, fill, submit, wait and extract with `dashdom_workflow`. Check fetch and XHR completions with `dashdom_network`. The [MCP server](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/docs/SPEC.md) now exposes 22 tools.
-          * Cancel outdated requests with AbortController or XMLHttpRequest.abort(). Network events are reported at completion.
-          * Save [crawl progress](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/docs/CRAWLING.md) after each committed attempt. Use --retries for bounded retries of transient document failures. Rust callers using CrawlSettings literals should add `retries: 0` for the prior behavior.
-          * Exercise five more local JavaScript workflows. Broad website coverage remains unverified.
+          * Keep existing CLI and MCP calls working with the [1.x compatibility policy](https://github.com/DattaDhebe/dashdom/blob/v1.0.0/docs/STABILITY.md). CI checks inputs for all 22 tools and selected CLI and MCP replies.
+          * [Find controls](https://github.com/DattaDhebe/dashdom/blob/v1.0.0/integrations/cdp/SELECTORS.md) beyond the first 1,000 elements by label, title, test ID, alt text or placeholder in the optional Playwright bridge.
+          * Update live elements with append(), prepend() and replaceChildren(). Moving a focused subtree clears stale focus.
+          * Verify [Windows job limits and Docker worker settings](https://github.com/DattaDhebe/dashdom/blob/v1.0.0/integrations/isolation/README.md) before forwarding requests. Docker workers disable image health checks and logging.
+          * Replay local pages with JavaScript off and on. Broad website compatibility remains unverified. The Playwright bridge supports a subset of browser operations.
 
           ## Install
 

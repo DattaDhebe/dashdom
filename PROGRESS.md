@@ -1,8 +1,24 @@
 # DashDOM progress
 
-Updated 2026-12-29. This development preview preserves the original MIT
-license. Generated browser packages and the original local v1 brief stay
-outside the source tree tracked by Git.
+Updated 2026-12-29. DashDOM is distributed under the [MIT license](LICENSE).
+
+## Version 1.0.0
+
+The [stable CLI and MCP interfaces](docs/STABILITY.md) have an executable
+compatibility check against the 22 tools in v0.9.0. New locator tests
+exercise controls beyond 1,000 elements. The optional broker verifies
+Windows job limits and Docker settings before forwarding a request.
+The project challenge page now renders its results with `replaceChildren()`.
+Three local JavaScript pages pass with script-off controls. Broader
+Playwright support, sandboxing and representative site testing remain
+on the [roadmap](ROADMAP.md).
+
+## Version 0.9.0
+
+The [release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.9.0)
+added `dashdom_workflow`, `dashdom_network`, independent Playwright pages,
+request cancellation and bounded crawl retries. The [verification report](docs/results/v0.9.0/)
+records process measurements and a fresh static check of 100 sites.
 
 ## Version 0.8.0
 

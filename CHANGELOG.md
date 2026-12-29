@@ -1,5 +1,20 @@
 # DashDOM releases
 
+## [1.0.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.0.0) · 2026-12-29
+
+- Define [1.x compatibility](docs/STABILITY.md) for CLI and MCP clients.
+  Existing v0.9.0 calls require no migration. CI checks the 22 input
+  schemas and selected outputs on Linux, macOS and Windows.
+- Resolve labels, titles, alternate text, placeholders and test IDs
+  across batches in the [Playwright bridge](integrations/cdp/SELECTORS.md).
+  Locator unions preserve order and remove duplicates.
+- Verify actual Windows job limits and inspect Docker workers before use.
+  Rebuild the [optional worker image](integrations/isolation/) and use
+  the matching launcher. Incompatible configurations stop startup.
+- Support live element child replacement, insertion and movement, with
+  focus cleanup and DOM errors for invalid edits. Add JavaScript checks
+  that compare script-enabled output against a script-disabled control.
+
 ## [0.9.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.9.0) · 2026-12-29
 
 - Let Playwright pages progress independently. Find roles and text on

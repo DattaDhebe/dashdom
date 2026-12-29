@@ -40,7 +40,7 @@ sampled private committed bytes for each browser and its child processes
 after every task. Brief peaks between samples could be higher.
 
 These charts describe the measured Windows build. The separate
-[v0.8.0 process measurements](docs/results/v0.8.0/#hosted-process-measurements)
+[v0.9.0 process measurements](docs/results/v0.9.0/)
 show startup and idle memory on six GitHub-hosted runners. The
 [dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
 when a physical host is available. No dedicated-host result has been recorded.
@@ -53,22 +53,26 @@ The [architecture guide](docs/ARCHITECTURE.md) follows a field edit from
 the locator to the live DOM. It explains which state belongs to a tab,
 how revisions prevent stale actions and where OS restrictions apply.
 
-## New in v0.9.0
+## New in v1.0.0
 
-The executable includes the crawler, JavaScript engine and 22 MCP tools.
-The [v0.9.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.9.0.zip)
-includes the matching Python bridge and optional isolated workers.
+The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
+and the inputs to all 22 MCP tools. The
+[v1.0.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.0.0.zip)
+includes the matching Python bridge and optional workers.
 
-- **Agent workflows** can load a page, fill named fields, click one button,
-  wait and extract text in a single [`dashdom_workflow` call](docs/SPEC.md#one-call-workflows).
-- **Playwright** can read another tab while a page loads, find roles and
-  text beyond the first 1,000 nodes and observe [fetch and XHR completions](integrations/cdp/PLAYWRIGHT.md#network-events).
-- **JavaScript** can cancel outdated requests with `AbortController` or
-  `XMLHttpRequest.abort()`. MCP clients can inspect recent results with
-  [`dashdom_network`](docs/SPEC.md#network-completions).
-- **Crawls** save progress after each committed result. Use
-  [`--retries 1`](docs/CRAWLING.md) to retry transient document failures
-  within your page budget.
+- **Agents** can keep using existing calls. CI compares each tool's
+  arguments with the previous release and checks CLI and MCP replies.
+  Use [`dashdom_workflow`](docs/SPEC.md#one-call-workflows) to load,
+  interact, wait and extract in a single call.
+- **Playwright** can [find controls](integrations/cdp/SELECTORS.md) past
+  1,000 nodes by label, placeholder, title, alt text or test ID. Combined
+  locators preserve document order.
+- **JavaScript** can update a list with `replaceChildren()`, `append()` and
+  `prepend()`. The [script checks](benchmarks/compat/) run each local
+  example with JavaScript off and on.
+- **Isolated workers** [check Windows job limits and Docker settings](integrations/isolation/)
+  before forwarding browser requests. The standard executable still
+  runs with the host account's permissions.
 
 ## Browser capabilities
 
@@ -81,11 +85,12 @@ includes the matching Python bridge and optional isolated workers.
 | [Parse URLs](docs/results/v0.8.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
 | [Run JavaScript workflows](docs/results/site-audit/) | Scripts can build live select controls with `new Option()` and `select.add()`. All four [setup-page tasks](docs/results/v0.8.0/project.json) passed in DashDOM, Chrome, Edge and Firefox. |
 
-**Website coverage is still below the 90% goal.** On the same 73 public
-documents, all four engines passed 62 original checks and 72 revised checks.
-The revised checks changed what the test looked for. JavaScript was off,
-and 27 of the 100 sites were unavailable in the original collection.
-See the [paired results and the 11 changes](docs/results/site-audit/).
+**Broad website compatibility remains unverified.** In the latest
+[100-site static check](docs/results/v0.9.0/#public-static-extraction),
+DashDOM v0.9.0, Chrome, Edge and Firefox each passed 65 original and 75
+reviewed checks. All four received identical HTML with JavaScript off.
+The 24 unavailable sources count toward the total. Measuring the 90%
+goal also requires representative tasks on live, scripted sites.
 
 ## Developer challenges
 
@@ -151,16 +156,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.9.0 developer preview** download for the machine running your agent.
+Choose a **v1.0.0 release** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -170,34 +175,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:0.9.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:1.0.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.9.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.0.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.9.0/dashdom-0.9.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.0.0/dashdom-1.0.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.9.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.0.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -255,7 +260,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v0.9.0 executable
+`target/release/dashdom` with the path to your installed v1.0.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh
@@ -422,7 +427,7 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 
 ## Safe operation
 
-- **Development preview.** The browser implements a subset of web APIs.
+- **Browser coverage.** The browser implements a subset of web APIs.
   Sites that require layout, frames, SVG creation or unsupported web APIs
   may fail. Screenshots are unavailable. Read the [compatibility guide](docs/SPEC.md).
 - Treat extracted text and links as untrusted data. Inspect actions before submitting forms.
