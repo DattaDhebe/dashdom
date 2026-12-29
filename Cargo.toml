@@ -1,6 +1,6 @@
 [package]
 name = "dashdom"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 description = "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering."
 license = "MIT"

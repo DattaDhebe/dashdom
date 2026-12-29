@@ -1,4 +1,4 @@
-# DashDOM v1.2.0 reference
+# DashDOM v1.2.1 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -32,7 +32,7 @@ to separate workers. It handles one call at a time across all sessions
 and discards a failed worker without automatically repeating the action.
 
 The table describes the v1.1.0 interface. The
-[v1.2.0 additions](#v120-additions) extend these
+[v1.2.1 additions](#v121-additions) extend these
 same tools. Check the connected server's `tools/list` schemas before
 using new fields or actions.
 
@@ -60,9 +60,9 @@ using new fields or actions.
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
 
-### v1.2.0 additions
+### v1.2.1 additions
 
-These options require the v1.2.0 worker. Omit them when targeting
+These options require the v1.2.1 worker. Omit them when targeting
 v1.1.0. The new Boolean arguments default to `false`.
 
 #### Shift and named events
@@ -381,7 +381,7 @@ also handles bounded Playwright CSS extensions, including text, grouping
 and sibling selectors. The bridge cannot inspect pixel geometry, test
 occlusion or run arbitrary client code. The v1.1.0 bridge cannot enter
 frames. See [frame discovery](#frame-discovery-and-popup-capture) for
-the separate child sessions in v1.2.0.
+the separate child sessions in v1.2.1.
 
 ### Relative URLs (source build)
 
@@ -598,7 +598,7 @@ a page change, including a change of focus.
 
 Of the actions above, only `insert_text` and `type` take `text`. Both
 require it. See [Shift and named events](#shift-and-named-events) for
-the additional actions in v1.2.0. After navigating
+the additional actions in v1.2.1. After navigating
 to the [example booking form](booking.html), run these calls in the same
 session to replace the passenger nickname and release focus.
 

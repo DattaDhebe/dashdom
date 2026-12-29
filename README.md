@@ -63,9 +63,9 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.2.0
+## New in v1.2.1
 
-The [v1.2.0 Playwright bridge](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.0) passed **115 of 117** non-rendering
+The [Playwright bridge](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.1) passed **115 of 117** non-rendering
 operations in both Python and Node.js. The [searchable API matrix](https://dattadhebe.github.io/dashdom/playwright.html)
 shows each assertion and both outcomes. The [two gaps](docs/results/playwright/)
 involve a protected attribute and the timing of the load event. Use the
@@ -94,7 +94,7 @@ See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
 and the inputs to all 22 MCP tools. The
-[v1.2.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.0.zip)
+[v1.2.1 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.1.zip)
 includes the matching Python bridge and optional workers.
 
 - **Agents** can keep using existing calls. CI compares each tool's
@@ -174,7 +174,7 @@ and checks the receipt. These project pages count toward local tests only.
 
 ### Optional launchers and DOM support
 
-The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.0.zip)
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.1.zip)
 includes Python launchers for the Playwright and isolated worker examples.
 
 - **JavaScript** supports `template.content`, `DocumentFragment` and
@@ -356,7 +356,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v1.2.0 executable
+`target/release/dashdom` with the path to your installed v1.2.1 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh

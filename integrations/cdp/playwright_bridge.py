@@ -141,9 +141,9 @@ class Document:
                 try:
                     await self.browser.execute(*command)
                     if self.gesture_load is not None:
-                        target, load = self.gesture_load
+                        target, load, retired = self.gesture_load
                         self.gesture_load = None
-                        await target.commit_load(*load, network=False)
+                        await target.commit_load(*load, network=False, retired=retired)
                 finally:
                     self.browser.pending -= 1
                 if self.tree.polling():
@@ -259,7 +259,13 @@ class Document:
                     # Editing and dispatch callbacks run in the old execution
                     # context. Destroying it before the CDP reply would make
                     # Playwright retry the completed action (including POST).
-                    self.tree.root.gesture_load = (self, (current, started, wall_time))
+                    # Retire descendant handles now. Keep blocking worker I/O
+                    # out of the interval between the reply and publishing
+                    # the replacement contexts, where a read can still race.
+                    retired = []
+                    for child in list(self.children.values()):
+                        await self.tree.detach(child, retired=retired)
+                    self.tree.root.gesture_load = (self, (current, started, wall_time), retired)
                 else:
                     await self.commit_load(current, started, wall_time, network=traversal)
             else:
@@ -292,7 +298,7 @@ class Document:
         await self.commit_load(data, started, wall_time)
         return dict(frameId=self.target, loaderId=self.loader)
 
-    async def commit_load(self, data, started, wall_time, *, network=True):
+    async def commit_load(self, data, started, wall_time, *, network=True, retired=()):
         await self.tree.before_load(self)
         self.document_id = data.get("document_id")
         self.cursor = 0
@@ -325,6 +331,10 @@ class Document:
         await self.execution_context(True)
         if self.world:
             await self.execution_context(False)
+        # Release old sessions before any replacements can consume their
+        # slots. A disconnect closes the owning worker and all its sessions.
+        for tab in retired:
+            await asyncio.to_thread(tab.close)
         await self.tree.refresh(self)
         for name in ("DOMContentLoaded", "load"):
             await self.emit("Page.lifecycleEvent", name=name, frameId=self.target,

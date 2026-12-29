@@ -2,7 +2,15 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.2.0
+## Version 1.2.1
+
+The [v1.2.0 workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52601347819)
+stopped before publishing packages. The same-URL form regression read the
+page title during navigation. The bridge now retires the old frames and
+publishes the new execution contexts before waiting for worker cleanup.
+The unchanged regression passed 24 consecutive runs on Windows. The
+[frame checks](integrations/cdp/test_frames.py) also wait for the replacement
+document and verify the number of POSTs.
 
 The [Playwright matrix](docs/results/playwright/) covers 117 non-rendering
 operations across 12 groups. The development worker and bridge passed

@@ -1,7 +1,11 @@
 # DashDOM releases
 
-## [1.2.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.0) · 2026-12-30
+## [1.2.1](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.1) · 2026-12-30
 
+- Supersede the [v1.2.0 tag](https://github.com/DattaDhebe/dashdom/actions/runs/52601347819),
+  which stopped before publication. Publish replacement execution contexts
+  before waiting for the old child sessions to close. The regression checks
+  that each action sends one POST and exposes the new document and title.
 - Exercise a [fixed set of 117 Playwright operations](integrations/cdp/matrix/)
   in Python and Node.js. Both passed 115 checks. The [two gaps](docs/results/playwright/)
   involve protected data attributes and the order of commit and load notifications.

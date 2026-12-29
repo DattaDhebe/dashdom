@@ -128,7 +128,11 @@ class FrameTests(HttpFixture):
             ):
                 old = page.frame(name="basket")
                 navigated.clear()
-                await action()
+                # Editing callbacks finish in the old context. Observe the
+                # replacement itself since the POST keeps the exact same URL.
+                async with page.expect_event("framenavigated", predicate=lambda frame: frame is page.main_frame):
+                    await action()
+                await page.wait_for_load_state()
                 self.assertEqual(await page.title(), "Order")
                 self.assertEqual(page.url, self.origin + "/")
                 self.assertTrue(old.is_detached())

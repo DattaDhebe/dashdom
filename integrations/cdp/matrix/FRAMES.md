@@ -15,6 +15,27 @@ assert await departures.locator("#status").text_content() == "Reserved"
 assert await page.locator("#status").text_content() == "Available"
 ```
 
+## Waiting for a replacement document
+
+When editing a form submits it to the current URL, the address can stay
+the same while every child frame changes. Register the navigation listener
+before the edit. Wait for the main document to finish loading, then look
+up its new child. This example uses the same-URL fixture in the
+[frame tests](../test_frames.py).
+
+```python
+old = page.frame(name="basket")
+async with page.expect_event("framenavigated", predicate=lambda f: f is page.main_frame):
+    await page.locator("input").fill("one")
+await page.wait_for_load_state()
+assert old.is_detached()
+assert await page.title() == "Order"
+assert await page.frame(name="basket").title() == "Basket"
+```
+
+An empty title during navigation is not a reason to submit again. A
+second edit can send another POST.
+
 ## What loads
 
 The adapter discovers eligible `iframe` elements after a document loads,

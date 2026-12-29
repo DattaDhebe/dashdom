@@ -371,16 +371,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.2.0
+          ## New in 1.2.1
 
+          * This is the first published 1.2 package. The 1.2.0 tag stopped at a same-URL navigation check. The [frame tests](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/integrations/cdp/test_frames.py) wait for the new document and check that each edit submits once.
           * Inspect the [Playwright matrix](https://dattadhebe.github.io/dashdom/playwright.html). DashDOM passed 115 of 117 selected operations in both Python and Node.js on Linux and Windows. Chrome for Testing passed all 117 on Windows.
-          * Use [same-origin frame locators](https://github.com/DattaDhebe/dashdom/blob/v1.2.0/integrations/cdp/matrix/FRAMES.md), follow click-triggered popups in isolated workers and observe delayed route changes and redacted redirects.
+          * Use [same-origin frame locators](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/integrations/cdp/matrix/FRAMES.md), follow click-triggered popups in isolated workers and observe delayed route changes and redacted redirects.
           * Read filtered live markup and original HTML defaults after a form edit. Use held Shift, dispatch bounded events and check accessibility and form assertions.
-          * The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.2.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools. Use the Python bridge from the matching v1.2.0 source archive.
+          * The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/docs/STABILITY.md) covers the CLI and all 22 MCP tools. Use the Python bridge from the matching v1.2.1 source archive.
 
           ## Known limitations
 
-          * The [paired checks](https://github.com/DattaDhebe/dashdom/tree/v1.2.0/docs/results/playwright) still flag a protected attribute and early load notification. Some frames and popups are intentionally blocked. The bridge does not provide full Playwright compatibility.
+          * The [paired checks](https://github.com/DattaDhebe/dashdom/tree/v1.2.1/docs/results/playwright) still flag a protected attribute and early load notification. Some frames and popups are intentionally blocked. The bridge does not provide full Playwright compatibility.
           * The [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remains unmet. The local API score measures a different workload.
 
           ## Install

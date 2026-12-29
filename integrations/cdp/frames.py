@@ -94,9 +94,9 @@ class FrameTree:
         require(row is not None, "Detached frame")
         return parent.locators.store("node", row, query.revision)["result"]
 
-    async def detach(self, doc):
+    async def detach(self, doc, *, retired=None):
         for child in list(doc.children.values()):
-            await self.detach(child)
+            await self.detach(child, retired=retired)
         if self.pointer is doc:
             self.pointer = None
         if self.focus is doc:
@@ -106,7 +106,10 @@ class FrameTree:
         if doc.document_id is not None:
             await self.destroy_contexts(doc)
             await doc.emit("Page.frameDetached", frameId=doc.target, reason="remove")
-        await asyncio.to_thread(doc.tab.close)
+        if retired is None:
+            await asyncio.to_thread(doc.tab.close)
+        else:
+            retired.append(doc.tab)
 
     @staticmethod
     async def destroy_contexts(doc):
