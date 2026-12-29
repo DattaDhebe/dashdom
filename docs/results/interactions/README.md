@@ -1,5 +1,21 @@
 # JavaScript interactions on local pages
 
+## Development suite
+
+The [57-task report](windows-57.json) records 228 successful combinations
+of workflow and engine across a development build of DashDOM, Chrome,
+Edge and Playwright Firefox. The [Linux source run](../engine-5fd2016/)
+used the same cases. Their digests and expected actions are defined by the
+[workflow runner](../../../benchmarks/compat/INTERACTIONS.md).
+
+Among the cases are chart labels created in SVG, a keyboard shortcut,
+a definition list containing comments and an asynchronously enabled
+pickup button. The tests require an action and compare its final result
+with an independent script-disabled control. They do not contribute to
+the [public read score](../web-reads/).
+
+## Earlier project pages
+
 On 29 December 2026 we replayed three project pages on Windows 11 x64.
 For each task the harness checked the initial state, performed an action
 and checked the resulting text. A separate script-disabled read confirmed

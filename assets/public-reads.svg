@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 494" role="img" aria-labelledby="title desc">
+<title id="title">Public text retrieval with script recovery enabled</title>
+<desc id="desc">Each row contains ten sites in the published order. 16 clean matches, 32 partial matches, 52 missed or unavailable. 48 of 48 matched phrases were in the original HTML.</desc>
+<style>
+text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;fill:#fff6e2}
+.small{font-size:15px;fill:#c2d7d5}
+.eyebrow{font:600 14px ui-monospace,monospace;letter-spacing:2px;fill:#89ebd1}
+.value{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums}
+@keyframes observe{0%{opacity:.38}100%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){.sample{animation:observe .55s ease-out backwards}}
+</style>
+<defs>
+  <g id="ok"><circle r="10" fill="#81ead3"/><path d="M-5 0l3.6 3.6L5-3" stroke="#083239" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="partial"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#d8bbff"/><path d="M-6 6L6-6" stroke="#35244d" stroke-width="2.5"/></g>
+  <g id="miss"><path d="M-6 0h12" stroke="#ffaf65" stroke-width="4.5" stroke-linecap="round"/></g>
+</defs>
+<rect width="940" height="494" rx="24" fill="#092f35"/>
+<text x="36" y="40" class="eyebrow">DASHDOM  /  PUBLIC READS</text>
+<text x="904" y="40" class="small" text-anchor="end">2026-12-29 · 5fd2016</text>
+<text x="36" y="85" font-size="34" font-weight="700">Finding text on 100 sites</text>
+<text x="904" y="83" class="small" text-anchor="end">JavaScript on · Recovery enabled</text>
+<path d="M36 105H904 M36 434H904" stroke="#34585a"/>
+<path d="M514 127V412" stroke="#34585a"/>
+<text x="36" y="143" font-size="16">Languages</text>
+<g class="sample" style="animation-delay:0ms" transform="translate(199 138)"><title>www.python.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:14ms" transform="translate(230 138)"><title>doc.rust-lang.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:28ms" transform="translate(261 138)"><title>go.dev · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:42ms" transform="translate(292 138)"><title>www.ruby-lang.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:56ms" transform="translate(323 138)"><title>www.php.net · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:70ms" transform="translate(354 138)"><title>kotlinlang.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:84ms" transform="translate(385 138)"><title>www.scala-lang.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:98ms" transform="translate(416 138)"><title>www.haskell.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:112ms" transform="translate(447 138)"><title>julialang.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:126ms" transform="translate(478 138)"><title>dart.dev · javascript</title><use href="#miss"/></g>
+<text x="36" y="172" font-size="16">Web tools</text>
+<g class="sample" style="animation-delay:140ms" transform="translate(199 167)"><title>developer.mozilla.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:154ms" transform="translate(230 167)"><title>www.w3.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:168ms" transform="translate(261 167)"><title>html.spec.whatwg.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:182ms" transform="translate(292 167)"><title>web.dev · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:196ms" transform="translate(323 167)"><title>www.typescriptlang.org · timeout</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:210ms" transform="translate(354 167)"><title>react.dev · lost match</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:224ms" transform="translate(385 167)"><title>vuejs.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:238ms" transform="translate(416 167)"><title>angular.dev · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:252ms" transform="translate(447 167)"><title>nextjs.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:266ms" transform="translate(478 167)"><title>preactjs.com · javascript</title><use href="#miss"/></g>
+<text x="36" y="201" font-size="16">Infrastructure</text>
+<g class="sample" style="animation-delay:280ms" transform="translate(199 196)"><title>git-scm.com · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:294ms" transform="translate(230 196)"><title>docs.docker.com · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:308ms" transform="translate(261 196)"><title>kubernetes.io · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:322ms" transform="translate(292 196)"><title>www.postgresql.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:336ms" transform="translate(323 196)"><title>www.sqlite.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:350ms" transform="translate(354 196)"><title>redis.io · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:364ms" transform="translate(385 196)"><title>nginx.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:378ms" transform="translate(416 196)"><title>httpd.apache.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:392ms" transform="translate(447 196)"><title>curl.se · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:406ms" transform="translate(478 196)"><title>www.gnu.org · request failed</title><use href="#miss"/></g>
+<text x="36" y="230" font-size="16">Community</text>
+<g class="sample" style="animation-delay:420ms" transform="translate(199 225)"><title>www.debian.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:434ms" transform="translate(230 225)"><title>ubuntu.com · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:448ms" transform="translate(261 225)"><title>fedoraproject.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:462ms" transform="translate(292 225)"><title>archlinux.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:476ms" transform="translate(323 225)"><title>www.freebsd.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:490ms" transform="translate(354 225)"><title>www.openbsd.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:504ms" transform="translate(385 225)"><title>www.kernel.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:518ms" transform="translate(416 225)"><title>www.libreoffice.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:532ms" transform="translate(447 225)"><title>www.blender.org · http status</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:546ms" transform="translate(478 225)"><title>www.videolan.org · partial match</title><use href="#partial"/></g>
+<text x="36" y="259" font-size="16">Standards</text>
+<g class="sample" style="animation-delay:560ms" transform="translate(199 254)"><title>www.rfc-editor.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:574ms" transform="translate(230 254)"><title>www.ietf.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:588ms" transform="translate(261 254)"><title>www.iana.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:602ms" transform="translate(292 254)"><title>www.icann.org · timeout</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:616ms" transform="translate(323 254)"><title>www.unicode.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:630ms" transform="translate(354 254)"><title>www.iso.org · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:644ms" transform="translate(385 254)"><title>www.ecma-international.org · cross origin redirect</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:658ms" transform="translate(416 254)"><title>www.w3schools.com · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:672ms" transform="translate(447 254)"><title>www.json.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:686ms" transform="translate(478 254)"><title>yaml.org · javascript</title><use href="#miss"/></g>
+<text x="36" y="288" font-size="16">Science</text>
+<g class="sample" style="animation-delay:700ms" transform="translate(199 283)"><title>www.nasa.gov · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:714ms" transform="translate(230 283)"><title>www.esa.int · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:728ms" transform="translate(261 283)"><title>home.cern · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:742ms" transform="translate(292 283)"><title>www.nature.com · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:756ms" transform="translate(323 283)"><title>arxiv.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:770ms" transform="translate(354 283)"><title>www.noaa.gov · http status</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:784ms" transform="translate(385 283)"><title>www.usgs.gov · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:798ms" transform="translate(416 283)"><title>www.nist.gov · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:812ms" transform="translate(447 283)"><title>www.eumetsat.int · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:826ms" transform="translate(478 283)"><title>www.isro.gov.in · javascript</title><use href="#miss"/></g>
+<text x="36" y="317" font-size="16">Education</text>
+<g class="sample" style="animation-delay:840ms" transform="translate(199 312)"><title>www.khanacademy.org · text mismatch</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:854ms" transform="translate(230 312)"><title>ocw.mit.edu · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:868ms" transform="translate(261 312)"><title>www.edx.org · timeout</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:882ms" transform="translate(292 312)"><title>www.coursera.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:896ms" transform="translate(323 312)"><title>openstax.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:910ms" transform="translate(354 312)"><title>www.gutenberg.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:924ms" transform="translate(385 312)"><title>openlibrary.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:938ms" transform="translate(416 312)"><title>www.wikibooks.org · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:952ms" transform="translate(447 312)"><title>www.wikiversity.org · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:966ms" transform="translate(478 312)"><title>www.wiktionary.org · access request</title><use href="#miss"/></g>
+<text x="36" y="346" font-size="16">Public services</text>
+<g class="sample" style="animation-delay:980ms" transform="translate(199 341)"><title>www.gov.uk · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:994ms" transform="translate(230 341)"><title>www.usa.gov · timeout</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1008ms" transform="translate(261 341)"><title>www.canada.ca · access error</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1022ms" transform="translate(292 341)"><title>www.india.gov.in · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:1036ms" transform="translate(323 341)"><title>www.gov.br · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1050ms" transform="translate(354 341)"><title>www.bundesregierung.de · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1064ms" transform="translate(385 341)"><title>www.government.nl · text mismatch</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1078ms" transform="translate(416 341)"><title>www.govt.nz · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1092ms" transform="translate(447 341)"><title>www.gob.mx · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1106ms" transform="translate(478 341)"><title>www.government.se · http status</title><use href="#miss"/></g>
+<text x="36" y="375" font-size="16">International</text>
+<g class="sample" style="animation-delay:1120ms" transform="translate(199 370)"><title>www.un.org · timeout</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1134ms" transform="translate(230 370)"><title>www.who.int · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1148ms" transform="translate(261 370)"><title>www.unicef.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1162ms" transform="translate(292 370)"><title>www.worldbank.org · timeout</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1176ms" transform="translate(323 370)"><title>www.imf.org · access request</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1190ms" transform="translate(354 370)"><title>www.oecd.org · http status</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1204ms" transform="translate(385 370)"><title>www.unesco.org · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1218ms" transform="translate(416 370)"><title>www.icrc.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1232ms" transform="translate(447 370)"><title>www.fao.org · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1246ms" transform="translate(478 370)"><title>www.wto.org · partial match</title><use href="#partial"/></g>
+<text x="36" y="404" font-size="16">Multilingual</text>
+<g class="sample" style="animation-delay:1260ms" transform="translate(199 399)"><title>hi.wikipedia.org · matched</title><use href="#ok"/></g>
+<g class="sample" style="animation-delay:1274ms" transform="translate(230 399)"><title>www.nhk.or.jp · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1288ms" transform="translate(261 399)"><title>www.spiegel.de · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1302ms" transform="translate(292 399)"><title>www.lemonde.fr · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1316ms" transform="translate(323 399)"><title>elpais.com · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1330ms" transform="translate(354 399)"><title>www.corriere.it · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1344ms" transform="translate(385 399)"><title>www.uol.com.br · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1358ms" transform="translate(416 399)"><title>www.aljazeera.net · javascript</title><use href="#miss"/></g>
+<g class="sample" style="animation-delay:1372ms" transform="translate(447 399)"><title>www.yna.co.kr · partial match</title><use href="#partial"/></g>
+<g class="sample" style="animation-delay:1386ms" transform="translate(478 399)"><title>www.bbc.com · javascript</title><use href="#miss"/></g>
+<use href="#ok" x="551" y="165"/><text class="value" x="578" y="180">16</text><text font-size="19" font-weight="600" x="652" y="170">Clean matches</text><text class="small" x="578" y="207">No recorded startup failure</text>
+<use href="#partial" x="551" y="266"/><text class="value" x="578" y="281">32</text><text font-size="19" font-weight="600" x="652" y="271">Partial matches</text><text class="small" x="578" y="308">Text found despite a script failure</text>
+<use href="#miss" x="551" y="367"/><text class="value" x="578" y="382">52</text><text font-size="19" font-weight="600" x="652" y="372">Missed or unavailable</text><text class="small" x="578" y="409">Kept in the total</text>
+<text x="36" y="470" font-size="16">48 of 48 matched phrases were in the original HTML.</text>
+<text x="904" y="470" text-anchor="end" class="small">One mark per site</text>
+</svg>

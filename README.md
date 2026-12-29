@@ -58,23 +58,28 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## Testing v1.1.0
+## New in v1.1.0
+
+The [development benchmark](docs/results/engine-5fd2016/#windows-timing-and-memory)
+measured 142.9 ms per 20-task round and 8.4 MiB sampled private memory.
+Both exceeded our targets. [Replay this run](https://dattadhebe.github.io/dashdom/browsers.html?build=5fd2016)
+to compare all six engines on the same host.
 
 The [implementation plan through v2.0.0](docs/VERSIONS.md) starts with
-public reads, framework updates and reliable form actions. The current
-source supports [late controls and exact-text waits](docs/SPEC.md),
+public reads, framework updates and reliable form actions. DashDOM supports
+[late controls and exact-text waits](docs/SPEC.md),
 [scripted crawling](docs/CRAWLING.md) and [four framework checks](tests/spa/).
 See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
-## New in v1.0.0
+## Stable CLI and MCP
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
 and the inputs to all 22 MCP tools. The
-[v1.0.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.0.0.zip)
+[v1.1.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.1.0.zip)
 includes the matching Python bridge and optional workers.
 
 - **Agents** can keep using existing calls. CI compares each tool's
-  arguments with the previous release and checks CLI and MCP replies.
+  arguments with the frozen 1.x contract and checks CLI and MCP replies.
   Use [`dashdom_workflow`](docs/SPEC.md#one-call-workflows) to load,
   interact, wait and extract in a single call.
 - **Playwright** can [find controls](integrations/cdp/SELECTORS.md) past
@@ -101,6 +106,8 @@ includes the matching Python bridge and optional workers.
 ## Website compatibility
 
 ### Public reads with JavaScript
+
+[![Results for 100 sites with recovery enabled. There were 16 clean matches, 32 partial matches and 52 misses or unavailable sites.](assets/public-reads.svg)](https://dattadhebe.github.io/dashdom/compatibility.html)
 
 The [interactive dashboard](https://dattadhebe.github.io/dashdom/compatibility.html)
 shows the result for every site, including denied requests and timeouts.
@@ -146,10 +153,10 @@ and checks the receipt. These project pages count toward local tests only.
 
 [![DashDOM v1.0.0 passed the seat and challenge tasks but failed the template task. DashDOM source, Chrome, Edge and Firefox passed all three.](assets/interactions.svg)](docs/results/interactions/)
 
-### Available from source after v1.0.0
+### Optional launchers and DOM support
 
-Build the [current source](docs/DEVELOPMENT.md) and use the matching
-Python launchers for these changes.
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.1.0.zip)
+includes Python launchers for the Playwright and isolated worker examples.
 
 - **JavaScript** supports `template.content`, `DocumentFragment` and
   `cloneNode(true)`. Detached controls stay out of document queries
@@ -330,7 +337,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v1.0.0 executable
+`target/release/dashdom` with the path to your installed v1.1.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh
@@ -351,7 +358,7 @@ python -B integrations/isolation/serve.py --dashdom target/release/dashdom --max
 Use the [MCP configuration and isolation guide](integrations/isolation/)
 to run this server from an agent. Add `--linux-sandbox` to either Python
 launcher on compatible Linux x64 hosts or `--windows-job` on Windows.
-The [current source](#available-from-source-after-v100) also supports Linux ARM64.
+The [optional launcher](#optional-launchers-and-dom-support) also supports Linux ARM64.
 Windows jobs limit resources and process lifetime while retaining host file
 and network access. Missing requested protections stop worker
 startup. The ordinary `dashdom mcp` command keeps all sessions in one process.

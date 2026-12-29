@@ -8,8 +8,8 @@ local browser without deploying a service or supplying an AI provider key.
 [Current releases](../CHANGELOG.md) · [Progress and evidence](../PROGRESS.md) ·
 [Contributor roadmap](../ROADMAP.md) · [Stable interfaces](STABILITY.md)
 
-Only v1.0.0 of the milestones below has shipped. The recommendations are
-ordered within each release. Ship fixes as patches when ready, particularly
+The [changelog](../CHANGELOG.md) tracks releases. The recommendations are
+ordered within each version. Ship fixes as patches when ready, particularly
 those affecting isolation. Document incomplete features with each release.
 
 ## v1.1.0 · Real websites

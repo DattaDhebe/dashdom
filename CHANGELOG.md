@@ -1,6 +1,6 @@
 # DashDOM releases
 
-## Unreleased · v1.1.0 development
+## [1.1.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.1.0) · 2026-12-30
 
 - Clone template content and move document fragments. Traverse element
   siblings and create unprefixed SVG and MathML elements. Read and update
@@ -23,7 +23,9 @@
 The public website target remains unverified. MCP snapshots do not
 traverse shadow trees. Dynamic module elements, graphical rendering,
 complete Playwright coverage and comprehensive sandboxing remain outside
-the verified feature set.
+the verified feature set. The [development benchmark](docs/results/engine-5fd2016/)
+measured 142.9 ms per 20 tasks and 8.4 MiB sampled private memory,
+above the proposed 75 ms and 7 MiB targets.
 
 ## [1.0.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.0.0) · 2026-12-29
 

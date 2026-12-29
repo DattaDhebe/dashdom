@@ -205,6 +205,7 @@
     <div>
       <h1>Browser benchmark replay</h1>
       <p>Six browsers, the same local automation tasks. Measured on Windows with warm sessions.</p>
+      <p><strong id="build-label">Release v1.0.0</strong> · <a id="switch-build" href="?build=5fd2016">View development build 5fd2016</a></p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
   </div>
@@ -284,7 +285,7 @@
 <footer>
   <span id="host">Windows benchmark</span>
   <a href="install.html">Install DashDOM</a>
-  <a href="results/desktop-windows/report.json">Source data (JSON)</a>
+  <a id="report-link" href="results/desktop-windows/report.json">Source data (JSON)</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/scripts/browser_bench.py">Benchmark code</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/BENCHMARKS.md#browser-logos">Logo credits</a>
 </footer>
@@ -301,6 +302,13 @@
   const fmt = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2});
   const count = n => n.toLocaleString('en-US');
 
+  const development = new URLSearchParams(location.search).get('build') === '5fd2016';
+  if (development) {
+    byId('build-label').textContent = 'Development build 5fd2016';
+    byId('switch-build').textContent = 'View release v1.0.0';
+    byId('switch-build').href = 'browsers.html';
+    byId('report-link').href = 'results/engine-5fd2016/timing/report.json';
+  }
   function validate(report) {
     const total = report.measured_blocks * report.tasks_per_block;
     if (report.measured_blocks !== 80 || report.tasks_per_block !== 20 ||
@@ -343,7 +351,7 @@
       const place = add(identity, 'span', 'place');
       place.setAttribute('aria-hidden', 'true');
       const label = add(identity, 'span', '', name);
-      add(label, 'small', '', info.product_version || info.version);
+      add(label, 'small', '', development && id === 'dashdom' ? '5fd2016' : info.product_version || info.version);
       const plot = add(item, 'div', 'plot');
       plot.setAttribute('aria-hidden', 'true');
       add(plot, 'div', 'trail');
@@ -472,7 +480,7 @@
   async function load() {
     byId('loading').textContent = 'Reading the benchmark report…';
     try {
-      const response = await fetch('results/desktop-windows/report.json');
+      const response = await fetch(byId('report-link').href);
       if (!response.ok) throw new Error('Report unavailable');
       const report = await response.json();
       validate(report);

@@ -28,7 +28,7 @@ See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 
-DashDOM v1.0.0 exposes [22 MCP tools](SPEC.md#mcp-contract).
+DashDOM v1.1.0 exposes [22 MCP tools](SPEC.md#mcp-contract).
 The [workflow](SPEC.md#one-call-workflows)
 combines a load, optional actions and extraction. Use the
 [completion log](SPEC.md#network-completions) to inspect recent subrequests.

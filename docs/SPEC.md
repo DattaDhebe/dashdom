@@ -1,4 +1,4 @@
-# DashDOM v1.0.0 reference
+# DashDOM v1.1.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -666,7 +666,7 @@ The test checks initial rendering, two selections, two Back steps and one
 Forward step with one HTML request and one module request. It covers a small
 HTML component tree. `childNodes` and `attributes` are snapshots.
 
-The development build supports unprefixed SVG and MathML element creation
+DashDOM supports unprefixed SVG and MathML element creation
 through `createElementNS` alongside HTML. An agent can read chart labels,
 clone a subtree and distinguish `viewBox` from `viewbox`. Prefix resolution,
 geometry and painting remain outside this subset. Element, text and comment

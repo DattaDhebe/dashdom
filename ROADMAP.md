@@ -8,12 +8,12 @@ See the [browser reference](docs/SPEC.md) for web API coverage.
 
 The recommended order starts with real sites, then automation compatibility,
 then isolation. The [version plans](docs/VERSIONS.md) list implementation
-steps, tests and proposed targets for every release. The last published
-baseline is [v1.0.0](docs/results/v1.0.0/).
+steps, tests and proposed targets for every release. Compare the
+[v1.0.0 baseline](docs/results/v1.0.0/) and [v1.1.0 development checks](docs/results/engine-5fd2016/).
 
 | Version | Implementation priority | How to check it |
 | --- | --- | --- |
-| **v1.1.0** · in development | Make page reads, hydration and actions reliable | [100 public reads](benchmarks/compat/#public-reads-with-javascript), 50+ local workflows, 987 URL cases |
+| **v1.1.0** | Make page reads, hydration and actions reliable | [100 public reads](benchmarks/compat/#public-reads-with-javascript), 57 local workflows, 987 URL cases |
 | v1.2.0 | Expand Playwright and CDP | A fixed Python and Node API suite with 100+ regression tests |
 | v1.3.0 | Confine untrusted work per site | Native platform tests, resource limits and independent review |
 | v1.4.0 | Crawl and extract structured data | Resume an interrupted run and verify its exports |

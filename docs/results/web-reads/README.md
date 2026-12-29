@@ -2,6 +2,8 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+![Each group contains ten sites. The chart distinguishes clean matches, partial matches and all other outcomes.](../../../assets/public-reads.svg)
+
 ## Read recovery
 
 The [second run](https://github.com/DattaDhebe/dashdom/actions/runs/52583230696)
@@ -64,3 +66,15 @@ This run evaluates a single read per site. A site can change between
 runs. Its static control always uses the exact response used by the scripted
 task. Do not add results from separate runs, static replay or local actions
 to the public score. The broader 90% interactive website target is unverified.
+
+## Check the dashboard
+
+Run these commands from the repository root. The optional browser check
+requires Python Playwright and a local Chrome or Chromium executable.
+It serves the recorded results over loopback and makes no public site requests.
+
+```sh
+python -B scripts/check_read_dashboard.py
+python -B scripts/render_public_reads.py --check
+python -B scripts/check_read_dashboard.py --chromium /path/to/chrome
+```

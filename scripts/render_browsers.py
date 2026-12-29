@@ -122,7 +122,7 @@ def race_styles(rows):
     return "\n".join([*css, "}</style>"])
 
 
-def render(report):
+def render(report, *, source_ref=None):
     rows = report["results"]
     baseline = rows["dashdom"]["block"]["median_ms"]
     order = sorted(LABELS, key=lambda key: rows[key]["block"]["median_ms"])
@@ -180,7 +180,7 @@ def render(report):
         '<path fill="#ff8c45" d="M1090 56l63-24-85 68z"/>'
         '<path fill="#ffedb9" d="M1090 56l-34 12 14-14 72-5z"/>'
         '<path fill="#d86234" d="M1090 56l-22 44 4-38z"/></g>')
-    version = report["browsers"]["dashdom"]["version"]
+    version = source_ref or report["browsers"]["dashdom"]["version"]
     date = report["host"]["recorded_utc"][:10]
     text(44, 45, f"DASHDOM {version}    /    WINDOWS 11    /    {date}",
          18, MINT, 700, spacing=2.5)

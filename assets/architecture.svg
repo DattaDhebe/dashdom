@@ -121,11 +121,11 @@
     <text font-size="19" fill="#36565a" x="826" y="229">URL, DNS and redirect checks</text>
     <path d="M825 253H1137M825 383H1137" stroke="#c5bca7" stroke-width="1.5"/>
     <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="298">HTML DOM + QuickJS</text>
-    <text font-size="19" fill="#36565a" x="826" y="328">Content policy, templates, forms</text>
-    <text font-size="19" fill="#36565a" x="826" y="354">and navigation history</text>
+    <text font-size="19" fill="#36565a" x="826" y="328">Templates, shadow roots, forms</text>
+    <text font-size="19" fill="#36565a" x="826" y="354">Script policy and history</text>
     <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="428">Structured results</text>
-    <text font-size="19" fill="#36565a" x="826" y="458">Text, data, references</text>
-    <text font-size="19" fill="#36565a" x="826" y="483">and a page revision</text>
+    <text font-size="19" fill="#36565a" x="826" y="458">Texts, references, revisions</text>
+    <text font-size="19" fill="#36565a" x="826" y="483">and partial read diagnostics</text>
     <use href="#engine" fill="none" stroke="#88bcb1" stroke-width="2.5"/>
     <g fill="#087467" stroke="#fdf4de" stroke-width="3">
       <circle cx="1146" cy="191" r="7"/>

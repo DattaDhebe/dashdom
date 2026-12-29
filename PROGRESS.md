@@ -1,8 +1,8 @@
 # DashDOM progress
 
-Updated 2026-12-29. DashDOM is distributed under the [MIT license](LICENSE).
+Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Development after v1.0.0
+## Version 1.1.0
 
 The [implementation plan](docs/VERSIONS.md) covers v1.1.0 through v2.0.0.
 The v1.1.0 work starts with [100 public page reads](docs/results/web-reads/)
