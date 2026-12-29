@@ -15,6 +15,9 @@ Machine load varied, so the difference alone cannot isolate an engine change.
 
 ## Release studies
 
+The [v1.2.1 release measurements](results/v1.2.1/#hosted-process-measurements)
+cover six runners and five packaged binaries. [Download all 30 samples](results/v1.2.1/hosted.json).
+
 For v1.0.0, see the [startup and memory chart](results/v1.0.0/#hosted-process-measurements)
 and [all 30 launch samples](results/v1.0.0/hosted.json) from the release jobs.
 Those runs measure the DashDOM process alone. The Windows studies below
