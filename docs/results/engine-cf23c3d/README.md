@@ -14,9 +14,9 @@ in each report to distinguish it from the v1.1.0 release.
 | JavaScript URL constructor | [987 passes, zero skips, zero regressions](urls.json) |
 | Scripted actions | [57 passes across 57 local tasks](local-actions.json) |
 | Concurrent sessions | [10 pending at once and 60/60 checks in one process](sessions.json) |
-| Playwright 1.66.1 | [115/117 in both clients on Linux](playwright-linux.json) and [the same result on Windows](../playwright/) |
+| Playwright 1.66.1 | [115/117 in both clients on Linux](playwright-linux.json) and [the same result on Windows](../playwright/dashdom-cf23c3d.json) |
 
-The [Windows reference run](../playwright/chromium.json) used Chrome for Testing.
+The [Windows reference run](../playwright/chromium-cf23c3d.json) used Chrome for Testing.
 The API suite exercises controlled local pages. For live website observations
 see the [100-site read study](../web-reads/).
 

@@ -39,7 +39,7 @@ partial matches. The broader workflow target remains open.
 Use v1.2.1 for this milestone. The [initial tag](https://github.com/DattaDhebe/dashdom/actions/runs/52601347819)
 stopped at the same-URL submission check before a release was published.
 
-The [paired client tests](results/playwright/) passed 115 of 117 operations
+The [original paired client tests](results/playwright/dashdom-cf23c3d.json) passed 115 of 117 operations
 in both Python and Node.js. The [source measurements](results/engine-cf23c3d/)
 include scripted actions, URL parsing and concurrent sessions.
 
@@ -76,6 +76,7 @@ for the outstanding independent assessment.
 
 ## v1.4.0 · Crawling and extraction
 
+The [navigation update](results/playwright/) raised the paired score to 116/117.
 The [source guide](CRAWLING.md) includes the options, schema limits
 and recovery examples. The [reference test](../scripts/check_crawl_reference.py)
 compares eight local pages and one robots denial with browser DOMs.

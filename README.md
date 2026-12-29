@@ -83,6 +83,11 @@ Uncommitted requests may repeat. The [crawl guide](docs/CRAWLING.md)
 explains what the checkpoint stores, when query links are skipped and
 how changes are detected.
 
+The v1.4 development bridge also passed **116 of 117** Playwright
+operations in both Python and Node.js. The [load check](docs/results/playwright/)
+now distinguishes frame commit from the later load event. One check
+requires a protected attribute. [Browse the matrix](https://dattadhebe.github.io/dashdom/playwright.html).
+
 ## New in v1.3.0
 
 Use the [source broker](integrations/isolation/) to restrict an agent to
@@ -98,8 +103,8 @@ the v1.1.0 upgrade. Median startup through tool discovery ranged from
 **3.46 to 14.97 ms** on six shared GitHub runners.
 
 The [Playwright bridge](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.1) passed **115 of 117** non-rendering
-operations in both Python and Node.js. The [searchable API matrix](https://dattadhebe.github.io/dashdom/playwright.html)
-shows each assertion and both outcomes. The [two gaps](docs/results/playwright/)
+operations in both Python and Node.js. The [archived results](docs/results/playwright/dashdom-cf23c3d.json)
+show the outcomes for each client. The two earlier gaps
 involve a protected attribute and the timing of the load event. Use the
 matching source worker and bridge to try [same-origin frames](integrations/cdp/matrix/FRAMES.md)
 and click-triggered popups. Each popup runs in a fresh worker.

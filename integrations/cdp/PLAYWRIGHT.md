@@ -8,8 +8,10 @@ WebSocket reads with scripts off.
 
 ## Version and scope
 
-This guide describes **v1.3.0**. Use the bridge and worker
-from the same checkout with Playwright 1.66.1. For v1.1.0
+This guide describes the **v1.4 development bridge**. Use the bridge and
+worker from the same checkout with Playwright 1.66.1. See the
+[v1.3.0 guide](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/integrations/cdp/PLAYWRIGHT.md)
+for the previous release. For v1.1.0
 behavior, see its [bridge guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/PLAYWRIGHT.md).
 That release already supports independent pages, history, selected locators
 and network completions. The frame, popup, filtered markup, redirect,
@@ -18,13 +20,14 @@ source pair.
 
 The [compatibility matrix](matrix/README.md) checks **117 non-rendering
 operations** with unmodified Python and Node clients. In the
-[development run](../../docs/results/playwright/README.md), **115 passed in
-both clients**. Browse the [results by operation](https://dattadhebe.github.io/dashdom/playwright.html)
-for the individual observations. Two checks remain open.
+[development run](../../docs/results/playwright/README.md), **116 passed in
+both clients**. The [earlier development check](../../docs/results/playwright/dashdom-cf23c3d.json)
+passed 115. Browse the [results by operation](https://dattadhebe.github.io/dashdom/playwright.html)
+for the individual observations.
 
 | Check | What to expect |
 | --- | --- |
-| `wait.load` | In the delayed-script check, the bridge has already delivered `load` when `goto(wait_until="commit")` returns. A subsequent `wait_for_load_state("load")` cannot observe the interval between commit and load. |
+| `wait.load` | Passes. In the delayed-script fixture, `goto(wait_until="commit")` returns before the load event. The load-state wait observes one event and the completed script marker. |
 | `read.all` | Enumerating locators does not grant access to the fixture's protected `data-code` attributes. See [input state and attribute limits](matrix/INPUT-STATE.md). |
 
 The count measures these specific local assertions. It cannot establish
@@ -133,8 +136,11 @@ configuration first. File and network permissions remain unchanged.
 
 ## Lifecycle and waits
 
-For a document load, the adapter reports frame navigation, then
-`domcontentloaded` and `load` in order. A same-document route change
+For an explicit document navigation the adapter acknowledges the committed
+frame before it finishes loading child frames and reports `domcontentloaded`
+and `load` in order. The native worker still runs initial scripts before the
+bridge receives the document, so commit timing does not expose HTTP header
+arrival. A same-document route change
 updates the URL and emits `framenavigated` without a second document load.
 The bridge also observes delayed history changes while scheduled tasks
 remain. `frameattached` and `framedetached` track child frames. Closing
@@ -142,9 +148,9 @@ a page sends `close` for that page and leaves its siblings usable.
 
 Register event listeners before the triggering action. Use
 `page.wait_for_url()` for a route change and `locator.wait_for()` or a
-retrying assertion for the state the next action requires. In particular,
-the `wait.load` timing gap above makes a page-specific readiness check
-useful after a slow script. This example uses the [controls fixture](matrix/controls.html).
+retrying assertion for the state the next action requires. Timers and
+fetches can continue after `load`, so wait for a page-specific marker when
+needed. This example uses the [controls fixture](matrix/controls.html).
 
 ```python
 page.set_default_timeout(3000)

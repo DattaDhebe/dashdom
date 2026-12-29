@@ -21,7 +21,7 @@ h1 { font-size:clamp(2rem,4vw,3.4rem); line-height:1.06; letter-spacing:-.055em;
 header p { max-width:52ch; margin-bottom:0; color:#d8eae3 }
 #score { display:block; font-size:clamp(3.5rem,7vw,5.5rem); line-height:1.1; letter-spacing:-.06em; font-weight:700; color:#a0efd8 }
 .track { height:.55rem; background:#3d6064; border-radius:1rem; margin:.8rem 0; overflow:hidden }
-.track span { display:block; height:100%; width:98.3%; background:#85e6ca; transform-origin:left }
+.track span { display:block; height:100%; width:99.1%; background:#85e6ca; transform-origin:left }
 @media (prefers-reduced-motion:no-preference) { .track span { animation:reveal 900ms ease-out } @keyframes reveal { from {transform:scaleX(0)} } }
 main>p { max-width:85ch }
 form { display:flex; flex-wrap:wrap; gap:.8rem; align-items:flex-end; margin:1.5rem 0 .7rem }
@@ -63,10 +63,10 @@ footer { margin-top:1.4rem }
 <div><small>Development build · Playwright 1.66.1</small>
 <h1>Playwright compatibility</h1>
 <p>Each row checks one behavior on local pages. An operation counts once, after the Python and Node.js clients both pass.</p></div>
-<div><span id="score">98.3%</span><div class="track" aria-hidden="true"><span></span></div><b>115 of 117</b> passed in both clients</div>
+<div><span id="score">99.1%</span><div class="track" aria-hidden="true"><span></span></div><b>116 of 117</b> passed in both clients</div>
 </header>
 <main>
-<p>Chrome passed the same 117 checks in both clients. These checks cover a selected set of non-rendering APIs. Website compatibility is measured <a href="compatibility.html">separately</a>. <a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/playwright">See builds and limitations</a>.</p>
+<p>The recorded Chrome reference passed all 117 checks in both clients. These checks cover a selected set of non-rendering APIs. Website compatibility is measured <a href="compatibility.html">separately</a>. <a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/playwright">See builds and limitations</a>.</p>
 <form hidden id="filters" role="search">
 <label>Find an operation<input type="search" id="query" placeholder="Try getByRole or wait_for_url"></label>
 <label>Group<select id="group"><option value="">All groups</option>
@@ -76,7 +76,7 @@ footer { margin-top:1.4rem }
 <option value="read">Read (15/16)</option>
 <option value="action">Action (10/10)</option>
 <option value="keyboard">Keyboard (7/7)</option>
-<option value="wait">Wait (5/6)</option>
+<option value="wait">Wait (6/6)</option>
 <option value="lifecycle">Lifecycle (6/6)</option>
 <option value="frame">Frame (10/10)</option>
 <option value="popup">Popup (4/4)</option>
@@ -154,7 +154,7 @@ footer { margin-top:1.4rem }
 <tr id="keyboard.sequential" data-state="both" data-group="keyboard"><th scope="row"><a href="#keyboard.sequential">keyboard.sequential</a><span>Type a sequence into a selected field and require the intermediate values G, G2 and G24.</span></th><td><code>Locator.press_sequentially</code><strong class="pass">Pass</strong></td><td><code>Locator.pressSequentially</code><strong class="pass">Pass</strong></td></tr>
 <tr id="wait.locator" data-state="both" data-group="wait"><th scope="row"><a href="#wait.locator">wait.locator</a><span>Wait for a delayed status element to attach and require its final text Ready.</span></th><td><code>Locator.wait_for</code><strong class="pass">Pass</strong></td><td><code>Locator.waitFor</code><strong class="pass">Pass</strong></td></tr>
 <tr id="wait.url" data-state="both" data-group="wait"><th scope="row"><a href="#wait.url">wait.url</a><span>Await a delayed same-document route change and require the exact target path /chosen.</span></th><td><code>Page.wait_for_url</code><strong class="pass">Pass</strong></td><td><code>Page.waitForURL</code><strong class="pass">Pass</strong></td></tr>
-<tr id="wait.load" data-state="neither" data-group="wait"><th scope="row"><a href="#wait.load">wait.load</a><span>Wait for load while an external script is gated and require its completion marker before returning.</span></th><td><code>Page.wait_for_load_state</code><strong class="fail">Mismatch</strong></td><td><code>Page.waitForLoadState</code><strong class="fail">Mismatch</strong></td></tr>
+<tr id="wait.load" data-state="both" data-group="wait"><th scope="row"><a href="#wait.load">wait.load</a><span>Wait for load while an external script is gated and require its completion marker before returning.</span></th><td><code>Page.wait_for_load_state</code><strong class="pass">Pass</strong></td><td><code>Page.waitForLoadState</code><strong class="pass">Pass</strong></td></tr>
 <tr id="wait.action_timeout" data-state="both" data-group="wait"><th scope="row"><a href="#wait.action_timeout">wait.action_timeout</a><span>A missing locator with no explicit timeout must raise the client&#x27;s timeout error within the configured bound.</span></th><td><code>Page.set_default_timeout</code><strong class="pass">Pass</strong></td><td><code>Page.setDefaultTimeout</code><strong class="pass">Pass</strong></td></tr>
 <tr id="wait.navigation_timeout" data-state="both" data-group="wait"><th scope="row"><a href="#wait.navigation_timeout">wait.navigation_timeout</a><span>An unanswered document request times out under the context navigation budget while a normal page still opens.</span></th><td><code>BrowserContext.set_default_navigation_timeout</code><strong class="pass">Pass</strong></td><td><code>BrowserContext.setDefaultNavigationTimeout</code><strong class="pass">Pass</strong></td></tr>
 <tr id="wait.event" data-state="both" data-group="wait"><th scope="row"><a href="#wait.event">wait.event</a><span>A response predicate ignores the first unrelated completion and resolves with the later matching response.</span></th><td><code>Page.wait_for_event</code><strong class="pass">Pass</strong></td><td><code>Page.waitForEvent</code><strong class="pass">Pass</strong></td></tr>

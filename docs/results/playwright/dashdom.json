@@ -81,7 +81,7 @@
       "keyboard.field_press": "pass",
       "keyboard.sequential": "pass",
       "wait.url": "pass",
-      "wait.load": "fail",
+      "wait.load": "pass",
       "wait.action_timeout": "pass",
       "wait.navigation_timeout": "pass",
       "wait.event": "pass",
@@ -200,7 +200,7 @@
       "keyboard.field_press": "pass",
       "keyboard.sequential": "pass",
       "wait.url": "pass",
-      "wait.load": "fail",
+      "wait.load": "pass",
       "wait.action_timeout": "pass",
       "wait.navigation_timeout": "pass",
       "wait.event": "pass",
@@ -244,9 +244,9 @@
     }
   },
   "incomplete_clients": {},
-  "binary_sha256": "4ce398b37f0e83c2c374c3485bcd4a908f69a632587728da295bbad9d2a5ec82",
+  "binary_sha256": "4e15c2527a95a3ca6d369ca87e66bbda7c22a461e93bc2aa9515dcb8c34ef136",
   "defined": 117,
   "paired": 117,
-  "passed_in_both": 115,
+  "passed_in_both": 116,
   "untested": []
 }

@@ -1,7 +1,9 @@
 # Playwright over CDP compatibility matrix
 
-[Version 1](v1.tsv) defines **117 non-rendering operations**. The v1.2.0
-development run passed 115 in both clients. Inspect the
+[Version 1](v1.tsv) defines **117 non-rendering operations**. The v1.4
+development bridge passed **116** in both clients. The
+[v1.2.0 development run](../../../docs/results/playwright/dashdom-cf23c3d.json)
+passed 115. Inspect the
 [searchable matrix](https://dattadhebe.github.io/dashdom/playwright.html)
 and [build details and failures](../../../docs/results/playwright/).
 
@@ -101,8 +103,10 @@ Use `--suite journey` for a partial diagnostic run without a baseline.
 To test a reference browser, substitute its local Chromium executable for
 the DashDOM binary and use `--chromium` in place of `--baseline FILE`.
 The runner uses a fresh temporary profile, an ephemeral loopback debugging
-port and the same observations. To refresh the public report, save complete
-JSON runs as `docs/results/playwright/{dashdom,chromium}.json`, document the
+port and the same observations. The latest paired run matched the
+[earlier Chrome reference](../../../docs/results/playwright/chromium-cf23c3d.json).
+Preserve prior runs when updating either engine and identify the exact
+worker build and bridge revision separately. Save complete JSON runs as `docs/results/playwright/{dashdom,chromium}.json`, document the
 builds and run `python -B integrations/cdp/matrix/render.py`. The generator
 rejects missing evidence and requires all 117 reference checks to pass.
 
