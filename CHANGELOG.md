@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Run static crawls on [multiple HTTPS sites](integrations/clients/CRAWL_POOL.md)
+  concurrently. Set limits per domain and across the batch, keep exports
+  separate and resume unstarted work.
 - Schedule independent static or scripted reads in an optional
   [Python worker pool](integrations/clients/READ_POOL.md). Limit queued
   work and per-origin concurrency, close each tab and retire idle workers.

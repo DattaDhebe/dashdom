@@ -13,6 +13,8 @@ separate tab calls concurrently. Private network access stays off by default.
 For independent reads, the optional [Python worker pool](READ_POOL.md)
 limits work per origin, resets each session and retires idle processes.
 It uses the matching source checkout and a local DashDOM executable.
+For native crawls across multiple sites, the [crawl scheduler](CRAWL_POOL.md)
+limits concurrent sites per domain and keeps separate exports and checkpoints.
 
 ## Read known fields in one call
 

@@ -242,6 +242,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_read_pool.py --dashdom $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/clients/test_crawl_pool.py --dashdom $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_storage.py $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl.py $env:DASHDOM_BIN
@@ -352,6 +354,8 @@ jobs:
           python -B integrations/isolation/test_disposable.py --dashdom $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_read_pool.py --dashdom $exe -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/clients/test_crawl_pool.py --dashdom $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

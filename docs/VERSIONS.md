@@ -109,7 +109,8 @@ Cold results varied. Use the [static CLI test](../benchmarks/PARSER.md)
 to check extraction, elapsed time and peak process memory together.
 
 The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
-reads with a per-origin limit. The [short overlap trial](results/engine-1638528/#concurrent-sessions-and-connections)
+reads with a per-origin limit. The [batch scheduler](../integrations/clients/CRAWL_POOL.md)
+limits parallel crawls by domain. The [short overlap trial](results/engine-1638528/#concurrent-sessions-and-connections)
 used four persistent MCP processes and a separate driver. It checks 100
 simultaneous sessions on loopback. The 24-hour and 300-workflow targets
 still need independent results. The [offline registration tool](../benchmarks/compat/ROSTER.md)

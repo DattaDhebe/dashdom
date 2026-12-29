@@ -19,6 +19,12 @@ of a link share one destination. Links marked `nofollow` and links in
 templates are ignored. Each HTML page contributes at most 256 candidates.
 See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 
+For several independent sites, the optional
+[Python batch scheduler](../integrations/clients/CRAWL_POOL.md) starts a
+separate static crawler for each HTTPS origin. Set a shared page budget
+and a limit per domain. A resumed batch starts only untouched sites.
+Resume an interrupted site separately from its own checkpoint.
+
 | Option | Default | Accepted values |
 | --- | --- | --- |
 | `--max-pages` | 10 | 1–100 document attempts per run, including redirects, failures and retries |
