@@ -12,8 +12,74 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dedicated_linux as bench
+import dedicated_build as builds
 import dedicated_evidence as evidence
 from test_bench import synthetic_run
+
+
+def cargo_artifact(root):
+    return dict(reason="compiler-artifact", manifest_path=f"{root}/Cargo.toml",
+                executable=f"{root}/target/release/dashdom", fresh=False,
+                target=dict(name="dashdom", src_path=f"{root}/src/main.rs", kind=["bin"]),
+                profile=dict(test=False, debug_assertions=False, opt_level="s"))
+
+
+def build_record(meta, root="/work"):
+    return dict(format=1, command=builds.BUILD, artifact=cargo_artifact(root), cargo="cargo test",
+                finished_utc="2025-12-31T23:59:59+00:00", sha256=meta["binaries"]["dashdom"]["sha256"],
+                **{key: meta[key] for key in ("commit", "rustc", "sources", "cargo_lock")})
+
+
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.target = self.root / "target/release/dashdom"
+        self.target.parent.mkdir(parents=True)
+        self.target.write_bytes(b"fixture")
+        self.target.chmod(0o755)
+        self.output = self.root / "build.json"
+        self.inputs = dict(commit="d" * 40, cargo="cargo test", rustc="rustc test",
+                           sources={"src/main.rs": "e" * 64}, cargo_lock="a" * 64)
+        self.enterContext(patch.object(builds.platform, "system", return_value="Linux"))
+        self.enterContext(patch.object(builds.platform, "machine", return_value="x86_64"))
+        self.enterContext(patch.object(builds.os, "geteuid", return_value=1000, create=True))
+        self.run = self.enterContext(patch.object(builds.subprocess, "run"))
+        self.artifact = cargo_artifact(self.root.as_posix())
+        self.run.return_value.stdout = json.dumps(self.artifact) + '\n{"reason":"build-finished","success":true}\n'
+
+    def test_records_reported_release_artifact_and_protects_existing_record(self):
+        with patch.object(builds, "build_inputs", return_value=self.inputs):
+            self.assertEqual(builds.build(self.root, self.output), bench.sha(self.target))
+            with self.assertRaisesRegex(ValueError, "fresh"):
+                builds.build(self.root, self.output)
+        self.run.assert_called_once()
+        self.assertEqual(self.run.call_args.args[0], builds.BUILD)
+        self.assertTrue(self.run.call_args.kwargs["check"])
+        record = json.loads(self.output.read_bytes())
+        self.assertEqual(record["artifact"], self.artifact)
+        self.assertEqual(record["sha256"], bench.sha(self.target))
+        self.assertEqual(record["sources"], self.inputs["sources"])
+
+    def test_dirty_checkout_or_changes_during_build_cannot_be_recorded(self):
+        with patch.object(builds.subprocess, "check_output", return_value=" M src/main.rs"):
+            with self.assertRaisesRegex(ValueError, "clean build inputs"):
+                builds.build(self.root, self.output)
+        self.run.assert_not_called()
+        with patch.object(builds, "build_inputs", side_effect=[self.inputs, dict(self.inputs, commit="a" * 40)]):
+            with self.assertRaisesRegex(ValueError, "changed during"):
+                builds.build(self.root, self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_incomplete_build_or_wrong_executable_is_rejected(self):
+        with patch.object(builds, "build_inputs", return_value=self.inputs):
+            for output in ("", json.dumps(self.artifact),
+                           self.run.return_value.stdout.replace("release/dashdom", "debug/dashdom")):
+                self.run.return_value.stdout = output
+                with self.subTest(output=output), self.assertRaises(ValueError):
+                    builds.build(self.root, self.output)
+                self.assertFalse(self.output.exists())
 
 
 class PreflightTests(unittest.TestCase):
@@ -133,6 +199,23 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.run.call_count, 2)
         self.assertTrue((self.out / "compare.log").exists())
 
+    def test_stale_binary_stops_launch_and_valid_record_is_included(self):
+        path = self.out.parent / "build.json"
+        inputs = dict(commit="e" * 40, rustc="rustc test", sources={}, cargo_lock="a" * 64)
+        record = build_record(dict(inputs, binaries={"dashdom": {"sha256": "c" * 64}}), str(bench.ROOT))
+        path.write_text(json.dumps(record))
+        options = [*self.launch, "--build-record", str(path)]
+        with patch.object(bench, "build_inputs", return_value=inputs):
+            self.binaries.return_value = {"dashdom": "d" * 64}
+            with self.assertRaisesRegex(ValueError, "executable differs"):
+                bench.main(options)
+            self.run.assert_not_called()
+            self.assertFalse(self.out.exists())
+            self.binaries.return_value = {"dashdom": "c" * 64}
+            self.run.return_value = CompletedProcess([], 0)
+            self.assertEqual(bench.main(options), 0)
+            self.assertEqual(json.loads((self.out / "host.json").read_bytes())["build"], record)
+
     def test_runs_frozen_harness_and_propagates_comparison_failure(self):
         self.run.side_effect = [CompletedProcess([], 0), CompletedProcess([], 1)]
         self.assertEqual(bench.main(self.launch), 1)
@@ -162,7 +245,7 @@ class ReplayTests(unittest.TestCase):
         sources = {p.relative_to(root).as_posix(): bench.sha(p)
                    for p in (root / "Cargo.toml", *(root / "src").rglob("*")) if p.is_file()}
         meta.update(platform="Linux-6.8.0-x86_64-with-glibc2.39", cpu="test", cpu_count=4,
-                    commit="c" * 40, python="test", rustc="test", sources=sources,
+                    commit="c" * 40, python="test", rustc="rustc test", sources=sources,
                     cargo_lock=bench.sha(root / "Cargo.lock"),
                     harness={p.name: bench.sha(p) for p in (root / "benchmarks").glob("*.py")})
         host = dict(kernel="6.8.0", architecture="x86_64", virtualization="none", cpu="test", cpu_count=4,
@@ -217,8 +300,27 @@ class ReplayTests(unittest.TestCase):
             run.assert_not_called()
         result = json.loads(stdout.getvalue())
         self.assertTrue(result["verified"] and result["accepted"] and result["index_pinned"])
+        self.assertFalse(result["build_recorded"])
         self.assertEqual(bench.sha(self.out / evidence.INDEX), self.digest)
         self.assertEqual(evidence.inventory(self.out, True), json.loads((self.out / evidence.INDEX).read_bytes()))
+
+    def test_build_record_is_optional_for_legacy_runs_and_strictly_checked_when_present(self):
+        with self.assertRaisesRegex(ValueError, "missing build record"):
+            evidence.verify(self.out, require_build=True)
+        header = json.loads((self.out / "smoke/raw.jsonl").read_bytes().splitlines()[0])
+        manifest = json.loads((self.out / "host.json").read_bytes())
+        record = build_record(header)
+        with self.modified("host.json", json.dumps(dict(manifest, build=record)).encode()):
+            with patch.object(bench.subprocess, "run") as run:
+                self.assertTrue(evidence.verify(self.out, require_build=True)["build_recorded"])
+                run.assert_not_called()
+        for key, bad in (("command", ["cargo", "build"]), ("sha256", "b" * 64),
+                         ("commit", "e" * 40), ("rustc", "rustc other"), ("sources", {}),
+                         ("cargo_lock", "9" * 64), ("finished_utc", "2027-01-01T00:00:00+00:00")):
+            changed = dict(manifest, build={**record, key: bad})
+            with self.subTest(key=key), self.modified("host.json", json.dumps(changed).encode()):
+                with self.assertRaises(ValueError):
+                    evidence.verify(self.out)
 
     def test_digest_and_external_pin_reject_modified_logs(self):
         path = "compare/1-lightpanda-0.stderr"

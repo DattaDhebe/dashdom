@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc">
   <title id="title">How DashDOM processes a browser request</title>
-  <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy, HTML DOM and optional QuickJS runtime. A worker can run natively, with Linux restrictions or inside Docker. The caller receives structured results without pixels.</desc>
+  <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy, HTML DOM and optional QuickJS runtime. A worker can run natively, under Linux restrictions, in a Windows job or inside Docker. The caller receives structured results without pixels.</desc>
   <defs>
     <linearGradient id="sea" x2="1" y2="1">
       <stop stop-color="#062d36"/><stop offset="1" stop-color="#0b4247"/>
@@ -31,7 +31,7 @@
     <path d="M24 22 38 25 66 0 30 35Z" fill="#ed743a"/>
   </g>
   <text class="heading" x="119" y="60">Inside DashDOM</text>
-  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   0.7</text>
+  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   0.8</text>
   <path d="M36 85H1164" stroke="#428284"/>
   <text class="caps" x="36" y="126">01   ENTRY POINT</text>
   <text class="caps" x="402" y="126">02   PROCESS MODEL</text>
@@ -71,8 +71,8 @@
     <text class="title" x="465" y="415">Worker per page</text>
     <text class="note" x="465" y="443">Fresh browser state</text>
     <rect x="406" y="475" width="311" height="63" rx="8" fill="#06383e"/>
-    <text class="note" x="561" y="500" text-anchor="middle">Native process, Linux sandbox</text>
-    <text class="note" x="561" y="524" text-anchor="middle">or a restricted container</text>
+    <text class="note" x="561" y="500" text-anchor="middle">Native, Linux sandbox,</text>
+    <text class="note" x="561" y="524" text-anchor="middle">Windows job or Docker</text>
     <path class="line" d="M730 313H792"/>
     <path class="line" d="M730 423H792"/>
   </g>

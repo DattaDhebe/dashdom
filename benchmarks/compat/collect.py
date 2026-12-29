@@ -6,6 +6,7 @@ from ipaddress import ip_address
 from pathlib import Path
 import re
 import socket
+import ssl
 import time
 from urllib.parse import quote, urlsplit
 from math import isfinite
@@ -18,6 +19,24 @@ ROBOTS_LIMIT = 512 * 1024
 
 class Unavailable(Exception):
     """A fixed reason code safe to record in public results."""
+
+    def __init__(self, reason, *, phase=None, category=None):
+        super().__init__(reason)
+        self.phase = phase
+        self.category = category
+
+
+def transport_category(error):
+    """Use exception types only. Messages can include addresses and response data."""
+    for kind, label in (
+        (socket.gaierror, "dns"), (TimeoutError, "timeout"),
+        (ssl.SSLCertVerificationError, "certificate"), (ssl.SSLError, "tls"),
+        (ConnectionRefusedError, "refused"), (ConnectionResetError, "reset"),
+        (HTTPException, "http_protocol"), (UnicodeError, "encoding"),
+    ):
+        if isinstance(error, kind):
+            return label
+    return "os_error"
 
 
 def normalize_path(path):
@@ -168,9 +187,11 @@ def get(host, address, path, language, limit):
 
 def collect(row):
     url = urlsplit(row["url"])
+    phase = "resolve"
     try:
         host = url.hostname
         address = resolve(host)
+        phase = "robots"
         status, mime, body = get(host, address, "/robots.txt", row["language"], ROBOTS_LIMIT)
         delay = 2
         if status == 200:
@@ -180,9 +201,11 @@ def collect(row):
         elif status not in (404, 410):
             raise Unavailable(f"robots_http_{status}")
         time.sleep(delay)
+        phase = "document"
         status, mime, body = get(host, address, quote(url.path, safe="/%"), row["language"], HTML_LIMIT)
     except (OSError, HTTPException, UnicodeError) as error:
-        raise Unavailable("transport_or_encoding_error") from error
+        raise Unavailable("transport_or_encoding_error", phase=phase,
+                          category=transport_category(error)) from None
     if status != 200:
         raise Unavailable(f"document_http_{status}")
     if mime.split(";")[0] != "text/html":

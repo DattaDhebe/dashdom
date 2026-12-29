@@ -9,7 +9,7 @@ import re
 import secrets
 from dataclasses import dataclass
 
-from locator_aria import snapshot
+from locator_aria import expect_snapshot, snapshot
 from locator_query import LocatorError, Query, require
 from locator_values import (NO_RESULT, UNDEFINED, answer, callback, expectation,
                             property_read, select_values, state, unwrap)
@@ -232,15 +232,10 @@ class LocatorRuntime:
         query = Query(self.page)
         info = params["info"]
         if scope is not None:
-            parts = info["parsed"]["parts"]
-            require(len(parts) == 1 and parts[0]["name"] == "css" and parts[0]["source"] == ":scope",
-                    "Only direct reads and actions are available on handles")
             require((await self.page.call("dashdom_snapshot"))["revision"] == scope.revision,
                     "Stale locator handle")
             query.revision = scope.revision
-            rows = [scope.value]
-        else:
-            rows = await query.resolve(info["parsed"])
+        rows = await query.resolve(info["parsed"], root=scope.value if scope else None)
         if info["strict"] and len(rows) > 1:
             raise LocatorError(f"strict mode violation: locator resolved to {len(rows)} elements")
         if not rows and params.get("callWithoutMatches") is not True:
@@ -255,6 +250,8 @@ class LocatorRuntime:
             require(len(rows) <= 1000)
             return self.store("list", rows, query.revision)
         if "injected.expect(elements[0]" in expression:
+            if args["expression"] == "to.match.aria" and row is not None:
+                return answer(await expect_snapshot(query, row, args))
             document = None
             if args["expression"] in ("to.have.title", "to.have.url"):
                 document = await self.page.call("dashdom_snapshot")

@@ -1,6 +1,6 @@
 # DashDOM source build
 
-Build the v0.7.0 engine from the repository root. On Windows use
+Build the v0.8.0 engine from the repository root. On Windows use
 `target/release/dashdom.exe`. Keep the Python integrations and executable
 on the same version. The [architecture guide](ARCHITECTURE.md) describes
 which process owns each document and how commands reach the engine.
@@ -28,7 +28,7 @@ See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 
-The full v0.7.0 stdio server exposes [19 MCP tools](SPEC.md#mcp-contract).
+The full v0.8.0 stdio server exposes [20 MCP tools](SPEC.md#mcp-contract).
 Use `tools/list` to check a connected server. Use `dashdom_fill` to set a
 field in one call. Choose [`dashdom_interact`](SPEC.md#focus-and-text-editing)
 for focus, blur, selection, text insertion, per-character events and deletion.
@@ -56,7 +56,7 @@ cancel an edit, move focus or submit a request.
   tab in a separate worker. The standard `dashdom mcp` command keeps
   sessions in one process. Separate native workers use the launcher's
   privileges by default. Both the isolated MCP and Playwright servers
-  offer an optional native Linux sandbox or offline-by-default containers.
+  offer an optional Linux sandbox, Windows Job Objects or offline-by-default containers.
   Read the [deployment boundaries](../SECURITY.md) before enabling networking.
 - [Linux resource limits](../integrations/limits/) bound reads and crawls.
   [MCP Inspector](../integrations/hosts/) exercises a separate client.
@@ -76,7 +76,16 @@ python -B integrations/clients/test_storage.py target/release/dashdom
 python -B integrations/local-api/test_server.py
 python -B scripts/check_policy.py target/release/dashdom -v
 python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom -v
+python -B benchmarks/compat/project_pages.py --current --dashdom target/release/dashdom
 python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
+```
+
+On Windows, verify the [Job Object policy](../integrations/isolation/#native-windows-jobs)
+using the native executable. The tests exercise process limits, startup
+failure and cleanup after the broker closes.
+
+```powershell
+python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom.exe --windows-job -v
 ```
 
 To exercise native locator calls, install the pinned Playwright client

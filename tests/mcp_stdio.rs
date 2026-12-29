@@ -418,6 +418,7 @@ async fn releases_via_stdio() {
         "wait",
         "extract",
         "changes",
+        "history",
         "close_session",
     ] {
         let tool = tools

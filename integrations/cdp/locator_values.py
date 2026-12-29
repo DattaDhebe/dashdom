@@ -67,10 +67,10 @@ def state(row, key):
                 "isRadio": row["role"] == "radio"}
     if key == "focused":
         return {"matches": row["focused"], "received": "focused" if row["focused"] else "unfocused"}
-    if key == "editable":
+    if key in ("editable", "readonly"):
         require(row["tag"] in ("textarea", "input", "select"))
         ok = not (row["readonly"] or row["disabled"])
-        return {"matches": ok, "received": "editable" if ok else "readOnly"}
+        return {"matches": ok == (key == "editable"), "received": "editable" if ok else "readOnly"}
     if key in ("disabled", "enabled"):
         got = "disabled" if row["disabled"] else "enabled"
     elif key in ("visible", "hidden"):
@@ -115,6 +115,7 @@ def field_value(row):
 
 
 def element_property(row, prop):
+    tag, attrs = row["tag"], row["attributes"]
     if prop in ("textContent", "innerText"):
         return content(row)
     if prop == "value":
@@ -123,16 +124,39 @@ def element_property(row, prop):
         return row["tag"].upper()
     if prop == "localName":
         return row["tag"]
-    if prop in ("checked", "disabled"):
-        return row[prop]
+    if prop == "nodeType":
+        return 1
+    if prop == "checked":
+        require(tag == "input")
+        return row["checked"]
+    if prop in ("length", "selectedIndex"):
+        require(tag == "select" and "options" in row, "Select options are unavailable")
+        if prop == "length":
+            return len(row["options"])
+        return next((i for i, option in enumerate(row["options"]) if option["selected"]), -1)
+    if prop == "disabled":
+        require(tag in ("button", "fieldset", "input", "optgroup", "option", "select", "textarea"))
+        return "disabled" in attrs
+    if prop == "required":
+        require(tag in ("input", "select", "textarea"))
+        return "required" in attrs
+    if prop == "multiple":
+        require(tag in ("input", "select"))
+        return "multiple" in attrs
     if prop in ("id", "className", "title", "href"):
         return row["attributes"].get("class" if prop == "className" else prop, "")
     if prop == "readOnly":
         require(row["tag"] in ("input", "textarea"))
         return "readonly" in row["attributes"]
-    if prop in ("name", "placeholder"):
-        require(row["tag"] in ("input", "textarea"))
-        return row["attributes"].get(prop, "")
+    if prop == "name":
+        require(tag in ("button", "fieldset", "form", "input", "output", "select", "textarea"))
+        return attrs.get("name", "")
+    if prop == "placeholder":
+        require(tag in ("input", "textarea"))
+        return attrs.get("placeholder", "")
+    if prop == "alt":
+        require(tag in ("img", "area", "input"))
+        return attrs.get("alt", "")
     raise LocatorError("Unsupported element property")
 
 
@@ -232,8 +256,17 @@ def expectation(rows, options, document=None):
             match = state(row, expr.removeprefix("to.be."))
             got, matches = match["received"], match["matches"]
             if expr == "to.be.checked" and options.get("expectedValue") is not UNDEFINED:
-                require(not options.get("expectedValue", {}).get("indeterminate"))
-                matches = matches == options.get("expectedValue", {}).get("checked", True)
+                wanted = options.get("expectedValue", {})
+                mixed = (row["tag"] != "input" and row["role"] == "checkbox"
+                         and row["attributes"].get("aria-checked") == "mixed")
+                if wanted.get("indeterminate"):
+                    require("checked" not in wanted, "Indeterminate and checked cannot be combined")
+                    require(row["tag"] != "input", "Native input indeterminate state is unavailable")
+                    matches = mixed
+                else:
+                    matches = not mixed and matches == wanted.get("checked", True)
+                if mixed:
+                    got = "mixed"
         elif expr == "to.have.attribute" and not values:
             got = row["attributes"].get(options["expressionArg"])
             matches = got is not None

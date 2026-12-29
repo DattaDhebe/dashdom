@@ -26,6 +26,25 @@ and a fresh context. All use the same expected answers across engines.
 They are scored separately from public pages. For a longer workflow with
 agent-driven actions, use [the train exercise](../../scripts/compare_routes.py).
 
+## Replay project pages offline
+
+Use the checked-in website for an additional JavaScript regression test.
+This command requires only Python’s standard library and a local DashDOM
+binary. It serves two pages over loopback, runs their existing scripts and
+checks four exact answers after collapsing whitespace. The source command
+and bundle URL must match the version in `server.json`.
+
+```sh
+python -B benchmarks/compat/project_pages.py --dashdom target/debug/dashdom --current
+```
+
+Without `--current` the runner requires the two deployed v0.7.0 page
+digests and four fixed answers. Use `--pages PATH` to supply that revision
+of `install.html` and `agents.html` from another checkout. The runner
+normalizes CRLF to LF before verifying the HTML. The same Chrome, Edge
+and Firefox options shown below also work here. These checks cover one
+project-owned site and contribute zero passes to the public corpus.
+
 ## Compare engines
 
 The optional Python Playwright package runs installed Chrome and Edge and
@@ -98,6 +117,61 @@ at least 90 successes **out of 100 selected pages**. This strict gate
 cannot pass while 27 sources are unavailable. An increase from changing
 expectations reflects the revised tests. Neither version measures general
 website compatibility.
+
+## Run a fresh first attempt
+
+`--fresh` attempts each selected host once, including hosts that were
+unavailable in an older run. Run this only where collection is permitted.
+For a complete report, use the 100 fixed inputs with no retries. Both
+sets of expectations and an additional selector share each response.
+Every browser starts the additional check in a fresh local page.
+
+```sh
+python -B benchmarks/compat/run.py --dashdom target/release/dashdom \
+  --live --fresh --limit 100 --browser chrome --browser edge --browser firefox > first.json
+python -B benchmarks/compat/score.py first.json
+python -B benchmarks/compat/score.py first.json --require-90 frozen
+```
+
+Keep the report when the first command exits 1. The scorer verifies all
+100 IDs, manifest digests, availability, individual browser outcomes and
+both summaries. It shows the shortfall to 90 successes and breaks down
+DashDOM results by site group, requested language and original selector.
+The document digest separates outcome changes on identical bytes from
+changes on different responses. The frozen gate always counts all 100.
+
+The extra selector is `title, h1, h2, nav a[href], form label, button, table th`.
+The runner collapses whitespace in each of the first 100 strings, retains
+up to 1,000 characters per string and hashes the ordered JSON array with
+ASCII escapes and compact separators. It keeps case, duplicates and empty
+matches. A page agrees only when all engines report identical hashes,
+match counts and nonempty counts with at least one nonempty result.
+The scorer identifies empty outputs, adapter errors, differences and
+disagreements between reference browsers separately. This diagnostic
+does not award extra website passes.
+
+### Separate follow-up for interrupted collection
+
+If collection was interrupted, preserve `first.json`. An optional new
+collection can check just the hosts with a transport error before a page
+request was possible. Run it once, with the same binary and browser flags,
+after connectivity returns. Use a separate output path.
+
+```sh
+python -B benchmarks/compat/run.py --dashdom target/release/dashdom \
+  --live --limit 100 --recover first.json --browser chrome --browser edge --browser firefox > recovery.json
+python -B benchmarks/compat/score.py recovery.json --first first.json
+```
+
+The eligibility cutoff is strictly under one second. The collector waits
+at least two seconds after the robots response before requesting HTML.
+The follow-up excludes HTTP responses, known document-stage failures,
+longer failures and any host with an original document. It stops after
+three consecutive transport failures and lists unattempted hosts.
+The scorer checks eligibility, order and a digest of the first report.
+The follow-up cannot satisfy `--require-90`. Transport failures in new
+runs record only a fixed phase and category, never exception messages.
+See [the Windows results](../../docs/results/site-audit/v070.md).
 
 ## URL constructor tests
 

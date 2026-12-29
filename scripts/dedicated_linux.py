@@ -12,6 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "benchmarks"))
+from dedicated_build import build, build_inputs, validate_build
 from dedicated_evidence import verify, write_index
 from mcp_client import LIGHTPANDA, LP_SHA256
 from run import sha
@@ -63,23 +64,34 @@ def check_binaries(paths):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("mode", choices=("plan", "check", "run", "verify"),
-                        help="plan offline, check prerequisites, measure or replay saved evidence")
+    parser.add_argument("mode", choices=("plan", "build", "check", "run", "verify"),
+                        help="plan offline, build, check prerequisites, measure or replay saved evidence")
     parser.add_argument("--out", type=Path, default=Path("target/dedicated-linux"))
     parser.add_argument("--exclusive-host", action="store_true",
                         help="I have reserved this physical host exclusively for this measurement")
     parser.add_argument("--index-sha256", help="pin a separately retained evidence digest for verify")
+    parser.add_argument("--build-record", type=Path, help="write a Cargo build record or require it at check/run")
+    parser.add_argument("--require-build", action="store_true", help="reject evidence without a build record")
     args = parser.parse_args(argv)
     if args.mode == "run" and not args.exclusive_host:
         parser.error("run requires --exclusive-host after reserving the entire machine")
 
     out = args.out.resolve()
+    if args.build_record and args.mode not in ("build", "check", "run"):
+        parser.error("--build-record is only valid with build, check or run")
+    if args.require_build and args.mode != "verify":
+        parser.error("--require-build is only valid with verify")
     if args.mode == "verify":
-        result = verify(out, args.index_sha256)
+        result = verify(out, args.index_sha256, require_build=args.require_build)
         print(json.dumps(result, indent=2))
         return 0 if result["accepted"] else 1
     if args.index_sha256 is not None:
         parser.error("--index-sha256 is only valid with verify")
+    if args.mode == "build":
+        path = args.build_record or ROOT / "target/dedicated-build.json"
+        digest = build(ROOT, path)
+        print(f"Recorded DashDOM SHA-256 {digest} in {path}")
+        return 0
     paths = {"dashdom": ROOT / "target/release/dashdom", "lightpanda": ROOT / "target/lightpanda"}
     commands = {
         mode: [sys.executable, "-B", "benchmarks/run.py", mode,
@@ -95,6 +107,11 @@ def main(argv=None):
         if out.exists():
             raise ValueError(f"choose an unused output directory with --out, found {out}")
         manifest.update(host=check_host(), binaries=check_binaries(paths))
+        if args.build_record:
+            record = json.loads(args.build_record.read_bytes())
+            validate_build(record, str(ROOT), build_inputs(ROOT), manifest["binaries"]["dashdom"],
+                           datetime.now(timezone.utc))
+            manifest["build"] = record
     if args.mode != "run":
         print(json.dumps(dict(mode=args.mode, **manifest), indent=2))
         return 0

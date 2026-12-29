@@ -1,5 +1,10 @@
 # Website compatibility audit
 
+See the [v0.7.0 first attempts and separate follow-up](v070.md) for the
+newer Windows release check, its collection interruption and the setup
+page regression discovered by replaying the project’s own JavaScript.
+The historical audit below retains its original results.
+
 This Windows run measures a single static extraction task per public site.
 A separate local suite exercises JavaScript. The public pages ran with
 JavaScript disabled. The results cannot establish 90% compatibility across

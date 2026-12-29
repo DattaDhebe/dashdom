@@ -31,15 +31,22 @@ making it executable. Run these commands in Bash in a fresh checkout.
 set -euo pipefail
 mkdir -p target
 python3 -B benchmarks/test_bench.py -v
-{
-  git rev-parse HEAD
-  rustc -Vv
-  cargo build --locked --release
-} 2>&1 | tee target/dedicated-build.log
+python3 -B scripts/dedicated_linux.py build --build-record target/dedicated-build.json \
+  2>&1 | tee target/dedicated-build.log
 curl -fL https://github.com/lightpanda-io/browser/releases/download/1.0.11/lightpanda-x86_64-linux -o target/lightpanda
 echo '8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120  target/lightpanda' | sha256sum -c -
 chmod +x target/lightpanda
 ```
+
+The build step runs outside the measurement scope. It checks that Git build
+inputs are clean, builds the locked release binary and reads Cargo's
+[compiler artifact](https://doc.rust-lang.org/cargo/reference/external-tools.html#artifact-messages).
+The record includes the Git revision, Cargo and rustc versions, command,
+release profile, source and lockfile hashes, completion time and executable
+digest. Cargo's `fresh` field records whether it reused an existing artifact.
+The launcher rejects changes to the checkout or toolchain during the build
+and refuses to overwrite a previous record. Choose a new record path for
+each rebuild.
 
 ## Check prerequisites and measure
 
@@ -53,9 +60,9 @@ when you have independently confirmed the reservation.
 
 ```bash
 systemd-run --user --scope -p MemoryMax=2G -p CPUQuota=200% \
-  python3 -B scripts/dedicated_linux.py check
+  python3 -B scripts/dedicated_linux.py check --build-record target/dedicated-build.json
 systemd-run --user --scope -p MemoryMax=2G -p CPUQuota=200% \
-  python3 -B scripts/dedicated_linux.py run --exclusive-host
+  python3 -B scripts/dedicated_linux.py run --exclusive-host --build-record target/dedicated-build.json
 ```
 
 If already inside a dedicated scope with these limits, invoke the Python
@@ -65,11 +72,16 @@ the run. The comparison exit status reflects the existing correctness and
 performance gates. Keep failed runs. Use a fresh `--out` directory for each
 new measurement.
 
+Passing `--build-record` checks the source files, commit, compiler, Cargo,
+lockfile and executable again before launching any browser. The record must
+come from the checkout used for measurement. Rebuild if those inputs change.
+
 ## Inspect and retain evidence
 
-Keep `target/dedicated-build.log` and the complete `target/dedicated-linux/`
-directory. It contains `host.json` with the operator attestation, start time,
-limits, executable hashes and commands, plus logs for each phase started.
+Keep `target/dedicated-build.log`, `target/dedicated-build.json` and the
+complete `target/dedicated-linux/` directory. Its `host.json` embeds the
+build record alongside the operator attestation, start time, limits,
+executable hashes and commands. Each phase has a separate log.
 The `smoke/` and `compare/` directories hold each phase's raw observations,
 worker stderr and completed reports. After the comparison, the launcher writes
 `evidence.json` with SHA-256 hashes of these files, both phase logs and
@@ -87,8 +99,15 @@ must match the local checkout, allowing LF or CRLF line endings. The
 verifier leaves the evidence untouched and never launches either browser.
 
 ```sh
-python3 -B scripts/dedicated_linux.py verify --out target/dedicated-linux
+python3 -B scripts/dedicated_linux.py verify --out target/dedicated-linux --require-build
 ```
+
+For older bundles without a recorded build, omit `--require-build`. The
+verifier then reports `build_recorded=false`. Whenever a record exists,
+the verifier checks its artifact, executable digest, source and lockfile
+hashes, revision, compiler and completion time against both phase headers
+and the measurement start. This is a consistency check on recorded build
+outputs. It cannot independently attest the compiler or its environment.
 
 When an independently recorded digest is available, supply it as
 `--index-sha256 "$SAVED_DIGEST"`. Without that pin, a replacement bundle

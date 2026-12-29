@@ -5,6 +5,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
+from dedicated_build import validate_build
 from mcp_client import LIGHTPANDA, LP_SHA256
 from report import analyze
 from run import sha
@@ -123,6 +124,9 @@ def replay(out, mode, manifest):
         require(binary["sha256"] == manifest["binaries"][name] and binary["version"]
                 and binary["file"] == argv[argv.index("--" + name) + 1], f"{name} binary")
     require(meta["binaries"]["lightpanda"]["version"] == LIGHTPANDA, "Lightpanda version")
+    if "build" in manifest:
+        validate_build(manifest["build"], manifest["cwd"], meta, manifest["binaries"]["dashdom"],
+                       datetime.fromisoformat(manifest["started_utc"]))
     if mode == "smoke":
         check_sources(meta)
     report = analyze(events)
@@ -133,7 +137,7 @@ def replay(out, mode, manifest):
     return {k: v for k, v in meta.items() if k not in ("mode", "argv")}, report
 
 
-def verify(out, pinned=None):
+def verify(out, pinned=None, *, require_build=False):
     try:
         index = out / INDEX
         require(index.is_file() and not index.is_symlink(), "missing or invalid evidence index")
@@ -142,10 +146,12 @@ def verify(out, pinned=None):
         require(inventory(out, complete=True) == json.loads(index.read_bytes()), "file digests")
         manifest = json.loads((out / "host.json").read_bytes())
         validate_manifest(manifest)
+        require(not require_build or "build" in manifest, "missing build record")
         smoke_meta, _ = replay(out, "smoke", manifest)
         compare_meta, report = replay(out, "compare", manifest)
         require(smoke_meta == compare_meta, "different smoke and comparison environments")
         return dict(verified=True, accepted=report["accepted"], index_sha256=digest,
+                    build_recorded="build" in manifest, commit=smoke_meta.get("commit"),
                     index_pinned=pinned is not None, exclusive_host="operator declaration only",
                     dashdom_sha256=manifest["binaries"]["dashdom"])
     except (KeyError, IndexError, TypeError, AttributeError, ArithmeticError, RecursionError) as exc:

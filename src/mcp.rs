@@ -100,6 +100,28 @@ struct SessionArgs {
     session_id: Option<String>,
 }
 
+#[derive(Debug, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum HistoryAction {
+    #[default]
+    List,
+    Go,
+    Reload,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct HistoryArgs {
+    /// Defaults to list. Only go accepts an entry ID. Reload makes a GET.
+    #[serde(default)]
+    action: HistoryAction,
+    /// Stable ID returned by list in this session.
+    entry_id: Option<u64>,
+    /// Optional precondition for go or reload.
+    revision: Option<u64>,
+    session_id: Option<String>,
+}
+
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct TextArgs {
@@ -305,6 +327,7 @@ enum Action {
     Interact(InteractArgs),
     Link(String),
     Wait(WaitArgs),
+    History(HistoryArgs),
     Back,
     Forward,
     Clear,
@@ -456,6 +479,18 @@ impl Action {
                         .await?,
                     args.view,
                 )
+            }
+            Self::History(args) => {
+                match (args.action, args.entry_id) {
+                    (HistoryAction::List, None) if args.revision.is_none() => {}
+                    (HistoryAction::Go, Some(_)) | (HistoryAction::Reload, None) => {
+                        browser.visit_history(args.entry_id, args.revision).await?;
+                    }
+                    _ => return Err(BrowserError::Document(
+                        "use list without arguments, go with an entry_id, or reload without an entry_id".into(),
+                    )),
+                }
+                return browser.navigation_history();
             }
             Self::Back => (browser.go_back().await?, View::Full),
             Self::Forward => (browser.go_forward().await?, View::Full),
@@ -744,6 +779,18 @@ impl BrowserServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
         self.perform(args.session_id.take(), context, Action::Wait(args))
+            .await
+    }
+
+    #[tool(
+        description = "List redacted history entries in this tab. Use go with an entry_id to visit an entry or reload to refresh in place. Crossing documents and reloading issue a GET. Pass revision to reject stale actions."
+    )]
+    async fn dashdom_history(
+        &self,
+        Parameters(mut args): Parameters<HistoryArgs>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResult, McpError> {
+        self.perform(args.session_id.take(), context, Action::History(args))
             .await
     }
 

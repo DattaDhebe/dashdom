@@ -33,7 +33,7 @@ CLIENTS = {
 EXPECTED = {"dashdom_" + name for name in (
     "article", "table", "press", "select", "interact",
     "navigate", "snapshot", "controls", "changes", "extract", "text", "fill", "click", "click_link",
-    "wait", "go_back", "go_forward", "close_page", "close_session",
+    "wait", "history", "go_back", "go_forward", "close_page", "close_session",
 )}
 
 

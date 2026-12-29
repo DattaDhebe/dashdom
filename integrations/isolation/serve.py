@@ -14,7 +14,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from isolated_worker import Worker
 
 MAX_REQUEST = 256 * 1024
-MAX_REPLY = 8 * 1024 * 1024
 DEADLINE = 70
 
 
@@ -30,21 +29,6 @@ def tool_result(data, error=False):
 
 
 class Browser(Worker):
-    def _listen(self):
-        # The client issues only one request at a time. Bound both frames
-        # and backlog, including during discovery of the worker's tools.
-        try:
-            while True:
-                line = self._proc.stdout.readline(MAX_REPLY + 1)
-                if not line:
-                    return
-                if len(line) > MAX_REPLY or self._messages.qsize() >= 2:
-                    self._proc.kill()
-                    return
-                self._messages.put(line)
-        finally:
-            self._messages.put(None)
-
     def call(self, name, arguments):
         # Cover a blocked write as well as waiting for a response. A lost
         # reply can follow a completed action, so never replay the request.
@@ -194,6 +178,7 @@ def main():
     parser.add_argument("--public-network", action="store_true", help="Enable Docker bridge networking")
     parser.add_argument("--allow-private-network", action="store_true", help="Native local testing only")
     parser.add_argument("--linux-sandbox", action="store_true", help="Require native Linux confinement")
+    parser.add_argument("--windows-job", action="store_true", help="Require a Windows Job Object per worker")
     parser.add_argument("--max-tabs", type=int, default=4)
     args = parser.parse_args()
     if not 1 <= args.max_tabs <= 32:
@@ -204,10 +189,13 @@ def main():
         parser.error("--allow-private-network is only available for native workers")
     if args.linux_sandbox and (args.image or sys.platform != "linux"):
         parser.error("--linux-sandbox requires a native Linux worker")
+    if args.windows_job and (args.image or sys.platform != "win32"):
+        parser.error("--windows-job requires a native Windows worker")
 
     def spawn():
         return Browser(args.dashdom, image=args.image, public=args.public_network,
-                       allow_private_network=args.allow_private_network, linux_sandbox=args.linux_sandbox)
+                       allow_private_network=args.allow_private_network, linux_sandbox=args.linux_sandbox,
+                       windows_job=args.windows_job)
 
     serve(Broker(spawn, args.max_tabs), sys.stdin.buffer, sys.stdout.buffer)
 

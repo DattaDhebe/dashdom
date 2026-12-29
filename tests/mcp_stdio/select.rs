@@ -42,6 +42,95 @@ fn state(client: &mut Client) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn option_constructor_and_select_collections_track_reordering_and_form_data() {
+    let mut client = page(
+        r#"<form><select name="stop"></select></form><output id="log"></output>
+        <script>
+        const s = document.querySelector('select'), options = s.options;
+        const a = new Option("  First    stop  "), b = new Option("東京", "tokyo", false, true);
+        b.id = "japan";
+        s.add(a);
+        const initial = [a.value, a.label, a.selected, s.value, a instanceof Option,
+            b instanceof HTMLOptionElement, s instanceof HTMLSelectElement];
+        options.add(b, 0);
+        s.add(new Option("Last", "z"), 99);
+        const inserted = [options === s.options, options.length, s.length, s.selectedIndex,
+            b.index, a.index, options.namedItem("japan") === b, s.item(2).text, s.item(99),
+            new FormData(s.form).get("stop")];
+        s.add(a, b);
+        const moved = [a.index, b.index, s.value];
+        options.remove(1);
+        const removed = [s.value, s.length, b.isConnected];
+        options.length = 0;
+        document.getElementById('log').textContent = JSON.stringify([
+            initial, inserted, moved, removed, [s.length, s.selectedIndex, s.value]
+        ]);
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(
+        state(&mut client),
+        json!([
+            [
+                "First stop",
+                "First stop",
+                true,
+                "First stop",
+                true,
+                true,
+                true
+            ],
+            [true, 3, 3, 0, 0, 1, true, "Last", null, "tokyo"],
+            [0, 1, "tokyo"],
+            ["First stop", 2, false],
+            [0, -1, ""]
+        ])
+    );
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dynamic_multiselect_keeps_default_and_live_selection_distinct() {
+    let mut client = page(
+        r#"<form><select multiple name="seat"></select></form>
+        <output id="log"></output><script>
+        const s = document.querySelector('select'), events = [];
+        s.oninput = s.onchange = event => events.push(event.type);
+        const a = new Option('Bike','b',true), b = new Option('Window','w',false,true);
+        const group = document.createElement('optgroup');
+        group.appendChild(a);
+        s.add(group);
+        s.add(b, a);
+        const c = new Option('Aisle','a',true,true);
+        s.add(c);
+        let rejected=0;
+        for (const bad of [()=>s.add(document.body),()=>s.add(a,document.body),()=>{s.length=5000}]) {
+            try {bad()} catch {rejected++}
+        }
+        document.getElementById('log').textContent=JSON.stringify([
+            [a.defaultSelected,a.selected,b.defaultSelected,b.selected,c.defaultSelected,c.selected],
+            b.parentElement === group, [...s.options].map(o=>o.index),
+            new FormData(s.form).getAll("seat"), events, rejected
+        ]);
+        </script>"#,
+        true,
+    ).await;
+    assert_eq!(
+        state(&mut client),
+        json!([
+            [true, false, false, true, true, true],
+            true,
+            [0, 1, 2],
+            ["w", "a"],
+            [],
+            3
+        ])
+    );
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn replace_clear_and_script_setters_share_live_state() {
     let mut client = page(
         r##"

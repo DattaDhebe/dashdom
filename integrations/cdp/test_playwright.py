@@ -28,6 +28,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                 <option value="s">Small</option><option value="l">Large</option>
               </select>
               <p id='answer'>Loading</p>
+              <a href="/static">Next page</a>
               <table><tr><th>Route</th></tr><tr><td>G24</td></tr></table>
               <script>
                 const out = document.getElementById('answer');
@@ -55,8 +56,8 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         await self.server.wait_closed()
 
     @asynccontextmanager
-    async def browser(self, local=False):
-        async with bridge.endpoint(BINARY, allow_private_network=local) as address, async_playwright() as pw:
+    async def browser(self, local=False, **options):
+        async with bridge.endpoint(BINARY, allow_private_network=local, **options) as address, async_playwright() as pw:
             browser = await pw.chromium.connect_over_cdp(address, timeout=10000)
             try:
                 yield browser
@@ -108,6 +109,104 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
             await page.close()
             self.assertEqual(context.pages, [])
             self.assertEqual(self.requests, [b"/", b"/next", b"/"])
+
+    async def test_native_history_reload_and_document_lifecycle(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(4000)
+            self.assertIsNone(await page.go_back())
+            await page.goto(self.url)
+            self.assertIsNone(await page.go_back())
+            cdp = await page.context.new_cdp_session(page)
+            first = await cdp.send("Page.getNavigationHistory")
+            await page.goto(self.url + "static")
+            self.assertEqual((await page.go_back()).status, 200)
+            self.assertEqual(page.url, self.url)
+            handle = await page.locator("h1").element_handle()
+            self.assertEqual((await page.reload(wait_until="domcontentloaded")).status, 200)
+            with self.assertRaises(Error):
+                await handle.inner_text()
+            history = await cdp.send("Page.getNavigationHistory")
+            self.assertEqual(history["currentIndex"], 0)
+            self.assertEqual(len(history["entries"]), 2)
+            self.assertEqual(first["entries"][0]["id"], history["entries"][0]["id"])
+            self.assertEqual((await page.go_forward()).status, 202)
+            self.assertIsNone(await page.go_forward())
+            self.assertEqual(await page.locator("h1").inner_text(), "Stations")
+            self.assertEqual(self.requests, [b"/", b"/static", b"/", b"/", b"/static"])
+
+    async def test_native_same_document_history_and_branch(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(4000)
+            await page.goto(self.url)
+            field = page.get_by_label("Stop")
+            await field.fill("Paris")
+            await page.get_by_role("button").click()
+            await page.wait_for_url(self.url + "chosen")
+            await page.get_by_role("button").click()
+            cdp = await page.context.new_cdp_session(page)
+            history = await cdp.send("Page.getNavigationHistory")
+            self.assertEqual(history["currentIndex"], 2)
+            self.assertEqual(len({e["id"] for e in history["entries"]}), 3)
+            self.assertIsNone(await page.go_back())
+            self.assertEqual(page.url, self.url + "chosen")
+            self.assertIsNone(await page.go_back())
+            self.assertEqual(page.url, self.url)
+            self.assertIsNone(await page.go_forward())
+            self.assertEqual(await field.input_value(), "Paris")
+            self.assertIsNone(await page.goto(self.url + "chosen#stop"))
+            self.assertIsNone(await page.go_forward())
+            with self.assertRaises(Error):
+                await cdp.send("Page.navigateToHistoryEntry", {"entryId": history["entries"][2]["id"]})
+            self.assertEqual(self.requests, [b"/"])
+
+    async def test_redacted_history_and_failed_navigation(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(4000)
+            secret = "token=fixture"
+            await page.goto(self.url + "?" + secret)
+            cdp = await page.context.new_cdp_session(page)
+            before = await cdp.send("Page.getNavigationHistory")
+            self.assertNotIn("fixture", str(before))
+            with self.assertRaises(Error):
+                await page.goto(self.url + "missing")
+            with self.assertRaises(Error):
+                await cdp.send("Page.reload", {"scriptToEvaluateOnLoad": "noop()"})
+            with self.assertRaises(Error):
+                await cdp.send("Page.navigateToHistoryEntry", {"entryId": True})
+            self.assertEqual(before, await cdp.send("Page.getNavigationHistory"))
+            await page.reload()
+            self.assertEqual(self.requests, [b"/?token=fixture", b"/missing", b"/?token=fixture"])
+
+    async def test_link_new_document_and_direct_traversal(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(5000)
+            await page.goto(self.url)
+            cdp = await page.context.new_cdp_session(page)
+            link = page.get_by_role("link", name="Next page")
+            old = await link.element_handle()
+            await link.click()
+            await page.wait_for_url(self.url + "static")
+            with self.assertRaises(Error):
+                await old.inner_text()
+            await page.get_by_role("button").click()
+            self.assertIsNone(await page.go_back())
+            self.assertEqual(page.url, self.url + "static")
+            await cdp.send("DashDOM.back")
+            self.assertEqual(page.url, self.url)
+            self.assertEqual((await page.go_forward()).status, 202)
+            self.assertEqual(self.requests, [b"/", b"/static", b"/", b"/static"])
+
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows Job Objects")
+    async def test_windows_job_per_page(self):
+        async with self.browser(local=True, windows_job=True) as browser:
+            page = await browser.contexts[0].new_page()
+            await page.goto(self.url)
+            self.assertEqual(await page.title(), "Timetable")
+            await page.close()
 
     async def test_static_status_and_unsupported_calls(self):
         async with self.browser(local=True) as browser:

@@ -88,6 +88,10 @@ class Document:
         self.epoch = 1
         self.javascript = True
         self.locators = LocatorRuntime(self)
+        self.history_supported = any(t["name"] == "dashdom_history" for t in worker.tools)
+        self.document_id = None
+        self.history_ids = {}
+        self.next_history_id = 1
 
     def info(self):
         return dict(type="page", targetId=self.target, title="", url=self.url, attached=True,
@@ -107,6 +111,18 @@ class Document:
         return number
 
     async def call(self, tool, /, **params):
+        if self.history_supported and tool in ("dashdom_click", "dashdom_press",
+                                                "dashdom_go_back", "dashdom_go_forward"):
+            started, wall_time = time.monotonic(), time.time()
+            result = await asyncio.to_thread(self.tab.call, tool, **params)
+            # A link or form can replace the document even at the same URL.
+            # Explicit history traversal uses GET. A form may use POST, so
+            # never guess its request method or synthesize a response.
+            current = await self.call("dashdom_history")
+            if current["document_id"] != self.document_id:
+                await self.commit_load(current, started, wall_time,
+                                       network=tool in ("dashdom_go_back", "dashdom_go_forward"))
+            return result
         return await asyncio.to_thread(self.tab.call, tool, **params)
 
     async def navigate(self, params):
@@ -118,31 +134,84 @@ class Document:
             data = await self.call("dashdom_navigate", url=params["url"], javascript=self.javascript)
         except (DashDOMError, ValueError, TimeoutError):
             return dict(frameId=self.target, errorText="Navigation blocked or failed")
+        if self.history_supported:
+            data = await self.call("dashdom_history")
+            if data["document_id"] == self.document_id:
+                await self.update_url(data["url"], force=True)
+                return dict(frameId=self.target)
+        await self.commit_load(data, started, wall_time)
+        return dict(frameId=self.target, loaderId=self.loader)
+
+    async def commit_load(self, data, started, wall_time, *, network=True):
+        self.document_id = data.get("document_id")
         self.url, self.loader = data["url"], identifier()
         self.epoch += 2
         self.locators = LocatorRuntime(self)
         # Playwright associates goto() with the document via matching loader
         # and request IDs. Only expose the engine's final redacted URL and
         # actual HTTP status. No request headers, redirect chain or body.
-        document = dict(requestId=self.loader, loaderId=self.loader,
-                        frameId=self.target, type="Document")
-        await self.emit("Network.requestWillBeSent", **document, timestamp=started, wallTime=wall_time,
-                        documentURL=self.url, initiator=dict(type="other"),
-                        request=dict(url=self.url, method="GET", headers={}))
-        await self.emit("Network.responseReceived", **document, timestamp=time.monotonic(),
-                        hasExtraInfo=False, response=dict(url=self.url, status=data["status"],
-                                                          statusText="", headers={}))
+        if network:
+            document = dict(requestId=self.loader, loaderId=self.loader,
+                            frameId=self.target, type="Document")
+            await self.emit("Network.requestWillBeSent", **document, timestamp=started, wallTime=wall_time,
+                            documentURL=self.url, initiator=dict(type="other"),
+                            request=dict(url=self.url, method="GET", headers={}))
+            await self.emit("Network.responseReceived", **document, timestamp=time.monotonic(),
+                            hasExtraInfo=False, response=dict(url=self.url, status=data["status"],
+                                                              statusText="", headers={}))
         await self.emit("Runtime.executionContextsCleared")
         await self.emit("Page.frameNavigated", frame=self.frame(), type="Navigation")
-        await self.emit("Network.loadingFinished", requestId=self.loader,
-                        timestamp=time.monotonic(), encodedDataLength=0)
+        if network:
+            await self.emit("Network.loadingFinished", requestId=self.loader,
+                            timestamp=time.monotonic(), encodedDataLength=0)
         await self.execution_context(True)
         if self.world:
             await self.execution_context(False)
         for name in ("DOMContentLoaded", "load"):
             await self.emit("Page.lifecycleEvent", name=name, frameId=self.target,
                             loaderId=self.loader, timestamp=time.monotonic())
-        return dict(frameId=self.target, loaderId=self.loader)
+
+    async def history(self, method, params):
+        if not self.history_supported:
+            raise ProtocolError("Navigation history requires dashdom_history")
+        if method == "Page.getNavigationHistory":
+            require(not params)
+            if self.url == "about:blank":
+                return dict(currentIndex=0, entries=[dict(id=0, url=self.url, userTypedURL="",
+                                                          title="", transitionType="auto_toplevel")])
+            data = await self.call("dashdom_history")
+            # CDP requires small integer IDs. Keep only the current journal
+            # and never reuse an ID for a newly branched or evicted entry.
+            entries, ids = [], {}
+            for entry in data["entries"]:
+                number = self.history_ids.get(entry["id"])
+                if number is None:
+                    number = self.next_history_id
+                    self.next_history_id += 1
+                ids[entry["id"]] = number
+                entries.append(dict(id=number, url=entry["url"], userTypedURL="",
+                                    title="", transitionType="auto_toplevel"))
+            self.history_ids = ids
+            await self.update_url(data["url"])
+            return dict(currentIndex=data["current_index"], entries=entries)
+
+        if method == "Page.reload":
+            require(not params and self.url != "about:blank")
+            action = dict(action="reload")
+        else:
+            require(params.keys() == {"entryId"} and type(params["entryId"]) is int)
+            entry_id = next((k for k, v in self.history_ids.items() if v == params["entryId"]), None)
+            require(entry_id is not None)
+            action = dict(action="go", entry_id=entry_id)
+
+        started, wall_time = time.monotonic(), time.time()
+        data = await self.call("dashdom_history", **action)
+        if data["document_id"] == self.document_id:
+            # Distinct pushState entries may have the exact same URL.
+            await self.update_url(data["url"], force=True)
+        else:
+            await self.commit_load(data, started, wall_time)
+        return {}
 
     async def read(self, expression):
         if not isinstance(expression, str) or expression not in bridge.READS:
@@ -154,8 +223,8 @@ class Document:
             await self.update_url(data["url"])
         return dict(result=dict(type="string", value=data[bridge.READS[expression]]))
 
-    async def update_url(self, url):
-        if url != self.url:
+    async def update_url(self, url, *, force=False):
+        if force or url != self.url:
             self.url = url
             await self.emit("Page.navigatedWithinDocument", frameId=self.target, url=url)
 
@@ -169,6 +238,8 @@ class Document:
             return dict(frameTree=dict(frame=self.frame()))
         if method == "Page.navigate":
             return await self.navigate(params)
+        if method in ("Page.getNavigationHistory", "Page.navigateToHistoryEntry", "Page.reload"):
+            return await self.history(method, params)
         if method == "Emulation.setScriptExecutionDisabled":
             require(type(params.get("value")) is bool)
             self.javascript = not params["value"]
@@ -317,15 +388,16 @@ class Browser:
 
 
 @asynccontextmanager
-async def endpoint(binary, *, allow_private_network=False, image=None, public=False, linux_sandbox=False):
-    if linux_sandbox and image:
-        raise ValueError("The native Linux sandbox requires a local DashDOM binary")
+async def endpoint(binary, *, allow_private_network=False, image=None, public=False,
+                   linux_sandbox=False, windows_job=False):
+    if (linux_sandbox or windows_job) and (image or not binary or (linux_sandbox and windows_job)):
+        raise ValueError("Choose one native worker policy with a local DashDOM binary")
 
     def spawn():
         return Worker(binary, allow_private_network=allow_private_network, image=image, public=public,
-                      linux_sandbox=linux_sandbox)
+                      linux_sandbox=linux_sandbox, windows_job=windows_job)
 
-    if image or linux_sandbox:
+    if image or linux_sandbox or windows_job:
         probe = await asyncio.to_thread(spawn)
         try:
             version = probe.server_info["serverInfo"]["version"]
@@ -358,16 +430,18 @@ async def main():
     backend = parser.add_mutually_exclusive_group(required=True)
     backend.add_argument("--dashdom", type=Path)
     backend.add_argument("--image", help="Use one existing local Docker image per page")
-    parser.add_argument("--linux-sandbox", action="store_true", help="Require the native Linux worker sandbox")
+    policy = parser.add_mutually_exclusive_group()
+    policy.add_argument("--linux-sandbox", action="store_true", help="Require the native Linux worker sandbox")
+    policy.add_argument("--windows-job", action="store_true", help="Require a Windows Job Object per worker")
     parser.add_argument("--public-network", action="store_true", help="Permit container egress with engine checks")
     args = parser.parse_args()
     if args.public_network and not args.image:
         parser.error("--public-network requires --image")
-    if args.linux_sandbox and args.image:
-        parser.error("--linux-sandbox requires --dashdom and cannot be combined with --image")
+    if (args.linux_sandbox or args.windows_job) and args.image:
+        parser.error("Native worker policies require --dashdom and cannot be combined with --image")
     async with endpoint(args.dashdom.resolve(strict=True) if args.dashdom else None,
                         image=args.image, public=args.public_network,
-                        linux_sandbox=args.linux_sandbox) as address:
+                        linux_sandbox=args.linux_sandbox, windows_job=args.windows_job) as address:
         print(address, flush=True)
         await asyncio.Event().wait()
 

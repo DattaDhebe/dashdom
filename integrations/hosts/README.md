@@ -1,7 +1,7 @@
 # Verify DashDOM in MCP Inspector
 
 The [official MCP Inspector CLI](https://github.com/modelcontextprotocol/inspector/blob/main/clients/cli/README.md)
-can launch DashDOM v0.7.0 over stdio and call its tools.
+can launch DashDOM v0.8.0 over stdio and call its tools.
 The [test](check_inspector.py) uses the published launcher in CLI mode.
 It requires Node.js 24, npm, Python 3.11+ and a trusted DashDOM executable.
 
@@ -36,7 +36,7 @@ provider account, registry submission or public website is involved in
 the test.
 
 1. Inspector calls `tools/list`. The check requires all
-   [19 expected tools](../../docs/SPEC.md#mcp-contract) with unique names,
+   [20 expected tools](../../docs/SPEC.md#mcp-contract) with unique names,
    including `dashdom_interact`.
 2. In a separate invocation, Inspector calls `dashdom_navigate` with
    `view: "text"` and a 100 ms idle interval. The fixture loads a Japanese

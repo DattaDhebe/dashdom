@@ -1,0 +1,2139 @@
+{
+  "mode": "public_static_replay",
+  "started_utc": "2026-12-29T00:54:38.118735+00:00",
+  "manifest_sha256": "ea6f353646552946aed4e2ad8b2b568ff215f2099485db4d51f571d7bc80badf",
+  "versions": {
+    "dashdom": "dashdom 0.7.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "summary": {
+    "dashdom": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 30,
+        "no_match": 1,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 20.705
+    },
+    "chrome": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 30,
+        "no_match": 1,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 231.37
+    },
+    "edge": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 30,
+        "no_match": 1,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 250.89
+    },
+    "firefox": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 30,
+        "no_match": 1,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 387.79
+    }
+  },
+  "cases": [
+    {
+      "id": "www.python.org",
+      "group": "language",
+      "collection_ms": 2476.42,
+      "sha256": "1137ab788481ea2960e8f5da7b698e28545e36947905a08fdbdf913908d8b4a0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 24.84
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 360.67
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 358.28
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1069.54
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        }
+      }
+    },
+    {
+      "id": "doc.rust-lang.org",
+      "group": "language",
+      "collection_ms": 2555.74,
+      "sha256": "0d8aa459c58914357d89b659ace9b5c5654ae0407c1d592c81ffd0b121c87cea",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 20.58
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 223.94
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 214.34
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 477.2
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        }
+      }
+    },
+    {
+      "id": "go.dev",
+      "group": "language",
+      "collection_ms": 3559.89,
+      "sha256": "63b6d9acdfd3759cbd0ed7547f1c44fd62a5aeb8fd70ad9cf7ea0c70c1d0a509",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 14.43
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 165.09
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 181.81
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 313.92
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        }
+      }
+    },
+    {
+      "id": "www.ruby-lang.org",
+      "group": "language",
+      "collection_ms": 3148.92,
+      "sha256": "b14300cc128bcb1197fbc01adb0bc6cae660d8f64b55a4e5afa0ace7a0437816",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 15.4
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 212.81
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 250.14
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 546.39
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        }
+      }
+    },
+    {
+      "id": "www.php.net",
+      "group": "language",
+      "collection_ms": 2789.11,
+      "sha256": "433afd2d31a47c03b65de8bf54e50b2cd847f16a0a7092e33f74850bf37bd25d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 14.76
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 144.09
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 158.43
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 283.23
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        }
+      }
+    },
+    {
+      "id": "kotlinlang.org",
+      "group": "language",
+      "collection_ms": 3581.56,
+      "sha256": "7260fa8e856409da0076dbab84784800989334790e9b4769d88212f99d7f76f4",
+      "engines": {
+        "dashdom": {
+          "result": "no_match",
+          "elapsed_ms": 13.7
+        },
+        "chrome": {
+          "result": "no_match",
+          "elapsed_ms": 122.87
+        },
+        "edge": {
+          "result": "no_match",
+          "elapsed_ms": 162.44
+        },
+        "firefox": {
+          "result": "no_match",
+          "elapsed_ms": 309.07
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 15.96
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 123.15
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 146.31
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 248.58
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        }
+      }
+    },
+    {
+      "id": "www.scala-lang.org",
+      "group": "language",
+      "collection_ms": 3864.07,
+      "sha256": "5fc38c8ea23ffc647addbc3b3d726c4447ec19cda8ad781ccf02c4d4723e270a",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 15.69
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 180.47
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 187.16
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 327.92
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        }
+      }
+    },
+    {
+      "id": "www.haskell.org",
+      "group": "language",
+      "collection_ms": 7407.2,
+      "sha256": "4f6ca84ade3c6fad05f86154ec0e3e417941469f46cc10f17f54ac622448a103",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 19.55
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 218.34
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 312.35
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 290.15
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        }
+      }
+    },
+    {
+      "id": "julialang.org",
+      "group": "language",
+      "collection_ms": 3241.21,
+      "sha256": "b06cccb22b4a62e408aede8c76b1a1b4341d6e627c648dcc3fdbf76be10df2f9",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 48.54
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 268.57
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 283.21
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 387.61
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        }
+      }
+    },
+    {
+      "id": "dart.dev",
+      "group": "language",
+      "collection_ms": 3800.24,
+      "sha256": "c3c5e8612144738b2240fd9a8c85f2af1638b90491598502a26bfa7298e52211",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 29.85
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 310.56
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 318.55
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 782.36
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        }
+      }
+    },
+    {
+      "id": "developer.mozilla.org",
+      "group": "web",
+      "collection_ms": 4756.85,
+      "sha256": "34753e3479c986f1b04b6a9020f3f409c7543889a6e6e2ea696732c17b396a0d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 18.31
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 249.15
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 220.81
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 315.39
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        }
+      }
+    },
+    {
+      "id": "www.w3.org",
+      "group": "web",
+      "collection_ms": 2623.14,
+      "sha256": "6e3c5fe397257cae509a2fb4752b73062cf8cbeb92c2cec618989b17e4cf7057",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 33.15
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 263.3
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 251.64
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 309.42
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        }
+      }
+    },
+    {
+      "id": "html.spec.whatwg.org",
+      "group": "web",
+      "collection_ms": 5677.43,
+      "sha256": "1151bc897378f62b907e1a86e8b329ea2b4b5d8b935a597601f244dc59327781",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 24.26
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 269.2
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 263.03
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 331.83
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        }
+      }
+    },
+    {
+      "id": "web.dev",
+      "group": "web",
+      "collection_ms": 4180.03,
+      "sha256": "d6861e9df300f452889669fd44a74076241815606a9e78d374c9f9dda88cd5b4",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 22.01
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 160.18
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 166.99
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 324.27
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        }
+      }
+    },
+    {
+      "id": "www.typescriptlang.org",
+      "group": "web",
+      "collection_ms": 3163.6,
+      "sha256": "0f4240ccc8b4aa2e72d8dc2a917af75c7a7695a1188e5100da29fc494d0d7bb8",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 15.9
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 173.29
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 174.31
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 625.51
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        }
+      }
+    },
+    {
+      "id": "react.dev",
+      "group": "web",
+      "collection_ms": 2562.16,
+      "sha256": "f6798027a1ff0ecbb4fc3d741b6d4263865e0a42a3dd97f39b06174d39e01839",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 20.57
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 220.45
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 217.78
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 318.95
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        }
+      }
+    },
+    {
+      "id": "vuejs.org",
+      "group": "web",
+      "collection_ms": 3639.99,
+      "sha256": "2d980ebdac5847ee07b0d94368762a3e6894ce677e05ed5c1cffc3d284b2cbe6",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 23.91
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 214.74
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 241.85
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 414.71
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        }
+      }
+    },
+    {
+      "id": "angular.dev",
+      "group": "web",
+      "collection_ms": 3250.81,
+      "sha256": "609e256e923b4fa8b05f9246f554736a5746806cbf2f5b8cebaa725764c4b5c0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 31.67
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 326.88
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 323.13
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 528.68
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        }
+      }
+    },
+    {
+      "id": "nextjs.org",
+      "group": "web",
+      "collection_ms": 3001.26,
+      "sha256": "25360036a5f7a60b9ec61a225b98f537797c446c8d655e202afa667ea0b18663",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 20.38
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 239.34
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 261.55
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 387.97
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        }
+      }
+    },
+    {
+      "id": "preactjs.com",
+      "group": "web",
+      "collection_ms": 4764.38,
+      "sha256": "973e02c47ac376ad441cf22c2709cad6d4ee32fedc1a1cd65857f2466cbf6d70",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 21.17
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 238.8
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 312.57
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1084.68
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        }
+      }
+    },
+    {
+      "id": "git-scm.com",
+      "group": "infra",
+      "collection_ms": 2837.33,
+      "sha256": "fc21d7babb450e7cb740e91b1c0c5d47693bca2f10d52b093199da85020c19df",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 25.6
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 252.3
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 306.98
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 538.99
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        }
+      }
+    },
+    {
+      "id": "docs.docker.com",
+      "group": "infra",
+      "unavailable": "document_http_301",
+      "collection_ms": 2536.69
+    },
+    {
+      "id": "kubernetes.io",
+      "group": "infra",
+      "collection_ms": 3180.32,
+      "sha256": "196a12d2be79afbc43069df78c3f3eda1eb3a32757d5d5a60f004fbcf901fb5d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 32.67
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 336.11
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 326.57
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 435.29
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        }
+      }
+    },
+    {
+      "id": "www.postgresql.org",
+      "group": "infra",
+      "collection_ms": 5056.8,
+      "sha256": "a61739cf9f76f642c3a0783c2ea7bdc541b456d10caea65dc44188e2db740104",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 16.6
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 178.01
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 215.33
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 366.1
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        }
+      }
+    },
+    {
+      "id": "www.sqlite.org",
+      "group": "infra",
+      "collection_ms": 6144.25,
+      "sha256": "553c24101f0d975f1af72161806475ed71b1401363794f0a67dfdd500a1c2737",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 13.68
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 148.51
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 164.67
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 311.43
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        }
+      }
+    },
+    {
+      "id": "redis.io",
+      "group": "infra",
+      "collection_ms": 2910.83,
+      "sha256": "aaae12783d5e3310013852864d8fa381ce068f87ee0ec241970dd4dbe45fd1b6",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 15.36
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 154.42
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 168.78
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 743.2
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 17.26
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 185.42
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 169.13
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 313.07
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        }
+      }
+    },
+    {
+      "id": "nginx.org",
+      "group": "infra",
+      "collection_ms": 4643.46,
+      "sha256": "f8789ca9bf6a6b3a7297487441b47c5973cae4cd252873ea909f5cf22c66f6c7",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 16.99
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 165.92
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 187.13
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 291.19
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        }
+      }
+    },
+    {
+      "id": "httpd.apache.org",
+      "group": "infra",
+      "collection_ms": 2755.86,
+      "sha256": "ee9c200301875659f3a5727968521d85a216197535747c904f277e4429623b54",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 17.5
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 188.32
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 180.04
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 372.95
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        }
+      }
+    },
+    {
+      "id": "curl.se",
+      "group": "infra",
+      "collection_ms": 5082.38,
+      "sha256": "dd893afe5f19d0fb90885985032c9763161f756c9711b2bc3ff416cc41c0d487",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 27.8
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 285.38
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 252.38
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 409.42
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        }
+      }
+    },
+    {
+      "id": "www.gnu.org",
+      "group": "infra",
+      "collection_ms": 8647.11,
+      "sha256": "78d0eefbe60cfe7345ffdafede7294f055b04e53bd520360ff699b24f81e2b4b",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 72.92
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 501.35
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 521.97
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 611.24
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        }
+      }
+    },
+    {
+      "id": "www.debian.org",
+      "group": "community",
+      "collection_ms": 4373.36,
+      "sha256": "1a650e8a64144cb9b7a66876d865ce1311b95176b8a05c3b42f6e0832083a047",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 20.83
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 206.87
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 222.09
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 306.8
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        }
+      }
+    },
+    {
+      "id": "ubuntu.com",
+      "group": "community",
+      "collection_ms": 4607.04,
+      "sha256": "fcf79271ff325e7d23417f83a57537bcd2ff350287dad838bf4e5387a8d6c15e",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 24.49
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 239.29
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 281.56
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 591.03
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        }
+      }
+    },
+    {
+      "id": "fedoraproject.org",
+      "group": "community",
+      "collection_ms": 3121.63,
+      "sha256": "6f359faf0a13537ed9e1ead0ea9bd69d2be14eea7479243fbe748973c79468ba",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 20.27
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 242.44
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 332.0
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 453.0
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        }
+      }
+    },
+    {
+      "id": "archlinux.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 11963.36
+    },
+    {
+      "id": "www.freebsd.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 5.34
+    },
+    {
+      "id": "www.openbsd.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 10015.62
+    },
+    {
+      "id": "www.kernel.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 98.65
+    },
+    {
+      "id": "www.libreoffice.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 10015.51
+    },
+    {
+      "id": "www.blender.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 109.24
+    },
+    {
+      "id": "www.videolan.org",
+      "group": "community",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 91.24
+    },
+    {
+      "id": "www.rfc-editor.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 7185.53
+    },
+    {
+      "id": "www.ietf.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.64
+    },
+    {
+      "id": "www.iana.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 5.09
+    },
+    {
+      "id": "www.icann.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 97.8
+    },
+    {
+      "id": "www.unicode.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.28
+    },
+    {
+      "id": "www.iso.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.31
+    },
+    {
+      "id": "www.ecma-international.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.68
+    },
+    {
+      "id": "www.w3schools.com",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 98.31
+    },
+    {
+      "id": "www.json.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.31
+    },
+    {
+      "id": "yaml.org",
+      "group": "standards",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.29
+    },
+    {
+      "id": "www.nasa.gov",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 6.21
+    },
+    {
+      "id": "www.esa.int",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.42
+    },
+    {
+      "id": "home.cern",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 17.18
+    },
+    {
+      "id": "www.nature.com",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.48
+    },
+    {
+      "id": "arxiv.org",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 5.01
+    },
+    {
+      "id": "www.noaa.gov",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.91
+    },
+    {
+      "id": "www.usgs.gov",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.05
+    },
+    {
+      "id": "www.nist.gov",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 111.02
+    },
+    {
+      "id": "www.eumetsat.int",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.77
+    },
+    {
+      "id": "www.isro.gov.in",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.69
+    },
+    {
+      "id": "www.khanacademy.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 5.77
+    },
+    {
+      "id": "ocw.mit.edu",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 3.99
+    },
+    {
+      "id": "www.edx.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.41
+    },
+    {
+      "id": "www.coursera.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 17.42
+    },
+    {
+      "id": "openstax.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 108.26
+    },
+    {
+      "id": "www.gutenberg.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 116.0
+    },
+    {
+      "id": "openlibrary.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 13.03
+    },
+    {
+      "id": "www.wikibooks.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 5.55
+    },
+    {
+      "id": "www.wikiversity.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 12.7
+    },
+    {
+      "id": "www.wiktionary.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 6.65
+    },
+    {
+      "id": "www.gov.uk",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.59
+    },
+    {
+      "id": "www.usa.gov",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.92
+    },
+    {
+      "id": "www.canada.ca",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 3.84
+    },
+    {
+      "id": "www.india.gov.in",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.4
+    },
+    {
+      "id": "www.gov.br",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.82
+    },
+    {
+      "id": "www.bundesregierung.de",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 96.38
+    },
+    {
+      "id": "www.government.nl",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 95.98
+    },
+    {
+      "id": "www.govt.nz",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 34.58
+    },
+    {
+      "id": "www.gob.mx",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 13.3
+    },
+    {
+      "id": "www.government.se",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 15.63
+    },
+    {
+      "id": "www.un.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 112.65
+    },
+    {
+      "id": "www.who.int",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 4.94
+    },
+    {
+      "id": "www.unicef.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.36
+    },
+    {
+      "id": "www.worldbank.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.33
+    },
+    {
+      "id": "www.imf.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.3
+    },
+    {
+      "id": "www.oecd.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.42
+    },
+    {
+      "id": "www.unesco.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.42
+    },
+    {
+      "id": "www.icrc.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.29
+    },
+    {
+      "id": "www.fao.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.47
+    },
+    {
+      "id": "www.wto.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.67
+    },
+    {
+      "id": "hi.wikipedia.org",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.46
+    },
+    {
+      "id": "www.nhk.or.jp",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.37
+    },
+    {
+      "id": "www.spiegel.de",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 2.8
+    },
+    {
+      "id": "www.lemonde.fr",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.26
+    },
+    {
+      "id": "elpais.com",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.34
+    },
+    {
+      "id": "www.corriere.it",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.77
+    },
+    {
+      "id": "www.uol.com.br",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.34
+    },
+    {
+      "id": "www.aljazeera.net",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.28
+    },
+    {
+      "id": "www.yna.co.kr",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.7
+    },
+    {
+      "id": "www.bbc.com",
+      "group": "multilingual",
+      "unavailable": "transport_or_encoding_error",
+      "collection_ms": 0.4
+    }
+  ],
+  "review_sha256": "8c57b444f34d00f951cee40f0f3300a604fc055e943879ae635e9fb23427e48a",
+  "carried_forward": 0,
+  "reviewed_summary": {
+    "dashdom": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 32
+      },
+      "pass_median_ms": 20.575
+    },
+    "chrome": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 32
+      },
+      "pass_median_ms": 222.195
+    },
+    "edge": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 32
+      },
+      "pass_median_ms": 245.995
+    },
+    "firefox": {
+      "selected": 100,
+      "source_unavailable": 68,
+      "results": {
+        "pass": 32
+      },
+      "pass_median_ms": 380.28
+    }
+  },
+  "collection": "fresh-v1",
+  "structure_selector": "title, h1, h2, nav a[href], form label, button, table th",
+  "dashdom_sha256": "bc4adb64cb2ecc6beaa96f8fb21c97e8c2af4c9105cd0fdc92aeb656c7f9c9ac",
+  "finished_utc": "2026-12-29T01:01:09.076411+00:00"
+}

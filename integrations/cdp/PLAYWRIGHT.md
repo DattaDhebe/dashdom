@@ -67,6 +67,11 @@ The bridge probes the worker before opening its listener. If the sandbox
 cannot start, startup fails. This mode keeps DashDOM's network policy and
 cannot be combined with `--image`.
 
+On Windows, use `--windows-job` with `--dashdom` to require a separate
+[Job Object](../isolation/#native-windows-jobs) for each worker. This
+limits memory, CPU time and child processes. The listener probes the
+configuration first. File and network permissions remain unchanged.
+
 ## Available operations
 
 - Connect with `chromium.connect_over_cdp`. Use the default context or
@@ -76,6 +81,12 @@ cannot be combined with `--image`.
   success. DashDOM rejects non-success document responses. The bridge
   omits headers, response bodies, redirects and subrequest details.
   Transfer sizes and timing fields cannot be used for benchmarks.
+- With the v0.8.0 worker, `page.go_back()`, `page.go_forward()` and
+  `page.reload()` use the tab's [native history](../../docs/SPEC.md#mcp-contract).
+  A same-document traversal or an unavailable direction returns `None`.
+  A document load returns its response. Reload fetches the current URL
+  by GET, preserves forward entries and invalidates old handles. The
+  bridge does not replay POST bodies or expose JavaScript history state.
 - `page.title()` and `page.evaluate()` support bounded reads. Accepted
   expressions are `document.title`, `document.URL`, `location.href` and
   `document.body.innerText`. Text follows the engine's markup-based
@@ -103,6 +114,7 @@ expect(page.get_by_test_id("status")).to_have_text("Kyoto")
 | --- | --- |
 | Locate | DashDOM CSS, bounded [XPath and regular expressions](SELECTORS.md), `get_by_role`, `get_by_label`, `get_by_text`, `get_by_alt_text`, `get_by_title`, `get_by_placeholder` and `get_by_test_id` |
 | Narrow | Chaining, `first`, `last`, `nth`, `filter` by text or descendant, `and_` and `or_` |
+| Compare | [ARIA snapshot assertions](SELECTORS.md) for page and locator scopes, including names, states and ordered children |
 | Read | `count`, `inner_text`, `text_content`, both bulk text methods, `input_value`, `get_attribute` for exposed metadata and control state checks |
 | Inspect | `aria_snapshot` and `aria_snapshot_json` on pages and locators, including `mode="ai"`, `normalize` and direct reads on revision-bound element handles |
 | Act | Left `click`, trial click, `fill`, `clear`, `check`, `uncheck` and `select_option` by value, label or index |

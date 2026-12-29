@@ -39,6 +39,31 @@ with that account's OS permissions. They have no OS-level resource quotas
 or filesystem sandbox. The browser's network policy applies. Reserve
 `--allow-private-network` for trusted native fixtures.
 
+## Native Windows jobs
+
+Use `--windows-job` with CPython 3.11+ on Windows to limit each tab's
+resources and lifetime. Supply a trusted native DashDOM executable.
+
+```powershell
+python -B integrations/isolation/serve.py --dashdom target/release/dashdom.exe --windows-job
+python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom.exe --windows-job -v
+```
+
+The broker starts the executable with empty input pipes. It assigns and
+checks a separate unnamed [Windows Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+before sending even the MCP handshake. Each job permits one active process,
+768 MiB of committed process memory and 120 seconds of cumulative user-mode
+CPU time. The broker holds the only job handle. Closing that handle, including
+when Windows ends the broker, terminates the worker. The test queries the
+active limits, exercises the process quota and verifies cleanup.
+
+If assignment fails, the broker stops the child before sending any requests.
+An incompatible [parent job](https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs)
+can prevent assignment. The option cannot be combined with `--image` or
+`--linux-sandbox`. Windows jobs leave the user's filesystem permissions and
+the browser's network policy unchanged. Use a separate OS account or a
+restricted container for stronger filesystem isolation.
+
 ## Native Linux sandbox
 
 Use `--linux-sandbox` for a restricted native worker on x86_64 Linux.
@@ -121,9 +146,10 @@ reach of untrusted clients. Run a separate broker per trust boundary.
   references. Never reuse references across broker connections. Restart
   the broker after 65,535 cumulative worker allocations.
 - Input is newline-delimited JSON, limited to 256 KiB per frame including
-  the newline. Worker replies are limited to 8 MiB per frame. Each tool
-  call has a 70-second deadline. Notifications cannot invoke tools. There
-  is no in-flight cancellation or concurrent dispatch.
+  the newline. Both the MCP broker and Playwright bridge stop a worker if
+  a reply exceeds 8 MiB, ends mid-frame or overflows the two-frame queue.
+  Each broker tool call has a 70-second deadline. Notifications cannot
+  invoke tools. There is no in-flight cancellation or concurrent dispatch.
 - A worker crash, timeout or lost reply discards that tab. The broker
   never retries. An action may have taken effect before the failure.
   Check the outcome before sending another action. Closing stdin shuts

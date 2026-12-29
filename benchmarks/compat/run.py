@@ -21,6 +21,7 @@ from collect import MANIFEST, Unavailable, collect, sites
 
 BASELINE = Path(__file__).resolve().parents[2] / "docs/results/compat-windows/static-replay-2.json"
 REVIEW = Path(__file__).with_name("expectations-v2.csv")
+STRUCTURE = "title, h1, h2, nav a[href], form label, button, table th"
 
 
 def reviewed_plan(candidates):
@@ -288,14 +289,24 @@ def normalize(text):
     return " ".join(text.split()).casefold()
 
 
-def measure(adapter, url, case):
+def measure(adapter, url, case, *, structure=False):
     if adapter is None:
         return {"result": "launch_failed"}
     start = time.perf_counter()
     try:
-        texts = adapter.read(url, case)
+        texts = adapter.read(url, {**case, "selector": STRUCTURE} if structure else case)
+        if structure:
+            # Keep order, duplicates, empty matches and case. Never emit page text.
+            items = [" ".join(t.split())[:1000] for t in texts[:100]]
+            encoded = json.dumps(items, ensure_ascii=True, separators=(",", ":")).encode()
+            return {"result": "read", "matches": len(items),
+                    "nonempty": sum(bool(t) for t in items),
+                    "text_sha256": hashlib.sha256(encoded).hexdigest()}
         if not texts:
             status = "no_match"
+        elif case.get("exact"):
+            status = ("pass" if [" ".join(t.split()) for t in texts] == [case["contains"]]
+                      else "content_mismatch")
         elif any(normalize(case["contains"]) in normalize(t)[:1000] for t in texts):
             status = "pass"
         else:
@@ -323,21 +334,47 @@ def summarize(rows, names, key="engines"):
     return result
 
 
-def run(args):
+def recovery_ids(first):
+    """Allow one separate follow-up only before a document could have been requested."""
+    if first.get("collection") != "fresh-v1":
+        raise ValueError("Recovery requires a complete first attempt")
+    # collect() waits at least two seconds after robots before any page GET.
+    return [r["id"] for r in first["cases"]
+            if r.get("unavailable") == "transport_or_encoding_error"
+            and r.get("phase") in (None, "resolve", "robots") and r["collection_ms"] < 1000]
+
+
+def run(args, *, recovery=None):
     candidates = sites()
-    reviewed = getattr(args, "reviewed", False)
+    fresh = getattr(args, "fresh", False) or recovery is not None
+    reviewed = getattr(args, "reviewed", False) or fresh
     excluded, updates = reviewed_plan(candidates) if reviewed else ({}, {})
+    if fresh:
+        excluded = {}
     cases = [(case, None) for case in candidates[:args.limit]] if args.live else list(fixtures())
+    if recovery is not None:
+        selected = recovery_ids(recovery)
+        cases = [(case, body) for case, body in cases if case["id"] in selected]
+        if not cases or len(cases) != len(selected):
+            raise ValueError("No complete recovery cohort")
     rows = []
     started = datetime.now(timezone.utc).isoformat()
     manifest_hash = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
     if reviewed:
         review_hash = hashlib.sha256(REVIEW.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     last_read = None
+    interrupted = 0
     with ExitStack() as stack:
         adapters = engines(args, stack)
+        if fresh:
+            binary = hashlib.sha256(args.dashdom.read_bytes()).hexdigest()
+            if recovery is not None and (binary != recovery["dashdom_sha256"]
+                                         or adapters.keys() != recovery["versions"].keys()):
+                raise ValueError("Recovery requires the same DashDOM binary and browser selection")
         server = stack.enter_context(replay())
         for index, (case, body) in enumerate(cases):
+            if recovery is not None and interrupted >= 3:
+                break
             row = {"id": case["id"], "group": case["group"]}
             rows.append(row)
             if body is None:
@@ -350,8 +387,12 @@ def run(args):
                 start = time.perf_counter()
                 try:
                     mime, body = collect(case)
+                    interrupted = 0
                 except Unavailable as error:
                     row["unavailable"] = str(error)
+                    interrupted = interrupted + 1 if str(error) == "transport_or_encoding_error" else 0
+                    if error.phase is not None:
+                        row.update(phase=error.phase, category=error.category)
                     continue
                 finally:
                     last_read = time.perf_counter()
@@ -368,6 +409,10 @@ def run(args):
                 row["reviewed_engines"] = {
                     name: measure(adapter, url, revised) for name, adapter in adapters.items()
                 }
+            if fresh:
+                row["structure"] = {
+                    name: measure(adapter, url, case, structure=True) for name, adapter in adapters.items()
+                }
     report = {
         "mode": "public_static_replay" if args.live else "offline_fixtures",
         "started_utc": started, "manifest_sha256": manifest_hash,
@@ -378,6 +423,12 @@ def run(args):
         report.update(review_sha256=review_hash,
                       carried_forward=sum(bool(row.get("carried_forward")) for row in rows),
                       reviewed_summary=summarize(rows, adapters, "reviewed_engines"))
+    if fresh:
+        report.update(collection="fresh-v1", structure_selector=STRUCTURE, dashdom_sha256=binary,
+                      finished_utc=datetime.now(timezone.utc).isoformat())
+    if recovery is not None:
+        report.update(collection="recovery-v1", eligible=len(selected), unattempted=selected[len(rows):],
+                      first_sha256=hashlib.sha256(json.dumps(recovery, sort_keys=True).encode()).hexdigest())
     return report
 
 
@@ -385,24 +436,35 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dashdom", type=Path, required=True)
     parser.add_argument("--live", action="store_true", help="Fetch public static documents, default 3")
-    parser.add_argument("--reviewed", action="store_true",
-                        help="Pair frozen and reviewed expectations on the previously available cohort")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reviewed", action="store_true",
+                      help="Pair frozen and reviewed expectations on the previously available cohort")
+    mode.add_argument("--fresh", action="store_true",
+                      help="Collect each selected site once, score both manifests and compare ordered text")
+    mode.add_argument("--recover", type=Path, help="Separate follow-up for early transport failures only")
     parser.add_argument("--limit", type=int, help="Number of public candidates, 1 to 100")
     parser.add_argument("--browser", action="append", default=[],
                         choices=("chrome", "edge", "firefox", "lightpanda"))
     parser.add_argument("--chrome", type=Path)
     parser.add_argument("--lightpanda-cdp", type=local_endpoint)
     args = parser.parse_args()
-    if args.reviewed and not args.live:
-        parser.error("--reviewed requires --live")
+    if (args.reviewed or args.fresh) and not args.live:
+        parser.error("--reviewed and --fresh require --live")
     if args.limit is not None and (not args.live or not 1 <= args.limit <= 100):
         parser.error("--limit requires --live and a value from 1 to 100")
     if "lightpanda" in args.browser and not args.lightpanda_cdp:
         parser.error("Supply --lightpanda-cdp for the optional Lightpanda adapter")
+    first = None
+    if args.recover:
+        if not args.live or args.limit != 100:
+            parser.error("--recover requires --live --limit 100")
+        from score import score
+        first = json.loads(args.recover.read_bytes())
+        score(first)
     args.limit = args.limit or 3
-    report = run(args)
+    report = run(args, recovery=first)
     print(json.dumps(report, indent=2))
-    if any(stat["results"].get("pass", 0) != stat["selected"]
+    if report.get("unattempted") or any(stat["results"].get("pass", 0) != stat["selected"]
            for summary in [report["summary"], report.get("reviewed_summary", {})]
            for stat in summary.values()):
         return 1

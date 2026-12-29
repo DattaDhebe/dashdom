@@ -72,6 +72,9 @@ def role_filter(source, work=None):
                 if row["attributes"].get("aria-level", tag[1:]) != target:
                     return False
             else:
+                if (key == "pressed" or (key == "checked" and tag != "input")) and (
+                        row["attributes"].get("aria-" + key) == "mixed"):
+                    return False
                 actual = row.get(key)
                 if actual is None:
                     actual = row["attributes"].get("aria-" + key) == "true"
@@ -81,16 +84,38 @@ def role_filter(source, work=None):
     return keep
 
 
+def mark_labels(rows):
+    """Track native label associations apart from other accessible name sources."""
+    labelable = {"button", "input", "meter", "output", "progress", "select", "textarea"}
+    identifiers = {}
+    wrapping = set()
+    for row in rows:
+        attrs = row["attributes"]
+        if attrs.get("id"):
+            identifiers.setdefault(attrs["id"], row["reference"])
+        if row["tag"] == "label" and "for" not in attrs:
+            wrapping.add(row["reference"])
+    targets = {identifiers.get(row["attributes"].get("for")) for row in rows if row["tag"] == "label"}
+    for row in rows:
+        attrs = row["attributes"]
+        native = row["tag"] in labelable and not (
+            row["tag"] == "input" and attrs.get("type", "").lower() == "hidden")
+        wrapped = wrapping.intersection(row["ancestors"]) if native else set()
+        # A wrapping label applies only to its first labelable descendant.
+        wrapping.difference_update(wrapped)
+        if (attrs.get("aria-label", "").strip() or
+                any(key in identifiers for key in attrs.get("aria-labelledby", "").split()) or
+                (native and (wrapped or row["reference"] in targets))):
+            row["labelled"] = True
+
+
 def filter_rows(rows, name, source, work=None):
     if name in ("internal:role", "role"):
         keep = role_filter(source, work)
         return [row for row in rows if keep(row)]
     if name == "internal:label":
         test = matcher(source, work)
-        return [row for row in rows
-                if (row["tag"] in ("input", "textarea", "select", "button")
-                    or row["attributes"].get("aria-label") or row["attributes"].get("aria-labelledby"))
-                and test(row["name"])]
+        return [row for row in rows if row.get("labelled") and test(row["name"])]
     if name in ("internal:attr", "internal:testid"):
         attr = re.fullmatch(r'\[([\w:-]+)=(.+)\]', source)
         require(attr)
@@ -119,6 +144,7 @@ class Query:
         self.revision = None
         self.cache = {}
         self.remaining = 32
+        self.scoped_candidates = 250_000
         self.work = Work()
         self.tree = None
 
@@ -153,6 +179,7 @@ class Query:
                 break
             require(data["elements"] and data.get("next_offset") == len(rows), "Incomplete locator scan")
         if selector == "*":
+            mark_labels(rows)
             # The live selection belongs to the select control. A static
             # selected attribute can be out of date after select_option().
             options = {row["reference"]: iter(row["options"]) for row in rows if "options" in row}
@@ -166,17 +193,47 @@ class Query:
         self.cache[selector] = rows
         return rows
 
-    async def resolve(self, parsed, depth=0):
+    def within(self, roots, candidates, direct=False):
+        if roots is None:
+            return candidates
+        self.scoped_candidates -= len(candidates) + len(roots)
+        require(self.scoped_candidates >= 0, "Scoped locator scan limit exceeded")
+        parents = {row["reference"] for row in roots}
+        if direct:
+            return [row for row in candidates if row["ancestors"] and row["ancestors"][0] in parents]
+        return [row for row in candidates if parents.intersection(row["ancestors"])]
+
+    async def scoped_css(self, part, roots):
+        """Use the parsed CSS combinators so '> li span' scopes the li, not the span."""
+        groups = part["body"]
+        require(isinstance(groups, list) and len(groups) == 1, "Unsupported scoped CSS group")
+        steps = groups[0]["simples"]
+        require(isinstance(steps, list) and 1 <= len(steps) <= 20)
+        require(steps[0]["selector"]["functions"] == [{"name": "scope", "args": []}]
+                and not isinstance(steps[0]["selector"].get("css"), str),
+                "Unsupported scope modifier")
+        current = roots if roots is not None else await self.css(":root")
+        for prev, step in zip(steps, steps[1:]):
+            glue, selector = prev["combinator"], step["selector"]
+            require(glue in ("", ">") and not selector["functions"], "Unsupported scoped CSS step")
+            css = selector["css"]
+            require(isinstance(css, str) and 0 < len(css) <= 4096)
+            current = self.within(current, await self.css(css), direct=glue == ">")
+        return current
+
+    async def resolve(self, parsed, depth=0, root=None):
         require(depth <= 3 and isinstance(parsed, dict))
         parts = parsed.get("parts")
         require(isinstance(parts, list) and 0 < len(parts) <= 20)
-        rows = None
+        rows = [root] if root is not None else None
         for part in parts:
             require(isinstance(part, dict))
             name, source = part["name"], part["source"]
             require(isinstance(name, str) and isinstance(source, str) and len(source) <= 4096)
             if name == "internal:describe":
                 require(rows is not None)
+            elif name == "css" and source.startswith((":scope", ">")):
+                rows = await self.scoped_css(part, rows)
             elif name == "xpath":
                 rows = await self.xpath(source, rows)
             elif name == "aria-ref":
@@ -188,7 +245,7 @@ class Query:
                 require(rows is not None and re.fullmatch(r"-?\d{1,8}", source))
                 at = int(source)
                 rows = [rows[at]] if -len(rows) <= at < len(rows) else []
-            elif name in ("internal:has", "internal:has-not", "internal:and", "internal:or"):
+            elif name in ("internal:chain", "internal:has", "internal:has-not", "internal:and", "internal:or"):
                 require(rows is not None)
                 nested = part["body"]["parsed"]
                 require(isinstance(nested, dict) and isinstance(nested.get("parts"), list)
@@ -197,7 +254,21 @@ class Query:
                     require(len(nested["parts"]) == 1, "Unsupported scoped XPath filter")
                     rows = await self.xpath(nested["parts"][0]["source"], rows, name)
                     continue
-                subset = await self.resolve(nested, depth + 1)
+                if name == "internal:chain":
+                    joined = {}
+                    for parent in rows:
+                        for child in await self.resolve(nested, depth + 1, root=parent):
+                            joined.setdefault(child["reference"], child)
+                    rows = list(joined.values())
+                    continue
+                if name in ("internal:has", "internal:has-not") and (
+                        len(nested["parts"]) > 1 or nested["parts"][0]["source"].startswith((":scope", ">"))):
+                    # Positions and chains have to be evaluated for each
+                    # candidate, so first/last refer to its own descendants.
+                    rows = [row for row in rows if bool(await self.resolve(nested, depth + 1, root=row))
+                            == (name == "internal:has")]
+                    continue
+                subset = await self.resolve(nested, depth + 1, root=root)
                 if name in ("internal:has", "internal:has-not"):
                     parents = {ref for row in subset for ref in row["ancestors"]}
                     rows = [row for row in rows if
@@ -217,9 +288,7 @@ class Query:
                 if visible:
                     source = source[:-8] or "*"
                 candidates = await self.css(source if name == "css" else "*")
-                if rows is not None:
-                    parents = {row["reference"] for row in rows}
-                    candidates = [row for row in candidates if parents.intersection(row["ancestors"])]
+                candidates = self.within(rows, candidates)
                 if visible:
                     candidates = [row for row in candidates if row["visible"]]
                 rows = candidates if name == "css" else filter_rows(candidates, name, source, self.work)

@@ -7,7 +7,7 @@ license: MIT
 # Browse with DashDOM
 
 Use the host's connected DashDOM tools for stateful tasks. The full
-v0.7.0 server provides 19 MCP tools. Check the live tool schemas for
+v0.8.0 server provides 20 MCP tools. Check the live tool schemas for
 available operations and exact arguments. If only a shell is available, a
 single public page can be read as JSON with the installed CLI.
 
@@ -91,7 +91,10 @@ Check `selected_count` and `selected_indices` afterward. Repeated fills
 replace the previous choice.
 
 For single-page routes, keep the same session. Use `dashdom_go_back`
-or `dashdom_go_forward` to traverse existing entries. Check both the URL
+or `dashdom_go_forward` to traverse existing entries. If `dashdom_history`
+is available, list entries first and use `action: "go"` with a returned
+`entry_id` and current `revision`. Use `action: "reload"` only when a
+fresh GET is appropriate. Check both the URL
 and the result content after traversal. If content depends on a script,
 wait for a meaningful result with `dashdom_wait` after each action.
 DashDOM supports dynamic imports and inline import maps. Modules
@@ -108,4 +111,4 @@ Check MCP `isError` and use `structuredContent` for successful calls.
 Report the source URL and flag incomplete results. Close the task's own
 session with `dashdom_close_session` when finished.
 
-[Tool reference and browser limits](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/docs/SPEC.md)
+[Tool reference and browser limits](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/docs/SPEC.md)

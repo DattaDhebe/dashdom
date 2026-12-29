@@ -270,6 +270,36 @@ impl Browser {
         self.traverse(1).await
     }
 
+    /// Read up to 50 redacted entries without exposing script state.
+    pub fn navigation_history(&self) -> Result<Value, BrowserError> {
+        self.read_page(0, None, |dom| Ok(dom.navigation_history()))
+    }
+
+    /// Visit an existing entry, or reload the current one with a checked GET.
+    /// Never reconstruct a request from the redacted URLs returned to clients.
+    pub(crate) async fn visit_history(
+        &mut self,
+        entry_id: Option<u64>,
+        expected: Option<u64>,
+    ) -> Result<(), BrowserError> {
+        if self.page.is_none() {
+            return Err(BrowserError::NoCurrentPage);
+        }
+        let (history, revision) = self.history();
+        if expected.is_some_and(|value| value != revision) {
+            return Err(BrowserError::UnknownRevision);
+        }
+        let delta = match entry_id {
+            Some(id) => match history.delta(id).ok_or(BrowserError::NoHistoryEntry)? {
+                0 => return Ok(()),
+                delta => delta,
+            },
+            None => 0,
+        };
+        self.traverse_at(delta, history, revision).await?;
+        Ok(())
+    }
+
     fn history(&self) -> (document::History, u64) {
         self.page
             .as_ref()
@@ -279,10 +309,19 @@ impl Browser {
 
     async fn traverse(&mut self, delta: i32) -> Result<PageSnapshot, BrowserError> {
         let (history, revision) = self.history();
+        self.traverse_at(delta, history, revision).await
+    }
+
+    async fn traverse_at(
+        &mut self,
+        delta: i32,
+        history: document::History,
+        revision: u64,
+    ) -> Result<PageSnapshot, BrowserError> {
         let (index, url, local) = history
             .target(delta as isize)
             .ok_or(BrowserError::NoHistoryEntry)?;
-        if local && self.page.is_some() {
+        if delta != 0 && local && self.page.is_some() {
             return self.route("traverse", delta, "", revision).await;
         }
         self.load(
@@ -410,7 +449,7 @@ impl Browser {
             Load::History(index, history) => (history, Some(index)),
             _ => (self.history().0, None),
         };
-        history.load(url.clone(), generation, at);
+        history.load(url.clone(), generation, dom.revision, at);
         dom.history = history;
         let scripts = if javascript {
             dom.scripts()

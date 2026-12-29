@@ -72,11 +72,23 @@ current state before repeating an action that may have submitted a form.
    guarded actions. The engine has no CSS layout, pixel hit testing or
    screenshot output.
 
+## Navigation history
+
+Each tab owns a [bounded journal](../src/document/history.rs). Scripts,
+MCP and the Playwright bridge use the same current entry. A script can
+push two different states with identical URLs. The bridge maps stable
+entry IDs to CDP IDs so a Back action visits the correct state.
+Same-document traversal retains the live DOM. A reload or a traversal
+to another document runs the normal network checks and replaces the DOM
+only after a successful load. Clients receive redacted URLs. The engine
+uses its own stored destination when it needs to fetch a page.
+
 ## What the operating system enforces
 
 | Worker mode | Enforced boundary | What remains shared |
 | --- | --- | --- |
 | Native | Separate memory, minimal environment and temporary working directory | Host account permissions, network and kernel |
+| [Windows job](../integrations/isolation/#native-windows-jobs) | One worker, 768 MiB of committed memory and 120 seconds of user CPU. Closing the last job handle stops the worker. | Filesystem access, network and host account permissions |
 | Linux x64 sandbox | Landlock file rules, seccomp filters, no new privileges, CPU affinity and resource limits. Setup must succeed before the worker runs. | Host kernel, network and PID namespace |
 | Docker | Unprivileged user, read-only root, dropped capabilities, CPU, memory and process limits. Networking is off by default. | Host kernel. Enabling bridge networking requires host-level egress controls for stronger restrictions. |
 

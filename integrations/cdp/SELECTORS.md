@@ -80,6 +80,82 @@ with no client-side code execution or regex backtracking.
 Unsupported syntax and exhausted budgets return a locator error. The
 bridge never falls back to evaluating an expression from the caller.
 
+## Scoped locators
+
+Pass a locator to `locator()` to evaluate it separately under each
+matched parent. For example, on a page with several lists these calls
+collect the second item from each list and find the lists that have
+at least two items.
+
+```python
+lists = page.locator("ul")
+second = page.get_by_role("listitem").nth(1)
+items = await lists.locator(second).all_inner_texts()
+await expect(lists.filter(has=second)).to_have_count(len(items))
+```
+
+`has` and `has_not` apply nested positions within the candidate's
+subtree. `:scope` denotes the current element. Chained CSS can select
+direct children with `> li` or `:scope > li` and continue with child
+or descendant steps such as `:scope > li span`. Explicitly scoped CSS
+accepts one group of up to 20 steps without additional Playwright
+pseudo-classes. One resolution allows 250,000 scoped candidate and root
+visits. Descendant queries on element handles check the handle's
+original revision. Reacquire a stale handle after the page changes.
+
+`get_by_label` requires an associated native label, `aria-label` or
+resolved `aria-labelledby`. A button's own text can still match
+`get_by_role("button", name=...)`. Name calculation uses the engine's
+bounded markup model.
+
+## Accessibility assertions
+
+Use `to_match_aria_snapshot` on the page or a locator. The following
+example uses the [locator fixture](test_locators.py).
+
+```python
+await expect(page).to_match_aria_snapshot("""
+    - main:
+      - heading /Sta.*/ [level=1]
+      - textbox "Destination":
+        - /placeholder: Search stations
+      - checkbox "Notify me" [checked=false]
+      - button "Cancel" [disabled]
+""")
+await expect(page.get_by_role("list")).to_match_aria_snapshot("""
+    - list:
+      - /children: deep-equal
+      - listitem: Kyoto
+      - listitem: Osaka
+""")
+```
+
+The stock client parses the expected YAML. The bridge compares roles,
+names, text, link URLs, placeholders and exposed states against its
+markup-based accessibility tree. An omitted name matches any name.
+Slash-delimited patterns use the same bounded regex engine as locators.
+Matching searches the selected subtree. Children match in order and can
+have unrelated siblings between them. `/children: equal` requires the
+same immediate children in order. `deep-equal` applies this recursively.
+`contain` allows extra children again at the specified level.
+
+Templates are limited to 128 nodes, 12 nested levels and 25,000 node
+comparisons per attempt. Unsupported template fields and regex features
+return errors, including in negated assertions. Snapshots omit frames,
+layout, hidden subtrees and some mixed inline text. Native input
+indeterminacy is unavailable. Role-based checkboxes can expose
+`aria-checked="mixed"`.
+
+## Form state and properties
+
+`to_be_editable(editable=False)` tests the effective editable state.
+`to_have_js_property` and simple property projections read exposed
+DOM properties, including `required`, `multiple`, `readOnly`, select
+`length` and `selectedIndex`. The index follows the live selection
+and is -1 for no selection. A field inside a disabled fieldset can
+pass `to_be_disabled()` while its own `disabled` property is false.
+Private field values and arbitrary JavaScript remain unavailable.
+
 ## Check locally
 
 With the [bridge dependencies](PLAYWRIGHT.md) installed, run from the
@@ -87,4 +163,6 @@ repository root. Use `target/release/dashdom.exe` on Windows.
 
 ```sh
 python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
 ```

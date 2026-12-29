@@ -53,19 +53,20 @@ The [architecture guide](docs/ARCHITECTURE.md) follows a field edit from
 the locator to the live DOM. It explains which state belongs to a tab,
 how revisions prevent stale actions and where OS restrictions apply.
 
-## What works in v0.7.0
+## What works in v0.8.0
 
-The executable includes the crawler, JavaScript engine and 19 MCP tools.
-The [v0.7.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.7.0.zip)
+The executable includes the crawler, JavaScript engine and 20 MCP tools.
+The [v0.8.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v0.8.0.zip)
 includes the optional Python launchers for Playwright and isolated workers.
 
 | Task | Verified behavior |
 | --- | --- |
 | [Drive a page with Playwright](integrations/cdp/PLAYWRIGHT.md) | Locate by CSS, role, label, text, test ID or [supported XPath and regex patterns](integrations/cdp/SELECTORS.md). Focus, type, select text, edit, check and click. The bridge has no layout or hit testing. |
+| [Navigate and verify a workflow](integrations/cdp/PLAYWRIGHT.md) | Call `go_back()`, `go_forward()` and `reload()`. Check a page or a scoped locator with `to_match_aria_snapshot()`. MCP clients can list and revisit stable entries with `dashdom_history`. |
 | [Inspect a page for an agent](integrations/cdp/PLAYWRIGHT.md#native-playwright-locators) | Read a structured accessibility snapshot with `aria_snapshot_json(mode="ai")`. Use its references to target a node. Read a fresh snapshot after a change. |
-| [Separate agent sessions](integrations/isolation/) | Give each MCP tab its own worker. Playwright uses one worker per page. Choose native processes, Linux x64 with Landlock and seccomp, or restricted Docker containers. |
-| [Parse URLs](docs/results/v0.7.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
-| [Run JavaScript workflows](docs/results/v0.7.0/) | **15/15** local tasks passed in DashDOM, Chrome, Edge and Firefox. The suite includes ten scripted cases, including an invoice that now retains table cells during a DOM update. |
+| [Separate agent sessions](integrations/isolation/) | Give each MCP tab or Playwright page its own worker. Choose native processes, Windows Job Objects, Linux x64 with Landlock and seccomp, or restricted Docker containers. |
+| [Parse URLs](docs/results/v0.8.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
+| [Run JavaScript workflows](docs/results/site-audit/) | Scripts can build live select controls with `new Option()` and `select.add()`. All four [setup-page tasks](docs/results/v0.8.0/project.json) passed in DashDOM, Chrome, Edge and Firefox. |
 
 **Website coverage is still below the 90% goal.** On the same 73 public
 documents, all four engines passed 62 original checks and 72 revised checks.
@@ -137,16 +138,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v0.7.0 developer preview** download for the machine running your agent.
+Choose a **v0.8.0 developer preview** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -156,34 +157,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:0.7.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:0.8.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.7.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==0.8.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.7.0/dashdom-0.7.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v0.8.0/dashdom-0.8.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.7.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v0.8.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -241,7 +242,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v0.7.0 executable
+`target/release/dashdom` with the path to your installed v0.8.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh
@@ -261,7 +262,9 @@ python -B integrations/isolation/serve.py --dashdom target/release/dashdom --max
 
 Use the [MCP configuration and isolation guide](integrations/isolation/)
 to run this server from an agent. Add `--linux-sandbox` to either Python
-launcher on compatible Linux x64 hosts. Missing protections stop worker
+launcher on compatible Linux x64 hosts or `--windows-job` on Windows.
+Windows jobs limit resources and process lifetime while retaining host file
+and network access. Missing requested protections stop worker
 startup. The ordinary `dashdom mcp` command keeps all sessions in one process.
 
 ### Read an article and compare table rows

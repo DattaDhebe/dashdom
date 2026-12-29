@@ -1,5 +1,19 @@
 # DashDOM releases
 
+## [0.8.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.8.0) · 2026-12-29
+
+- Add `dashdom_history`, the twentieth MCP tool. List redacted entries,
+  navigate by stable ID and reload without losing forward entries.
+- Support native [Playwright history](integrations/cdp/PLAYWRIGHT.md),
+  scoped locator chains, ARIA assertions and more live select properties.
+- Run dynamic option constructors, insertion, removal and form submission
+  on the same DOM. Exercise the setup pages in English and Spanish.
+- Enforce optional [Windows worker limits](integrations/isolation/#native-windows-jobs)
+  before MCP initialization and bound replies in both Python launchers.
+- Record first attempts and coverage separately in the [site audit](docs/results/site-audit/).
+  Add [build provenance](docs/DEDICATED_LINUX.md) to the dedicated benchmark
+  procedure. Physical hardware measurements are still pending.
+
 ## [0.7.0](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0) · 2026-12-29
 
 ### Browser automation and isolation

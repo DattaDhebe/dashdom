@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
 from dashdom import DashDOM
 
 SLOTS = count(1)
+MAX_REPLY = 8 * 1024 * 1024
 
 
 def container_args(image, name, slot, public):
@@ -31,9 +32,12 @@ def container_args(image, name, slot, public):
 
 
 class Worker(DashDOM):
-    def __init__(self, binary, *, allow_private_network=False, image=None, public=False, linux_sandbox=False):
+    def __init__(self, binary, *, allow_private_network=False, image=None, public=False,
+                 linux_sandbox=False, windows_job=False):
         if linux_sandbox and (image or sys.platform != "linux"):
             raise ValueError("The Linux sandbox requires a native Linux worker")
+        if windows_job and (image or sys.platform != "win32"):
+            raise ValueError("Windows jobs require a native Windows worker")
         slot = next(SLOTS)
         if slot > 65535:
             raise RuntimeError("Worker limit reached. Restart the broker.")
@@ -41,6 +45,7 @@ class Worker(DashDOM):
             raise ValueError("Container workers require the default browser network policy")
         self.container = None
         self._guard = None
+        self._job = None
         self._closing = Lock()
         self._closed = False
         self.folder = tempfile.TemporaryDirectory(prefix="dashdom-worker-")
@@ -65,6 +70,11 @@ class Worker(DashDOM):
                 if not trusted:
                     raise FileNotFoundError("Missing DashDOM binary")
                 cmd = [str(Path(trusted).resolve(strict=True))]
+                if windows_job:
+                    from windows_job import WindowsJob
+                    if Path(cmd[0]).suffix.lower() != ".exe":
+                        raise ValueError("Windows jobs require a trusted .exe worker")
+                    self._job = WindowsJob()
                 if allow_private_network:
                     cmd.append("--allow-private-network")
                 cmd.append("mcp")
@@ -80,10 +90,29 @@ class Worker(DashDOM):
                                           stderr=subprocess.DEVNULL, shell=False, env=env,
                                           close_fds=True, cwd=self.folder.name,
                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if self._job:
+                # No MCP request, URL, page data or other client input can
+                # reach the trusted executable until membership is verified.
+                self._job.attach(self._proc)
             super().__init__(_child=self._proc)
         except BaseException:
             self.close()
             raise
+
+    def _listen(self):
+        # Apply the same reply bounds to MCP and CDP, including discovery.
+        # The synchronous client has at most one outstanding worker call.
+        try:
+            while True:
+                line = self._proc.stdout.readline(MAX_REPLY + 1)
+                if not line:
+                    return
+                if len(line) > MAX_REPLY or not line.endswith(b"\n") or self._messages.qsize() >= 2:
+                    self._proc.kill()
+                    return
+                self._messages.put(line)
+        finally:
+            self._messages.put(None)
 
     def close(self):
         with self._closing:
@@ -95,10 +124,12 @@ class Worker(DashDOM):
                     if hasattr(self, "_thread"):
                         super().close()
                     else:
-                        self._proc.kill()
-                        self._proc.wait()
+                        with self._proc:
+                            self._proc.kill()
             finally:
                 try:
+                    if self._job:
+                        self._job.close()
                     if self.container and self._proc and self._proc.returncode:
                         # The Docker CLI may exit before the worker. Remove only
                         # the random container name allocated for this instance.

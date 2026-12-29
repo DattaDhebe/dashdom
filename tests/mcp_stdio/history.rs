@@ -79,6 +79,107 @@ impl Tab {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_ids_follow_entries_and_keep_state_private() {
+    let mut tab = Tab::open(
+        r#"<button onclick="history.pushState({a:'private-state'}, '', '/same?token=secret')">Add</button>
+        <button onclick="history.replaceState({}, '', '/renamed')">Rename</button>"#,
+        true,
+    ).await;
+    let list = "dashdom_history";
+    let initial = tab.client.call(list, json!({}));
+    tab.click("Add");
+    tab.click("Add");
+    let all = tab.client.call(list, json!({"action":"list"}));
+    assert_eq!(all["current_index"], 2);
+    assert_eq!(all["entries"][1]["url"], all["entries"][2]["url"]);
+    assert_ne!(all["entries"][1]["id"], all["entries"][2]["id"]);
+    assert!(!all.to_string().contains("secret"));
+    assert!(!all.to_string().contains("private-state"));
+    tab.click("Rename");
+    let renamed = tab.client.call(list, json!({}));
+    assert_eq!(renamed["entries"][2]["id"], all["entries"][2]["id"]);
+    let first = &initial["entries"][0]["id"];
+    tab.client.error(
+        list,
+        json!({"action":"go","entry_id":first,"revision":all["revision"]}),
+    );
+    let back = tab.client.call(
+        list,
+        json!({"action":"go","entry_id":first,"revision":renamed["revision"]}),
+    );
+    assert_eq!(back["current_index"], 0);
+    assert_eq!(back["document_id"], initial["document_id"]);
+    tab.click("Add");
+    tab.client.error(
+        list,
+        json!({"action":"go","entry_id":all["entries"][1]["id"]}),
+    );
+    let branch = tab.client.call(list, json!({}));
+    assert_eq!(branch["entries"].as_array().unwrap().len(), 2);
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_reload_replaces_document_without_appending_or_losing_forward_entries() {
+    let mut tab = Tab::open("<title>Start</title>", false).await;
+    let list = "dashdom_history";
+    let initial = tab.client.call(list, json!({}));
+    tab.client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/other",tab.origin)}),
+    );
+    let next = tab.client.call(list, json!({}));
+    let back = tab.client.call(
+        list,
+        json!({"action":"go","entry_id":initial["entries"][0]["id"]}),
+    );
+    assert_ne!(initial["document_id"], back["document_id"]);
+    assert_eq!(back["entries"], next["entries"]);
+    for invalid in [
+        json!({"action":"go"}),
+        json!({"entry_id":0}),
+        json!({"action":"reload","entry_id":0}),
+        json!({"action":"reload","revision":next["revision"]}),
+        json!({"action":"list","url":"https://example.org"}),
+    ] {
+        tab.client.error(list, invalid);
+    }
+    let reload = tab
+        .client
+        .call(list, json!({"action":"reload","revision":back["revision"]}));
+    assert_eq!(reload["current_index"], 0);
+    assert_eq!(reload["entries"], next["entries"]);
+    assert_ne!(reload["document_id"], back["document_id"]);
+    assert_eq!(
+        tab.client.call("dashdom_go_forward", json!({}))["title"],
+        "Different page"
+    );
+    tab.finish(&["/", "/other", "/", "/", "/other"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_entry_cap_does_not_reassign_evicted_ids() {
+    let mut tab = Tab::open(
+        r#"<button onclick="for(let i=0;i<52;i++) history.pushState({}, '', '/page/'+i)">Push</button>"#,
+        true,
+    ).await;
+    let original = tab.client.call("dashdom_history", json!({}));
+    tab.click("Push");
+    let journal = tab.client.call("dashdom_history", json!({}));
+    assert_eq!(journal["current_index"], 49);
+    assert_eq!(journal["entries"].as_array().unwrap().len(), 50);
+    assert_eq!(
+        journal["entries"][0]["url"],
+        format!("{}/page/2", tab.origin)
+    );
+    tab.client.error(
+        "dashdom_history",
+        json!({"action":"go","entry_id":original["entries"][0]["id"]}),
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn quiet_wait_observes_network_top_level_await_and_dom_mutations() {
     let mut tab = Tab::open(
         r#"<output id="log">loading</output>

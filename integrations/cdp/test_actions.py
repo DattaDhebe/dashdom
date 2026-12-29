@@ -103,9 +103,15 @@ class NativeActions(fixtures.LocatorFixture):
             await cdp.detach()
 
     async def test_incompatible_worker_modes(self):
-        with self.assertRaisesRegex(ValueError, "native Linux sandbox"):
-            async with endpoint(fixtures.BINARY, image="local-image", linux_sandbox=True):
-                self.fail("Conflicting backends must be rejected before startup")
+        conflicts = (
+            {"image": "local-image", "linux_sandbox": True},
+            {"image": "local-image", "windows_job": True},
+            {"linux_sandbox": True, "windows_job": True},
+        )
+        for options in conflicts:
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, "native worker policy"):
+                async with endpoint(fixtures.BINARY, **options):
+                    self.fail("Conflicting backends must be rejected before startup")
 
 
 if __name__ == "__main__":

@@ -60,6 +60,17 @@ jobs:
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --locked --release
+      - name: Verify Windows worker containment before MCP startup
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python -B integrations/isolation/test_isolation.py --dashdom target/x86_64-pc-windows-msvc/release/dashdom.exe --windows-job -v
+          python -m pip install -r integrations/cdp/requirements.txt playwright==1.66.1
+          python -B integrations/cdp/test_playwright.py --dashdom target/x86_64-pc-windows-msvc/release/dashdom.exe -v
+      - name: Exercise the deployed setup flows on local copies
+        run: >-
+          python -B benchmarks/compat/project_pages.py --current --dashdom
+          ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
       - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
         run: |
@@ -242,6 +253,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_isolation.py --dashdom $exe --windows-job -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/engine_health.py --dashdom $exe --build release
@@ -313,16 +326,15 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          This DashDOM developer preview includes 19 MCP tools, a JSON CLI, a Rust library and QuickJS.
+          This DashDOM developer preview includes 20 MCP tools, a JSON CLI, a Rust library and QuickJS.
 
-          ## New in 0.7.0
+          ## New in 0.8.0
 
-          * Crawl a site with bounded concurrency, robots rules and resumable checkpoints. Use `--javascript` for dynamic discovery, `--overview` for structured output and `--idle-ms` to wait for quiet pages.
-          * Use `dashdom_interact` for focus, text selection, insertion and typing. Read paged locator records with `dashdom_extract`.
-          * Run the [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/cdp/PLAYWRIGHT.md) from the tagged source for native locators, form actions and accessibility snapshots. It uses one worker per page. Rendering and arbitrary client scripts remain unsupported.
-          * Run the optional [isolated MCP server](https://github.com/DattaDhebe/dashdom/blob/v0.7.0/integrations/isolation/README.md) from the tagged source. Choose separate processes, restricted Linux x64 workers or a local Docker image. The standard executable keeps MCP sessions in one process.
-          * Enforce selected document content policies and preserve table cells when inserting HTML fragments. All 987 pinned URL constructor tests now pass.
-          * Try the [train exercise](https://dattadhebe.github.io/dashdom/routes.html). Choose Bike space and Step-free access, find trains and use Show stops to load the intermediate stop.
+          * Use `dashdom_history` to list redacted entries, visit a stable ID or reload in place. A reload uses GET and preserves forward history.
+          * Use native Back, Forward, Reload, scoped locators and ARIA snapshot assertions through the [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/cdp/PLAYWRIGHT.md). Layout and arbitrary client scripts remain unsupported.
+          * Limit each Windows worker to one process, 768 MiB of committed memory and 120 seconds of user CPU time with `--windows-job`. See the [worker policies](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/isolation/README.md) for Linux, Windows and Docker.
+          * Run scripts that populate select controls using `new Option()` and `select.add()`. The setup pages now have offline regression checks.
+          * Inspect [compatibility evidence](https://github.com/DattaDhebe/dashdom/tree/v0.8.0/docs/results/site-audit) and [dedicated benchmark preparation](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/docs/DEDICATED_LINUX.md). Broad website compatibility and dedicated performance remain unverified.
 
           ## Install
 

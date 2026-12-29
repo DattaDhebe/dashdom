@@ -1,7 +1,11 @@
 """No real DNS, external requests or browsers are needed for these tests."""
 
+from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
+import socket
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import sys
 import unittest
@@ -9,11 +13,29 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collect
+import project_pages
 import run
 import score
 
 
 class CorpusTests(unittest.TestCase):
+    @patch("collect.time.sleep")
+    @patch("collect.get")
+    @patch("collect.resolve")
+    def test_transport_diagnostics_keep_secrets_out_of_reports(self, resolve, get, sleep):
+        resolve.return_value = "1.1.1.1"
+        for phase, category, error in (("resolve", "dns", socket.gaierror("private details")),
+                                       ("robots", "timeout", TimeoutError("private details")),
+                                       ("document", "reset", ConnectionResetError("private details"))):
+            with self.subTest(phase=phase):
+                resolve.side_effect = error if phase == "resolve" else None
+                get.side_effect = [(404, None, None), error] if phase == "document" else [error]
+                with self.assertRaises(collect.Unavailable) as caught:
+                    collect.collect(collect.sites()[0])
+                self.assertEqual(str(caught.exception), "transport_or_encoding_error")
+                self.assertEqual(vars(caught.exception), dict(phase=phase, category=category))
+        sleep.assert_called_once_with(2)
+
     def test_wildcards_and_merged_groups(self):
         policy = (b"User-agent: *\nDisallow: /\nUser-agent: DashDOMCompatibility\n"
                   b"Disallow: /media/*/raw$\nDisallow: /~guest\nCrawl-delay: 2.5\n"
@@ -88,6 +110,158 @@ class CorpusTests(unittest.TestCase):
 
 
 class ComparisonTests(unittest.TestCase):
+    audit = run.BASELINE.parents[1] / "site-audit"
+
+    def first_report(self):
+        return json.loads((self.audit / "v070-first.json").read_bytes())
+
+    def test_first_attempt_preserves_the_interrupted_collection(self):
+        first = self.first_report()
+        result = score.score(first)
+        self.assertEqual(result["attempted"], 100)
+        self.assertEqual(result["carried_forward"], 0)
+        self.assertEqual(result["available"], 32)
+        self.assertEqual(result["unavailable"], {"document_http_301": 1, "transport_or_encoding_error": 67})
+        self.assertEqual(result["ordered_text"]["results"], {"same": 32})
+        self.assertEqual(result["ordered_text"]["dashdom_matches"], 1824)
+        self.assertEqual(result["ordered_text"]["dashdom_nonempty"], 1635)
+        self.assertEqual(result["since_static_replay_2"]["same_bytes"], 24)
+        self.assertEqual(result["since_static_replay_2"]["same_bytes_changes"], [])
+        self.assertEqual(sum(s["available"] == 0 for s in result["by_group"].values()), 6)
+        for dimension in ("by_group", "by_requested_language", "by_original_selector"):
+            stats = result[dimension].values()
+            self.assertEqual([sum(s[k] for s in stats) for k in ("selected", "available", "frozen", "reviewed")],
+                             [100, 32, 30, 32])
+        for label, passed in [("frozen", 30), ("reviewed", 32)]:
+            self.assertEqual(result[label]["dashdom_shortfall"], 90 - passed)
+            self.assertEqual(result[label]["disagreements"], [])
+            self.assertEqual(result[label]["engines"]["dashdom"], score.ratios(passed, 32, 100))
+        self.assertEqual(result["broader_website_compatibility"], "not_measured")
+
+    def test_invalid_fresh_observations_are_rejected(self):
+        first = self.first_report()
+        for change in [lambda r: r["cases"][0].update(sha256="z" * 64),
+                       lambda r: r["cases"][0]["structure"].pop("edge"),
+                       lambda r: r["cases"][0]["structure"]["dashdom"].update(text="page text"),
+                       lambda r: r["cases"][0]["structure"]["chrome"].update(nonempty=101),
+                       lambda r: r["cases"][0]["engines"]["dashdom"].update(elapsed_ms=-1),
+                       lambda r: r["cases"][5].pop("reviewed_engines"),
+                       lambda r: r["cases"][-1].update(carried_forward=True),
+                       lambda r: r["cases"][-1].update(unavailable="skipped"),
+                       lambda r: r["cases"][-1].update(phase="unknown", category="private"),
+                       lambda r: r.update(structure_selector="title"),
+                       lambda r: r.update(dashdom_sha256="bad")]:
+            report = deepcopy(first)
+            change(report)
+            with self.assertRaises(ValueError):
+                score.score(report)
+
+    def test_recorded_follow_up_preserves_first_attempts_and_differences(self):
+        recovery = json.loads((self.audit / "v070-recovery.json").read_bytes())
+        first = self.first_report()
+        result = score.score(recovery, first)
+        self.assertEqual([r["id"] for r in recovery["cases"]], run.recovery_ids(first))
+        self.assertEqual(result["first_attempt_credit"], 0)
+        self.assertEqual(result["available"], 38)
+        self.assertEqual(result["transport_details"], {"robots_certificate": 6, "document_reset": 1})
+        self.assertEqual(result["ordered_text"]["results"], {"same": 36, "different": 2})
+        self.assertEqual(set(result["ordered_text"]["exceptions"]), {"openlibrary.org", "www.wto.org"})
+        for label, passed in [("frozen", 29), ("reviewed", 37)]:
+            self.assertEqual(result[label]["disagreements"], [])
+            self.assertEqual(result[label]["engines"]["dashdom"]["passed"], passed)
+            self.assertNotIn("dashdom_shortfall", result[label])
+        self.assertEqual(score.score(first)["frozen"]["dashdom_shortfall"], 60)
+
+    def test_ordered_comparison_preserves_order_and_empty_matches(self):
+        adapter = Mock()
+        adapter.read.side_effect = [["A", "B", ""], ["B", "A", ""], [" A ", "B", ""], [], [""]]
+        a, b, a2, empty, blank = [run.measure(adapter, "unused", {}, structure=True) for _ in range(5)]
+        self.assertEqual(set(a), {"result", "matches", "nonempty", "text_sha256"})
+        self.assertEqual((a["matches"], a["nonempty"]), (3, 2))
+        self.assertEqual(score.compare_text(dict(dashdom=a, chrome=a2)), "same")
+        self.assertEqual(score.compare_text(dict(dashdom=a, chrome=b)), "different")
+        self.assertEqual(score.compare_text(dict(dashdom=a, chrome=b, edge=a)), "reference_disagreement")
+        self.assertEqual(score.compare_text(dict(dashdom=a)), "no_reference")
+        self.assertEqual(score.compare_text(dict(dashdom=a, chrome=dict(result="timeout"))), "engine_error")
+        for result in [empty, blank]:
+            self.assertEqual(score.compare_text(dict(dashdom=result, chrome=result)), "empty")
+
+    @patch("run.time.sleep")
+    @patch("run.collect")
+    @patch("run.engines")
+    def test_fresh_all_hosts_once_no_extra_requests_for_new_selector(self, engines, fetch, _sleep):
+        adapter = Mock(version="test")
+        adapter.read.side_effect = lambda url, case: [case["contains"]]
+        engines.return_value = {"dashdom": adapter}
+        fetch.return_value = ("text/html", b"<p>private page text</p>")
+        report = run.run(SimpleNamespace(live=True, limit=100, fresh=True, dashdom=run.MANIFEST))
+        self.assertEqual([c.args[0]["id"] for c in fetch.call_args_list], [c["id"] for c in collect.sites()])
+        self.assertEqual(adapter.read.call_count, 100 + 11 + 100)
+        self.assertNotIn("private page text", json.dumps(report))
+        self.assertEqual(score.score(report)["ordered_text"]["results"], {"no_reference": 100})
+
+    @patch("run.time.sleep")
+    @patch("run.collect")
+    @patch("run.engines", return_value={"dashdom": Mock(version="test")})
+    def test_recovery_uses_only_early_errors_and_stops_on_repeated_failures(self, engines, fetch, _sleep):
+        first = self.first_report()
+        eligible = run.recovery_ids(first)
+        self.assertEqual(len(eligible), 63)
+        self.assertNotIn("docs.docker.com", eligible)
+        self.assertNotIn("archlinux.org", eligible)
+        self.assertNotIn("www.openbsd.org", eligible)
+        self.assertNotIn("www.libreoffice.org", eligible)
+        self.assertNotIn("www.rfc-editor.org", eligible)
+        self.assertNotIn("www.python.org", eligible)
+        first["dashdom_sha256"] = hashlib.sha256(run.MANIFEST.read_bytes()).hexdigest()
+        engines.return_value = {k: Mock(version=v) for k, v in first["versions"].items()}
+        before = deepcopy(first)
+        fetch.side_effect = collect.Unavailable("transport_or_encoding_error", phase="resolve", category="dns")
+        args = SimpleNamespace(live=True, limit=100, dashdom=run.MANIFEST)
+        report = run.run(args, recovery=first)
+        self.assertEqual([c.args[0]["id"] for c in fetch.call_args_list], eligible[:3])
+        self.assertEqual(first, before)
+        result = score.score(report, first)
+        self.assertEqual(result["transport_details"], {"resolve_dns": 3})
+        self.assertEqual((result["selected"], result["attempted"], result["unattempted"]), (63, 3, 60))
+        self.assertEqual(result["first_attempt_credit"], 0)
+        self.assertIsNone(result["selected_passes_required"])
+        self.assertNotIn("at_least_90_pct_of_selected", result["frozen"]["engines"]["dashdom"])
+        with self.assertRaises(ValueError):
+            score.score(report)
+        with self.assertRaises(ValueError):
+            score.score({**report, "first_sha256": "0" * 64}, first)
+        with self.assertRaises(ValueError):
+            run.recovery_ids(report)
+
+    def test_deployed_pages_have_no_public_corpus_credit(self):
+        saved = json.loads((self.audit / "v070-project-pages.json").read_bytes())
+        self.assertEqual(saved["source_pages"], project_pages.PAGES)
+        self.assertEqual(saved["public_corpus_credit"], 0)
+        self.assertEqual(saved["dashdom_sha256"], self.first_report()["dashdom_sha256"])
+        self.assertEqual(saved["summary"], run.summarize(saved["cases"], saved["versions"]))
+        self.assertEqual(saved["summary"]["dashdom"]["results"], {"pass": 2, "cli_error": 2})
+        fixed = json.loads((self.audit / "project-pages-patched.json").read_bytes())
+        self.assertNotEqual(saved["dashdom_sha256"], fixed["dashdom_sha256"])
+        self.assertEqual(saved["source_pages"], fixed["source_pages"])
+        self.assertEqual(saved["versions"], fixed["versions"])
+        expected_ids = [(name, path) for name, _, path, _, _ in project_pages.TASKS]
+        for report in (saved, fixed):
+            self.assertEqual([(r["id"], r["path"]) for r in report["cases"]], expected_ids)
+        self.assertEqual(fixed["summary"], run.summarize(fixed["cases"], fixed["versions"]))
+        self.assertTrue(all(s["results"] == {"pass": 4} for s in fixed["summary"].values()))
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for filename in project_pages.PAGES:
+                (root / filename).write_text("changed", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                project_pages.pages(root)
+            (root / "server.json").write_text('{"version":"1.2.3"}', encoding="utf-8")
+            tasks = project_pages.current_tasks(root)
+            self.assertIn("v1.2.3", tasks[0][-1])
+            self.assertTrue(tasks[2][-1].endswith("/v1.2.3/dashdom-1.2.3.mcpb"))
+            self.assertIn("v0.7.0", project_pages.TASKS[0][-1])
+
     def test_saved_reports_reproduce_the_audit(self):
         audit = run.BASELINE.parents[1] / "site-audit"
         paired = json.loads((audit / "paired.json").read_text(encoding="utf-8"))

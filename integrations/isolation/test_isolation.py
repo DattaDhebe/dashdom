@@ -16,6 +16,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve
+import isolated_worker
 from container_guard import guard
 from isolated_worker import container_args
 from dashdom import DashDOM, DashDOMError
@@ -23,6 +24,7 @@ from dashdom import DashDOM, DashDOMError
 DASHDOM = None
 IMAGE = None
 LINUX_SANDBOX = False
+WINDOWS_JOB = False
 
 
 def call(broker, tab="default", tool="dashdom_snapshot", **args):
@@ -68,12 +70,20 @@ class ProtocolTests(unittest.TestCase):
         self.first.close.assert_called_once()
 
     def test_worker_reply_limit_kills_before_forwarding(self):
+        for wire in (b"x" * 100 + b"\n", b"truncated"):
+            worker = Mock(_messages=Queue())
+            worker._proc.stdout = BytesIO(wire)
+            with patch.object(isolated_worker, "MAX_REPLY", 32):
+                isolated_worker.Worker._listen(worker)
+            worker._proc.kill.assert_called_once()
+            self.assertIsNone(worker._messages.get_nowait())
+
+    def test_reply_backlog_is_bounded_across_transports(self):
         worker = Mock(_messages=Queue())
-        worker._proc.stdout = BytesIO(b"x" * 100 + b"\n")
-        with patch.object(serve, "MAX_REPLY", 32):
-            serve.Browser._listen(worker)
+        worker._proc.stdout = BytesIO(b"1\n2\n3\n4\n")
+        isolated_worker.Worker._listen(worker)
         worker._proc.kill.assert_called_once()
-        self.assertIsNone(worker._messages.get_nowait())
+        self.assertEqual([worker._messages.get_nowait() for _ in range(3)], [b"1\n", b"2\n", None])
 
     def test_transport_failure_never_retries_or_reuses_worker(self):
         self.first.call.side_effect = TimeoutError("private URL")
@@ -114,6 +124,16 @@ class ProtocolTests(unittest.TestCase):
                 serve.Browser("dashdom", image="local", linux_sandbox=True)
             with patch.object(sys, "platform", "win32"), self.assertRaises(ValueError):
                 serve.Browser("dashdom", linux_sandbox=True)
+            popen.assert_not_called()
+
+    def test_windows_job_cannot_downgrade_to_other_modes(self):
+        with patch.object(subprocess, "Popen") as popen:
+            with self.assertRaises(ValueError):
+                serve.Browser("dashdom", image="local", windows_job=True)
+            with self.assertRaises(ValueError):
+                serve.Browser("dashdom", linux_sandbox=True, windows_job=True)
+            with patch.object(sys, "platform", "linux"), self.assertRaises(ValueError):
+                serve.Browser("dashdom", windows_job=True)
             popen.assert_not_called()
 
     def test_docker_guard_only_removes_its_own_container_on_eof(self):
@@ -165,6 +185,8 @@ class NativeTests(unittest.TestCase):
                "--allow-private-network", "--max-tabs", "2"]
         if LINUX_SANDBOX:
             cmd.append("--linux-sandbox")
+        if WINDOWS_JOB:
+            cmd.append("--windows-job")
         with site() as url, subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
             with DashDOM(_child=child) as client:
                 a, b = client.tab("a"), client.tab("b")
@@ -191,7 +213,7 @@ class NativeTests(unittest.TestCase):
 
     def test_dead_worker_is_discarded_without_disturbing_its_peer(self):
         broker = initialize(lambda: serve.Browser(
-            DASHDOM, allow_private_network=True, linux_sandbox=LINUX_SANDBOX))
+            DASHDOM, allow_private_network=True, linux_sandbox=LINUX_SANDBOX, windows_job=WINDOWS_JOB))
         self.addCleanup(broker.close)
         with site() as url:
             def load(tab):
@@ -210,7 +232,7 @@ class NativeTests(unittest.TestCase):
 
     def test_worker_timeout_stops_only_the_affected_tab(self):
         broker = initialize(lambda: serve.Browser(
-            DASHDOM, allow_private_network=True, linux_sandbox=LINUX_SANDBOX))
+            DASHDOM, allow_private_network=True, linux_sandbox=LINUX_SANDBOX, windows_job=WINDOWS_JOB))
         self.addCleanup(broker.close)
         with site() as url:
             call(broker, "one", "dashdom_navigate", url=url + "/read")
@@ -222,6 +244,68 @@ class NativeTests(unittest.TestCase):
             self.assertNotIn("one", broker.tabs)
             self.assertIsNotNone(worker._proc.poll())
             self.assertEqual(call(broker, "two")["structuredContent"]["revision"], peer["revision"])
+
+
+class WindowsTests(unittest.TestCase):
+    def setUp(self):
+        if not WINDOWS_JOB:
+            self.skipTest("supply --windows-job for mandatory Windows containment checks")
+
+    def test_job_membership_limits_and_kill_on_last_handle_close(self):
+        with isolated_worker.Worker(DASHDOM, windows_job=True) as worker:
+            job = worker._job
+            self.assertTrue(job.contains(worker._proc))
+            limits = job.limits()
+            basic = limits.BasicLimitInformation
+            # Assert the actual kernel limits, independently of setup constants.
+            self.assertEqual(basic.LimitFlags & 0x210A, 0x210A)
+            self.assertEqual(basic.ActiveProcessLimit, 1)
+            self.assertEqual(basic.PerProcessUserTimeLimit, 120 * 10_000_000)
+            self.assertEqual(limits.ProcessMemoryLimit, 768 * 1024 * 1024)
+            self.assertIsNone(worker._proc.poll())
+            job.close()
+            worker._proc.wait(timeout=5)
+            self.assertIsNone(job.handle)
+
+    def test_job_assignment_failure_prevents_handshake_and_reaps_process(self):
+        from windows_job import WindowsJob
+        children = []
+
+        def fail(job, child):
+            children.append((job, child))
+            raise PermissionError("assignment denied")
+
+        with patch.object(WindowsJob, "attach", fail), patch.object(DashDOM, "__init__") as handshake:
+            with self.assertRaisesRegex(PermissionError, "assignment denied"):
+                isolated_worker.Worker(DASHDOM, windows_job=True)
+            handshake.assert_not_called()
+        (job, child), = children
+        self.assertIsNone(job.handle)
+        self.assertIsNotNone(child.poll())
+        self.assertTrue(child.stdin.closed and child.stdout.closed)
+
+    def test_kernel_blocks_second_process(self):
+        from windows_job import WindowsJob
+        probe = """
+import subprocess, sys
+if sys.stdin.buffer.read(1) != b'x':
+    sys.exit(2)
+try:
+    subprocess.run([sys.executable, '-I', '-B', '-S', '-c', 'pass'],
+                   creationflags=subprocess.CREATE_NO_WINDOW, timeout=5)
+except OSError as error:
+    if error.winerror == 1816:  # ERROR_NOT_ENOUGH_QUOTA
+        sys.exit(0)
+    raise
+sys.exit(1)
+"""
+        job = WindowsJob()
+        self.addCleanup(job.close)
+        with subprocess.Popen([sys.executable, "-I", "-B", "-S", "-c", probe],
+                              stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW) as proc:
+            job.attach(proc)
+            proc.communicate(b"x", timeout=10)
+            self.assertEqual(proc.returncode, 0)
 
 
 class LinuxTests(unittest.TestCase):
@@ -298,9 +382,13 @@ if __name__ == "__main__":
     parser.add_argument("--dashdom")
     parser.add_argument("--image")
     parser.add_argument("--linux-sandbox", action="store_true")
+    parser.add_argument("--windows-job", action="store_true")
     options, rest = parser.parse_known_args()
     DASHDOM, IMAGE = options.dashdom, options.image
     LINUX_SANDBOX = options.linux_sandbox
+    WINDOWS_JOB = options.windows_job
     if LINUX_SANDBOX and (sys.platform != "linux" or not DASHDOM):
         parser.error("--linux-sandbox requires --dashdom and a Linux host")
+    if WINDOWS_JOB and (sys.platform != "win32" or not DASHDOM):
+        parser.error("--windows-job requires --dashdom and a Windows host")
     unittest.main(argv=[sys.argv[0], *rest], verbosity=2)

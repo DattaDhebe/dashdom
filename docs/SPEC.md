@@ -4,7 +4,7 @@ DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
 graphical rendering. The `Browser` API, `dashdom navigate` and `dashdom mcp`
 share the same engine and [compatibility limits](#engine-and-compatibility).
-This contract describes v0.7.0. See the [architecture](ARCHITECTURE.md)
+This contract describes v0.8.0. See the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
 ## MCP contract
@@ -12,7 +12,7 @@ for the boundaries between the engine, clients and optional workers.
 See [Connect an AI agent](CLIENTS.md) for host-specific setup, the SDK
 example, protocol versions and the single-command alternative.
 
-The local stdio server exposes 19 tools through the
+The local stdio server exposes 20 tools through the
 [Rust MCP SDK](https://github.com/modelcontextprotocol/rust-sdk)
 and newline-framed JSON-RPC. Initialize the connection, send
 `notifications/initialized`, and use `tools/list` for exact schemas. Success
@@ -48,8 +48,22 @@ and discards a failed worker without automatically repeating the action.
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
 | `dashdom_wait` | `selector` or `idle_ms` or both, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Return the requested view when all conditions hold. Text requires a selector |
 | `dashdom_go_back`, `dashdom_go_forward` | None | Traverse a live route in place or reload a different document using GET |
+| `dashdom_history` | Optional `action`, `entry_id` for `go`, optional `revision` for `go` or `reload` | List redacted entries, traverse to an existing ID or reload the current document in place |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
+
+Call `dashdom_history` with no arguments to list up to 50 entries in the
+active tab. The result includes `current_index` (zero based), `entries`
+with stable `id` and redacted `url` fields, the current `url`, `status`,
+`revision` and `document_id`. Script state stays private. IDs distinguish
+entries even when their URLs are identical. Use IDs only in the same tab.
+
+Send `{"action":"go","entry_id":ID}` with the numeric ID from the list.
+Traversing to the current entry does nothing. A new branch drops forward
+entries. `{"action":"reload"}` performs a checked GET of the stored URL
+and keeps the history position. It never resubmits a POST. A new document
+invalidates old element handles. Add the observed `revision` to reject
+actions on a changed page. The tool requires an open page.
 
 A snapshot includes up to 100 controls, 4,000 body characters, 512 title
 characters and up to 20 enabled options per select. CSS extraction can also

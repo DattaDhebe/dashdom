@@ -10,6 +10,8 @@ from playwright.async_api import Error, async_playwright, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from playwright_bridge import endpoint
+from locator_aria import match_snapshot
+from locator_limits import LocatorError, Work
 
 BINARY = None
 PAGE = b"""<!doctype html><title>Routes</title><main>
@@ -33,6 +35,19 @@ PAGE = b"""<!doctype html><title>Routes</title><main>
     };
   </script>
 </main>"""
+
+
+class SnapshotLimits(unittest.TestCase):
+    def test_template_limits_and_unknown_states(self):
+        leaf = {"kind": "role", "role": "button"}
+        nested = leaf
+        for _ in range(13):
+            nested = {"kind": "role", "role": "list", "children": [nested]}
+        for spec in (nested, {**leaf, "children": [leaf] * 128},
+                     {**leaf, "invalid": True}, {**leaf, "props": {"unsupported": "x"}},
+                     {**leaf, "name": {"pattern": "(?=abc)"}}):
+            with self.subTest(spec=spec), self.assertRaises(LocatorError):
+                match_snapshot([], spec, Work())
 
 
 class LocatorFixture(unittest.IsolatedAsyncioTestCase):
@@ -137,6 +152,108 @@ class NativeLocators(LocatorFixture):
             self.assertEqual(await p.get_by_label("Destination").input_value(), "Kyoto")
             with self.assertRaisesRegex(Error, "Stale accessibility reference"):
                 await field.count()
+
+    async def test_aria_snapshot_assertions(self):
+        async with self.page() as p:
+            await expect(p).to_match_aria_snapshot("""
+                - main:
+                  - heading /Sta.*/ [level=1]
+                  - textbox "Destination":
+                    - /placeholder: Search stations
+                  - checkbox "Notify me" [checked=false]
+                  - button "Cancel" [disabled]
+            """, timeout=1500)
+            items = p.get_by_role("list")
+            await expect(items).to_match_aria_snapshot("""
+                - listitem: /Kyo.*/
+                - listitem: Osaka
+            """, timeout=1500)
+            await expect(items).to_match_aria_snapshot("""
+                - list:
+                  - /children: equal
+                  - listitem
+                  - listitem
+            """, timeout=1500)
+            await expect(items).not_to_match_aria_snapshot("""
+                - list:
+                  - /children: deep-equal
+                  - listitem
+                  - listitem
+            """, timeout=1500)
+            await expect(items).not_to_match_aria_snapshot("- button", timeout=1500)
+            await expect(p).not_to_match_aria_snapshot("- text: Hidden note", timeout=1500)
+            await expect(p).not_to_match_aria_snapshot("- listitem: Osaka\n- listitem: Kyoto", timeout=1500)
+            await p.get_by_label("Notify me").check()
+            await expect(p).to_match_aria_snapshot('- checkbox "Notify me" [checked]', timeout=1500)
+            with self.assertRaises(AssertionError):
+                await expect(items).to_match_aria_snapshot("- listitem: Paris", timeout=380)
+            with self.assertRaisesRegex(AssertionError, "Unsupported regular expression"):
+                await expect(p).not_to_match_aria_snapshot("- heading /(?=Stations)/", timeout=700)
+
+    async def test_form_properties_and_states(self):
+        html = b"""<input readonly aria-label="Route"><fieldset disabled>
+          <input aria-label="Code" required></fieldset>
+          <select name="mode" aria-label="Options" multiple required>
+            <option value="s">Small</option><option value="l">Large</option>
+          </select>
+          <div role="checkbox" aria-label="All" aria-checked="mixed"></div>
+          <button aria-pressed="mixed">All routes</button>"""
+        async with self.page(html) as p:
+            await expect(p.get_by_label("Route")).to_be_editable(editable=False)
+            field = p.get_by_label("Code")
+            await expect(field).to_be_disabled()
+            await expect(field).to_have_js_property("disabled", False)
+            await expect(field).to_have_js_property("required", True)
+            select = p.get_by_role("listbox")
+            await expect(select).to_have_js_property("length", 2)
+            await expect(select).to_have_js_property("multiple", True)
+            await expect(select).to_have_js_property("selectedIndex", -1)
+            await select.select_option(["l"])
+            self.assertEqual(await select.evaluate("el => el.selectedIndex"), 1)
+            await expect(select).to_match_aria_snapshot('- option "Large" [selected]')
+            await select.select_option(["s", "l"])
+            await expect(select).to_have_js_property("selectedIndex", 0)
+            await expect(p.get_by_role("checkbox")).to_be_checked(indeterminate=True)
+            await expect(p).to_match_aria_snapshot('- checkbox "All" [checked=mixed]')
+            self.assertEqual(await p.get_by_role("checkbox", checked=False).count(), 0)
+            self.assertEqual(await p.get_by_role("button", pressed=False).count(), 0)
+
+    async def test_scoped_chains_filters_and_handles(self):
+        html = b"""<main>
+          <ul id="one"><li><span>A</span></li></ul>
+          <ul id="two"><li><span>B</span></li><li><span>C</span></li></ul>
+          <ul id="three"><li><span>D</span></li><li><span>E</span></li></ul>
+          <button>Done</button>
+        </main>"""
+        async with self.page(html) as p:
+            lists = p.locator("ul")
+            second = p.get_by_role("listitem").nth(1)
+            self.assertEqual(await lists.locator(second).all_inner_texts(), ["C", "E"])
+            self.assertEqual(await lists.filter(has=second).count(), 2)
+            self.assertEqual(await lists.filter(has_not=second).get_attribute("id"), "one")
+            self.assertEqual(await lists.filter(has=p.locator("main").locator("li")).count(), 0)
+            self.assertEqual(await lists.locator("> li").count(), 5)
+            self.assertEqual(await lists.locator(":scope > span").count(), 0)
+            self.assertEqual(await lists.locator(":scope > li span").count(), 5)
+            self.assertEqual(await lists.locator(":scope").count(), 3)
+            handle = await lists.nth(1).element_handle()
+            scoped = await handle.query_selector("li")
+            self.assertEqual(await asyncio.wait_for(scoped.text_content(), 2), "B")
+            self.assertIsNone(await handle.query_selector("button"))
+            await scoped.dispose()
+            await handle.dispose()
+
+    async def test_label_association_is_distinct_from_an_accessible_name(self):
+        html = b"""<button>Route</button><input title="Route">
+          <label for="native">Route</label><input id="native">
+          <label>City <input id="first"><input id="other"></label>
+          <span id="destination">Destination</span>
+          <input id="aria" aria-labelledby="destination">"""
+        async with self.page(html) as p:
+            self.assertEqual(await p.get_by_role("button", name="Route").count(), 1)
+            self.assertEqual(await p.get_by_label("Route").get_attribute("id"), "native")
+            self.assertEqual(await p.get_by_label("City").get_attribute("id"), "first")
+            self.assertEqual(await p.get_by_label("Destination").get_attribute("id"), "aria")
 
     async def test_private_and_unsupported_reads(self):
         html = b'<main><input type="password" value="test-only"><textarea name="password">test-only</textarea></main>'

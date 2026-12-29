@@ -9,6 +9,9 @@ const MAX_URL: usize = 16384;
 
 #[derive(Clone)]
 struct Entry {
+    // Keep the entry identity across reload and replaceState. URLs can repeat,
+    // and the position of an entry changes when the journal reaches its cap.
+    id: u64,
     document: u64,
     url: Url,
     state: Option<Arc<str>>,
@@ -29,8 +32,9 @@ impl History {
         self.entries.get(self.index)?.state.as_deref()
     }
 
-    fn set(&mut self, entry: Entry, replace: bool) {
+    fn set(&mut self, mut entry: Entry, replace: bool) {
         if replace && !self.entries.is_empty() {
+            entry.id = self.entries[self.index].id;
             self.entries[self.index] = Arc::new(entry);
         } else {
             self.entries.truncate(self.index + 1);
@@ -44,7 +48,7 @@ impl History {
 
     /// A network load gets a new DOM generation. Reloaded history entries
     /// retain their document group and state, never their old element IDs.
-    pub(crate) fn load(&mut self, url: Url, generation: u64, at: Option<usize>) {
+    pub(crate) fn load(&mut self, url: Url, generation: u64, revision: u64, at: Option<usize>) {
         if let Some(index) = at {
             self.index = index;
             let entry = Arc::make_mut(&mut self.entries[index]);
@@ -56,6 +60,7 @@ impl History {
         } else {
             self.set(
                 Entry {
+                    id: revision,
                     document: generation,
                     url,
                     state: None,
@@ -73,6 +78,11 @@ impl History {
             current.document == entry.document && current.url.origin() == entry.url.origin();
         Some((index, &entry.url, local))
     }
+
+    pub(crate) fn delta(&self, id: u64) -> Option<i32> {
+        let index = self.entries.iter().position(|entry| entry.id == id)?;
+        Some(index as i32 - self.index as i32)
+    }
 }
 
 pub(crate) fn location_fields(url: &Url) -> Value {
@@ -88,6 +98,20 @@ pub(crate) fn location_fields(url: &Url) -> Value {
 }
 
 impl Dom {
+    pub(crate) fn navigation_history(&self) -> Value {
+        let entries: Vec<_> = self
+            .history
+            .entries
+            .iter()
+            .map(|entry| json!({"id":entry.id, "url":crate::security::redact_url(&entry.url)}))
+            .collect();
+        json!({
+            "entries":entries, "current_index":self.history.index,
+            "document_id":self.generation, "revision":self.revision,
+            "url":crate::security::redact_url(&self.url), "status":self.status
+        })
+    }
+
     fn same_origin_target(&self, input: &str) -> Result<Url, String> {
         if input.is_empty() {
             return Ok(self.url.clone());
@@ -125,6 +149,7 @@ impl Dom {
         self.url = url.clone();
         self.history.set(
             Entry {
+                id: self.revision,
                 document,
                 url,
                 state,

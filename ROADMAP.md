@@ -3,18 +3,18 @@
 [PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
 An implemented preview feature can still have [compatibility limits](docs/SPEC.md).
 
-## Version 0.7.0 and next steps
+## Version 0.8.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.
 The [changelog](CHANGELOG.md) lists releases. Optional Playwright and
 isolated worker launchers ship in the matching source archive.
 
-| Area | Available in 0.7.0 | Remaining work |
+| Area | Available in 0.8.0 | Remaining work |
 | --- | --- | --- |
-| Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/v0.7.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
+| Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/v0.8.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
 | Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs and recovery from worker failures |
 | Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
-| Quality | [Static comparison](docs/results/site-audit/), [15 local cases](docs/results/v0.7.0/), [acceptance criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Independent site and workflow samples, dedicated hardware |
+| Quality | [Static comparison](docs/results/site-audit/), [15 local cases](docs/results/v0.8.0/), [acceptance criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Independent site and workflow samples, dedicated hardware |
 
 ## Multilingual agent workflows
 
@@ -73,6 +73,9 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   connections, forms and base URLs. Offer a worker per Playwright page or MCP session.
 - [x] Offer Linux x64 workers with Landlock, seccomp and resource limits.
   Document the [architecture](docs/ARCHITECTURE.md) and worker lifetimes.
+- [x] Apply Windows Job Object resource limits before a worker receives MCP requests.
+- [x] Connect Playwright traversal and reload to the native history journal.
+- [x] Exercise ARIA assertions, scoped locators and live select properties.
 - [x] Support focus, blur, selection, caret edits, keyboard entry and
   [bounded selector expressions](integrations/cdp/SELECTORS.md) in Playwright.
 - [ ] Expand CSP support and OS isolation. Track the remaining [deployment limits](SECURITY.md).

@@ -149,39 +149,45 @@
         if (direction !== "forward" && direction !== "backward") direction = "none";
         const before = range(el);
         if (start === before.start && end === before.end && direction === before.direction) return;
-        invoke("selectionChanged", el.index);
+        invoke("selectionChanged", el[nodeId]);
         selections.set(el, {start, end, direction});
     }
+    // A host handle is stable even when an option's public index changes.
+    const nodeId = Symbol("nodeId"), localNames = new WeakMap();
     function node(handle) {
         const [index, kind] = Array.isArray(handle) ? handle : [handle, 1];
         if (index == null) return null;
         if (!nodes.has(index)) {
-            const Wrapper = kind === 3 ? Text : kind === 8 ? Comment : Element;
-            nodes.set(index, new Wrapper(index));
+            const tag = kind === 1 ? invoke("tag", index) : null;
+            const Wrapper = kind === 3 ? Text : kind === 8 ? Comment :
+                tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
+            const wrapper = new Wrapper(index);
+            if (tag) localNames.set(wrapper, tag);
+            nodes.set(index, wrapper);
         }
         return nodes.get(index);
     }
     class Node extends EventTarget {
-        constructor(index) { super(); this.index = index; }
+        constructor(index) { super(); this[nodeId] = index; }
         get baseURI() { return invoke("baseURI"); }
         get ownerDocument() { return this === document ? null : document; }
-        get isConnected() { return this === document || invoke("connected", this.index); }
-        get parentElement() { return this === document ? null : node(invoke("parent", this.index)); }
+        get isConnected() { return this === document || invoke("connected", this[nodeId]); }
+        get parentElement() { return this === document ? null : node(invoke("parent", this[nodeId])); }
         get parentNode() { return this.parentElement || (this !== document && this.isConnected ? document : null); }
-        get nextSibling() { return this === document ? null : node(invoke("nextSibling", this.index)); }
+        get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
         contains(other) {
             for (let n = other; n; n = n.parentNode) if (n === this) return true;
             return false;
         }
     }
     class CharacterData extends Node {
-        get data() { return invoke("data", this.index); }
-        set data(value) { invoke("setData", this.index, value ?? ""); }
+        get data() { return invoke("data", this[nodeId]); }
+        set data(value) { invoke("setData", this[nodeId], value ?? ""); }
         get textContent() { return this.data; }
         set textContent(value) { this.data = value; }
         get nodeValue() { return this.data; }
         set nodeValue(value) { this.data = value; }
-        remove() { invoke("remove", this.index); }
+        remove() { invoke("remove", this[nodeId]); }
     }
     class Text extends CharacterData {
         get nodeType() { return 3; }
@@ -192,10 +198,10 @@
         get nodeName() { return "#comment"; }
     }
     class Parent extends Node {
-        querySelector(css) { return node(invoke("query", this.index, css)); }
-        querySelectorAll(css) { return invoke("all", this.index, css).map(node); }
-        getElementsByTagName(tag) { return invoke("byTag", this.index, tag).map(node); }
-        getElementsByClassName(classes) { return invoke("byClass", this.index, classes).map(node); }
+        querySelector(css) { return node(invoke("query", this[nodeId], css)); }
+        querySelectorAll(css) { return invoke("all", this[nodeId], css).map(node); }
+        getElementsByTagName(tag) { return invoke("byTag", this[nodeId], tag).map(node); }
+        getElementsByClassName(classes) { return invoke("byClass", this[nodeId], classes).map(node); }
     }
     class TokenList {
         constructor(element) { this.element = element; }
@@ -267,22 +273,22 @@
         set scrollTop(value) {}
         get scrollLeft() { return 0; }
         set scrollLeft(value) {}
-        get href() { return invoke("href", this.index); }
+        get href() { return invoke("href", this[nodeId]); }
         set href(value) { this.setAttribute("href", value); }
-        get src() { return invoke("src", this.index); }
+        get src() { return invoke("src", this[nodeId]); }
         set src(value) { this.setAttribute("src", value); }
-        get action() { return invoke("action", this.index); }
+        get action() { return invoke("action", this[nodeId]); }
         set action(value) { this.setAttribute("action", value); }
         get style() { return inlineStyle(this); }
         set style(value) { this.setAttribute("style",value); }
-        get localName() { return invoke("tag", this.index); }
+        get localName() { return localNames.get(this) ?? invoke("tag", this[nodeId]); }
         get tagName() { return this.localName.toUpperCase(); }
         get nodeName() { return this.tagName; }
         get nodeType() { return 1; }
-        get namespaceURI() { return invoke("namespace", this.index); }
-        get attributes() { return invoke("attributes", this.index).map(([name, value]) => ({name, value})); }
-        get childNodes() { return invoke("childNodes", this.index).map(node); }
-        get firstChild() { return node(invoke("firstChild", this.index)); }
+        get namespaceURI() { return invoke("namespace", this[nodeId]); }
+        get attributes() { return invoke("attributes", this[nodeId]).map(([name, value]) => ({name, value})); }
+        get childNodes() { return invoke("childNodes", this[nodeId]).map(node); }
+        get firstChild() { return node(invoke("firstChild", this[nodeId])); }
         get classList() { return new TokenList(this); }
         get dataset() {
             const element = this;
@@ -300,28 +306,28 @@
                 deleteProperty(_, key) { element.removeAttribute(attr(key)); return true; }
             });
         }
-        matches(css) { return invoke("matches", this.index, css); }
+        matches(css) { return invoke("matches", this[nodeId], css); }
         closest(css) {
             for (let p = this; p; p = p.parentElement) if (p.matches(css)) return p;
             return null;
         }
-        get children() { return invoke("children", this.index).map(node); }
+        get children() { return invoke("children", this[nodeId]).map(node); }
         get firstElementChild() { return this.children[0] || null; }
         get lastElementChild() { return this.children.at(-1) || null; }
-        get textContent() { return invoke("text", this.index); }
-        set textContent(value) { invoke("setText", this.index, value ?? ""); }
+        get textContent() { return invoke("text", this[nodeId]); }
+        set textContent(value) { invoke("setText", this[nodeId], value ?? ""); }
         get innerText() { return this.textContent; }
         set innerText(value) { this.textContent = value; }
-        get innerHTML() { return invoke("html", this.index); }
-        set innerHTML(value) { invoke("setHtml", this.index, value); }
-        getAttribute(key) { return invoke("attr", this.index, String(key).toLowerCase()); }
+        get innerHTML() { return invoke("html", this[nodeId]); }
+        set innerHTML(value) { invoke("setHtml", this[nodeId], value); }
+        getAttribute(key) { return invoke("attr", this[nodeId], String(key).toLowerCase()); }
         hasAttribute(key) { return this.getAttribute(key) !== null; }
-        setAttribute(key, value) { invoke("set", this.index, String(key).toLowerCase(), value); }
-        removeAttribute(key) { invoke("unset", this.index, String(key).toLowerCase()); }
-        appendChild(child) { invoke("append", this.index, child.index); return child; }
+        setAttribute(key, value) { invoke("set", this[nodeId], String(key).toLowerCase(), value); }
+        removeAttribute(key) { invoke("unset", this[nodeId], String(key).toLowerCase()); }
+        appendChild(child) { invoke("append", this[nodeId], child[nodeId]); return child; }
         insertBefore(child, before) {
             if (before == null) return this.appendChild(child);
-            invoke("before", this.index, child.index, before.index);
+            invoke("before", this[nodeId], child[nodeId], before[nodeId]);
             return child;
         }
         removeChild(child) {
@@ -332,23 +338,22 @@
         focus() { moveFocus(this); }
         blur() { if (document.activeElement === this) moveFocus(null); }
         append(...children) { for (const child of children) this.appendChild(child); }
-        prepend(...children) { for (const child of children.reverse()) invoke("prepend", this.index, child.index); }
-        insertAdjacentHTML(position, html) { invoke("adjacent", this.index, String(position).toLowerCase(), html); }
-        remove() { invoke("remove", this.index); }
-        get options() { if (this.tagName === "SELECT") return invoke("options", this.index, "all").map(node); }
-        get selectedOptions() { if (this.tagName === "SELECT") return invoke("options", this.index, "selected").map(node); }
-        get selectedIndex() { if (this.tagName === "SELECT") return invoke("options", this.index, "index") ?? -1; }
-        set selectedIndex(index) { if (this.tagName === "SELECT") invoke("selectIndex", this.index, Number(index)); }
-        get selected() { if (this.tagName === "OPTION") return invoke("selected", this.index); }
-        set selected(value) { if (this.tagName === "OPTION") invoke("setSelected", this.index, !!value); }
+        prepend(...children) { for (const child of children.reverse()) invoke("prepend", this[nodeId], child[nodeId]); }
+        insertAdjacentHTML(position, html) { invoke("adjacent", this[nodeId], String(position).toLowerCase(), html); }
+        remove() { invoke("remove", this[nodeId]); }
+        get selectedOptions() { if (this.tagName === "SELECT") return invoke("options", this[nodeId], "selected").map(node); }
+        get selectedIndex() { if (this.tagName === "SELECT") return invoke("options", this[nodeId], "index") ?? -1; }
+        set selectedIndex(index) { if (this.tagName === "SELECT") invoke("selectIndex", this[nodeId], Number(index)); }
+        get selected() { if (this.tagName === "OPTION") return invoke("selected", this[nodeId]); }
+        set selected(value) { if (this.tagName === "OPTION") invoke("setSelected", this[nodeId], !!value); }
         get defaultSelected() { if (this.tagName === "OPTION") return this.hasAttribute("selected"); }
         set defaultSelected(value) {
             if (this.tagName !== "OPTION") return;
             if (value) this.setAttribute("selected", ""); else this.removeAttribute("selected");
         }
         get value() {
-            if (this.tagName === "SELECT") return invoke("options", this.index, "value");
-            if (this.tagName === "OPTION") return invoke("optionValue", this.index);
+            if (this.tagName === "SELECT") return invoke("options", this[nodeId], "value");
+            if (this.tagName === "OPTION") return invoke("optionValue", this[nodeId]);
             const value = this.getAttribute("value");
             if (value != null) return value;
             if (this.tagName === "INPUT" && ["checkbox","radio"].includes(this.type.toLowerCase())) return "on";
@@ -356,7 +361,7 @@
             return "";
         }
         set value(v) {
-            if (this.tagName === "SELECT") invoke("selectValue", this.index, v);
+            if (this.tagName === "SELECT") invoke("selectValue", this[nodeId], v);
             else {
                 const value = String(v), changed = textField(this) && value !== this.value;
                 this.setAttribute("value", value);
@@ -375,16 +380,16 @@
             setRange(this, 0, this.value.length);
             this.dispatchEvent(new Event("select", {bubbles:true}));
         }
-        get form() { return node(invoke("form", this.index)); }
-        get checked() { return invoke("checked", this.index); }
-        set checked(value) { invoke("setChecked", this.index, !!value); }
+        get form() { return node(invoke("form", this[nodeId])); }
+        get checked() { return invoke("checked", this[nodeId]); }
+        set checked(value) { invoke("setChecked", this[nodeId], !!value); }
         click() {
-            if (invoke("fieldDisabled", this.index)) return;
+            if (invoke("fieldDisabled", this[nodeId])) return;
             const start = submissions;
             const type = this.type.toLowerCase();
             const choice = this.tagName === "INPUT" && ["checkbox","radio"].includes(type);
             const checked = choice && this.checked;
-            const previous = choice && type === "radio" && node(invoke("checkedPeer", this.index));
+            const previous = choice && type === "radio" && node(invoke("checkedPeer", this[nodeId]));
             const changed = choice && (type === "checkbox" || !checked);
             // Click listeners observe the proposed state. Cancellation restores it.
             if (changed) this.checked = !checked;
@@ -402,7 +407,7 @@
                 else navigation = {url};
             }
             // A handler can already have submitted, including via requestSubmit().
-            if (isSubmit(this) && !navigation && submissions === start && !invoke("fieldDisabled", this.index))
+            if (isSubmit(this) && !navigation && submissions === start && !invoke("fieldDisabled", this[nodeId]))
                 this.form?.requestSubmit(this);
             if (changed) emitInput(this);
         }
@@ -439,6 +444,103 @@
     class HTMLIFrameElement extends HTMLElement {
         static [Symbol.hasInstance](node) {
             return node instanceof HTMLElement && node.localName === "iframe";
+        }
+    }
+    class HTMLOptionElement extends HTMLElement {
+        static [Symbol.hasInstance](value) {
+            return value instanceof HTMLElement && value.localName === "option";
+        }
+        get index() {
+            const select = this.closest("select");
+            return select ? Math.max(0, select.options.indexOf(this)) : 0;
+        }
+        get text() { return this.textContent.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, ""); }
+        set text(value) { this.textContent = String(value); }
+        get label() { return this.getAttribute("label") || this.text; }
+        set label(value) { this.setAttribute("label", value); }
+    }
+    function Option(text = "", value, defaultSelected = false, selected = false) {
+        if (!new.target) throw new TypeError("Option requires new");
+        const option = document.createElement("option");
+        if (text !== "") option.text = text;
+        if (value !== undefined) option.value = value;
+        if (defaultSelected) option.defaultSelected = true;
+        if (!!selected !== !!defaultSelected) option.selected = !!selected;
+        return option;
+    }
+    Option.prototype = HTMLOptionElement.prototype;
+    const optionCollections = new WeakMap();
+    function optionNodes(select) {
+        return invoke("options", select[nodeId], "all").map(node);
+    }
+    function optionCollection(select) {
+        // Resolve indices against the live tree. Iterators take one bounded
+        // snapshot instead of doing a host round trip for each option.
+        const methods = {
+            add: (item, before) => select.add(item, before),
+            remove: (index = 0) => select.remove(index),
+            item: index => select.item(index),
+            namedItem: name => select.namedItem(name),
+            get length() { return select.length; },
+            set length(value) { select.length = value; },
+            get selectedIndex() { return select.selectedIndex; },
+            set selectedIndex(value) { select.selectedIndex = value; }
+        };
+        return new Proxy(methods, {
+            get(obj, key) {
+                if (key in obj) return obj[key];
+                const values = optionNodes(select);
+                const value = values[key];
+                return typeof value === "function" ? value.bind(values) : value;
+            }
+        });
+    }
+    function selectFallback(select) {
+        if (select.multiple || Number(select.getAttribute("size")) > 1 || select.selectedIndex >= 0) return;
+        const first = optionNodes(select).find(opt => !opt.disabled && !opt.closest("optgroup[disabled]"));
+        if (first) first.selected = true;
+    }
+    class HTMLSelectElement extends HTMLElement {
+        static [Symbol.hasInstance](value) {
+            return value instanceof HTMLElement && value.localName === "select";
+        }
+        get options() {
+            if (!optionCollections.has(this)) optionCollections.set(this, optionCollection(this));
+            return optionCollections.get(this);
+        }
+        get length() { return optionNodes(this).length; }
+        set length(value) {
+            const length = Number(value) >>> 0;
+            if (length > 4096) throw new RangeError("select option limit exceeded");
+            const options = optionNodes(this);
+            for (let i = options.length - 1; i >= length; --i) options[i].remove();
+            for (let i = options.length; i < length; ++i) this.appendChild(document.createElement("option"));
+            selectFallback(this);
+        }
+        item(index) { return optionNodes(this)[Number(index) >>> 0] ?? null; }
+        namedItem(name) {
+            name = String(name);
+            return name && optionNodes(this).find(opt => opt.id === name || opt.getAttribute("name") === name) || null;
+        }
+        add(item, before = null) {
+            if (!(item instanceof HTMLElement) || !["option", "optgroup"].includes(item.localName))
+                throw new TypeError("expected an option or optgroup");
+            if (before !== null && !(before instanceof Element)) before = this.item(Number(before) | 0);
+            if (before && (before === this || !this.contains(before))) throw new Error("not a child of this select");
+            if (before === item) return;
+            const chosen = item.selected;
+            if (before) before.parentElement.insertBefore(item, before);
+            else this.appendChild(item);
+            if (chosen && !this.multiple) item.selected = true;
+            selectFallback(this);
+        }
+        remove(index) {
+            if (arguments.length === 0) return super.remove();
+            const item = this.item(Number(index) | 0);
+            if (item) {
+                item.remove();
+                selectFallback(this);
+            }
         }
     }
     class SVGElement extends Element {
@@ -480,13 +582,13 @@
             super();
             if (form === undefined) return;
             if (form.tagName !== "FORM") throw new TypeError("expected a form");
-            for (const field of invoke("fields", form.index).map(node)) {
+            for (const field of invoke("fields", form[nodeId]).map(node)) {
                 const type = field.type.toLowerCase();
-                if (invoke("fieldDisabled", field.index) || !field.name || ["file","reset","button","image"].includes(type)) continue;
+                if (invoke("fieldDisabled", field[nodeId]) || !field.name || ["file","reset","button","image"].includes(type)) continue;
                 if ((field.tagName === "BUTTON" || type === "submit") && field !== submitter) continue;
                 if ((type === "checkbox" || type === "radio") && !field.checked) continue;
                 if (field.tagName === "SELECT") {
-                    for (const index of invoke("options", field.index, "enabled"))
+                    for (const index of invoke("options", field[nodeId], "enabled"))
                         this.append(field.name, node(index).value);
                 } else this.append(field.name, field.value);
             }
@@ -707,14 +809,14 @@
     }
     function moveFocus(next) {
         const old = node(invoke("active"));
-        if (old === next || (next && !invoke("focusable", next.index))) return;
+        if (old === next || (next && !invoke("focusable", next[nodeId]))) return;
         function notify(el, type, relatedTarget, bubbles = false) {
             const event = new Event(type, {bubbles});
             event.relatedTarget = relatedTarget;
             el.dispatchEvent(event);
         }
         if (old) {
-            invoke("focus", old.index, false);
+            invoke("focus", old[nodeId], false);
             if (edited.has(old)) {
                 const original = edited.get(old);
                 edited.delete(old);
@@ -724,8 +826,8 @@
             notify(old, "focusout", next, true);
         }
         // A blur handler may have moved focus or removed the destination.
-        if (!next || invoke("active") != null || !invoke("focusable", next.index)) return;
-        invoke("focus", next.index, true);
+        if (!next || invoke("active") != null || !invoke("focusable", next[nodeId])) return;
+        invoke("focus", next[nodeId], true);
         notify(next, "focus", old);
         if (document.activeElement === next) notify(next, "focusin", old, true);
     }
@@ -739,7 +841,7 @@
     function implicitSubmit(el) {
         const form = el.form;
         if (!form) return;
-        const fields = invoke("fields", form.index).map(node);
+        const fields = invoke("fields", form[nodeId]).map(node);
         // A disabled first submitter blocks the action, including any later button.
         const first = fields.find(isSubmit);
         if (first) first.click();
@@ -757,7 +859,7 @@
     }
     function editSelection(el, data, inputType, current) {
         const writable = () => current() && el.isConnected && !el.hasAttribute("readonly") &&
-            !invoke("fieldDisabled", el.index) && textField(el);
+            !invoke("fieldDisabled", el[nodeId]) && textField(el);
         if (!writable()) return;
         const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
         if (!el.dispatchEvent(before) || !writable()) return;
@@ -788,7 +890,7 @@
         el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
     }
     function interact(el, action, text) {
-        if (!el.isConnected || !invoke("focusable", el.index)) return "control cannot be focused";
+        if (!el.isConnected || !invoke("focusable", el[nodeId])) return "control cannot be focused";
         if (action === "blur") { el.blur(); return ""; }
         if (action !== "focus" && !textField(el)) return "expected a text field";
         el.focus();
@@ -838,7 +940,7 @@
         const checkbox = el.tagName === "INPUT" && type === "checkbox";
         if (down && current()) {
             if (key === "Tab" || (radio && key.startsWith("Arrow"))) {
-                const next = node(invoke("step", el.index, gesture));
+                const next = node(invoke("step", el[nodeId], gesture));
                 if (next && next !== el) {
                     next.focus();
                     if (key !== "Tab" && document.activeElement === next && !next.checked) next.click();
@@ -930,7 +1032,7 @@
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
-        Document, HTMLElement, HTMLIFrameElement, SVGElement, MathMLElement,
+        Document, HTMLElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
@@ -966,21 +1068,21 @@
                     el.hasAttribute("readonly") || (el.tagName === "INPUT" &&
                     ["file","button","submit","checkbox","radio","hidden"].includes(el.type.toLowerCase())))
                     return "expected an editable field";
-                if (el.tagName === "SELECT" && !invoke("canSelect", el.index, event.value))
+                if (el.tagName === "SELECT" && !invoke("canSelect", el[nodeId], event.value))
                     return "select option unavailable";
             }
-            if (invoke("focusable", el.index)) {
+            if (invoke("focusable", el[nodeId])) {
                 el.focus();
                 if (document.activeElement !== el) return "control lost focus before dispatch";
             } else if (event.type === "press") return "control cannot be focused";
             if (event.type === "click") el.click();
             else if (event.type === "press") press(el, event.key);
             else {
-                if (el.hasAttribute("readonly") || !el.isConnected || invoke("fieldDisabled", el.index))
+                if (el.hasAttribute("readonly") || !el.isConnected || invoke("fieldDisabled", el[nodeId]))
                     return "field changed before dispatch";
                 if (el.tagName === "SELECT") {
                     const values = event.type === "select" ? event.values : [event.value];
-                    const changed = invoke("select", el.index, stringify(values));
+                    const changed = invoke("select", el[nodeId], stringify(values));
                     if (!changed && event.type === "select") return "";
                 } else {
                     edited.delete(el);
