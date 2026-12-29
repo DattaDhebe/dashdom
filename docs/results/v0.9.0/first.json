@@ -1,0 +1,4253 @@
+{
+  "mode": "public_static_replay",
+  "started_utc": "2026-12-29T12:20:02.091689+00:00",
+  "manifest_sha256": "ea6f353646552946aed4e2ad8b2b568ff215f2099485db4d51f571d7bc80badf",
+  "versions": {
+    "dashdom": "dashdom 0.9.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "summary": {
+    "dashdom": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 65,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 111.65
+    },
+    "chrome": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 65,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 676.12
+    },
+    "edge": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 65,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 686.99
+    },
+    "firefox": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 65,
+        "no_match": 1,
+        "content_mismatch": 10
+      },
+      "pass_median_ms": 1613.97
+    }
+  },
+  "cases": [
+    {
+      "id": "www.python.org",
+      "group": "language",
+      "collection_ms": 2478.0,
+      "sha256": "db2d84528734907b223f26ecc3bc695e2c6a5abadd307d23eab784747500dfc5",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 93.96
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 851.56
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 818.44
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2822.16
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 85,
+          "nonempty": 85,
+          "text_sha256": "c2d77396ea6af03ea8649d1c81c05372dbcf935fc6522cd77f2fd9416e9833f8"
+        }
+      }
+    },
+    {
+      "id": "doc.rust-lang.org",
+      "group": "language",
+      "collection_ms": 2598.38,
+      "sha256": "0d8aa459c58914357d89b659ace9b5c5654ae0407c1d592c81ffd0b121c87cea",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 41.42
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 622.84
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 907.64
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2056.55
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 14,
+          "nonempty": 10,
+          "text_sha256": "2c4ecf109f0059d47b2b846dd460683959e5dd9c360acd914e6e802cb6a9b534"
+        }
+      }
+    },
+    {
+      "id": "go.dev",
+      "group": "language",
+      "collection_ms": 3175.15,
+      "sha256": "63b6d9acdfd3759cbd0ed7547f1c44fd62a5aeb8fd70ad9cf7ea0c70c1d0a509",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 66.9
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 707.38
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 932.96
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1930.8
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 52,
+          "text_sha256": "14a8dfe14d9ae1fbcb5d17c943347664c672ca2e3af0d3c27e3bd2b8636a3a49"
+        }
+      }
+    },
+    {
+      "id": "www.ruby-lang.org",
+      "group": "language",
+      "collection_ms": 3032.62,
+      "sha256": "b14300cc128bcb1197fbc01adb0bc6cae660d8f64b55a4e5afa0ace7a0437816",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 146.78
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1152.25
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 744.18
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2271.72
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 25,
+          "nonempty": 23,
+          "text_sha256": "a79729c9b8ac5efd2dd2e0a0778f7fb7274230bfc8791084a8c3d662e75a2e27"
+        }
+      }
+    },
+    {
+      "id": "www.php.net",
+      "group": "language",
+      "collection_ms": 3339.71,
+      "sha256": "433afd2d31a47c03b65de8bf54e50b2cd847f16a0a7092e33f74850bf37bd25d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 500.08
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 653.13
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 713.2
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2826.38
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 88,
+          "nonempty": 78,
+          "text_sha256": "6d17fce73223009a7ad834bd5699e7524b06f1eede7ab44327a22b1dc0d233b2"
+        }
+      }
+    },
+    {
+      "id": "kotlinlang.org",
+      "group": "language",
+      "collection_ms": 3509.03,
+      "sha256": "7260fa8e856409da0076dbab84784800989334790e9b4769d88212f99d7f76f4",
+      "engines": {
+        "dashdom": {
+          "result": "no_match",
+          "elapsed_ms": 1141.02
+        },
+        "chrome": {
+          "result": "no_match",
+          "elapsed_ms": 2047.73
+        },
+        "edge": {
+          "result": "no_match",
+          "elapsed_ms": 602.32
+        },
+        "firefox": {
+          "result": "no_match",
+          "elapsed_ms": 1953.85
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 90.59
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 558.83
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 518.59
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1557.14
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "11833a4be84125a37bc1c8c402fb7584396adca23205b5760e2db5f59f20f3d9"
+        }
+      }
+    },
+    {
+      "id": "www.scala-lang.org",
+      "group": "language",
+      "collection_ms": 3401.93,
+      "sha256": "8af63ff6785e0a91256e279f295f6c57c97a5c4fbafa66575e8eb5c822a7e6b7",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 236.04
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1247.92
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1557.49
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2941.8
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "455cbacb19f03987cdd8b5c1304083f75974225358e40f030722509ff45c174d"
+        }
+      }
+    },
+    {
+      "id": "www.haskell.org",
+      "group": "language",
+      "collection_ms": 7435.81,
+      "sha256": "4f6ca84ade3c6fad05f86154ec0e3e417941469f46cc10f17f54ac622448a103",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 268.35
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 616.83
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 683.52
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1504.42
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 17,
+          "text_sha256": "4ce323c0dd26e63d9db649f3f8383fc7ed14caa64f357fcbbc097d30187c92bb"
+        }
+      }
+    },
+    {
+      "id": "julialang.org",
+      "group": "language",
+      "collection_ms": 3043.36,
+      "sha256": "b06cccb22b4a62e408aede8c76b1a1b4341d6e627c648dcc3fdbf76be10df2f9",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 137.17
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 665.77
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 579.81
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1712.61
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "1c8b049ba796e21453f0943d7e933e0b71816385286764bcfab82e24e145f712"
+        }
+      }
+    },
+    {
+      "id": "dart.dev",
+      "group": "language",
+      "collection_ms": 2860.13,
+      "sha256": "72c3b82ea467db32e871c49fd20ed1bf92d9c13f3a3f813deda67bfbda3524fe",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 117.63
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 766.36
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 864.43
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 4843.95
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "0df36e85bcf5c0d52d456608a6755eb97f5edfa60f09c4af4f6dd9777f675926"
+        }
+      }
+    },
+    {
+      "id": "developer.mozilla.org",
+      "group": "web",
+      "collection_ms": 3234.26,
+      "sha256": "34753e3479c986f1b04b6a9020f3f409c7543889a6e6e2ea696732c17b396a0d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 190.78
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 963.95
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 716.87
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1244.67
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "6a303b21efac05f95f9feb756f7b9238f69c5099e94b041cdb7ca9341d825f8a"
+        }
+      }
+    },
+    {
+      "id": "www.w3.org",
+      "group": "web",
+      "collection_ms": 2886.97,
+      "sha256": "6e3c5fe397257cae509a2fb4752b73062cf8cbeb92c2cec618989b17e4cf7057",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 312.64
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1269.53
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 940.62
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1956.86
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "1b31a578ce4bb195d8a2a5ee56733b1269369aaa2a75127a6f1fd98ae6ff3b1a"
+        }
+      }
+    },
+    {
+      "id": "html.spec.whatwg.org",
+      "group": "web",
+      "collection_ms": 5751.18,
+      "sha256": "1151bc897378f62b907e1a86e8b329ea2b4b5d8b935a597601f244dc59327781",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 133.34
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 942.31
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 779.15
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2150.7
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 18,
+          "text_sha256": "93b38343b3905dd01e5d1fcd34debdc4af5764fbcfedaed3d9c925deadc14e04"
+        }
+      }
+    },
+    {
+      "id": "web.dev",
+      "group": "web",
+      "collection_ms": 4468.73,
+      "sha256": "d203626b7f652b9c2f7df60e3c041b7210d9978e38b785b32e0b612b83a0c60f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 263.67
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 793.9
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 657.22
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1524.22
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 20,
+          "text_sha256": "c4f546f347d00837053de69a48dffd4fc2bbf3b6eb86ba236a05399906887693"
+        }
+      }
+    },
+    {
+      "id": "www.typescriptlang.org",
+      "group": "web",
+      "collection_ms": 2769.56,
+      "sha256": "0f4240ccc8b4aa2e72d8dc2a917af75c7a7695a1188e5100da29fc494d0d7bb8",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 94.15
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 531.73
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 503.6
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1786.17
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 11,
+          "nonempty": 9,
+          "text_sha256": "d40b8cfa851fd1a0268351f2ed60de563da3fd34f4b8815f9629a5f2143cd781"
+        }
+      }
+    },
+    {
+      "id": "react.dev",
+      "group": "web",
+      "collection_ms": 2704.56,
+      "sha256": "f6798027a1ff0ecbb4fc3d741b6d4263865e0a42a3dd97f39b06174d39e01839",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 418.52
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1562.66
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 843.55
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1241.11
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "7eaebbe5bce94d0209116711142eeb5c2e0651e2d61c50459aa7e8776532e68c"
+        }
+      }
+    },
+    {
+      "id": "vuejs.org",
+      "group": "web",
+      "collection_ms": 2548.43,
+      "sha256": "2d980ebdac5847ee07b0d94368762a3e6894ce677e05ed5c1cffc3d284b2cbe6",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 54.25
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 534.87
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 683.37
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1451.88
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "3b16117f6dff3c0acdef0d1b5dbfc4b1de7eb5d27feef3f8d6b0cc8814800cb7"
+        }
+      }
+    },
+    {
+      "id": "angular.dev",
+      "group": "web",
+      "collection_ms": 2813.08,
+      "sha256": "609e256e923b4fa8b05f9246f554736a5746806cbf2f5b8cebaa725764c4b5c0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 126.15
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1141.36
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 833.66
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1840.8
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 53,
+          "nonempty": 51,
+          "text_sha256": "d27df7e95ef99f2b0e8a0036e29d81187e6f13e0d0b14e76231ff30593ddb1ef"
+        }
+      }
+    },
+    {
+      "id": "nextjs.org",
+      "group": "web",
+      "collection_ms": 3185.06,
+      "sha256": "775f21059a4a4bde48cf1853552de38fc3efd155343f410fdeeecd04eafb98e7",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 189.73
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 713.79
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 834.23
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1722.03
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 90,
+          "text_sha256": "b28351591c1dae714033fa0aee4c7b6cb08e7e2b6a6c5ddf3bb7edd272013b84"
+        }
+      }
+    },
+    {
+      "id": "preactjs.com",
+      "group": "web",
+      "collection_ms": 3844.36,
+      "sha256": "973e02c47ac376ad441cf22c2709cad6d4ee32fedc1a1cd65857f2466cbf6d70",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 131.33
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 866.9
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 676.97
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 3593.74
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 64,
+          "nonempty": 63,
+          "text_sha256": "191ad695561ef0a9dffc2f5271a883e1f22e8cc670f7b508356420a062e0c205"
+        }
+      }
+    },
+    {
+      "id": "git-scm.com",
+      "group": "infra",
+      "collection_ms": 3420.2,
+      "sha256": "c2b5ca31cbd55b38818316b2867aa45e04bb02794f8becde8de7da2712891b5a",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 453.09
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1262.73
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 950.19
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2156.61
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 62,
+          "nonempty": 62,
+          "text_sha256": "21d3eb6fe6d0683747a82059a2972f46c58701dacdda9ede2cd765c95e4f1c48"
+        }
+      }
+    },
+    {
+      "id": "docs.docker.com",
+      "group": "infra",
+      "unavailable": "document_http_301",
+      "collection_ms": 2719.45
+    },
+    {
+      "id": "kubernetes.io",
+      "group": "infra",
+      "collection_ms": 2832.2,
+      "sha256": "196a12d2be79afbc43069df78c3f3eda1eb3a32757d5d5a60f004fbcf901fb5d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 210.82
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 812.91
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 971.92
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2506.44
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 96,
+          "text_sha256": "fac2f957bcb5fbc2c7a6dbc0b0567970774dcdd6387e89f6d1be361d510b9c2b"
+        }
+      }
+    },
+    {
+      "id": "www.postgresql.org",
+      "group": "infra",
+      "collection_ms": 4365.76,
+      "sha256": "ccc114c6e9496fad23cb75f986074c0ae3a953717d49b901f043e4c46f15d8a0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 121.05
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 961.59
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 540.67
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1817.03
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 18,
+          "nonempty": 13,
+          "text_sha256": "9ca3e8e938a63f37c080b0800566eb89dd59d5aa87ad6914761f2141aa5032b7"
+        }
+      }
+    },
+    {
+      "id": "www.sqlite.org",
+      "group": "infra",
+      "collection_ms": 5481.98,
+      "sha256": "553c24101f0d975f1af72161806475ed71b1401363794f0a67dfdd500a1c2737",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 43.7
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 535.26
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 533.6
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1273.87
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "d818ce1b5aecd3037e268b86b9fb99da9af28ffa02643db33a1e0a598e17ce52"
+        }
+      }
+    },
+    {
+      "id": "redis.io",
+      "group": "infra",
+      "collection_ms": 2799.06,
+      "sha256": "aaae12783d5e3310013852864d8fa381ce068f87ee0ec241970dd4dbe45fd1b6",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 107.43
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 526.02
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 463.75
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 2032.15
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 77.11
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 485.57
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 559.65
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1609.46
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 35,
+          "nonempty": 32,
+          "text_sha256": "f6730c0504810204a9f9d09060f852b8dbde1419a2de5d25d3a93dc728705317"
+        }
+      }
+    },
+    {
+      "id": "nginx.org",
+      "group": "infra",
+      "collection_ms": 4730.5,
+      "sha256": "f8789ca9bf6a6b3a7297487441b47c5973cae4cd252873ea909f5cf22c66f6c7",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 66.2
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 654.42
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 442.6
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1374.37
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 19,
+          "nonempty": 17,
+          "text_sha256": "5be52abc9000e56d6f067f493ca39a9366845f2aa38cfeed3793224d0008f577"
+        }
+      }
+    },
+    {
+      "id": "httpd.apache.org",
+      "group": "infra",
+      "collection_ms": 2771.05,
+      "sha256": "ee9c200301875659f3a5727968521d85a216197535747c904f277e4429623b54",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 70.38
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 361.07
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 419.07
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1217.82
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 9,
+          "nonempty": 8,
+          "text_sha256": "582aca13caf2b805eefd88487330412359c1154a81526d862634eb8f44db80c1"
+        }
+      }
+    },
+    {
+      "id": "curl.se",
+      "group": "infra",
+      "collection_ms": 3084.78,
+      "sha256": "dd893afe5f19d0fb90885985032c9763161f756c9711b2bc3ff416cc41c0d487",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 72.62
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 683.64
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 896.87
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1075.15
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 72,
+          "nonempty": 71,
+          "text_sha256": "b4b2b68504c245decd3220d9921823cef0bd00edc4f12bd7a3c1dffcc5f93b31"
+        }
+      }
+    },
+    {
+      "id": "www.gnu.org",
+      "group": "infra",
+      "collection_ms": 8368.6,
+      "sha256": "78d0eefbe60cfe7345ffdafede7294f055b04e53bd520360ff699b24f81e2b4b",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 133.39
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1024.22
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1243.77
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1812.62
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e9056fc02ca1ec1753147e0b902c5a745f585e7d8ee36bae44dc0fc14eab4128"
+        }
+      }
+    },
+    {
+      "id": "www.debian.org",
+      "group": "community",
+      "collection_ms": 5054.52,
+      "sha256": "1a650e8a64144cb9b7a66876d865ce1311b95176b8a05c3b42f6e0832083a047",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 116.06
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 539.93
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 475.81
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1171.84
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 16,
+          "nonempty": 16,
+          "text_sha256": "d006b56c98786b7bce461500a0b80e7cc91f95a99ee06585e8642734e0f92052"
+        }
+      }
+    },
+    {
+      "id": "ubuntu.com",
+      "group": "community",
+      "collection_ms": 4829.52,
+      "sha256": "767783c5867c58e039e3a02d107c97bad1445ec374a3ae51d8ab532e52eb0d37",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 49.77
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 778.45
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 595.44
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1547.69
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "84463f6e6d9f5dc1441bf7b6428e692048f42aaaf999ad3949852d471e4f4617"
+        }
+      }
+    },
+    {
+      "id": "fedoraproject.org",
+      "group": "community",
+      "collection_ms": 3206.54,
+      "sha256": "6f359faf0a13537ed9e1ead0ea9bd69d2be14eea7479243fbe748973c79468ba",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 97.13
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 984.83
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 850.86
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2149.7
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "76ae90100ab076cb4a9c681208f7831b99b82a8c6bfda4bd4244ce64464ad88e"
+        }
+      }
+    },
+    {
+      "id": "archlinux.org",
+      "group": "community",
+      "collection_ms": 4371.05,
+      "sha256": "2b47867dd33b3ea697c39ca3d659d1d77d9e1b3f5ee2a4665b8e17bce507f83c",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 98.62
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 629.12
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 748.28
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1569.39
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 3,
+          "nonempty": 3,
+          "text_sha256": "550a66e49f3f82f8403de9a7fd1a0dee7d53b645b81f6d5a887b5b72f8204b49"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 3,
+          "nonempty": 3,
+          "text_sha256": "550a66e49f3f82f8403de9a7fd1a0dee7d53b645b81f6d5a887b5b72f8204b49"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 3,
+          "nonempty": 3,
+          "text_sha256": "550a66e49f3f82f8403de9a7fd1a0dee7d53b645b81f6d5a887b5b72f8204b49"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 3,
+          "nonempty": 3,
+          "text_sha256": "550a66e49f3f82f8403de9a7fd1a0dee7d53b645b81f6d5a887b5b72f8204b49"
+        }
+      }
+    },
+    {
+      "id": "www.freebsd.org",
+      "group": "community",
+      "collection_ms": 3662.85,
+      "sha256": "04ece829a04fdb8cd8247e2dc2befc4883854c55172565f7b62731dda5efeebd",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 422.91
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 730.93
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 686.99
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2032.7
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 49,
+          "nonempty": 48,
+          "text_sha256": "414875db6f288720d4ae924e57de88eb499e6368ff0921e1ce1760229c027ce6"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 49,
+          "nonempty": 48,
+          "text_sha256": "414875db6f288720d4ae924e57de88eb499e6368ff0921e1ce1760229c027ce6"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 49,
+          "nonempty": 48,
+          "text_sha256": "414875db6f288720d4ae924e57de88eb499e6368ff0921e1ce1760229c027ce6"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 49,
+          "nonempty": 48,
+          "text_sha256": "414875db6f288720d4ae924e57de88eb499e6368ff0921e1ce1760229c027ce6"
+        }
+      }
+    },
+    {
+      "id": "www.openbsd.org",
+      "group": "community",
+      "collection_ms": 5536.96,
+      "sha256": "55e1b9d199f87d9d457601045614a18857ddd0c9b0c50a110a5244f466b6f341",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 75.69
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 436.22
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 489.06
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 955.12
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 27,
+          "nonempty": 26,
+          "text_sha256": "9c4241fc036ad5e173096ed9e388bac4b8b32a4ab90962e43fa8fb915a31645f"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 27,
+          "nonempty": 26,
+          "text_sha256": "9c4241fc036ad5e173096ed9e388bac4b8b32a4ab90962e43fa8fb915a31645f"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 27,
+          "nonempty": 26,
+          "text_sha256": "9c4241fc036ad5e173096ed9e388bac4b8b32a4ab90962e43fa8fb915a31645f"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 27,
+          "nonempty": 26,
+          "text_sha256": "9c4241fc036ad5e173096ed9e388bac4b8b32a4ab90962e43fa8fb915a31645f"
+        }
+      }
+    },
+    {
+      "id": "www.kernel.org",
+      "group": "community",
+      "collection_ms": 2605.89,
+      "sha256": "d5234ffb96133f75a4abdc0e2dfaacb78d77988d46aa19986e237b0d7c5c2227",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 33.34
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 533.92
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 472.88
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1615.68
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 19,
+          "text_sha256": "d6f9b9bf960830c1192c3d481292f77f041a0c6ac3a69d258ad9b584f49f4cba"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 19,
+          "text_sha256": "d6f9b9bf960830c1192c3d481292f77f041a0c6ac3a69d258ad9b584f49f4cba"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 19,
+          "text_sha256": "d6f9b9bf960830c1192c3d481292f77f041a0c6ac3a69d258ad9b584f49f4cba"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 19,
+          "text_sha256": "d6f9b9bf960830c1192c3d481292f77f041a0c6ac3a69d258ad9b584f49f4cba"
+        }
+      }
+    },
+    {
+      "id": "www.libreoffice.org",
+      "group": "community",
+      "collection_ms": 5800.3,
+      "sha256": "d96fffecf68dc9dc6121012cb97701eeba5ad07b846ec159b7400435f3342641",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 124.57
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1169.58
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1010.42
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1596.34
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 17,
+          "nonempty": 13,
+          "text_sha256": "239fd6206604884fbf7f3a051a40226344ca48e48a95f822cac7e958d0bc98b0"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 17,
+          "nonempty": 13,
+          "text_sha256": "239fd6206604884fbf7f3a051a40226344ca48e48a95f822cac7e958d0bc98b0"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 17,
+          "nonempty": 13,
+          "text_sha256": "239fd6206604884fbf7f3a051a40226344ca48e48a95f822cac7e958d0bc98b0"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 17,
+          "nonempty": 13,
+          "text_sha256": "239fd6206604884fbf7f3a051a40226344ca48e48a95f822cac7e958d0bc98b0"
+        }
+      }
+    },
+    {
+      "id": "www.blender.org",
+      "group": "community",
+      "unavailable": "document_http_403",
+      "collection_ms": 2556.52
+    },
+    {
+      "id": "www.videolan.org",
+      "group": "community",
+      "unavailable": "robots_unsupported_pattern",
+      "collection_ms": 1185.21
+    },
+    {
+      "id": "www.rfc-editor.org",
+      "group": "standards",
+      "collection_ms": 3736.08,
+      "sha256": "d431760660ea44e130f6e919dab216df2d0b3a490567a98089267523368fe1e5",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 219.62
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1253.67
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1370.62
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 3365.59
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "d143a312e6185242b2be6d9b3b154715dc353f743975a4eab6baf607f6e00e69"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "d143a312e6185242b2be6d9b3b154715dc353f743975a4eab6baf607f6e00e69"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "d143a312e6185242b2be6d9b3b154715dc353f743975a4eab6baf607f6e00e69"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "d143a312e6185242b2be6d9b3b154715dc353f743975a4eab6baf607f6e00e69"
+        }
+      }
+    },
+    {
+      "id": "www.ietf.org",
+      "group": "standards",
+      "collection_ms": 2832.86,
+      "sha256": "276f38dbef9053f538930b42f24c5bfed97a04546d7db5bd6ea8835fffc7c1c5",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 114.15
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 572.43
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 730.5
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2327.21
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "f7308b049c9a3fb968604cdb00ebbbcef9ff088f00325766f841d5159c91f31b"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "f7308b049c9a3fb968604cdb00ebbbcef9ff088f00325766f841d5159c91f31b"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "f7308b049c9a3fb968604cdb00ebbbcef9ff088f00325766f841d5159c91f31b"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 98,
+          "text_sha256": "f7308b049c9a3fb968604cdb00ebbbcef9ff088f00325766f841d5159c91f31b"
+        }
+      }
+    },
+    {
+      "id": "www.iana.org",
+      "group": "standards",
+      "collection_ms": 2460.51,
+      "sha256": "90365b3e1cba9c15ddaf7ffe4336afcc5b78f7a5131817dc4f33186999246d9f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 167.95
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 561.61
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 962.64
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2678.89
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 37,
+          "nonempty": 37,
+          "text_sha256": "ce3442d350ff9a83d678d1c2816c1ddcf792960c582d6eb047a608a44e3bb14d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 37,
+          "nonempty": 37,
+          "text_sha256": "ce3442d350ff9a83d678d1c2816c1ddcf792960c582d6eb047a608a44e3bb14d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 37,
+          "nonempty": 37,
+          "text_sha256": "ce3442d350ff9a83d678d1c2816c1ddcf792960c582d6eb047a608a44e3bb14d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 37,
+          "nonempty": 37,
+          "text_sha256": "ce3442d350ff9a83d678d1c2816c1ddcf792960c582d6eb047a608a44e3bb14d"
+        }
+      }
+    },
+    {
+      "id": "www.icann.org",
+      "group": "standards",
+      "collection_ms": 11980.6,
+      "sha256": "d6049197f46b2f6642987a1355354369b3a454c0f5c8f7a8f2587bbec361c214",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 238.19
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 586.08
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 640.26
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1047.69
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 11,
+          "text_sha256": "e2e01cf73ad4fa9e8b0c9e6b9c2f37e8645d2b07ef74d849c45ffc14246aa67d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 11,
+          "text_sha256": "e2e01cf73ad4fa9e8b0c9e6b9c2f37e8645d2b07ef74d849c45ffc14246aa67d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 11,
+          "text_sha256": "e2e01cf73ad4fa9e8b0c9e6b9c2f37e8645d2b07ef74d849c45ffc14246aa67d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 11,
+          "text_sha256": "e2e01cf73ad4fa9e8b0c9e6b9c2f37e8645d2b07ef74d849c45ffc14246aa67d"
+        }
+      }
+    },
+    {
+      "id": "www.unicode.org",
+      "group": "standards",
+      "collection_ms": 3563.97,
+      "sha256": "7edc0fe3078d1279cfd23ea3d6ff434c0a5a5be5aef35228f358078af25f54da",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 60.28
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 486.95
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 428.78
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 966.56
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 12,
+          "nonempty": 12,
+          "text_sha256": "e1f89c4c9d0c2f1861028f1c1b12605df52fd2f0550a01efaad42e14d86c82a2"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 12,
+          "nonempty": 12,
+          "text_sha256": "e1f89c4c9d0c2f1861028f1c1b12605df52fd2f0550a01efaad42e14d86c82a2"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 12,
+          "nonempty": 12,
+          "text_sha256": "e1f89c4c9d0c2f1861028f1c1b12605df52fd2f0550a01efaad42e14d86c82a2"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 12,
+          "nonempty": 12,
+          "text_sha256": "e1f89c4c9d0c2f1861028f1c1b12605df52fd2f0550a01efaad42e14d86c82a2"
+        }
+      }
+    },
+    {
+      "id": "www.iso.org",
+      "group": "standards",
+      "unavailable": "robots_http_403",
+      "collection_ms": 356.46
+    },
+    {
+      "id": "www.ecma-international.org",
+      "group": "standards",
+      "unavailable": "document_http_301",
+      "collection_ms": 12703.03
+    },
+    {
+      "id": "www.w3schools.com",
+      "group": "standards",
+      "unavailable": "robots_http_403",
+      "collection_ms": 265.68
+    },
+    {
+      "id": "www.json.org",
+      "group": "standards",
+      "collection_ms": 4433.13,
+      "sha256": "6cd6be9ab71894d6b35153517f8ac9339664c1d6ecd4736aa3eb0535abf09213",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 87.35
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 549.0
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 588.34
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1260.71
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "eb8ba2b805440e49b53ed63bc2eda457e06b10e33142a803b7bc976a0f64e1ca"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "eb8ba2b805440e49b53ed63bc2eda457e06b10e33142a803b7bc976a0f64e1ca"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "eb8ba2b805440e49b53ed63bc2eda457e06b10e33142a803b7bc976a0f64e1ca"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "eb8ba2b805440e49b53ed63bc2eda457e06b10e33142a803b7bc976a0f64e1ca"
+        }
+      }
+    },
+    {
+      "id": "yaml.org",
+      "group": "standards",
+      "collection_ms": 3361.04,
+      "sha256": "a7b3d2cbecebaabc31fbba493b8e92d10fa8959853652c370d47fe0539d5d61a",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 138.67
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 423.93
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 442.79
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1226.2
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 7,
+          "text_sha256": "3e669317148ee08ee3e8d017136d8595abe1736d409ba509265fe3911cf0736a"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 7,
+          "text_sha256": "3e669317148ee08ee3e8d017136d8595abe1736d409ba509265fe3911cf0736a"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 7,
+          "text_sha256": "3e669317148ee08ee3e8d017136d8595abe1736d409ba509265fe3911cf0736a"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 20,
+          "nonempty": 7,
+          "text_sha256": "3e669317148ee08ee3e8d017136d8595abe1736d409ba509265fe3911cf0736a"
+        }
+      }
+    },
+    {
+      "id": "www.nasa.gov",
+      "group": "science",
+      "collection_ms": 2705.95,
+      "sha256": "85c84a4a9922eaa019e2acc0444bc6292a0ab7e1b80a573ccd512c98c9597fc7",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 60.31
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 595.62
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 812.35
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1115.63
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 50.4
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 678.47
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 545.32
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1017.64
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 55,
+          "nonempty": 24,
+          "text_sha256": "f7ce14913bdf1cc603763af5aaa2ffb79ba63878f57254cdbd39e4bafa1f8f47"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 55,
+          "nonempty": 24,
+          "text_sha256": "f7ce14913bdf1cc603763af5aaa2ffb79ba63878f57254cdbd39e4bafa1f8f47"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 55,
+          "nonempty": 24,
+          "text_sha256": "f7ce14913bdf1cc603763af5aaa2ffb79ba63878f57254cdbd39e4bafa1f8f47"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 55,
+          "nonempty": 24,
+          "text_sha256": "f7ce14913bdf1cc603763af5aaa2ffb79ba63878f57254cdbd39e4bafa1f8f47"
+        }
+      }
+    },
+    {
+      "id": "www.esa.int",
+      "group": "science",
+      "collection_ms": 2551.94,
+      "sha256": "e4611ed289f41f51ba9c0c6e6662ae628bc19fb9ec709edddaa6c258438d57f8",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 56.64
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 534.66
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 560.53
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 843.28
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 56.03
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 491.46
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 467.57
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 745.0
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "a81d85301602a2824549ca6184b69c8bd0a297897097a26e4609507662a6dc15"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "a81d85301602a2824549ca6184b69c8bd0a297897097a26e4609507662a6dc15"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "a81d85301602a2824549ca6184b69c8bd0a297897097a26e4609507662a6dc15"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "a81d85301602a2824549ca6184b69c8bd0a297897097a26e4609507662a6dc15"
+        }
+      }
+    },
+    {
+      "id": "home.cern",
+      "group": "science",
+      "collection_ms": 5326.27,
+      "sha256": "ab7533e57de2178e0f63e5457bfc150fdf3848dd28703e9a823000b4baeb0d86",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 39.03
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 623.55
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 482.72
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 831.76
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 50,
+          "nonempty": 44,
+          "text_sha256": "ba2e436a6c3d98e54896f94d2103aa11e7265177e097ae8143ced50acc6c5f11"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 50,
+          "nonempty": 44,
+          "text_sha256": "ba2e436a6c3d98e54896f94d2103aa11e7265177e097ae8143ced50acc6c5f11"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 50,
+          "nonempty": 44,
+          "text_sha256": "ba2e436a6c3d98e54896f94d2103aa11e7265177e097ae8143ced50acc6c5f11"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 50,
+          "nonempty": 44,
+          "text_sha256": "ba2e436a6c3d98e54896f94d2103aa11e7265177e097ae8143ced50acc6c5f11"
+        }
+      }
+    },
+    {
+      "id": "www.nature.com",
+      "group": "science",
+      "unavailable": "robots_http_503",
+      "collection_ms": 162.82
+    },
+    {
+      "id": "arxiv.org",
+      "group": "science",
+      "unavailable": "transport_or_encoding_error",
+      "phase": "robots",
+      "category": "certificate",
+      "collection_ms": 228.28
+    },
+    {
+      "id": "www.noaa.gov",
+      "group": "science",
+      "unavailable": "document_http_403",
+      "collection_ms": 3721.84
+    },
+    {
+      "id": "www.usgs.gov",
+      "group": "science",
+      "unavailable": "robots_http_202",
+      "collection_ms": 214.67
+    },
+    {
+      "id": "www.nist.gov",
+      "group": "science",
+      "collection_ms": 4313.31,
+      "sha256": "d28d6f37c9cad90f3223b9472af8c812423974ce2f06572eac2c84edf43ada7f",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 32.53
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 633.62
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 534.5
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 730.82
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 32.71
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 436.2
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 502.14
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 3906.3
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "c9f95b242b6f9cff7285d0e9034bf7d53ab9baf7aa009415d121e9a7b3757466"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "c9f95b242b6f9cff7285d0e9034bf7d53ab9baf7aa009415d121e9a7b3757466"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "c9f95b242b6f9cff7285d0e9034bf7d53ab9baf7aa009415d121e9a7b3757466"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "c9f95b242b6f9cff7285d0e9034bf7d53ab9baf7aa009415d121e9a7b3757466"
+        }
+      }
+    },
+    {
+      "id": "www.eumetsat.int",
+      "group": "science",
+      "collection_ms": 4085.82,
+      "sha256": "3650b7dd44f3b414bc35dd441c34ea89cafa0246962deb989acf6fa1e61914bf",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 47.7
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 500.9
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 482.99
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 900.88
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "dbab3cc49e215d8827b3a8ffdf00b3322573b89ce0efffe543aedfe3a6de68e9"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "dbab3cc49e215d8827b3a8ffdf00b3322573b89ce0efffe543aedfe3a6de68e9"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "dbab3cc49e215d8827b3a8ffdf00b3322573b89ce0efffe543aedfe3a6de68e9"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "dbab3cc49e215d8827b3a8ffdf00b3322573b89ce0efffe543aedfe3a6de68e9"
+        }
+      }
+    },
+    {
+      "id": "www.isro.gov.in",
+      "group": "science",
+      "collection_ms": 3104.53,
+      "sha256": "8d09957339b8810cae3b526a19d2d9ff45003357e0a1c639236fa9a406a55b9a",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 90.8
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 668.89
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 817.19
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1565.06
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 108.7
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 794.93
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 704.34
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 985.02
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "f623a32450054e8f479aae6e3090bc80c01db7f67f473d9623c1ea076ce6960d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "f623a32450054e8f479aae6e3090bc80c01db7f67f473d9623c1ea076ce6960d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "f623a32450054e8f479aae6e3090bc80c01db7f67f473d9623c1ea076ce6960d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "f623a32450054e8f479aae6e3090bc80c01db7f67f473d9623c1ea076ce6960d"
+        }
+      }
+    },
+    {
+      "id": "www.khanacademy.org",
+      "group": "education",
+      "unavailable": "robots_not_plain_text",
+      "collection_ms": 214.79
+    },
+    {
+      "id": "ocw.mit.edu",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "phase": "robots",
+      "category": "certificate",
+      "collection_ms": 144.98
+    },
+    {
+      "id": "www.edx.org",
+      "group": "education",
+      "collection_ms": 12283.74,
+      "sha256": "99b8e27fad358be1e803085dcbfc529ebb13a2c1405c53954b47d0dfa6d91c2e",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 62.82
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 591.77
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 549.14
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1037.33
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "1417f71a4802a7a7e7501ff2087c19cf31385f5c771621466811f3f3be52513c"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "1417f71a4802a7a7e7501ff2087c19cf31385f5c771621466811f3f3be52513c"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "1417f71a4802a7a7e7501ff2087c19cf31385f5c771621466811f3f3be52513c"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 93,
+          "text_sha256": "1417f71a4802a7a7e7501ff2087c19cf31385f5c771621466811f3f3be52513c"
+        }
+      }
+    },
+    {
+      "id": "www.coursera.org",
+      "group": "education",
+      "collection_ms": 4412.14,
+      "sha256": "1c95a25e479f10a915148ddcb0343f017ea51d0485e56472c74f6adc1bbfcdb7",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 105.89
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 761.28
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 595.16
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1816.99
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 75,
+          "nonempty": 64,
+          "text_sha256": "5c3cd9d7af5b6ece769f6174c15703bea6b1085964d97d7f99ee9d017a924930"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 75,
+          "nonempty": 64,
+          "text_sha256": "5c3cd9d7af5b6ece769f6174c15703bea6b1085964d97d7f99ee9d017a924930"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 75,
+          "nonempty": 64,
+          "text_sha256": "5c3cd9d7af5b6ece769f6174c15703bea6b1085964d97d7f99ee9d017a924930"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 75,
+          "nonempty": 64,
+          "text_sha256": "5c3cd9d7af5b6ece769f6174c15703bea6b1085964d97d7f99ee9d017a924930"
+        }
+      }
+    },
+    {
+      "id": "openstax.org",
+      "group": "education",
+      "collection_ms": 2779.35,
+      "sha256": "37af6502dfef78c98b1cd999c3fc9850b85b764e2128f59f66b5acd90fda245e",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 33.22
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 314.47
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 375.03
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 798.17
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "12e9c653517b5a58ed18f1f190675f248467a64e3743f2a381ddbb3ef188a39f"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "12e9c653517b5a58ed18f1f190675f248467a64e3743f2a381ddbb3ef188a39f"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "12e9c653517b5a58ed18f1f190675f248467a64e3743f2a381ddbb3ef188a39f"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 1,
+          "nonempty": 1,
+          "text_sha256": "12e9c653517b5a58ed18f1f190675f248467a64e3743f2a381ddbb3ef188a39f"
+        }
+      }
+    },
+    {
+      "id": "www.gutenberg.org",
+      "group": "education",
+      "unavailable": "transport_or_encoding_error",
+      "phase": "robots",
+      "category": "certificate",
+      "collection_ms": 246.71
+    },
+    {
+      "id": "openlibrary.org",
+      "group": "education",
+      "collection_ms": 5691.06,
+      "sha256": "6a030e0e7f352e2f26afb373882a5ea3343111fd3ff4ef1e85b6933e90957d1b",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 40.18
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 459.37
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 372.44
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 590.87
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 59,
+          "nonempty": 55,
+          "text_sha256": "d43234d55bdc2c8f4f8eb948a0b602487c11469344059bcc89f9a64f7119704d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 56,
+          "nonempty": 55,
+          "text_sha256": "d9f3bb184bd919a1b35e2e30fdc4d7812f7db5c99b026be713574e0374509774"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 56,
+          "nonempty": 55,
+          "text_sha256": "d9f3bb184bd919a1b35e2e30fdc4d7812f7db5c99b026be713574e0374509774"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 56,
+          "nonempty": 55,
+          "text_sha256": "d9f3bb184bd919a1b35e2e30fdc4d7812f7db5c99b026be713574e0374509774"
+        }
+      }
+    },
+    {
+      "id": "www.wikibooks.org",
+      "group": "education",
+      "unavailable": "robots_http_301",
+      "collection_ms": 382.7
+    },
+    {
+      "id": "www.wikiversity.org",
+      "group": "education",
+      "unavailable": "robots_http_301",
+      "collection_ms": 578.76
+    },
+    {
+      "id": "www.wiktionary.org",
+      "group": "education",
+      "unavailable": "robots_http_301",
+      "collection_ms": 546.61
+    },
+    {
+      "id": "www.gov.uk",
+      "group": "public",
+      "collection_ms": 2418.52,
+      "sha256": "251e39714e70b0bd332f9651be40cd7411b2c094af72b25b57acc62d8c56cc34",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 45.27
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 449.88
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 417.96
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 881.76
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 57.51
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 574.5
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 440.61
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 905.4
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 59,
+          "nonempty": 19,
+          "text_sha256": "7af3cc09b177698e4bd999dd249370132a42c31a35c436e42f4e9299b9023e2e"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 59,
+          "nonempty": 19,
+          "text_sha256": "7af3cc09b177698e4bd999dd249370132a42c31a35c436e42f4e9299b9023e2e"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 59,
+          "nonempty": 19,
+          "text_sha256": "7af3cc09b177698e4bd999dd249370132a42c31a35c436e42f4e9299b9023e2e"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 59,
+          "nonempty": 19,
+          "text_sha256": "7af3cc09b177698e4bd999dd249370132a42c31a35c436e42f4e9299b9023e2e"
+        }
+      }
+    },
+    {
+      "id": "www.usa.gov",
+      "group": "public",
+      "collection_ms": 11467.27,
+      "sha256": "7358a591112ac9738a19f207f9576e08cbc590a4f63f9d3fef800ba4d7c6e61f",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 145.17
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 718.69
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 590.95
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1327.72
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 70,
+          "text_sha256": "23b201855a005a068c66c78345a5a041d82dfe3b136aa262f7877a0871d312c7"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 70,
+          "text_sha256": "23b201855a005a068c66c78345a5a041d82dfe3b136aa262f7877a0871d312c7"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 70,
+          "text_sha256": "23b201855a005a068c66c78345a5a041d82dfe3b136aa262f7877a0871d312c7"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 73,
+          "nonempty": 70,
+          "text_sha256": "23b201855a005a068c66c78345a5a041d82dfe3b136aa262f7877a0871d312c7"
+        }
+      }
+    },
+    {
+      "id": "www.canada.ca",
+      "group": "public",
+      "collection_ms": 7219.2,
+      "sha256": "a9d4972c5d1bada3c58b46d8e4b1d6a9bce5a32e38ba7e82e110759d6e0d6378",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 50.21
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 464.42
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 817.43
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1820.52
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 60,
+          "nonempty": 60,
+          "text_sha256": "fd786f08be19d864a97ab61958c0a974fae17949ebc9282b5183c3b5d9561f23"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 60,
+          "nonempty": 60,
+          "text_sha256": "fd786f08be19d864a97ab61958c0a974fae17949ebc9282b5183c3b5d9561f23"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 60,
+          "nonempty": 60,
+          "text_sha256": "fd786f08be19d864a97ab61958c0a974fae17949ebc9282b5183c3b5d9561f23"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 60,
+          "nonempty": 60,
+          "text_sha256": "fd786f08be19d864a97ab61958c0a974fae17949ebc9282b5183c3b5d9561f23"
+        }
+      }
+    },
+    {
+      "id": "www.india.gov.in",
+      "group": "public",
+      "unavailable": "robots_not_plain_text",
+      "collection_ms": 604.06
+    },
+    {
+      "id": "www.gov.br",
+      "group": "public",
+      "collection_ms": 7199.27,
+      "sha256": "29f4cc19120e654a900f00d1d166e051e414415cd6f67b2801f549c6529c2231",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 49.62
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 529.36
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 557.31
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1225.47
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "9752c632031bccf8417362d10aa73488bdb7cc111544364da59ee065c8755770"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "9752c632031bccf8417362d10aa73488bdb7cc111544364da59ee065c8755770"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "9752c632031bccf8417362d10aa73488bdb7cc111544364da59ee065c8755770"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "9752c632031bccf8417362d10aa73488bdb7cc111544364da59ee065c8755770"
+        }
+      }
+    },
+    {
+      "id": "www.bundesregierung.de",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "phase": "robots",
+      "category": "certificate",
+      "collection_ms": 543.28
+    },
+    {
+      "id": "www.government.nl",
+      "group": "public",
+      "unavailable": "transport_or_encoding_error",
+      "phase": "robots",
+      "category": "certificate",
+      "collection_ms": 418.97
+    },
+    {
+      "id": "www.govt.nz",
+      "group": "public",
+      "unavailable": "robots_http_403",
+      "collection_ms": 1199.66
+    },
+    {
+      "id": "www.gob.mx",
+      "group": "public",
+      "collection_ms": 3182.13,
+      "sha256": "eeb64e2194ca12152a33be7ef074f7dabb5ee217875501835fab0ead4dfe8ad1",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 42.14
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 356.07
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 514.32
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 860.01
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 44.69
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 406.88
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 401.77
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 720.2
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "5adddd3f95bd09d8d30e882d71618c4c8b39a2722ef9f2dac9b71edb667fdafb"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "5adddd3f95bd09d8d30e882d71618c4c8b39a2722ef9f2dac9b71edb667fdafb"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "5adddd3f95bd09d8d30e882d71618c4c8b39a2722ef9f2dac9b71edb667fdafb"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 23,
+          "nonempty": 20,
+          "text_sha256": "5adddd3f95bd09d8d30e882d71618c4c8b39a2722ef9f2dac9b71edb667fdafb"
+        }
+      }
+    },
+    {
+      "id": "www.government.se",
+      "group": "public",
+      "unavailable": "document_http_403",
+      "collection_ms": 3462.24
+    },
+    {
+      "id": "www.un.org",
+      "group": "world",
+      "collection_ms": 12098.35,
+      "sha256": "f516c33924ed895f70b0291ec58bec8ebf2deec776dd21da9f3ef7f50dc9d2c6",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 48.14
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 676.12
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 719.13
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1077.04
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 26,
+          "nonempty": 26,
+          "text_sha256": "d6107a65c51db0606aeb899e7f0a7815ea91f3dcc8756d766c29cb4a8f72a026"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 26,
+          "nonempty": 26,
+          "text_sha256": "d6107a65c51db0606aeb899e7f0a7815ea91f3dcc8756d766c29cb4a8f72a026"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 26,
+          "nonempty": 26,
+          "text_sha256": "d6107a65c51db0606aeb899e7f0a7815ea91f3dcc8756d766c29cb4a8f72a026"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 26,
+          "nonempty": 26,
+          "text_sha256": "d6107a65c51db0606aeb899e7f0a7815ea91f3dcc8756d766c29cb4a8f72a026"
+        }
+      }
+    },
+    {
+      "id": "www.who.int",
+      "group": "world",
+      "collection_ms": 2799.01,
+      "sha256": "0a35263f35c899ddfa1e117cf1a2b3aa6aac4c43f67ad5bc8c214587fc7065e3",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 54.79
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 482.45
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 346.19
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 495.81
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "4292bb945ea4a9ab7ff2591fd24bd9711771698a4d44ca8d60444199da0eb40d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "4292bb945ea4a9ab7ff2591fd24bd9711771698a4d44ca8d60444199da0eb40d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "4292bb945ea4a9ab7ff2591fd24bd9711771698a4d44ca8d60444199da0eb40d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 80,
+          "text_sha256": "4292bb945ea4a9ab7ff2591fd24bd9711771698a4d44ca8d60444199da0eb40d"
+        }
+      }
+    },
+    {
+      "id": "www.unicef.org",
+      "group": "world",
+      "unavailable": "transport_or_encoding_error",
+      "phase": "robots",
+      "category": "certificate",
+      "collection_ms": 152.82
+    },
+    {
+      "id": "www.worldbank.org",
+      "group": "world",
+      "unavailable": "document_http_301",
+      "collection_ms": 2677.04
+    },
+    {
+      "id": "www.imf.org",
+      "group": "world",
+      "collection_ms": 5877.01,
+      "sha256": "e947d6231ec72c1a1d48bab2046339dbfcf9ff9355adf75c19613cc2a33c945e",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 35.25
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 357.45
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 371.97
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 791.69
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 4,
+          "nonempty": 4,
+          "text_sha256": "6318cd82e238919295e11e90a367ce88685716b241c4d233627e9c9b9aa3e035"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 4,
+          "nonempty": 4,
+          "text_sha256": "6318cd82e238919295e11e90a367ce88685716b241c4d233627e9c9b9aa3e035"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 4,
+          "nonempty": 4,
+          "text_sha256": "6318cd82e238919295e11e90a367ce88685716b241c4d233627e9c9b9aa3e035"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 4,
+          "nonempty": 4,
+          "text_sha256": "6318cd82e238919295e11e90a367ce88685716b241c4d233627e9c9b9aa3e035"
+        }
+      }
+    },
+    {
+      "id": "www.oecd.org",
+      "group": "world",
+      "unavailable": "document_http_403",
+      "collection_ms": 2568.42
+    },
+    {
+      "id": "www.unesco.org",
+      "group": "world",
+      "collection_ms": 6505.79,
+      "sha256": "64999427a1d0d9f8053cb6f78f75b8e4d49966e7fd58643ba8c75cb5173f29fb",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 41.28
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 474.04
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 595.98
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 795.91
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "277761ab46054bfd1f0d76bf13b46b1b627d13d5c1b3ee80e567bfe80a1ece18"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "277761ab46054bfd1f0d76bf13b46b1b627d13d5c1b3ee80e567bfe80a1ece18"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "277761ab46054bfd1f0d76bf13b46b1b627d13d5c1b3ee80e567bfe80a1ece18"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 99,
+          "text_sha256": "277761ab46054bfd1f0d76bf13b46b1b627d13d5c1b3ee80e567bfe80a1ece18"
+        }
+      }
+    },
+    {
+      "id": "www.icrc.org",
+      "group": "world",
+      "collection_ms": 2841.0,
+      "sha256": "9cc04c0269ebf720ed539c9918ee48109695577a01ed07541a5c765e9a2b4c72",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 48.59
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 584.64
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 545.95
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1084.0
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 82.23
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 691.67
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 586.58
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 780.25
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 77,
+          "nonempty": 70,
+          "text_sha256": "c93870a8b8b297d3f65a67338e2af4d6534d176fd91327697412ade4b09edfae"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 77,
+          "nonempty": 70,
+          "text_sha256": "c93870a8b8b297d3f65a67338e2af4d6534d176fd91327697412ade4b09edfae"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 77,
+          "nonempty": 70,
+          "text_sha256": "c93870a8b8b297d3f65a67338e2af4d6534d176fd91327697412ade4b09edfae"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 77,
+          "nonempty": 70,
+          "text_sha256": "c93870a8b8b297d3f65a67338e2af4d6534d176fd91327697412ade4b09edfae"
+        }
+      }
+    },
+    {
+      "id": "www.fao.org",
+      "group": "world",
+      "collection_ms": 2936.34,
+      "sha256": "1c5b5c3e13979de8813a3eaa19a357b53090fcd523f3f548b3713667b49323fd",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 63.55
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 649.24
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 804.03
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1275.94
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 101.9
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 731.31
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 731.12
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1014.95
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 14,
+          "text_sha256": "8ccd5e9b89501176d9ca23471084b7043cb838e82ed3b4b545f6ba4a050a31f5"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 14,
+          "text_sha256": "8ccd5e9b89501176d9ca23471084b7043cb838e82ed3b4b545f6ba4a050a31f5"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 14,
+          "text_sha256": "8ccd5e9b89501176d9ca23471084b7043cb838e82ed3b4b545f6ba4a050a31f5"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 21,
+          "nonempty": 14,
+          "text_sha256": "8ccd5e9b89501176d9ca23471084b7043cb838e82ed3b4b545f6ba4a050a31f5"
+        }
+      }
+    },
+    {
+      "id": "www.wto.org",
+      "group": "world",
+      "collection_ms": 2938.67,
+      "sha256": "972d717c5f9b159c8a20e4d01caef7e16f19137600ca14939a3271f92b4d59ae",
+      "engines": {
+        "dashdom": {
+          "result": "content_mismatch",
+          "elapsed_ms": 49.4
+        },
+        "chrome": {
+          "result": "content_mismatch",
+          "elapsed_ms": 491.35
+        },
+        "edge": {
+          "result": "content_mismatch",
+          "elapsed_ms": 406.18
+        },
+        "firefox": {
+          "result": "content_mismatch",
+          "elapsed_ms": 1101.22
+        }
+      },
+      "reviewed_engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 71.06
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 502.07
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 474.3
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 948.83
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 12,
+          "nonempty": 12,
+          "text_sha256": "8b55597996742eef8f89eb34c349f1f522a63395a6da2003bc76079e3dea27e2"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 13,
+          "nonempty": 12,
+          "text_sha256": "8bce4dfb5bec6f964a333f5a5686d84422f7c0b31dd1fe1ed16f2b6989f83670"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 13,
+          "nonempty": 12,
+          "text_sha256": "8bce4dfb5bec6f964a333f5a5686d84422f7c0b31dd1fe1ed16f2b6989f83670"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 13,
+          "nonempty": 12,
+          "text_sha256": "8bce4dfb5bec6f964a333f5a5686d84422f7c0b31dd1fe1ed16f2b6989f83670"
+        }
+      }
+    },
+    {
+      "id": "hi.wikipedia.org",
+      "group": "multilingual",
+      "collection_ms": 3915.75,
+      "sha256": "4440de0d1e366c301dc435780736f32a7707947075434c68867fdb990f63316d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 83.01
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1334.64
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1340.61
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1392.28
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 86,
+          "nonempty": 79,
+          "text_sha256": "b948be1c82bdb5e3a4d66d65e712da313f4992982126cd17f0a845e333cf53e5"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 86,
+          "nonempty": 79,
+          "text_sha256": "b948be1c82bdb5e3a4d66d65e712da313f4992982126cd17f0a845e333cf53e5"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 86,
+          "nonempty": 79,
+          "text_sha256": "b948be1c82bdb5e3a4d66d65e712da313f4992982126cd17f0a845e333cf53e5"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 86,
+          "nonempty": 79,
+          "text_sha256": "b948be1c82bdb5e3a4d66d65e712da313f4992982126cd17f0a845e333cf53e5"
+        }
+      }
+    },
+    {
+      "id": "www.nhk.or.jp",
+      "group": "multilingual",
+      "collection_ms": 2987.36,
+      "sha256": "1762631bec617c69ec8101c3770912b38a0bb9d94f5ed5dd303772a1cd7b44b1",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 37.07
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 445.35
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 380.33
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 745.61
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "5a2f27838017b38b6735ad0f1fed1f95228b43ff3778e5c88d0a164e87700b67"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "5a2f27838017b38b6735ad0f1fed1f95228b43ff3778e5c88d0a164e87700b67"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "5a2f27838017b38b6735ad0f1fed1f95228b43ff3778e5c88d0a164e87700b67"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 2,
+          "nonempty": 2,
+          "text_sha256": "5a2f27838017b38b6735ad0f1fed1f95228b43ff3778e5c88d0a164e87700b67"
+        }
+      }
+    },
+    {
+      "id": "www.spiegel.de",
+      "group": "multilingual",
+      "collection_ms": 4176.32,
+      "sha256": "d146ec90e5cc259ffde94cd2d16460531c89a247e5a84ae113bc05b20c10c081",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 191.47
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1225.56
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 1198.32
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1849.34
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "15bc3a5dce2072ecc2db7dfda642ad1bb4bb9897a993a8235ce218ab8dd38a2d"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "15bc3a5dce2072ecc2db7dfda642ad1bb4bb9897a993a8235ce218ab8dd38a2d"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "15bc3a5dce2072ecc2db7dfda642ad1bb4bb9897a993a8235ce218ab8dd38a2d"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "15bc3a5dce2072ecc2db7dfda642ad1bb4bb9897a993a8235ce218ab8dd38a2d"
+        }
+      }
+    },
+    {
+      "id": "www.lemonde.fr",
+      "group": "multilingual",
+      "collection_ms": 3222.78,
+      "sha256": "380c29f576f358f290496840e29e489f1480d269da37e56450850401f59f7978",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 64.83
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 626.56
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 660.57
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2385.85
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "3799be9b740ad1dd3218fd639c70ac554c0693e292e635e63fae62e5f29bb0d5"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "3799be9b740ad1dd3218fd639c70ac554c0693e292e635e63fae62e5f29bb0d5"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "3799be9b740ad1dd3218fd639c70ac554c0693e292e635e63fae62e5f29bb0d5"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "3799be9b740ad1dd3218fd639c70ac554c0693e292e635e63fae62e5f29bb0d5"
+        }
+      }
+    },
+    {
+      "id": "elpais.com",
+      "group": "multilingual",
+      "collection_ms": 4018.0,
+      "sha256": "afa736b9d402f48cf1af4346fc7a87c0489efb9a826762ea6aa813d4054d877d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 45.23
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 567.96
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 579.99
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1686.05
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 88,
+          "text_sha256": "77963e641e77d5820080ba3b2b37ba9dc74b42c14c42e849f053d3e5af2dbc97"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 88,
+          "text_sha256": "77963e641e77d5820080ba3b2b37ba9dc74b42c14c42e849f053d3e5af2dbc97"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 88,
+          "text_sha256": "77963e641e77d5820080ba3b2b37ba9dc74b42c14c42e849f053d3e5af2dbc97"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 88,
+          "text_sha256": "77963e641e77d5820080ba3b2b37ba9dc74b42c14c42e849f053d3e5af2dbc97"
+        }
+      }
+    },
+    {
+      "id": "www.corriere.it",
+      "group": "multilingual",
+      "collection_ms": 4970.8,
+      "sha256": "abc8e15e8bbf62f009d7bc637d55165f412bc19d85ffe888dcdd29ffa0592056",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 236.85
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1257.28
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 896.85
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2000.38
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "1d466d264be9cb4f8bab3328a09f1fc876df9d89459387a257472281a7d02bf8"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "1d466d264be9cb4f8bab3328a09f1fc876df9d89459387a257472281a7d02bf8"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "1d466d264be9cb4f8bab3328a09f1fc876df9d89459387a257472281a7d02bf8"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 97,
+          "text_sha256": "1d466d264be9cb4f8bab3328a09f1fc876df9d89459387a257472281a7d02bf8"
+        }
+      }
+    },
+    {
+      "id": "www.uol.com.br",
+      "group": "multilingual",
+      "collection_ms": 6913.73,
+      "sha256": "98b76936390dd9681696494f605d001956791c27c3dac51d6260312d54eb21e0",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 137.14
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 914.43
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 748.74
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1598.49
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "c52915d696b1bf00bceb8ea11f2950912ca1a7ea5df8426c18b6846e3f22cc67"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "c52915d696b1bf00bceb8ea11f2950912ca1a7ea5df8426c18b6846e3f22cc67"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "c52915d696b1bf00bceb8ea11f2950912ca1a7ea5df8426c18b6846e3f22cc67"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 95,
+          "text_sha256": "c52915d696b1bf00bceb8ea11f2950912ca1a7ea5df8426c18b6846e3f22cc67"
+        }
+      }
+    },
+    {
+      "id": "www.aljazeera.net",
+      "group": "multilingual",
+      "collection_ms": 3181.89,
+      "sha256": "f19462db9dd36ec733f393905e6fcc8f2817cf9870f04324851fbb274bf861a3",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 253.06
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1082.81
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 857.52
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1642.35
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 38,
+          "text_sha256": "06cc9207c0db20581e2fb5d19917b905c4699c750dbb9395c098cd44866065e8"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 38,
+          "text_sha256": "06cc9207c0db20581e2fb5d19917b905c4699c750dbb9395c098cd44866065e8"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 38,
+          "text_sha256": "06cc9207c0db20581e2fb5d19917b905c4699c750dbb9395c098cd44866065e8"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 38,
+          "text_sha256": "06cc9207c0db20581e2fb5d19917b905c4699c750dbb9395c098cd44866065e8"
+        }
+      }
+    },
+    {
+      "id": "www.yna.co.kr",
+      "group": "multilingual",
+      "collection_ms": 4080.35,
+      "sha256": "81254effe545c26103b19cc1861914997877babde9c87e8056be4f6afdc0f61d",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 134.17
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 904.02
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 983.34
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 2808.67
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e4e103ebcccf899e106e04ce5c2d716b1278b4c02788ad5d07be4a49c5bffe08"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e4e103ebcccf899e106e04ce5c2d716b1278b4c02788ad5d07be4a49c5bffe08"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e4e103ebcccf899e106e04ce5c2d716b1278b4c02788ad5d07be4a49c5bffe08"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 100,
+          "nonempty": 100,
+          "text_sha256": "e4e103ebcccf899e106e04ce5c2d716b1278b4c02788ad5d07be4a49c5bffe08"
+        }
+      }
+    },
+    {
+      "id": "www.bbc.com",
+      "group": "multilingual",
+      "collection_ms": 3011.16,
+      "sha256": "30cc938e75e44c6d94c15449c307f82cc0ed6b4f7479f7f610275a3a675ef660",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 111.65
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 1006.24
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 948.62
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 1613.97
+        }
+      },
+      "structure": {
+        "dashdom": {
+          "result": "read",
+          "matches": 42,
+          "nonempty": 40,
+          "text_sha256": "b4ed37f2148426d539e1bddbc3536513b0dc2af1ddbf045916705d7f64236ad9"
+        },
+        "chrome": {
+          "result": "read",
+          "matches": 42,
+          "nonempty": 40,
+          "text_sha256": "b4ed37f2148426d539e1bddbc3536513b0dc2af1ddbf045916705d7f64236ad9"
+        },
+        "edge": {
+          "result": "read",
+          "matches": 42,
+          "nonempty": 40,
+          "text_sha256": "b4ed37f2148426d539e1bddbc3536513b0dc2af1ddbf045916705d7f64236ad9"
+        },
+        "firefox": {
+          "result": "read",
+          "matches": 42,
+          "nonempty": 40,
+          "text_sha256": "b4ed37f2148426d539e1bddbc3536513b0dc2af1ddbf045916705d7f64236ad9"
+        }
+      }
+    }
+  ],
+  "review_sha256": "8c57b444f34d00f951cee40f0f3300a604fc055e943879ae635e9fb23427e48a",
+  "carried_forward": 0,
+  "reviewed_summary": {
+    "dashdom": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 75,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 97.13
+    },
+    "chrome": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 75,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 654.42
+    },
+    "edge": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 75,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 676.97
+    },
+    "firefox": {
+      "selected": 100,
+      "source_unavailable": 24,
+      "results": {
+        "pass": 75,
+        "content_mismatch": 1
+      },
+      "pass_median_ms": 1569.39
+    }
+  },
+  "collection": "fresh-v1",
+  "structure_selector": "title, h1, h2, nav a[href], form label, button, table th",
+  "dashdom_sha256": "cc37facb6522e8c6affa559c1ec1b09ad320c651d3c9cc525fc61e054e392913",
+  "finished_utc": "2026-12-29T12:35:55.902533+00:00"
+}

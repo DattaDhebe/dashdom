@@ -1,7 +1,9 @@
 # Website compatibility audit
 
-See the [v0.7.0 first attempts and separate follow-up](v070.md) for the
-newer Windows release check, its collection interruption and the setup
+The [v0.9.0 fresh audit](../v0.9.0/#public-static-extraction) records
+65 original passes and 75 reviewed passes out of 100 hosts in each
+browser. See the [v0.7.0 first attempts and separate follow-up](v070.md)
+for the earlier Windows release check, its collection interruption and the setup
 page regression discovered by replaying the project’s own JavaScript.
 The historical audit below retains its original results.
 
