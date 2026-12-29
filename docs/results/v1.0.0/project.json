@@ -1,0 +1,140 @@
+{
+  "mode": "project_pages_current",
+  "started_utc": "2026-12-29T13:04:20.685627+00:00",
+  "dashdom_sha256": "06af51ea1bb815cc83190f86c58c3ad22c231761ea8e0776c160b592f14c10ac",
+  "source_pages": {
+    "install.html": "6c95e08eda61280cd50a46c0341e328757f5343d09e35a5e1aaefd0d38fc30e8",
+    "agents.html": "68523afc39830fe200e407c84b34b058284648c001a27afb68aaa57a3de3fafc"
+  },
+  "public_corpus_credit": 0,
+  "cases": [
+    {
+      "id": "checkout",
+      "path": "install.html?method=source",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 21.11
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 224.26
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 244.84
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 914.97
+        }
+      }
+    },
+    {
+      "id": "pip-help",
+      "path": "install.html?method=pip&lang=es",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 22.51
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 271.07
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 336.79
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 597.24
+        }
+      }
+    },
+    {
+      "id": "bundle",
+      "path": "agents.html?agent=desktop",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 22.41
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 163.8
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 200.42
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 290.84
+        }
+      }
+    },
+    {
+      "id": "reader",
+      "path": "agents.html?agent=reader&client=mcp&lang=es",
+      "engines": {
+        "dashdom": {
+          "result": "pass",
+          "elapsed_ms": 31.98
+        },
+        "chrome": {
+          "result": "pass",
+          "elapsed_ms": 173.06
+        },
+        "edge": {
+          "result": "pass",
+          "elapsed_ms": 179.45
+        },
+        "firefox": {
+          "result": "pass",
+          "elapsed_ms": 290.05
+        }
+      }
+    }
+  ],
+  "versions": {
+    "dashdom": "dashdom 1.0.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "summary": {
+    "dashdom": {
+      "selected": 4,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 4
+      },
+      "pass_median_ms": 22.46
+    },
+    "chrome": {
+      "selected": 4,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 4
+      },
+      "pass_median_ms": 198.66
+    },
+    "edge": {
+      "selected": 4,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 4
+      },
+      "pass_median_ms": 222.63
+    },
+    "firefox": {
+      "selected": 4,
+      "source_unavailable": 0,
+      "results": {
+        "pass": 4
+      },
+      "pass_median_ms": 444.03999999999996
+    }
+  }
+}

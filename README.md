@@ -41,7 +41,7 @@ sampled private committed bytes for each browser and its child processes
 after every task. Brief peaks between samples could be higher.
 
 These charts describe the measured Windows build. The separate
-[v0.9.0 process measurements](docs/results/v0.9.0/)
+[v1.0.0 process measurements](docs/results/v1.0.0/#hosted-process-measurements)
 show startup and idle memory on six GitHub-hosted runners. The
 [dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
 when a physical host is available. No dedicated-host result has been recorded.
@@ -83,8 +83,8 @@ includes the matching Python bridge and optional workers.
 | [Navigate and verify a workflow](integrations/cdp/PLAYWRIGHT.md) | Call `go_back()`, `go_forward()` and `reload()`. Check a page or a scoped locator with `to_match_aria_snapshot()`. MCP clients can list and revisit stable entries with `dashdom_history`. |
 | [Inspect a page for an agent](integrations/cdp/PLAYWRIGHT.md#native-playwright-locators) | Read a structured accessibility snapshot with `aria_snapshot_json(mode="ai")`. Use its references to target a node. Read a fresh snapshot after a change. |
 | [Separate agent sessions](integrations/isolation/) | Give each MCP tab or Playwright page its own worker. Choose native processes, Windows Job Objects, Linux x64 with Landlock and seccomp, or restricted Docker containers. |
-| [Parse URLs](docs/results/v0.8.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
-| [Run JavaScript workflows](docs/results/site-audit/) | Scripts can build live select controls with `new Option()` and `select.add()`. All four [setup-page tasks](docs/results/v0.8.0/project.json) passed in DashDOM, Chrome, Edge and Firefox. |
+| [Parse URLs](docs/results/v1.0.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
+| [Run JavaScript workflows](docs/results/v1.0.0/) | Scripts can build live select controls with `new Option()` and `select.add()`. All four [setup-page tasks](docs/results/v1.0.0/project.json) passed in DashDOM, Chrome, Edge and Firefox. |
 
 **Broad website compatibility remains unverified.** In the latest
 [100-site static check](docs/results/v0.9.0/#public-static-extraction),
@@ -460,9 +460,13 @@ are outside this comparison.
 
 ### Compact MCP replies
 
-On 20 local MCP tasks, opt-in compact replies used **53.8% fewer response
-bytes** in each Windows trial than the v1 defaults. The number of calls
-stayed the same. [See the measurements and startup overhead](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
+On [320 matched extractions](docs/results/v1.0.0/workflow.json), v1.0.0
+used 320 workflow calls and 226,144 reply bytes. Compact navigation and
+extraction took 640 calls and 295,278 bytes. One-call workflows reduced
+reply bytes by **23.4%** on this workload.
+
+An earlier Windows trial measured **53.8% fewer reply bytes** with
+compact replies on 20 local tasks. The number of calls stayed the same. [See the measurements and startup overhead](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
 
 ### Lightpanda on Linux
 

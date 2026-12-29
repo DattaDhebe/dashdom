@@ -1,0 +1,14 @@
+{
+  "binary_sha256": "06af51ea1bb815cc83190f86c58c3ad22c231761ea8e0776c160b592f14c10ac",
+  "workload_sha256": "3e6f9fe366b62c26139c2066141f63904d777189d7d05eb28d5d83345c00d7ca",
+  "compact": {
+    "tasks": 320,
+    "calls": 640,
+    "reply_bytes": 295278
+  },
+  "workflow": {
+    "tasks": 320,
+    "calls": 320,
+    "reply_bytes": 226144
+  }
+}

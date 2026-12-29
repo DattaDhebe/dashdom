@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="672" viewBox="0 0 1200 672" role="img" aria-labelledby="title desc">
+  <title id="title">DashDOM v1.0.0 process measurements on GitHub-hosted runners</title>
+  <desc id="desc">Each row shows five startup samples, median startup through tool discovery, median idle memory, and the unpacked executable size. Memory uses the Windows working set or resident set size on Linux and macOS. A data table and raw results accompany the chart.</desc>
+  <style>
+    text{font:22px Arial,"Liberation Sans",sans-serif;fill:#113b42;font-variant-numeric:tabular-nums}
+    .title{font-size:37px;font-weight:bold;fill:#fffbf2}
+    .caps{font-size:16px;font-weight:bold;letter-spacing:2px;fill:#94dfd0}
+    .col{font-size:16px;font-weight:bold;letter-spacing:1.2px;fill:#35595c}
+    .num{font-weight:bold;text-anchor:end}
+    .tick{font-size:17px;text-anchor:middle;fill:#4d7173}
+    .note{font-size:19px;fill:#41666b}
+  </style>
+  <rect width="1200" height="672" rx="24" fill="#fbf7ef"/>
+  <path fill="#09383f" d="M0 24Q0 0 24 0H1176Q1200 0 1200 24V124H0Z"/>
+  <text x="40" y="41" class="caps">DASHDOM   /   V1.0.0     •     GITHUB-HOSTED RUNNERS</text>
+  <text x="38" y="94" class="title">Starting a browser session</text>
+  <g transform="translate(831 49)">
+    <circle cx="0" cy="0" r="4.5" fill="#f9af61"/>
+    <text x="18" y="7" style="font-size:20px;fill:#fff8e8">Five fresh launches per runner</text>
+    <path d="M-8 35l8 -8 8 8 -8 8Z" fill="#63d6c2"/>
+    <text x="18" y="42" style="font-size:20px;fill:#fff8e8">Median startup</text>
+  </g>
+  <text x="40" y="164" class="col">RUNNER</text>
+  <text x="268" y="164" class="col">LAUNCH TO TOOL DISCOVERY (ms)</text>
+  <g text-anchor="end" class="col">
+    <text x="872" y="164" class="col">MEDIAN</text>
+    <text x="1014" y="164" class="col">IDLE RAM</text>
+    <text x="1160" y="164" class="col">BINARY</text>
+  </g>
+  <rect x="20" y="206" width="1160" height="62" rx="10" fill="#e9f2ed"/>
+  <rect x="20" y="330" width="1160" height="62" rx="10" fill="#e9f2ed"/>
+  <rect x="20" y="454" width="1160" height="62" rx="10" fill="#e9f2ed"/>
+  <path d="M268 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="268" y="194" class="tick">0</text>
+  <path d="M360 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="360" y="194" class="tick">6</text>
+  <path d="M452 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="452" y="194" class="tick">12</text>
+  <path d="M544 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="544" y="194" class="tick">18</text>
+  <path d="M636 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="636" y="194" class="tick">24</text>
+  <path d="M728 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="728" y="194" class="tick">30</text>
+  <g transform="translate(0 237)">
+    <text x="40" y="8">Linux x64</text>
+    <path d="M309.24 0H315.13" stroke="#ba5c2d" stroke-width="2"/>
+    <circle cx="309.24" cy="-23" r="3.7" fill="#ca6027"/>
+    <circle cx="311.51" cy="-14" r="3.7" fill="#ca6027"/>
+    <circle cx="313.53" cy="10" r="3.7" fill="#ca6027"/>
+    <circle cx="315.13" cy="18" r="3.7" fill="#ca6027"/>
+    <circle cx="312.67" cy="26" r="3.7" fill="#ca6027"/>
+    <path d="M312.67 -9l9 9 -9 9 -9 -9Z" fill="#006d6a" stroke="#fff" stroke-width="1.5"/>
+    <text x="872" y="8" class="num">2.91 ms</text>
+    <text x="1014" y="8" class="num">9.02 MB</text>
+    <text x="1160" y="8" class="num">10.60 MB</text>
+  </g>
+  <g transform="translate(0 299)">
+    <text x="40" y="8">Linux ARM64</text>
+    <path d="M318.04 0H320.99" stroke="#ba5c2d" stroke-width="2"/>
+    <circle cx="320.99" cy="-23" r="3.7" fill="#ca6027"/>
+    <circle cx="320.14" cy="-14" r="3.7" fill="#ca6027"/>
+    <circle cx="319.91" cy="10" r="3.7" fill="#ca6027"/>
+    <circle cx="318.58" cy="18" r="3.7" fill="#ca6027"/>
+    <circle cx="318.04" cy="26" r="3.7" fill="#ca6027"/>
+    <path d="M319.91 -9l9 9 -9 9 -9 -9Z" fill="#006d6a" stroke="#fff" stroke-width="1.5"/>
+    <text x="872" y="8" class="num">3.39 ms</text>
+    <text x="1014" y="8" class="num">7.48 MB</text>
+    <text x="1160" y="8" class="num">9.64 MB</text>
+  </g>
+  <g transform="translate(0 361)">
+    <text x="40" y="8">macOS x64</text>
+    <path d="M453.67 0H710.73" stroke="#ba5c2d" stroke-width="2"/>
+    <circle cx="513.86" cy="-23" r="3.7" fill="#ca6027"/>
+    <circle cx="454.38" cy="-14" r="3.7" fill="#ca6027"/>
+    <circle cx="710.73" cy="10" r="3.7" fill="#ca6027"/>
+    <circle cx="530.16" cy="18" r="3.7" fill="#ca6027"/>
+    <circle cx="453.67" cy="26" r="3.7" fill="#ca6027"/>
+    <path d="M513.86 -9l9 9 -9 9 -9 -9Z" fill="#006d6a" stroke="#fff" stroke-width="1.5"/>
+    <text x="872" y="8" class="num">16.03 ms</text>
+    <text x="1014" y="8" class="num">3.88 MB</text>
+    <text x="1160" y="8" class="num">10.15 MB</text>
+  </g>
+  <g transform="translate(0 423)">
+    <text x="40" y="8">macOS ARM64</text>
+    <path d="M343.51 0H504.97" stroke="#ba5c2d" stroke-width="2"/>
+    <circle cx="357.15" cy="-23" r="3.7" fill="#ca6027"/>
+    <circle cx="433.73" cy="-14" r="3.7" fill="#ca6027"/>
+    <circle cx="343.51" cy="10" r="3.7" fill="#ca6027"/>
+    <circle cx="502.10" cy="18" r="3.7" fill="#ca6027"/>
+    <circle cx="504.97" cy="26" r="3.7" fill="#ca6027"/>
+    <path d="M433.73 -9l9 9 -9 9 -9 -9Z" fill="#006d6a" stroke="#fff" stroke-width="1.5"/>
+    <text x="872" y="8" class="num">10.81 ms</text>
+    <text x="1014" y="8" class="num">5.73 MB</text>
+    <text x="1160" y="8" class="num">9.99 MB</text>
+  </g>
+  <g transform="translate(0 485)">
+    <text x="40" y="8">Windows x64</text>
+    <path d="M392.16 0H401.61" stroke="#ba5c2d" stroke-width="2"/>
+    <circle cx="401.61" cy="-23" r="3.7" fill="#ca6027"/>
+    <circle cx="392.16" cy="-14" r="3.7" fill="#ca6027"/>
+    <circle cx="394.11" cy="10" r="3.7" fill="#ca6027"/>
+    <circle cx="392.66" cy="18" r="3.7" fill="#ca6027"/>
+    <circle cx="397.24" cy="26" r="3.7" fill="#ca6027"/>
+    <path d="M394.11 -9l9 9 -9 9 -9 -9Z" fill="#006d6a" stroke="#fff" stroke-width="1.5"/>
+    <text x="872" y="8" class="num">8.22 ms</text>
+    <text x="1014" y="8" class="num">7.71 MB</text>
+    <text x="1160" y="8" class="num">10.64 MB</text>
+  </g>
+  <g transform="translate(0 547)">
+    <text x="40" y="8">Windows ARM64</text>
+    <path d="M436.47 0H506.24" stroke="#ba5c2d" stroke-width="2"/>
+    <circle cx="506.24" cy="-23" r="3.7" fill="#ca6027"/>
+    <circle cx="436.47" cy="-14" r="3.7" fill="#ca6027"/>
+    <circle cx="439.05" cy="10" r="3.7" fill="#ca6027"/>
+    <circle cx="437.00" cy="18" r="3.7" fill="#ca6027"/>
+    <circle cx="437.25" cy="26" r="3.7" fill="#ca6027"/>
+    <path d="M437.25 -9l9 9 -9 9 -9 -9Z" fill="#006d6a" stroke="#fff" stroke-width="1.5"/>
+    <text x="872" y="8" class="num">11.04 ms</text>
+    <text x="1014" y="8" class="num">9.14 MB</text>
+    <text x="1160" y="8" class="num">9.59 MB</text>
+  </g>
+  <text x="40" y="615" class="note">Idle memory 200 ms after discovery with no open page. Windows reports working set. Linux and macOS report RSS.</text>
+  <text x="40" y="645" class="note">Decimal MB. Shared hardware and OS settings vary. Windows ARM64 was tested from source.</text>
+</svg>

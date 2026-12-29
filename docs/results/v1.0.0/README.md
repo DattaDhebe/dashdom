@@ -1,0 +1,46 @@
+# DashDOM v1.0.0 verification
+
+## Hosted process measurements
+
+![Startup, idle memory and executable size on six GitHub-hosted runners](hosted.svg)
+
+[Release CI](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141) measured five launches of the optimized executable on each shared GitHub runner. The five published executable digests match the corresponding measurements. Windows ARM64 was tested in CI only.
+
+| Runner and log | Startup median (ms) | Idle median (MB) | Executable (MB) |
+| --- | ---: | ---: | ---: |
+| [Linux x64](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141/job/162499072367) | 2.91 | 9.02 | 10.60 |
+| [Linux ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141/job/162499072353) | 3.39 | 7.48 | 9.64 |
+| [macOS x64](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141/job/162499072174) | 16.03 | 3.88 | 10.15 |
+| [macOS ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141/job/162499072257) | 10.81 | 5.73 | 9.99 |
+| [Windows x64](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141/job/162499072469) | 8.22 | 7.71 | 10.64 |
+| [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52523641141/job/162499071798) (CI only) | 11.04 | 9.14 | 9.59 |
+
+Startup includes process creation, MCP initialization and tool listing. Idle memory is the resident set or working set after 200 ms with no page loaded. Sizes use decimal MB. [All 30 samples](hosted.json) include hashes and thresholds. These measurements describe hosted runs and do not establish speed relative to other browsers.
+
+## Local Windows x64 verification
+
+The optimized GNU build from the [v1.0.0 source](https://github.com/DattaDhebe/dashdom/tree/v1.0.0)
+had SHA-256 `06af51ea1bb815cc83190f86c58c3ad22c231761ea8e0776c160b592f14c10ac`.
+The published Windows ZIP uses MSVC. After verifying the download,
+we ran its executable against the CLI and MCP contract and all three
+JavaScript controls. Both checks passed. The executable SHA-256 was
+`f4812ae32fc71c40572ad6393d063f8c3caccac08c3abb6f9ecac9c4736d4062`.
+The table below covers the local GNU build.
+
+| Check | Result |
+| --- | --- |
+| Rust | 96 library, 4 CLI, 6 request cancellation, 114 MCP and one documentation test passed. Formatting and Clippy passed. |
+| [CLI and MCP compatibility](../../STABILITY.md) | All 22 input schemas, selected replies and diagnostics passed. All eight offline tests passed. |
+| [Playwright and CDP](../../../integrations/cdp/PLAYWRIGHT.md) | 12 Playwright, 18 locator, four action, six selector and four CDP tests passed, with zero skips. |
+| [Windows worker checks](../../../integrations/isolation/) | 24 passed. Four Linux or Docker tests were skipped on Windows. Linux x64 CI ran the sandbox and Docker tests. |
+| [URL constructor](urls.json) | 987 of 987 pinned cases passed with zero skips and zero regressions. |
+| [Offline fixtures](fixtures.json) | DashDOM, Chrome for Testing, Edge and Playwright Firefox each passed all 20 cases. |
+| [Setup pages](project.json) | All four engines passed all four installation and connection tasks on local copies of the v1.0.0 pages. |
+| [JavaScript controls](js.json) | All four browsers produced the expected result on all three project pages with JavaScript enabled. All 12 script-disabled controls lacked the result. |
+| [Workflow replies](workflow.json) | 320 correct extractions per mode. The workflow used 320 calls and 226,144 bytes. Compact navigation plus extraction used 640 calls and 295,278 bytes. |
+
+These local documents contribute no credit toward the 90% website goal.
+The [most recent public check](../v0.9.0/#public-static-extraction) used
+v0.9.0 on static HTML. The [Playwright bridge](../../../integrations/cdp/PLAYWRIGHT.md)
+still lacks layout, frames and other browser features. The standard
+binary has no built-in OS sandbox.
