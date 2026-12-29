@@ -1,7 +1,12 @@
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::{
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::Arc,
+};
 
 use thiserror::Error;
-use url::{Host, Url};
+use url::{Host, Origin, Url};
+
+const MAX_ALLOWED_ORIGINS: usize = 64;
 
 #[derive(Debug, Error)]
 pub enum UrlPolicyError {
@@ -15,11 +20,12 @@ pub enum UrlPolicyError {
     BlockedHost,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct NetworkPolicy {
     allow_private_network: bool,
     https_only: bool,
     pub(crate) allow_cross_origin_modules: bool,
+    allowed_origins: Option<Arc<[Origin]>>,
 }
 
 impl NetworkPolicy {
@@ -28,6 +34,7 @@ impl NetworkPolicy {
             allow_private_network,
             https_only: false,
             allow_cross_origin_modules: false,
+            allowed_origins: None,
         }
     }
 
@@ -45,6 +52,50 @@ impl NetworkPolicy {
     pub fn with_cross_origin_modules(mut self, allow: bool) -> Self {
         self.allow_cross_origin_modules = allow;
         self
+    }
+
+    /// Limit requests to 1–64 exact HTTP(S) origins, including their effective ports.
+    /// Every entry must pass the current policy. Reapplying this option can only
+    /// narrow the set. Omit it to retain the default destination policy.
+    pub fn with_allowed_origins(
+        mut self,
+        origins: impl IntoIterator<Item = impl AsRef<str>>,
+    ) -> Result<Self, UrlPolicyError> {
+        let invalid = || {
+            UrlPolicyError::Invalid("expected 1–64 exact HTTP(S) origins for the allowlist".into())
+        };
+        let mut allowed = Vec::new();
+        for (i, item) in origins.into_iter().enumerate() {
+            let raw = item.as_ref();
+            if i >= MAX_ALLOWED_ORIGINS || raw.len() > 2048 {
+                return Err(invalid());
+            }
+            // URL parsing can discard empty userinfo, dot segments and whitespace.
+            // Reject non-origin syntax before allowing the parser to canonicalize.
+            let (scheme, rest) = raw.split_once("://").ok_or_else(invalid)?;
+            let authority = rest.strip_suffix('/').unwrap_or(rest);
+            if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+                || authority.is_empty()
+                || authority.ends_with(':')
+                || authority.contains(['/', '\\', '@', '?', '#', '*', '%', ','])
+                || raw.chars().any(|c| c.is_whitespace() || c.is_control())
+            {
+                return Err(invalid());
+            }
+            let url = self.parse_url(raw)?;
+            if url.host_str().is_some_and(|host| host.contains(['*', ','])) {
+                return Err(invalid());
+            }
+            let origin = url.origin();
+            if !allowed.contains(&origin) {
+                allowed.push(origin);
+            }
+        }
+        if allowed.is_empty() {
+            return Err(invalid());
+        }
+        self.allowed_origins = Some(allowed.into());
+        Ok(self)
     }
 
     pub fn parse_url(&self, input: &str) -> Result<Url, UrlPolicyError> {
@@ -65,6 +116,15 @@ impl NetworkPolicy {
             .ok_or_else(|| UrlPolicyError::Invalid("URL must contain a host".to_owned()))?;
         if !self.allow_private_network && is_blocked_host(host) {
             return Err(UrlPolicyError::BlockedHost);
+        }
+        if self
+            .allowed_origins
+            .as_ref()
+            .is_some_and(|origins| !origins.contains(&url.origin()))
+        {
+            return Err(UrlPolicyError::Invalid(
+                "destination origin is outside the configured allowlist".into(),
+            ));
         }
         Ok(url)
     }
@@ -202,6 +262,89 @@ mod tests {
         let policy = NetworkPolicy::new(false);
         assert!(policy.parse_url("https://example.com/").is_ok());
         assert!(policy.parse_url("http://93.184.216.34/").is_ok());
+    }
+
+    #[test]
+    fn origin_allowlist_compares_canonical_scheme_host_and_effective_port() {
+        let policy = NetworkPolicy::new(false)
+            .with_allowed_origins([
+                "HTTPS://Example.org:443/",
+                "https://example.org",
+                "https://bücher.example:8443",
+                "http://[2606:4700:4700::1111]:80",
+            ])
+            .unwrap();
+        assert_eq!(policy.allowed_origins.as_ref().unwrap().len(), 3);
+        for url in [
+            "https://EXAMPLE.org/path?query=yes#section",
+            "https://xn--bcher-kva.example:8443/a.js",
+            "http://[2606:4700:4700:0:0:0:0:1111]/",
+        ] {
+            assert!(policy.parse_url(url).is_ok());
+        }
+        for url in [
+            "http://example.org:443/",
+            "https://example.org:8443/",
+            "https://api.example.org/",
+            "https://example.org.example.com/",
+            "https://bücher.example/",
+        ] {
+            let error = policy.parse_url(url).unwrap_err().to_string();
+            assert!(error.contains("allowlist") && !error.contains(url));
+        }
+        assert!(policy
+            .with_allowed_origins(["https://other.example.org"])
+            .is_err());
+    }
+
+    #[test]
+    fn origin_allowlist_rejects_invalid_lists_in_full() {
+        let policy = || NetworkPolicy::new(true);
+        assert!(policy().with_allowed_origins(Vec::<String>::new()).is_err());
+        assert!(policy()
+            .with_allowed_origins(["https://example.org"; MAX_ALLOWED_ORIGINS + 1])
+            .is_err());
+        for invalid in [
+            "",
+            "*",
+            "example.org",
+            "ftp://example.org",
+            "https://*.example.org",
+            "https://example.org:",
+            "https://example.org:65536",
+            "https://example.org,example.net",
+            "https://example.org/..",
+            "https://example.org//",
+            "https://example.org?",
+            "https://example.org/#",
+            "https://example.org\\",
+            "https://@example.org",
+            "https://user:secret@example.org",
+            "https://%2a.example.org",
+            "https://example.\norg",
+            "https:///example.org",
+        ] {
+            let err = policy()
+                .with_allowed_origins(["https://example.com", invalid])
+                .unwrap_err();
+            assert!(!err.to_string().contains("secret"));
+        }
+    }
+
+    #[test]
+    fn origin_allowlist_never_grants_private_or_insecure_transport() {
+        assert!(NetworkPolicy::new(false)
+            .with_allowed_origins(["http://127.0.0.1"])
+            .is_err());
+        let policy = NetworkPolicy::new(false)
+            .with_allowed_origins(["https://example.org", "http://example.org"])
+            .unwrap()
+            .with_https_only(true);
+        assert!(policy.parse_url("http://example.org").is_err());
+        assert!(policy.parse_url("https://user@example.org").is_err());
+        assert!(policy
+            .check_resolved_addresses(&["127.0.0.1:443".parse().unwrap()])
+            .is_err());
     }
 
     #[test]

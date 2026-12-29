@@ -681,9 +681,9 @@ impl BrowserServer {
         }
         let tab = match &self.profile {
             Some(p) => p
-                .browser(self.policy, &session_id)
+                .browser(self.policy.clone(), &session_id)
                 .map_err(|_| McpError::internal_error("cannot restore preference profile", None))?,
-            None => Browser::new(self.policy),
+            None => Browser::new(self.policy.clone()),
         };
         let browser = Arc::new(Session {
             browser: Mutex::new(tab),

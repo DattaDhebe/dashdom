@@ -116,7 +116,15 @@ jobs:
           python -B integrations/cdp/matrix/run.py target/release/dashdom --baseline docs/results/playwright/dashdom.json
       - name: Verify Linux sandbox restrictions and isolated session state
         if: runner.os == 'Linux'
-        run: python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v
+        run: |
+          python -B integrations/isolation/test_linux_sandbox.py -v
+          python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v
+          python -B integrations/isolation/test_report.py --dashdom target/release/dashdom --linux-sandbox -v
+      - name: Confirm macOS worker resource limits before launch
+        if: runner.os == 'macOS'
+        run: |
+          python -B integrations/isolation/test_macos_limits.py --dashdom target/release/dashdom -v
+          python -B integrations/isolation/test_report.py --dashdom target/release/dashdom --macos-limits -v
       - name: Verify the isolated browser image offline
         if: matrix.os == 'ubuntu-24.04'
         run: |
@@ -199,6 +207,20 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_budget.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_expiry.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_permissions.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_origins.py --dashdom $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_disposable.py --dashdom $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($IsWindows) {
+            python -B integrations/isolation/test_report.py --dashdom $env:DASHDOM_BIN --windows-job -v
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
           node integrations/isolation/check_sdk.mjs python $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_frameworks.py $env:DASHDOM_BIN --dom-only
@@ -299,6 +321,14 @@ jobs:
           python -B integrations/isolation/test_isolation.py --dashdom $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $exe --windows-job -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_report.py --dashdom $exe --windows-job -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_expiry.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_origins.py --dashdom $exe -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/isolation/test_disposable.py --dashdom $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

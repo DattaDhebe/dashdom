@@ -22,6 +22,8 @@ struct Cli {
     /// Require HTTPS for navigation, redirects, crawls and subrequests.
     #[arg(long, global = true)]
     https_only: bool,
+    #[command(flatten)]
+    origins: OriginArgs,
     /// Allow anonymous cross-origin JavaScript module requests subject to CORS.
     #[arg(long, global = true)]
     allow_cross_origin_modules: bool,
@@ -41,10 +43,19 @@ struct Cli {
     command: Command,
 }
 
+// Keep the parent and subcommand occurrences separate. A clap global Vec
+// can discard the parent's values when the flag appears in both positions.
+#[derive(Debug, Args)]
+struct OriginArgs {
+    /// Restrict requests to this exact HTTP(S) origin. Repeat for up to 64 origins.
+    #[arg(long, value_name = "ORIGIN")]
+    allow_origin: Vec<String>,
+}
+
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Run the MCP server over standard input and output.
-    Mcp,
+    Mcp(OriginArgs),
     /// Load a page and print its JSON snapshot or matching elements.
     Navigate(NavigateArgs),
     /// Crawl one origin under robots rules and request limits. Static by default.
@@ -53,6 +64,8 @@ enum Command {
 
 #[derive(Debug, Args)]
 struct CrawlArgs {
+    #[command(flatten)]
+    origins: OriginArgs,
     url: String,
     /// Maximum page requests including redirects (1–100).
     #[arg(long, default_value_t = 10)]
@@ -109,6 +122,8 @@ struct CrawlArgs {
 
 #[derive(Debug, Args)]
 struct NavigateArgs {
+    #[command(flatten)]
+    origins: OriginArgs,
     url: String,
     /// Language for Accept-Language and navigator.language, such as ja-JP.
     #[arg(long, value_name = "TAG", default_value = "en")]
@@ -216,24 +231,38 @@ async fn navigate(
     Ok(())
 }
 
-#[tokio::main]
-async fn main() {
-    let cli = Cli::parse();
-    let policy = NetworkPolicy::new(cli.allow_private_network)
-        .with_https_only(cli.https_only)
-        .with_cross_origin_modules(cli.allow_cross_origin_modules);
-    let profile = match (&cli.profile_dir, &cli.profile_origin, &cli.persist_key) {
-        (None, None, keys) if keys.is_empty() => Ok(None),
-        (Some(path), Some(origin), keys) if !matches!(cli.command, Command::Crawl(_)) => {
-            StorageProfile::open(path, origin, keys, policy).map(Some)
+impl Cli {
+    fn network_policy(&self) -> Result<NetworkPolicy, BrowserError> {
+        let mut policy = NetworkPolicy::new(self.allow_private_network)
+            .with_https_only(self.https_only)
+            .with_cross_origin_modules(self.allow_cross_origin_modules);
+        let command = match &self.command {
+            Command::Mcp(args) => args,
+            Command::Crawl(args) => &args.origins,
+            Command::Navigate(args) => &args.origins,
+        };
+        let before = &self.origins.allow_origin;
+        let after = &command.allow_origin;
+        if !before.is_empty() || !after.is_empty() {
+            policy = policy.with_allowed_origins(before.iter().chain(after))?;
         }
-        _ => Err(BrowserError::Profile),
+        Ok(policy)
+    }
+}
+
+async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+    let policy = cli.network_policy()?;
+    let profile = match (&cli.profile_dir, &cli.profile_origin, &cli.persist_key) {
+        (None, None, keys) if keys.is_empty() => None,
+        (Some(path), Some(origin), keys) if !matches!(cli.command, Command::Crawl(_)) => {
+            Some(StorageProfile::open(path, origin, keys, policy.clone())?)
+        }
+        _ => return Err(BrowserError::Profile.into()),
     };
-    let result = match (cli.command, profile) {
-        (_, Err(e)) => Err(e.into()),
-        (Command::Mcp, Ok(profile)) => mcp::serve_with_profile(policy, profile).await,
-        (Command::Navigate(args), Ok(profile)) => navigate(policy, args, profile).await,
-        (Command::Crawl(args), _) => {
+    match cli.command {
+        Command::Mcp(_) => mcp::serve_with_profile(policy, profile).await,
+        Command::Navigate(args) => navigate(policy, args, profile).await,
+        Command::Crawl(args) => {
             let options = CrawlOptions {
                 max_pages: args.max_pages,
                 max_depth: args.max_depth,
@@ -271,9 +300,15 @@ async fn main() {
                 })
                 .map_err(Into::into)
         }
-    };
-    if let Err(error) = result {
-        if cli.json_errors {
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let cli = Cli::parse();
+    let json_errors = cli.json_errors;
+    if let Err(error) = run(cli).await {
+        if json_errors {
             let diagnostic = error.downcast_ref::<BrowserError>()
                 .map(BrowserError::diagnostic)
                 .unwrap_or_else(|| serde_json::json!({"code":"command","stage":"cli","hint":"Check the command arguments."}));
@@ -288,6 +323,49 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn origin_allowlist_is_optional_repeatable_and_global() {
+        let default = Cli::try_parse_from(["dashdom", "mcp"]).unwrap();
+        assert!(default.origins.allow_origin.is_empty());
+        for command in [
+            &["mcp"][..],
+            &["navigate", "https://example.org"],
+            &["crawl", "https://example.org"],
+        ] {
+            let cli = Cli::try_parse_from(
+                ["dashdom", "--allow-origin", "https://example.org"]
+                    .iter()
+                    .chain(command)
+                    .chain(&["--allow-origin", "https://assets.example.org"]),
+            )
+            .unwrap();
+            let policy = cli.network_policy().unwrap();
+            assert!(policy.parse_url("https://example.org/path").is_ok());
+            assert!(policy
+                .parse_url("https://assets.example.org/app.js")
+                .is_ok());
+            assert!(policy.parse_url("https://example.com/").is_err());
+        }
+        for invalid in [
+            "",
+            "https://example.org/path?token=secret",
+            "http://127.0.0.1",
+        ] {
+            let cli = Cli::try_parse_from([
+                "dashdom",
+                "--allow-origin",
+                invalid,
+                "mcp",
+                "--allow-origin",
+                "https://example.org",
+            ])
+            .unwrap();
+            let error = cli.network_policy().unwrap_err();
+            assert_eq!(error.diagnostic()["code"], "policy");
+            assert!(!error.to_string().contains("secret"));
+        }
+    }
 
     #[test]
     fn cross_origin_modules_are_an_independent_opt_in() {

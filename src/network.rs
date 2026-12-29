@@ -1,5 +1,7 @@
 //! All page loads and script requests go through the same checked transport.
 mod events;
+#[cfg(test)]
+mod resource_tests;
 use encoding_rs::{CoderResult, Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252, X_USER_DEFINED};
 use events::RequestLog;
 use reqwest::{
@@ -232,7 +234,7 @@ impl Network {
     // Share the pinned transport, never a crawler page's script-visible cookies.
     pub(crate) fn for_crawl(&self, access: Arc<crate::crawl::Access>) -> Self {
         Self {
-            policy: self.policy.with_cross_origin_modules(false),
+            policy: self.policy.clone().with_cross_origin_modules(false),
             cookie_jar: Arc::default(),
             crawl: Some(access),
             ..self.clone()
@@ -493,10 +495,21 @@ impl Network {
                 return Err(BrowserError::ResponseTooLarge);
             }
             let status = response.status().as_u16();
-            if module && response.status().is_success() && !javascript_mime(&response) {
-                return Err(BrowserError::Script(
-                    "module requires a JavaScript MIME type".into(),
-                ));
+            if response.status().is_success() {
+                let headers = response.headers();
+                if module && !javascript_mime(headers) {
+                    return Err(BrowserError::Script(
+                        "module requires a JavaScript MIME type".into(),
+                    ));
+                }
+                // Initial and dynamically inserted classic scripts share
+                // this check on the final response, before reading its body.
+                if matches!(kind, Destination::Script)
+                    && nosniff(headers)
+                    && !javascript_mime(headers)
+                {
+                    return Err(BrowserError::ContentPolicy);
+                }
             }
             let document = matches!(kind, Destination::Document | Destination::Form);
             let content = if document {
@@ -579,15 +592,31 @@ impl Network {
     }
 }
 
-fn javascript_mime(response: &reqwest::Response) -> bool {
-    let Some(mime) = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
+fn nosniff(headers: &header::HeaderMap) -> bool {
+    headers
+        .get_all("x-content-type-options")
+        .iter()
+        .any(|value| {
+            value
+                .as_bytes()
+                .split(|byte| *byte == b',')
+                .any(|token| token.trim_ascii().eq_ignore_ascii_case(b"nosniff"))
+        })
+}
+
+fn javascript_mime(headers: &header::HeaderMap) -> bool {
+    let values = headers.get_all(header::CONTENT_TYPE);
+    let mut types = values.iter();
+    let Some(mime) = types
+        .next()
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.split(';').next())
     else {
         return false;
     };
+    if types.next().is_some() {
+        return false;
+    }
     matches!(
         mime.trim().to_ascii_lowercase().as_str(),
         "application/ecmascript"
@@ -828,7 +857,7 @@ mod tests {
         let source = Url::parse("https://app.example.org/index").unwrap();
         let target = Url::parse("https://cdn.example.org/source.js").unwrap();
         let policy = NetworkPolicy::new(false).with_cross_origin_modules(true);
-        let network = Network::new(policy);
+        let network = Network::new(policy.clone());
         network.check_module_url(&target, &source).unwrap();
         for blocked in [
             "http://cdn.example.org/source.js",

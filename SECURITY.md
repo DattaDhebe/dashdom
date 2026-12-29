@@ -28,12 +28,25 @@ space and wall time. Use an unprivileged account and operating-system
 isolation for untrusted pages. Local HTTP and CDP endpoints must stay on
 loopback. Treat their connection details as private.
 
-Version 0.8.0 offers [isolated MCP workers](integrations/isolation/)
+The optional broker offers [isolated MCP workers](integrations/isolation/)
 and a [Playwright process per page](integrations/cdp/PLAYWRIGHT.md).
 Each native worker starts with a minimal environment, a new temporary
 working directory and independent browser memory. It retains the host
 account's filesystem and OS permissions. The ordinary `dashdom mcp`
 command still uses a single process.
+
+Run one broker per trusted client. Session labels select workers and
+cannot authenticate a caller. Restrict tools through the [broker catalog](integrations/isolation/PERMISSIONS.md)
+and assign [allowed origins](integrations/isolation/ORIGINS.md) at startup.
+A tool decision does not inspect the effect of a page script or authorize
+specific form values. Require human review for sensitive workflows. Use
+[disposable calls](integrations/isolation/DISPOSABLE.md) when state should
+expire after one operation. Closing the browser cannot undo a submission.
+
+The [worker report](integrations/isolation/REPORT.md) checks requested limits
+locally. On macOS, `--macos-limits` limits CPU, descriptors, file growth
+and core dumps. File reads and network access still use the host account.
+There is no macOS process memory limit in this mode.
 
 On Windows, `--windows-job` assigns the worker to a
 [Job Object](integrations/isolation/#native-windows-jobs) before MCP
@@ -71,8 +84,8 @@ Keep the Docker daemon and socket private. Containers share the host kernel.
 Cookies remain in memory. The engine applies host-only storage, Secure
 and HttpOnly checks, explicit root paths for host-prefixed cookies, and
 secure origin requirements for protected prefixes. It rejects unsupported
-partitioned cookies. Version 0.8.0 enforces a
+partitioned cookies. DashDOM enforces a
 [subset of content security policy](docs/SPEC.md#document-content-policy).
-Full SameSite semantics, frames, site isolation within a tab and a complete
+Full SameSite semantics, cross-origin frames, site isolation within a tab and a complete
 browser sandbox remain outside the implementation. See the [limits](docs/SPEC.md) and
 [preference storage policy](docs/PROFILES.md).

@@ -39,6 +39,76 @@ def initialize(factory, capacity=2):
     return broker
 
 
+class PermissionTests(unittest.TestCase):
+    def setUp(self):
+        from io import StringIO
+        self.log = StringIO()
+        self.worker = Mock()
+        self.worker.tools = [{"name": "dashdom_" + op} for op in ("snapshot", "close_session", "click")]
+        self.worker.server_info = {"protocolVersion": "2025-11-25"}
+        self.factory = Mock(return_value=self.worker)
+
+    def configured(self, names, *, isolated_reads=False):
+        policy = serve.ToolPolicy(names, audit=True, stream=self.log)
+        broker = serve.Broker(self.factory, 1, isolated_reads=isolated_reads, policy=policy)
+        self.addCleanup(broker.close)
+        broker.dispatch("initialize", {})
+        return broker
+
+    def test_hidden_tools_cannot_consume_tabs_or_close_live_workers(self):
+        broker = self.configured("dashdom_snapshot")
+        self.assertEqual(broker.dispatch("tools/list", {}), {"tools": [{"name": "dashdom_snapshot"}]})
+        for name in ("dashdom_click", "unlisted-private-name", ["dashdom_snapshot"]):
+            with self.assertRaises(serve.RpcError):
+                call(broker, "private", name, url="https://example.org/path")
+        self.assertFalse(broker.tabs)
+        self.assertIs(broker.spare, self.worker)
+        self.worker.call.assert_not_called()
+        call(broker, "private")
+        with self.assertRaises(serve.RpcError):
+            call(broker, "private", "dashdom_close_session")
+        self.assertIs(broker.tabs["private"], self.worker)
+        self.worker.close.assert_not_called()
+        self.factory.assert_called_once_with()
+        self.worker.call.assert_called_once_with("dashdom_snapshot", {"session_id": "private"})
+        deny = dict(event="tools/call", decision="deny")
+        allow = dict(event="tools/call", decision="allow", tool="dashdom_snapshot")
+        self.assertEqual([json.loads(line) for line in self.log.getvalue().splitlines()],
+                         [deny, deny, deny, allow, deny])
+
+    def test_unavailable_tool_closes_discovery_worker(self):
+        with self.assertRaises(serve.RpcError):
+            self.configured("dashdom_snapshot,dashdom_missing")
+        self.worker.close.assert_called_once_with()
+        self.assertEqual(self.log.getvalue(), "")
+
+    def test_isolated_mode_remains_static_and_cannot_gain_actions(self):
+        self.worker.isolated_reads = True
+        self.worker.tools += [dict(name=name, inputSchema=schema) for name, schema in serve.READ_TOOLS.items()]
+        for tool in self.worker.tools:
+            tool.setdefault("inputSchema", {})
+        with self.assertRaises(serve.RpcError):
+            self.configured("dashdom_click", isolated_reads=True)
+        worker = self.worker
+        worker.close.assert_called_once_with()
+        broker = self.configured("dashdom_navigate", isolated_reads=True)
+        self.assertEqual(len(broker.tools), 1)
+        self.assertEqual(broker.tools[0]["inputSchema"]["properties"]["javascript"]["enum"], [False])
+        for tool in ("dashdom_workflow", "dashdom_navigate"):
+            with self.assertRaises(serve.RpcError):
+                call(broker, "private", tool, url="https://example.org/", javascript=True)
+        self.assertEqual(self.factory.call_count, 2)
+        worker.call.assert_not_called()
+
+    def test_cli_rejects_duplicate_configuration_before_start(self):
+        with patch.object(sys, "argv", ["serve.py", "--allow-tools", "dashdom_click",
+                                       "--allow-tools", "dashdom_text"]), patch.object(serve, "Browser") as launch:
+            with patch.object(sys, "stderr"), self.assertRaises(SystemExit) as stopped:
+                serve.main()
+            self.assertEqual(stopped.exception.code, 2)
+            launch.assert_not_called()
+
+
 class ProtocolTests(unittest.TestCase):
     def setUp(self):
         self.first, self.second = Mock(), Mock()
@@ -514,6 +584,17 @@ class WindowsTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Windows job limits"):
                 isolated_worker.Worker(DASHDOM, windows_job=True)
             handshake.assert_not_called()
+
+    def test_lost_cpu_accounting_discards_tab_without_replay(self):
+        import windows_job
+        broker = initialize(lambda: serve.Browser(DASHDOM, windows_job=True))
+        self.addCleanup(broker.close)
+        child = broker.spare._proc
+        with patch.object(windows_job, "user_ticks", side_effect=OSError("No CPU readings")):
+            child.wait(timeout=5)
+        self.assertTrue(call(broker)["isError"])
+        self.assertFalse(broker.tabs)
+        self.assertIsNone(broker.spare)
 
     def test_kernel_blocks_second_process(self):
         from windows_job import WindowsJob

@@ -107,9 +107,11 @@ includes the matching Python bridge and optional workers.
 - **JavaScript** can update a list with `replaceChildren()`, `append()` and
   `prepend()`. The [script checks](benchmarks/compat/) run each local
   example with JavaScript off and on.
-- **Isolated workers** [check Windows job limits and Docker settings](integrations/isolation/)
-  before forwarding browser requests. The standard executable still
-  runs with the host account's permissions.
+- **Isolated workers** support [per-site tabs](integrations/isolation/ORIGINS.md),
+  [disposable workflows](integrations/isolation/DISPOSABLE.md) and
+  [tool permissions](integrations/isolation/PERMISSIONS.md) in the source
+  broker. Check [OS restrictions](integrations/isolation/REPORT.md) on
+  your host. The ordinary executable uses the host account's permissions.
 
 ## Browser capabilities
 
@@ -118,7 +120,7 @@ includes the matching Python bridge and optional workers.
 | [Drive a page with Playwright](integrations/cdp/PLAYWRIGHT.md) | Locate by CSS, role, label, text, test ID or [supported XPath and regex patterns](integrations/cdp/SELECTORS.md). Focus, type, select text, edit, check and click. The bridge has no layout or hit testing. |
 | [Navigate and verify a workflow](integrations/cdp/PLAYWRIGHT.md) | Call `go_back()`, `go_forward()` and `reload()`. Check a page or a scoped locator with `to_match_aria_snapshot()`. MCP clients can list and revisit stable entries with `dashdom_history`. |
 | [Inspect a page for an agent](integrations/cdp/PLAYWRIGHT.md#native-playwright-locators) | Read a structured accessibility snapshot with `aria_snapshot_json(mode="ai")`. Use its references to target a node. Read a fresh snapshot after a change. |
-| [Separate agent sessions](integrations/isolation/) | Give each MCP tab or Playwright page its own worker. Choose native processes, Windows Job Objects, Linux x64 with Landlock and seccomp, or restricted Docker containers. |
+| [Separate agent sessions](integrations/isolation/) | Give each MCP tab or Playwright page its own worker. The MCP broker supports Linux x64 and ARM64 confinement, Windows Job Objects, macOS CPU and file limits or restricted Docker containers. |
 | [Parse URLs](docs/results/v1.0.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
 | [Run JavaScript workflows](docs/results/v1.0.0/) | Scripts can build live select controls with `new Option()` and `select.add()`. All four [setup-page tasks](docs/results/v1.0.0/project.json) passed in DashDOM, Chrome, Edge and Firefox. |
 
@@ -182,7 +184,8 @@ includes Python launchers for the Playwright and isolated worker examples.
   until the page inserts them.
 - **Playwright** supports [additional selectors](integrations/cdp/SELECTORS.md)
   including `:has-text()`, `:text()`, `:has()` and `:nth-match()`.
-  The bridge still lacks layout, frame control and full Playwright support.
+  It supports [bounded same-origin frames](integrations/cdp/matrix/FRAMES.md).
+  Layout and full Playwright compatibility remain outside this subset.
 - **Linux x64 and ARM64** can run [one worker per read](integrations/isolation/#isolated-reads-on-linux).
   The MCP launcher accepts `--isolated-reads` for static public HTTPS
   reads on port 443. It disables JavaScript and discards each worker.

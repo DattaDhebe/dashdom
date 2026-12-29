@@ -5,6 +5,21 @@ the tools from the installed DashDOM binary. Every `session_id` maps to one
 worker for the life of that tab. Omitting the name selects `default`.
 For stateless public reads, [start a fresh sandbox per request](#isolated-reads-on-linux).
 
+## Choose what an agent can do
+
+| Need | Broker setting |
+| --- | --- |
+| Limit available actions and log decisions without arguments | [`--allow-tools` and `--audit-tools`](PERMISSIONS.md) |
+| Leave no reusable browser session after a workflow | [`--disposable`](DISPOSABLE.md) |
+| Limit destinations or give each named tab its own origin | [`--allow-origin` or `--site`](ORIGINS.md) |
+| Lower per-worker CPU and memory limits on Linux or Windows | [`--cpu-seconds` and `--memory-mib`](REPORT.md) |
+| Apply CPU and file limits on macOS | [`--macos-limits`](REPORT.md#macos-worker-limits) |
+
+Use one broker per trusted client. Any client on that connection can
+address its named tabs. A worker's operating system restrictions depend on
+the selected mode. Check them with the [local report](REPORT.md).
+An [independent review](REVIEW.md) is pending.
+
 ## Start a native server
 
 Build DashDOM from this checkout to include support for worker-specific
@@ -54,10 +69,20 @@ The broker starts the executable with empty input pipes. It assigns a
 separate unnamed [Windows Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
 and queries membership and the configured limits before sending the MCP
 handshake. A missing or mismatched quota stops initialization. Each job permits one active process,
-768 MiB of committed process memory and 120 seconds of cumulative user-mode
+up to 768 MiB of committed process memory and 120 seconds of cumulative user-mode
 CPU time. The broker holds the only job handle. Closing that handle, including
 when Windows ends the broker, terminates the worker. The test queries the
 active limits, exercises the process quota and verifies cleanup.
+
+Windows [checks the CPU limit periodically](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information).
+The broker also samples [cumulative user time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes)
+through the assigned worker's process handle at 100 ms intervals. It
+stops the worker if the limit has been reached or accounting fails.
+Scheduling delays and multiple busy threads can cause overshoot. The
+[expiry test](test_expiry.py) checks that a short CPU budget interrupts
+a bounded local computation. A memory limit can cause an allocation
+to fail without terminating a process. If the worker exits, the broker
+discards its tab and reports the interrupted operation without replaying it.
 
 If assignment fails, the broker stops the child before sending any requests.
 An incompatible [parent job](https://learn.microsoft.com/en-us/windows/win32/procthread/nested-jobs)
@@ -85,7 +110,9 @@ the following restrictions in a fresh single-threaded process.
 
 - [Landlock](https://docs.kernel.org/userspace-api/landlock.html) allows
   opening only the selected binary, the system loader, individual runtime
-  libraries and resolver configuration files for reading. Execution is
+  libraries and resolver configuration files for reading. The runtime loader
+  and libraries must be regular files owned by root with no group or other
+  write permissions. Execution is
   limited to the binary and loader. There is no writable directory.
   The browser retains its inherited stdio pipes.
 - [libseccomp](https://github.com/seccomp/libseccomp) blocks new processes

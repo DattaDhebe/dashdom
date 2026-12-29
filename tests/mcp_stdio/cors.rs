@@ -9,6 +9,7 @@ use tokio::{
 
 struct Origins {
     page: String,
+    assets: String,
     calls: Arc<Mutex<Vec<String>>>,
     server: tokio::task::JoinHandle<()>,
 }
@@ -28,6 +29,7 @@ impl Origins {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let log = calls.clone();
         let origin = page.clone();
+        let asset_origin = assets.clone();
         let server = tokio::spawn(async move {
             loop {
                 let (foreign, socket) = tokio::select! {
@@ -119,6 +121,7 @@ impl Origins {
         });
         Self {
             page,
+            assets: asset_origin,
             calls,
             server,
         }
@@ -152,6 +155,60 @@ impl Origins {
         );
         assert_eq!(page["text"], format!("{expected}|tab=local"));
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn origin_allowlist_applies_to_every_session_redirect_and_module_request() {
+    let site = Origins::start().await;
+    let mut client = Client::start_with_args(
+        true,
+        &["--allow-origin", &site.page, "--allow-cross-origin-modules"],
+    );
+    for args in [
+        json!({"url":site.assets}),
+        json!({"url":site.assets, "session_id":"other"}),
+        json!({"url":site.assets, "session_id":"child", "frame_origin":site.assets}),
+        // A document redirect and a module redirect both lead to the second port.
+        json!({"url":format!("{}/local", site.page)}),
+        json!({"url":format!("{}/via", site.page)}),
+        json!({"url":format!("{}/entry", site.page)}),
+    ] {
+        let message = client.error("dashdom_navigate", args);
+        assert!(message.contains("allowlist"), "{message}");
+    }
+    let message = client.error(
+        "dashdom_workflow",
+        json!({"url":site.assets, "selector":"body"}),
+    );
+    assert!(message.contains("allowlist"), "{message}");
+    site.check_lazy(&mut client, "/lazy", "denied");
+    client.finish();
+    site.check_requests(&[]);
+
+    // Listing both origins doesn't switch on cross-origin module transport.
+    let both = ["--allow-origin", &site.page, "--allow-origin", &site.assets];
+    let mut client = Client::start_with_args(true, &both);
+    site.check_lazy(&mut client, "/lazy", "denied");
+    client.finish();
+    site.check_requests(&[]);
+
+    let mut args = both.to_vec();
+    args.push("--allow-cross-origin-modules");
+    let mut client = Client::start_with_args(true, &args);
+    site.check_lazy(&mut client, "/lazy", "loaded");
+    site.check_requests(&["/child.js"]);
+    // A frame remains bound to its own origin even when both are admitted.
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{}/cookie", site.page), "session_id":"child", "frame_origin":site.page}),
+    );
+    let message = client.error(
+        "dashdom_navigate",
+        json!({"url":format!("{}/local", site.page), "session_id":"child"}),
+    );
+    assert!(message.contains("cross-origin"), "{message}");
+    client.finish();
+    site.check_requests(&[]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

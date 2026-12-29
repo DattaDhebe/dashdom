@@ -39,6 +39,53 @@ impl Destination {
     }
 }
 
+fn http_source(source: &str, kind: Destination, target: &Url) -> bool {
+    // A URL parser can normalize an invalid source into a different, broader
+    // permission. Keep the literal path and check it against the parsed URL.
+    if source.starts_with('\'')
+        || source.contains(['*', '?', '#', '@', '\\', '%'])
+        || source.bytes().any(|b| b.is_ascii_control())
+    {
+        return false;
+    }
+    let Some((_, rest)) = source.split_once("://") else {
+        return false;
+    };
+    let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    if authority.is_empty() || authority.ends_with(':') {
+        return false;
+    }
+    let Ok(url) = Url::parse(source) else {
+        return false;
+    };
+    if !matches!(url.scheme(), "http" | "https") || url.origin() != target.origin() {
+        return false;
+    }
+    if path.is_empty() || path == "/" {
+        return url.path() == "/";
+    }
+    // These paths are checked on every redirect, even though a browser can
+    // relax path matching after the first hop. Other destinations continue
+    // to require an explicit origin without a path.
+    if !matches!(
+        kind,
+        Destination::Connect | Destination::Script | Destination::Module
+    ) || path != url.path()
+        || path.contains("//")
+        || !path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/-._~".contains(&b))
+        || target.path().contains('%')
+    {
+        return false;
+    }
+    if path.ends_with('/') {
+        target.path().starts_with(path)
+    } else {
+        target.path() == path
+    }
+}
+
 impl Policy {
     pub fn from_headers(headers: &HeaderMap) -> Self {
         let mut p = Self::default();
@@ -156,23 +203,7 @@ impl Policy {
                 "*" => matches!(target.scheme(), "http" | "https"),
                 "http:" => matches!(target.scheme(), "http" | "https"),
                 "https:" => target.scheme() == "https",
-                _ => {
-                    // Exact HTTP(S) origins only. Never broaden a path or wildcard.
-                    if s.starts_with('\'') || s.contains(['*', '?', '#', '@', '\\']) {
-                        return false;
-                    }
-                    let Some((_, host)) = s.split_once("://") else {
-                        return false;
-                    };
-                    if host.trim_end_matches('/').contains('/') || host.ends_with("//") {
-                        return false;
-                    }
-                    Url::parse(s).is_ok_and(|u| {
-                        matches!(u.scheme(), "http" | "https")
-                            && u.origin() == target.origin()
-                            && u.path() == "/"
-                    })
-                }
+                _ => http_source(s, kind, target),
             })
         })
     }
@@ -181,6 +212,68 @@ impl Policy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fetch_and_script_paths_preserve_case_and_boundaries() {
+        let page = Url::parse("https://example.org/app").unwrap();
+        let mut p = Policy::default();
+        p.add("default-src 'none'; connect-src https://example.org/api/; script-src https://EXAMPLE.org:443/Module.js");
+        let check = |kind, path| p.request(kind, &page, &page.join(path).unwrap());
+        assert!(check(Destination::Connect, "/api/"));
+        assert!(check(Destination::Connect, "/api/read?q=1"));
+        for path in [
+            "/api",
+            "/api-next/",
+            "/API/one",
+            "/api/%61",
+            "https://example.org:8443/api/one",
+            "https://other.example.org/api/one",
+            "http://example.org/api/one",
+        ] {
+            assert!(!check(Destination::Connect, path));
+        }
+        for kind in [Destination::Script, Destination::Module] {
+            assert!(check(kind, "/Module.js?v=2#entry"));
+            assert!(!check(kind, "/module.js"));
+            assert!(!check(kind, "/Module.js/more"));
+            assert!(!check(kind, "/api/one"));
+        }
+        p.add("script-src-elem 'none'; connect-src 'none'");
+        assert!(!p.request(
+            Destination::Module,
+            &page,
+            &page.join("/Module.js").unwrap()
+        ));
+        assert!(!p.request(Destination::Connect, &page, &page.join("/api/").unwrap()));
+    }
+
+    #[test]
+    fn unsupported_paths_never_become_origin_wide_permissions() {
+        let page = Url::parse("https://example.org/app").unwrap();
+        for source in [
+            "https://example.org/assets/../",
+            "https://example.org/a/../app",
+            "https://example.org/%61pp",
+            "https://example.org//",
+            "https://example.org/app?version=1",
+            "https://example.org/app#page",
+            "https://example.org/*",
+            "https://example.org:/app",
+            "https:///example.org/app",
+            "https://example.org:invalid/app",
+        ] {
+            let mut p = Policy::default();
+            p.add(&format!("default-src {source}"));
+            assert!(!p.request(Destination::Script, &page, &page));
+            assert!(!p.request(Destination::Connect, &page, &page));
+        }
+        let mut p = Policy::default();
+        p.add("default-src https://example.org/app; base-uri https://example.org/app; form-action https://example.org/app");
+        assert!(p.request(Destination::Connect, &page, &page));
+        for kind in [Destination::Base, Destination::Form, Destination::Frame] {
+            assert!(!p.request(kind, &page, &page));
+        }
+    }
 
     #[test]
     fn frame_policy_checks_owners_and_embedded_responses_separately() {

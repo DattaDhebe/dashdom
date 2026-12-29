@@ -1,10 +1,15 @@
 """Single-threaded Linux worker launcher. Any failed restriction prevents exec."""
+import argparse
 import ctypes as c
 import errno
 import os
 import signal
 import stat
 import sys
+
+# The broker starts this script with -I, without the script's directory on sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from worker_budget import add_budget_arguments, resolve_budget
 
 
 # Linux UAPI. These syscall numbers agree on x86_64 and aarch64.
@@ -58,7 +63,7 @@ def filesystem(libc, binary, *, isolated_reads=False):
     rules = (c.c_uint64 * len(attrs))(*attrs)
     policy = checked(libc.syscall(CREATE_RULESET, c.byref(rules), c.sizeof(rules), 0))
     try:
-        def allow(path, rights, required=False):
+        def allow(path, rights, *, required=False, runtime=False):
             try:
                 fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
             except FileNotFoundError:
@@ -66,9 +71,14 @@ def filesystem(libc, binary, *, isolated_reads=False):
                     raise
                 return
             try:
-                mode = os.fstat(fd).st_mode
+                info = os.fstat(fd)
+                mode = info.st_mode
                 if not stat.S_ISREG(mode) or mode & (stat.S_ISUID | stat.S_ISGID):
                     raise ValueError("Only unprivileged regular files can be allowed")
+                # Ubuntu's loader and libraries can be symlinks. Validate the
+                # resolved file on the same descriptor we give to Landlock.
+                if runtime and (info.st_uid != 0 or mode & (stat.S_IWGRP | stat.S_IWOTH)):
+                    raise ValueError("Expected a root-owned runtime file writable only by its owner")
                 rule = PathRule(rights, fd)
                 checked(libc.syscall(ADD_RULE, policy, RULE_PATH_BENEATH, c.byref(rule), 0))
             finally:
@@ -79,9 +89,9 @@ def filesystem(libc, binary, *, isolated_reads=False):
             checked(libc.syscall(ADD_RULE, policy, RULE_NET_PORT, c.byref(https), 0))
         loader, libraries = RUNTIMES[os.uname().machine]
         allow(binary, READ_FILE | EXECUTE, required=True)
-        allow(loader, READ_FILE | EXECUTE)
+        allow(loader, READ_FILE | EXECUTE, runtime=True)
         for name in LIBRARIES:
-            allow(libraries + name, READ_FILE)
+            allow(libraries + name, READ_FILE, runtime=True)
         for path in CONFIG:
             allow(path, READ_FILE)
         checked(libc.syscall(RESTRICT_SELF, policy, 0))
@@ -137,7 +147,19 @@ def filter_syscalls():
         lib.seccomp_release(ctx)
 
 
-def confine(binary, parent, *, isolated_reads=False):
+def _limit_resources(resource, budget):
+    for which, maximum in ((resource.RLIMIT_CORE, 0), (resource.RLIMIT_FSIZE, 0),
+                           (resource.RLIMIT_AS, budget.memory_bytes), (resource.RLIMIT_NOFILE, 256),
+                           (resource.RLIMIT_CPU, budget.cpu_seconds)):
+        soft, hard = resource.getrlimit(which)
+        limit = min(x for x in (soft, hard, maximum) if x != resource.RLIM_INFINITY)
+        resource.setrlimit(which, (limit, limit))
+        if resource.getrlimit(which) != (limit, limit):
+            raise RuntimeError("Could not verify worker resource limit")
+
+
+def confine(binary, parent, *, isolated_reads=False, cpu_seconds=None, memory_mib=None):
+    budget = resolve_budget(linux_sandbox=True, cpu_seconds=cpu_seconds, memory_mib=memory_mib)
     if sys.platform != "linux" or os.uname().machine not in RUNTIMES or c.sizeof(c.c_void_p) != 8:
         raise RuntimeError("Native sandbox requires Linux x86_64 or aarch64")
     if os.geteuid() == 0:
@@ -153,14 +175,7 @@ def confine(binary, parent, *, isolated_reads=False):
     os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:2])
     if not 1 <= len(os.sched_getaffinity(0)) <= 2:
         raise RuntimeError("Could not verify worker CPU affinity")
-    for which, maximum in ((resource.RLIMIT_CORE, 0), (resource.RLIMIT_FSIZE, 0),
-                           (resource.RLIMIT_AS, 1024 ** 3), (resource.RLIMIT_NOFILE, 256),
-                           (resource.RLIMIT_CPU, 120)):
-        soft, hard = resource.getrlimit(which)
-        limit = min(x for x in (soft, hard, maximum) if x != resource.RLIM_INFINITY)
-        resource.setrlimit(which, (limit, limit))
-        if resource.getrlimit(which) != (limit, limit):
-            raise RuntimeError("Could not verify worker resource limit")
+    _limit_resources(resource, budget)
     filter_syscalls()
     if (libc.prctl(PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) != 1
             or libc.prctl(PR_GET_SECCOMP, 0, 0, 0, 0) != 2):
@@ -168,6 +183,17 @@ def confine(binary, parent, *, isolated_reads=False):
     filesystem(libc, binary, isolated_reads=isolated_reads)
 
 
+def launch(argv):
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    add_budget_arguments(parser)
+    parser.add_argument("parent", type=int)
+    parser.add_argument("binary")
+    parser.add_argument("arguments", nargs=argparse.REMAINDER)
+    args = parser.parse_args(argv)
+    confine(args.binary, args.parent, isolated_reads="--https-only" in args.arguments,
+            cpu_seconds=args.cpu_seconds, memory_mib=args.memory_mib)
+    os.execv(args.binary, [args.binary, *args.arguments])
+
+
 if __name__ == "__main__":
-    confine(sys.argv[2], int(sys.argv[1]), isolated_reads="--https-only" in sys.argv[3:])
-    os.execv(sys.argv[2], sys.argv[2:])
+    launch(sys.argv[1:])

@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc"
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="746" viewBox="0 0 1200 746" role="img" aria-labelledby="title desc"
      font-family="Arial, Liberation Sans, sans-serif" font-size="22" fill="#fff8e8">
-  <title id="title">How DashDOM processes a browser request</title>
-  <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. Its optional Linux mode uses a fresh worker for each static HTTPS read. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy and HTML DOM. QuickJS runs where scripts are enabled. The caller receives structured results without pixels.</desc>
+  <title id="title">DashDOM request paths, worker lifetimes and origin controls</title>
+  <desc id="desc">Direct CLI, Rust and MCP clients run in one process. The isolated MCP broker can restrict tools and audit decisions. It retains one worker per named tab or starts a fresh worker per disposable navigation or workflow. A separate Linux mode handles static HTTPS reads without scripts. Playwright uses one worker per page, with separate same-origin frame sessions. Each route uses the Rust engine to check destinations and redirects, parse HTML, run permitted scripts in QuickJS and return structured data. Operators can restrict native workers to allowed origins with --allow-origin or assign one origin per persistent MCP tab with --site. Resource limits depend on the worker platform.</desc>
   <defs>
     <linearGradient id="sea" x2="1" y2="1">
       <stop stop-color="#062d36"/><stop offset="1" stop-color="#0b4247"/>
@@ -12,19 +12,21 @@
     <marker id="end" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="8" refY="5" orient="auto">
       <path d="M0 1 9 5 0 9Z" fill="#f9af61"/>
     </marker>
-    <!-- Trace each worker route below the labels. All three reach transport first. -->
-    <path id="direct" pathLength="100" d="M337 196H383Q395 196 395 208V218Q395 231 408 231H715Q728 231 728 218V208Q728 196 740 196H798"/>
-    <path id="session" pathLength="100" d="M337 313H383Q395 313 395 325V335Q395 348 408 348H715Q728 348 728 335V325Q728 313 740 313H744Q758 313 758 299V212Q758 196 774 196H798"/>
-    <path id="page" pathLength="100" d="M337 423H383Q395 423 395 435V445Q395 458 408 458H715Q728 458 728 445V435Q728 423 740 423H744Q758 423 758 409V212Q758 196 774 196H798"/>
-    <path id="engine" pathLength="100" d="M798 196H803Q814 196 814 185V179Q814 165 828 165H1132Q1146 165 1146 179V501Q1146 515 1132 515H994Q980 515 980 529V551"/>
-    <path id="reply" pathLength="100" d="M980 551V596Q980 614 962 614H72Q54 614 54 596V479"/>
+    <!-- The two MCP branches are alternatives. Each reaches transport first. -->
+    <path id="direct" pathLength="100" d="M337 195H383Q395 195 395 207V217Q395 230 408 230H715Q728 230 728 217V207Q728 195 740 195H798"/>
+    <path id="session" pathLength="100" d="M337 359H349Q361 359 361 347V324Q361 312 373 312H383Q395 312 395 324V330Q395 343 408 343H715Q728 343 728 330V324Q728 312 740 312H744Q758 312 758 298V211Q758 195 774 195H798"/>
+    <path id="call" pathLength="100" d="M337 359H349Q361 359 361 371V394Q361 406 373 406H383Q395 406 395 418V429Q395 442 408 442H715Q728 442 728 429V418Q728 406 740 406H744Q758 406 758 392V211Q758 195 774 195H798"/>
+    <path id="page" pathLength="100" d="M337 522H383Q395 522 395 534V544Q395 557 408 557H715Q728 557 728 544V534Q728 522 740 522H744Q758 522 758 508V211Q758 195 774 195H798"/>
+    <path id="engine" pathLength="100" d="M798 195H803Q814 195 814 184V179Q814 165 828 165H1132Q1146 165 1146 179V516Q1146 530 1132 530H994Q980 530 980 544V569"/>
+    <path id="reply" pathLength="100" d="M980 569V598Q980 616 962 616H72Q54 616 54 598V579"/>
     <style>
       @media screen and (prefers-reduced-motion: no-preference) {
         /* Each route has a five-second turn on the shared engine and reply path. */
-        .send {animation:send 15s linear infinite}
-        .active {animation:active 15s ease-in-out infinite}
+        .send {animation:send 20s linear infinite}
+        .active {animation:active 20s ease-in-out infinite}
         .second {animation-delay:5s}
         .third {animation-delay:10s}
+        .fourth {animation-delay:15s}
         .compute {animation:compute 5s linear infinite}
         .return {animation:return 5s linear infinite}
         .stage {animation:stage 5s ease-in-out infinite}
@@ -32,12 +34,12 @@
         .read {animation-delay:1.10s}
         @keyframes send {
           0% {stroke-dashoffset:5;opacity:0}
-          1%,11.5% {opacity:1}
-          13%,100% {stroke-dashoffset:-101;opacity:0}
+          .75%,8.625% {opacity:1}
+          9.75%,100% {stroke-dashoffset:-101;opacity:0}
         }
         @keyframes active {
-          0%,14%,100% {opacity:0}
-          2%,10% {opacity:1}
+          0%,10.5%,100% {opacity:0}
+          1.5%,7.5% {opacity:1}
         }
         @keyframes compute {
           0%,36% {stroke-dashoffset:5;opacity:0}
@@ -57,8 +59,8 @@
       @media print { * {animation:none !important} }
     </style>
   </defs>
-  <rect width="1200" height="632" rx="24" fill="url(#sea)"/>
-  <rect width="1200" height="632" rx="24" fill="url(#grid)"/>
+  <rect width="1200" height="746" rx="24" fill="url(#sea)"/>
+  <rect width="1200" height="746" rx="24" fill="url(#grid)"/>
   <g transform="translate(36 27)">
     <path d="M0 6 32 16 66 0 38 25 24 22Z" fill="#ffb95d"/>
     <path d="M24 22 38 25 66 0 30 35Z" fill="#ed743a"/>
@@ -66,80 +68,121 @@
   <text font-size="34" font-weight="bold" letter-spacing="-.4" x="119" y="60">Inside DashDOM</text>
   <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   SOURCE BUILD</text>
   <path d="M36 85H1164" stroke="#428284"/>
-  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="36" y="126">01   ENTRY POINT</text>
-  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="402" y="126">02   PROCESS MODEL</text>
-  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="805" y="126">03   RUST ENGINE</text>
-  <g>
-    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="150" width="301" height="92" rx="13"/>
-    <path fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M57 186 68 196 57 206M73 206H87"/>
-    <text font-size="24" font-weight="bold" x="105" y="188">CLI, Rust or MCP</text>
-    <text font-size="19" fill="#b2dbd6" x="105" y="216">JSON or library calls</text>
-    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M337 196H387"/>
-    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="393" y="150" width="337" height="92" rx="13"/>
-    <text font-size="24" font-weight="bold" x="417" y="188">One process</text>
-    <text font-size="19" fill="#b2dbd6" x="417" y="216">22 MCP tools, shared process</text>
-    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M730 196H790"/>
+  <g font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf">
+    <text x="36" y="126">01   ENTRY POINT</text>
+    <text x="393" y="126">02   PROCESS MODEL</text>
+    <text x="798" y="126">03   RUST ENGINE</text>
   </g>
+  <!-- Direct clients -->
   <g>
-    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="267" width="301" height="92" rx="13"/>
-    <path fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M57 302H67V324H57M86 302H76V324H86M62 313H81"/>
-    <text font-size="24" font-weight="bold" x="105" y="305">Isolated MCP</text>
-    <text font-size="19" fill="#b2dbd6" x="105" y="333">Local stdio broker</text>
-    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M337 313H387"/>
-    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="377" width="301" height="92" rx="13"/>
-    <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="71" cy="423" r="12"/><path d="M71 404V417M71 429V442M52 423H65M77 423H90"/>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="148" width="301" height="94" rx="13"/>
+    <path fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M57 185 68 195 57 205M73 205H87"/>
+    <text font-size="24" font-weight="bold" x="105" y="187">CLI, Rust or MCP</text>
+    <text font-size="19" fill="#b2dbd6" x="105" y="215">Direct engine access</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" marker-end="url(#end)" d="M337 195H387"/>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="393" y="148" width="337" height="94" rx="13"/>
+    <text font-size="24" font-weight="bold" x="417" y="187">One process</text>
+    <text font-size="19" fill="#b2dbd6" x="417" y="215">22 tools on the MCP server</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" marker-end="url(#end)" d="M730 195H790"/>
+  </g>
+  <!-- The broker can keep a tab alive or close the worker after a single call. -->
+  <g>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="262" width="301" height="194" rx="13"/>
+    <path fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M57 298H67V320H57M86 298H76V320H86M62 309H81"/>
+    <text font-size="24" font-weight="bold" x="105" y="303">Isolated MCP</text>
+    <text font-size="19" fill="#b2dbd6" x="105" y="331">Local stdio broker</text>
+    <path d="M57 355H314" stroke="#367078"/>
+    <path fill="none" stroke="#87ded0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M59 389 62 392 67 386M74 389H86M59 402 62 405 67 399M74 402H86"/>
+    <text font-size="19" fill="#d0ede5" x="105" y="390">Optional tool allowlist</text>
+    <text font-size="19" fill="#d0ede5" x="105" y="416">and decision audit</text>
+    <g fill="none" stroke="#f9af61" stroke-width="3" marker-end="url(#end)">
+      <path d="M337 359H349Q361 359 361 347V324Q361 312 373 312H387"/>
+      <path d="M337 359H349Q361 359 361 371V394Q361 406 373 406H387"/>
     </g>
-    <text font-size="24" font-weight="bold" x="105" y="415">Playwright</text>
-    <text font-size="19" fill="#b2dbd6" x="105" y="443">Local CDP bridge</text>
-    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M337 423H387"/>
-    <rect x="393" y="267" width="337" height="284" rx="13" fill="#0b494b" stroke="#67c4b5" stroke-width="1.7" stroke-dasharray="6 5"/>
+    <rect x="393" y="262" width="337" height="194" rx="13" fill="#0b494b" stroke="#67c4b5" stroke-width="1.7" stroke-dasharray="6 5"/>
+    <path d="M417 359H706" stroke="#4a938d"/>
     <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="414" y="299" width="29" height="24" rx="4"/><path d="M420 293H449V317"/>
-      <rect x="414" y="409" width="29" height="24" rx="4"/><path d="M420 403H449V427"/>
+      <rect x="414" y="297" width="29" height="24" rx="4"/><path d="M420 291H449V315M414 305H443"/>
+      <path d="M419 418A15 15 0 1 0 417 397L414 403M413 393 414 403 424 401M431 396V405L438 409"/>
     </g>
-    <text font-size="24" font-weight="bold" x="465" y="305">Worker per tab</text>
-    <text font-size="19" fill="#b2dbd6" x="465" y="333">Or per HTTPS read on Linux</text>
-    <path d="M417 366H704" stroke="#4a938d"/>
-    <text font-size="24" font-weight="bold" x="465" y="415">Worker per page</text>
-    <text font-size="19" fill="#b2dbd6" x="465" y="443">Frame sessions per page</text>
-    <rect x="406" y="475" width="311" height="63" rx="8" fill="#06383e"/>
-    <text font-size="19" fill="#b2dbd6" x="561" y="500" text-anchor="middle">Native, Linux sandbox,</text>
-    <text font-size="19" fill="#b2dbd6" x="561" y="524" text-anchor="middle">Windows job or Docker</text>
-    <path d="M730 313H744Q758 313 758 299M730 423H744Q758 423 758 409V212Q758 196 774 196"
+    <text font-size="24" font-weight="bold" x="465" y="300">Worker per tab</text>
+    <text font-size="19" fill="#b2dbd6" x="465" y="327">Keeps state across calls</text>
+    <text font-size="24" font-weight="bold" x="465" y="397">Worker per call</text>
+    <text font-size="19" fill="#b2dbd6" x="465" y="425">Workflows or static reads</text>
+  </g>
+  <!-- Playwright -->
+  <g>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="475" width="301" height="94" rx="13"/>
+    <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="71" cy="522" r="12"/><path d="M71 503V516M71 528V541M52 522H65M77 522H90"/>
+    </g>
+    <text font-size="24" font-weight="bold" x="105" y="514">Playwright</text>
+    <text font-size="19" fill="#b2dbd6" x="105" y="542">Local CDP bridge</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" marker-end="url(#end)" d="M337 522H387"/>
+    <rect x="393" y="475" width="337" height="94" rx="13" fill="#0b494b" stroke="#67c4b5" stroke-width="1.7" stroke-dasharray="6 5"/>
+    <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="414" y="508" width="34" height="28" rx="4"/>
+      <path d="M414 516H448M425 516V536"/>
+    </g>
+    <text font-size="24" font-weight="bold" x="465" y="514">Worker per page</text>
+    <text font-size="19" fill="#b2dbd6" x="465" y="542">Frames share this worker</text>
+    <path d="M730 312H744Q758 312 758 298M730 406H744Q758 406 758 392M730 522H744Q758 522 758 508V211Q758 195 774 195"
           stroke="#f9af61" stroke-width="3" fill="none"/>
-    <circle cx="758" cy="299" r="4.5" fill="#f9af61"/>
+    <circle cx="758" cy="298" r="4.5" fill="#f9af61"/>
+    <circle cx="758" cy="392" r="4.5" fill="#f9af61"/>
   </g>
+  <!-- All routes converge on one transport policy. -->
   <g>
-    <rect x="798" y="150" width="366" height="401" rx="15" fill="#fdf4de"/>
+    <rect x="798" y="148" width="366" height="421" rx="15" fill="#fdf4de"/>
     <g fill="#f6d29c" opacity=".58">
-      <rect class="stage" opacity="0" x="820" y="172" width="316" height="72" rx="9"/>
-      <rect class="stage parse" opacity="0" x="820" y="263" width="316" height="109" rx="9"/>
-      <rect class="stage read" opacity="0" x="820" y="393" width="316" height="106" rx="9"/>
+      <rect class="stage" opacity="0" x="820" y="172" width="316" height="94" rx="9"/>
+      <rect class="stage parse" opacity="0" x="820" y="286" width="316" height="106" rx="9"/>
+      <rect class="stage read" opacity="0" x="820" y="412" width="316" height="104" rx="9"/>
     </g>
     <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="199">HTTP(S) transport</text>
-    <text font-size="19" fill="#36565a" x="826" y="229">URL, DNS and redirect checks</text>
-    <path d="M825 253H1137M825 383H1137" stroke="#c5bca7" stroke-width="1.5"/>
-    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="298">HTML DOM + QuickJS</text>
-    <text font-size="19" fill="#36565a" x="826" y="328">Templates, shadow roots, forms</text>
-    <text font-size="19" fill="#36565a" x="826" y="354">Script policy and history</text>
-    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="428">Structured results</text>
-    <text font-size="19" fill="#36565a" x="826" y="458">Texts, references, revisions</text>
-    <text font-size="19" fill="#36565a" x="826" y="483">and partial read diagnostics</text>
+    <text font-size="19" fill="#36565a" x="826" y="227">URL, origin and DNS checks</text>
+    <text font-size="19" fill="#36565a" x="826" y="251">Recheck every redirect</text>
+    <path d="M825 276H1137M825 402H1137" stroke="#c5bca7" stroke-width="1.5"/>
+    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="318">HTML DOM + QuickJS</text>
+    <text font-size="19" fill="#36565a" x="826" y="346">Forms, history and shadow roots</text>
+    <text font-size="19" fill="#36565a" x="826" y="372">Script policy and MIME checks</text>
+    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="445">Structured results</text>
+    <text font-size="19" fill="#36565a" x="826" y="473">Text, controls and diagnostics</text>
+    <text font-size="19" fill="#36565a" x="826" y="499">References for live sessions</text>
     <use href="#engine" fill="none" stroke="#88bcb1" stroke-width="2.5"/>
     <g fill="#087467" stroke="#fdf4de" stroke-width="3">
       <circle cx="1146" cy="191" r="7"/>
-      <circle cx="1146" cy="290" r="7"/>
-      <circle cx="1146" cy="420" r="7"/>
+      <circle cx="1146" cy="310" r="7"/>
+      <circle cx="1146" cy="437" r="7"/>
     </g>
   </g>
   <use fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" href="#reply"/>
-  <text x="507" y="592" text-anchor="middle" font-size="20" fill="#ffe0b3">The client reads the result before taking the next action.</text>
+  <text x="515" y="598" text-anchor="middle" font-size="20" fill="#ffe0b3">The client reads the result before taking the next action.</text>
+  <!-- Operator settings are selected at launch, outside the request path. -->
+  <text x="36" y="653" font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf">OPTIONAL OPERATOR CONTROLS</text>
+  <path d="M400 647H1164M392 673V723M776 673V723" stroke="#428284"/>
+  <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M55 677 71 684V696Q71 708 55 715Q39 708 39 696V684ZM47 695 53 701 64 689"/>
+    <path d="M412 688H442V712H412ZM417 682H448V706M412 696H442"/>
+    <path d="M802 707A18 18 0 1 1 832 707M817 699 827 689"/>
+    <circle cx="817" cy="699" r="3"/>
+  </g>
+  <g font-size="22" font-weight="bold">
+    <text x="88" y="691" font-family="Consolas, Liberation Mono, monospace">--allow-origin</text>
+    <text x="463" y="691" font-family="Consolas, Liberation Mono, monospace">--site</text>
+    <text x="854" y="691">Worker limits</text>
+  </g>
+  <g font-size="19" fill="#d0ede5">
+    <text x="88" y="718">Origin list for native requests</text>
+    <text x="463" y="718">One origin per named MCP tab</text>
+    <text x="854" y="718">Linux, Windows, macOS, Docker</text>
+  </g>
   <!-- The complete unlit diagram is also the print and reduced-motion version. -->
   <g fill="none" stroke="#7af3d5" stroke-width="3" aria-hidden="true">
-    <rect class="active" opacity="0" x="36" y="150" width="301" height="92" rx="13"/>
-    <rect class="active second" opacity="0" x="36" y="267" width="301" height="92" rx="13"/>
-    <rect class="active third" opacity="0" x="36" y="377" width="301" height="92" rx="13"/>
+    <rect class="active" opacity="0" x="36" y="148" width="301" height="94" rx="13"/>
+    <rect class="active second" opacity="0" x="36" y="262" width="301" height="194" rx="13"/>
+    <rect class="active third" opacity="0" x="36" y="262" width="301" height="194" rx="13"/>
+    <rect class="active fourth" opacity="0" x="36" y="475" width="301" height="94" rx="13"/>
   </g>
   <g fill="none" stroke="#fffdd5" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 105" aria-hidden="true">
     <g class="send" opacity="0">
@@ -151,6 +194,10 @@
       <use href="#session"/>
     </g>
     <g class="send third" opacity="0">
+      <use href="#call" stroke="#54f7d2" stroke-width="15" opacity=".49"/>
+      <use href="#call"/>
+    </g>
+    <g class="send fourth" opacity="0">
       <use href="#page" stroke="#54f7d2" stroke-width="15" opacity=".49"/>
       <use href="#page"/>
     </g>

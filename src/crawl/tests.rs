@@ -183,7 +183,7 @@ async fn partial_crawls_report_skipped_classics_without_replaying_blocked_reques
         }),
         ..Default::default()
     };
-    let strict = crawl_with(&seed, policy, options(), settings.clone())
+    let strict = crawl_with(&seed, policy.clone(), options(), settings.clone())
         .await
         .unwrap();
     assert!(strict.pages[0].error.is_some());
@@ -191,7 +191,7 @@ async fn partial_crawls_report_skipped_classics_without_replaying_blocked_reques
     assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/partial"]);
     site.requests.lock().unwrap().clear();
     settings.recover_scripts = true;
-    let result = crawl_with(&seed, policy, options(), settings.clone())
+    let result = crawl_with(&seed, policy.clone(), options(), settings.clone())
         .await
         .unwrap();
     let page = &result.pages[0];
@@ -238,7 +238,7 @@ async fn extraction_uses_one_response_and_the_ready_revision() {
         ..Default::default()
     };
     let policy = NetworkPolicy::new(true);
-    let result = crawl_with(&url, policy, options(), settings.clone())
+    let result = crawl_with(&url, policy.clone(), options(), settings.clone())
         .await
         .unwrap();
     let page = &result.pages[0];
@@ -251,11 +251,13 @@ async fn extraction_uses_one_response_and_the_ready_revision() {
     assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/compare"]);
 
     settings.javascript = None;
-    assert!(crawl_with(&url, policy, options(), settings.clone())
-        .await
-        .is_err());
+    assert!(
+        crawl_with(&url, policy.clone(), options(), settings.clone())
+            .await
+            .is_err()
+    );
     settings.extract.as_mut().unwrap().compare_static = false;
-    let result = crawl_with(&url, policy, options(), settings.clone())
+    let result = crawl_with(&url, policy.clone(), options(), settings.clone())
         .await
         .unwrap();
     assert_eq!(result.pages[0].texts.as_ref().unwrap(), &["Loading"]);
@@ -278,7 +280,7 @@ async fn dynamic_links_and_subrequests_share_the_crawl_limits() {
         concurrency: 1,
         ..options()
     };
-    let static_report = crawl(&seed, policy, opts).await.unwrap();
+    let static_report = crawl(&seed, policy.clone(), opts).await.unwrap();
     assert_eq!(static_report.pages.len(), 1);
     assert_eq!(static_report.pages[0].title, "Initial");
     assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/live"]);
@@ -334,7 +336,7 @@ async fn zero_asset_budget_and_invalid_script_settings_never_start_asset_request
         }),
         ..CrawlSettings::default()
     };
-    assert!(crawl_with(&seed, policy, options(), run(129))
+    assert!(crawl_with(&seed, policy.clone(), options(), run(129))
         .await
         .is_err());
     let report = crawl_with(&seed, policy, options(), run(0)).await.unwrap();
@@ -360,7 +362,9 @@ async fn resume_skips_completed_pages_and_revalidates_robots_and_input() {
         max_pages: 1,
         ..options()
     };
-    let first = crawl_with(&seed, policy, opts, save.clone()).await.unwrap();
+    let first = crawl_with(&seed, policy.clone(), opts, save.clone())
+        .await
+        .unwrap();
     assert_eq!(first.pages[0].overview.as_ref().unwrap().control_total, 2);
     let progress = first.progress.unwrap();
     assert_eq!(progress.pending, 1);
@@ -369,15 +373,26 @@ async fn resume_skips_completed_pages_and_revalidates_robots_and_input() {
     let path = dir.join(progress.last_checkpoint.unwrap());
     let contents = fs::read_to_string(&path).unwrap();
     assert!(!contents.contains("secret") && !contents.contains("omit"));
-    assert!(crawl_with(&seed, policy, opts, save).await.is_err());
+    assert!(crawl_with(&seed, policy.clone(), opts, save).await.is_err());
     let resume = CrawlSettings {
         resume: Some(path.clone()),
         ..CrawlSettings::default()
     };
-    assert!(crawl_with(&site.origin, policy, opts, resume.clone())
-        .await
-        .is_err());
-    let second = crawl_with(&seed, policy, opts, resume.clone())
+    let restricted = policy
+        .clone()
+        .with_allowed_origins(["https://example.org"])
+        .unwrap();
+    assert!(matches!(
+        crawl_with(&seed, restricted, opts, resume.clone()).await,
+        Err(BrowserError::UrlPolicy(_))
+    ));
+    assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/queue"]);
+    assert!(
+        crawl_with(&site.origin, policy.clone(), opts, resume.clone())
+            .await
+            .is_err()
+    );
+    let second = crawl_with(&seed, policy.clone(), opts, resume.clone())
         .await
         .unwrap();
     assert_eq!(second.pages.len(), 1);
@@ -386,14 +401,14 @@ async fn resume_skips_completed_pages_and_revalidates_robots_and_input() {
     assert!(!second.truncated);
     // Simulate a queued path that is no longer allowed by the current robots response.
     fs::write(&path, contents.replace("/resume", "/private")).unwrap();
-    let denied = crawl_with(&seed, policy, opts, resume.clone())
+    let denied = crawl_with(&seed, policy.clone(), opts, resume.clone())
         .await
         .unwrap();
     assert!(denied.pages.is_empty());
     assert_eq!(denied.blocked, 1);
     for changed in ["/queue", "/resume?secret=1", "/resume#fragment"] {
         fs::write(&path, contents.replace("/resume", changed)).unwrap();
-        assert!(crawl_with(&seed, policy, opts, resume.clone())
+        assert!(crawl_with(&seed, policy.clone(), opts, resume.clone())
             .await
             .is_err());
     }
@@ -406,7 +421,7 @@ async fn resume_skips_completed_pages_and_revalidates_robots_and_input() {
         &format!("blob:{}/resume", site.origin),
     );
     fs::write(&path, blob).unwrap();
-    assert!(crawl_with(&seed, policy, opts, resume.clone())
+    assert!(crawl_with(&seed, policy.clone(), opts, resume.clone())
         .await
         .is_err());
     fs::write(&path, offsite).unwrap();
@@ -531,15 +546,17 @@ async fn retries_are_opt_in_and_apply_only_to_transient_document_gets() {
         retries,
         ..Default::default()
     };
-    assert!(crawl_with(&busy, policy, options(), run(4)).await.is_err());
-    let once = crawl(&busy, policy, options()).await.unwrap();
+    assert!(crawl_with(&busy, policy.clone(), options(), run(4))
+        .await
+        .is_err());
+    let once = crawl(&busy, policy.clone(), options()).await.unwrap();
     assert_eq!(once.pages[0].status, Some(429));
     assert!(once.retry_failures.is_empty());
     let serialized = serde_json::to_string(&once).unwrap();
     assert!(!serialized.contains("attempt") && !serialized.contains("retry_failures"));
     let over = crawl_with(
         &format!("{}/over-limit", site.origin),
-        policy,
+        policy.clone(),
         options(),
         run(3),
     )
@@ -556,7 +573,7 @@ async fn retries_are_opt_in_and_apply_only_to_transient_document_gets() {
     };
     let script = crawl_with(
         &format!("{}/retry-script", site.origin),
-        policy,
+        policy.clone(),
         options(),
         js,
     )
@@ -624,7 +641,7 @@ async fn checkpoints_preserve_the_page_budget_and_retry_limit() {
     };
     let first = crawl_with(
         &seed,
-        policy,
+        policy.clone(),
         opts,
         CrawlSettings {
             retries: 1,
@@ -645,12 +662,16 @@ async fn checkpoints_preserve_the_page_budget_and_retry_limit() {
         resume: Some(path.clone()),
         ..Default::default()
     };
-    assert!(crawl_with(&seed, policy, opts, resume(2)).await.is_err());
+    assert!(crawl_with(&seed, policy.clone(), opts, resume(2))
+        .await
+        .is_err());
     for (column, value) in [(2, 1), (2, 3), (3, 0), (3, 60_001)] {
         let mut bad = json.clone();
         bad["pending"][0][column] = value.into();
         assert!(fs::write(&path, serde_json::to_vec(&bad).unwrap()).is_ok());
-        assert!(crawl_with(&seed, policy, opts, resume(1)).await.is_err());
+        assert!(crawl_with(&seed, policy.clone(), opts, resume(1))
+            .await
+            .is_err());
     }
     fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
     let second = crawl_with(&seed, policy, opts, resume(1)).await.unwrap();
@@ -678,7 +699,9 @@ async fn interrupting_a_batch_preserves_its_committed_prefix() {
         ..Default::default()
     };
     let first_seed = seed.clone();
-    let task = tokio::spawn(async move { crawl_with(&first_seed, policy, options(), save).await });
+    let first_policy = policy.clone();
+    let task =
+        tokio::spawn(async move { crawl_with(&first_seed, first_policy, options(), save).await });
     let path = dir.join("batch-002.json");
     tokio::time::timeout(Duration::from_secs(5), async {
         while !path.is_file() || site.requests.lock().unwrap().len() < 4 {
@@ -710,6 +733,28 @@ async fn interrupting_a_batch_preserves_its_committed_prefix() {
     fs::remove_file(dir.join("batch-001.json")).unwrap();
     fs::remove_file(path).unwrap();
     fs::remove_dir(dir).unwrap();
+}
+
+#[tokio::test]
+async fn origin_allowlist_checks_the_seed_before_robots_and_keeps_crawls_on_origin() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let other = Site::new("404 Not Found\n\n").await;
+    let policy = NetworkPolicy::new(true)
+        .with_allowed_origins([&site.origin])
+        .unwrap();
+    assert!(matches!(
+        crawl(&other.origin, policy.clone(), options()).await,
+        Err(BrowserError::UrlPolicy(_))
+    ));
+    assert!(other.requests.lock().unwrap().is_empty());
+    let report = crawl(&format!("{}/allowed", site.origin), policy, options())
+        .await
+        .unwrap();
+    assert_eq!(report.pages.last().unwrap().text, "Final");
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/robots.txt", "/allowed", "/guide/final"]
+    );
 }
 
 #[tokio::test]

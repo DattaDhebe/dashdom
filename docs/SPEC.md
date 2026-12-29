@@ -1007,12 +1007,36 @@ nonce. `'unsafe-inline'` is ignored in a list that includes a nonce, script
 hash or `'strict-dynamic'`. The `sandbox` directive can disallow scripts
 and forms. Policy checks cannot expand the network policy or CORS permissions.
 
+For external scripts, modules, fetch and XHR, an explicit HTTP(S) origin
+may include a case-sensitive ASCII path made of letters, digits and
+`/-._~`. A trailing slash permits a prefix. Other paths must match exactly.
+DashDOM checks the path even after a redirect. Query strings and fragments
+on the requested URL do not affect its path. An external classic script
+served with `X-Content-Type-Options: nosniff` needs a recognized JavaScript
+MIME type. Modules require one even without the header.
+
 This implements part of [CSP Level 3](https://www.w3.org/TR/CSP3/).
-Path and subdomain patterns, hash verification, propagation of trust under
+Encoded source paths, subdomain patterns, hash verification, propagation of trust under
 `'strict-dynamic'`, string compilation restrictions, reporting and full
 sandbox semantics remain unsupported. A restricted page can behave
 differently from a graphical browser. The limits are 16 policy lists and
 32 KiB of policy text. Exceeding either blocks the operations in the table.
+
+## Operator restrictions
+
+The optional [origin allowlist](../integrations/isolation/ORIGINS.md)
+applies to navigation, MCP and crawling. Repeat `--allow-origin ORIGIN`
+for up to 64 HTTP(S) origins. The engine checks scheme, canonical host
+and effective port. Reapplying `NetworkPolicy::with_allowed_origins` can
+only narrow the list. Rust callers reusing a policy must explicitly
+clone it. The public 1.x stability commitment covers the CLI and MCP.
+
+The local MCP broker adds [permitted tools and decision logs](../integrations/isolation/PERMISSIONS.md),
+[disposable workers](../integrations/isolation/DISPOSABLE.md), administrator-defined
+site assignments and [resource limits](../integrations/isolation/REPORT.md).
+Settings are supplied when starting the broker. Individual calls cannot
+change them. macOS supports CPU and file limits only. An independent
+security review is still pending.
 
 ## Boundaries and limits
 

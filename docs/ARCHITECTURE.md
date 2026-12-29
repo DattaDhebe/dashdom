@@ -152,17 +152,35 @@ to another document runs the normal network checks and replaces the DOM
 only after a successful load. Clients receive redacted URLs. The engine
 uses its own stored destination when it needs to fetch a page.
 
+## Choosing a worker and a destination
+
+The optional [MCP broker](../integrations/isolation/) checks each tool name
+against its visible catalog before looking up a session. The operator may
+log the permission decision without logging page data or arguments. A
+persistent tab owns a worker. A [disposable call](../integrations/isolation/DISPOSABLE.md)
+closes its worker after a single navigation or workflow, including failures.
+It never repeats an action after a lost response.
+
+With [site assignments](../integrations/isolation/ORIGINS.md), the broker
+maps a known session label to one configured HTTP(S) origin at launch.
+The engine checks the normalized origin before each request and redirect.
+An operator may instead share a list of permitted origins across workers.
+Existing private-address, same-origin, CORS and document policies still
+apply. The connection is a single trust boundary.
+
 ## What the operating system enforces
 
 | Worker mode | Enforced boundary | What remains shared |
 | --- | --- | --- |
 | Native | Separate memory, minimal environment and temporary working directory | Host account permissions, network and kernel |
-| [Windows job](../integrations/isolation/#native-windows-jobs) | One worker, 768 MiB of committed memory and 120 seconds of user CPU. Closing the last job handle stops the worker. | Filesystem access, network and host account permissions |
+| [Windows job](../integrations/isolation/#native-windows-jobs) | One worker, up to 768 MiB of committed memory and 120 seconds of user CPU. Closing the last job handle stops the worker. | Filesystem access, network and host account permissions |
+| [macOS limits](../integrations/isolation/REPORT.md#macos-worker-limits) | CPU and open descriptor limits, no regular file growth or core dumps. The launcher reads back limits before executing the worker. | Filesystem visibility, process memory, network and host account permissions |
 | Linux x64 and ARM64 sandbox | Landlock file rules, seccomp filters, no new privileges, CPU affinity and resource limits. Setup must succeed before the worker runs. | Host kernel, network and PID namespace |
 | [Isolated Linux reads](../integrations/isolation/#isolated-reads-on-linux) | A fresh sandbox for each static HTTPS navigation or CSS extraction. Outbound TCP connections are restricted to port 443. | Host kernel, resolver and broker. UDP traffic requires separate host controls. |
 | Docker | Unprivileged user, read-only root, dropped capabilities, CPU, memory and process limits. Networking is off by default. | Host kernel. Enabling bridge networking requires host-level egress controls for stronger restrictions. |
 
-The broker checks the Windows job limits after assignment. In Docker
+Use the [worker report](../integrations/isolation/REPORT.md) to inspect
+the limits on the target host. The broker checks the Windows job limits after assignment. In Docker
 mode it creates a stopped container, inspects its settings, then attaches
 to that same container ID. A failed check stops startup before the broker
 sends any MCP request. The [isolation guide](../integrations/isolation/)

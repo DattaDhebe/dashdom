@@ -12,7 +12,10 @@ import tempfile
 from threading import Lock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dashdom import DashDOM
+from origins import origin_arguments
+from worker_budget import resolve_budget
 
 SLOTS = count(1)
 MAX_REPLY = 8 * 1024 * 1024
@@ -118,7 +121,11 @@ def docker_output(cmd, cwd):
 
 class Worker(DashDOM):
     def __init__(self, binary, *, allow_private_network=False, image=None, public=False,
-                 linux_sandbox=False, windows_job=False, isolated_reads=False):
+                 linux_sandbox=False, windows_job=False, isolated_reads=False,
+                 cpu_seconds=None, memory_mib=None, allowed_origins=None, macos_limits=False):
+        restricted = origin_arguments(allowed_origins)
+        if image is not None and restricted:
+            raise ValueError("Origin restrictions require a native worker")
         if isolated_reads:
             if allow_private_network or image is not None or windows_job or public:
                 raise ValueError("Isolated reads require a native Linux worker with public address checks")
@@ -129,6 +136,10 @@ class Worker(DashDOM):
             raise ValueError("The Linux sandbox requires a native Linux worker")
         if windows_job and (image or sys.platform != "win32"):
             raise ValueError("Windows jobs require a native Windows worker")
+        if macos_limits and (image or sys.platform != "darwin"):
+            raise ValueError("macOS resource limits require a native macOS worker")
+        budget = resolve_budget(linux_sandbox=linux_sandbox, windows_job=windows_job, macos_limits=macos_limits,
+                                cpu_seconds=cpu_seconds, memory_mib=memory_mib)
         slot = next(SLOTS)
         if slot > 65535:
             raise RuntimeError("Worker limit reached. Restart the broker.")
@@ -138,6 +149,7 @@ class Worker(DashDOM):
         self._container_id = None
         self._guard = None
         self._job = None
+        self._macos_limits = None
         self._closing = Lock()
         self._closed = False
         self.folder = tempfile.TemporaryDirectory(prefix="dashdom-worker-")
@@ -181,13 +193,14 @@ class Worker(DashDOM):
                     from windows_job import WindowsJob
                     if Path(cmd[0]).suffix.lower() != ".exe":
                         raise ValueError("Windows jobs require a trusted .exe worker")
-                    self._job = WindowsJob()
+                    self._job = WindowsJob(cpu_seconds=budget.cpu_seconds, memory_mib=budget.memory_mib)
                 if allow_private_network:
                     cmd.append("--allow-private-network")
                 if isolated_reads:
                     # This also tells the launcher to require its TCP port rule.
                     # An older binary will reject the flag before the handshake.
                     cmd.append("--https-only")
+                cmd.extend(restricted)
                 cmd.append("mcp")
                 env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ}
                 env.update(TOKIO_WORKER_THREADS="2", DASHDOM_WORKER_SLOT=str(slot),
@@ -195,12 +208,21 @@ class Worker(DashDOM):
                            TMPDIR=self.folder.name)
                 if linux_sandbox:
                     env["MALLOC_ARENA_MAX"] = "2"
+                    # Use launcher options only for overrides. An older launcher
+                    # rejects them instead of silently starting with wider limits.
+                    options = []
+                    if cpu_seconds is not None or memory_mib is not None:
+                        options = ["--cpu-seconds", str(budget.cpu_seconds), "--memory-mib", str(budget.memory_mib)]
                     cmd = [sys.executable, "-I", "-B", "-S",
-                           str(Path(__file__).with_name("linux_sandbox.py")), str(os.getpid()), *cmd]
-            self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                          stderr=subprocess.DEVNULL, shell=False, env=env,
-                                          close_fds=True, cwd=self.folder.name,
-                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                           str(Path(__file__).with_name("linux_sandbox.py")), *options, str(os.getpid()), *cmd]
+            process = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           shell=False, env=env, close_fds=True, cwd=self.folder.name,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if macos_limits:
+                from macos_limits import start
+                self._proc, self._macos_limits = start(cmd, budget.cpu_seconds, **process)
+            else:
+                self._proc = subprocess.Popen(cmd, **process)
             if self._job:
                 # No MCP request, URL, page data or other client input can
                 # reach the trusted executable until membership is verified.
