@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 #[derive(Default)]
 pub(super) struct Templates {
-    pub(super) contents: HashMap<NodeId, NodeId>,
+    contents: HashMap<NodeId, NodeId>,
     hosts: HashMap<NodeId, NodeId>,
 }
 
@@ -50,8 +50,8 @@ impl Dom {
         if el.value().name() != "template" || el.value().name.ns != html5ever::ns!(html) {
             return Err("expected template".into());
         }
-        // Creating the wrapper on first access is a read. A dynamically
-        // created template already paid for this fragment in createElement.
+        // Newly created and shallow-cloned templates start with an empty
+        // content fragment. Its allocation is part of the host's charge.
         let fragment = self.html.tree.orphan(Node::Fragment).id();
         self.templates.associate(id, fragment);
         Ok(fragment)
@@ -89,7 +89,9 @@ impl Dom {
                                 .all(|c| attr.split_ascii_whitespace().any(|s| s == *c))
                         })
                 }
-                _ => css.as_ref().is_some_and(|css| css.matches(el)),
+                _ => css
+                    .as_ref()
+                    .is_some_and(|css| css.matches_with_scope(el, ElementRef::wrap(root))),
             })
             .map(|el| self.indices[&el.id()]);
         Ok(if matches!(op, "query" | "byId") {
@@ -123,7 +125,7 @@ impl Dom {
         }
         if !text.is_empty() {
             if op == "setHtml" {
-                self.insert_fragment(id, "beforeend", text)?;
+                self.insert_fragment(id, dest, "beforeend", text)?;
             } else {
                 self.html
                     .tree
@@ -198,7 +200,8 @@ impl Dom {
             }
             next += 1;
         }
-        self.charge(cost - 128)?;
+        let empty_template = !deep && self.templates.contents.contains_key(&source);
+        self.charge(if empty_template { cost } else { cost - 128 })?;
         let mut copies = Vec::with_capacity(plan.len());
         for (old, parent) in plan {
             let value = self.html.tree.get(old).unwrap().value().clone();
@@ -226,6 +229,9 @@ impl Dom {
                 }
             }
             copies.push(copy);
+        }
+        if empty_template {
+            self.template_content(copies[0])?;
         }
         Ok(copies[0])
     }

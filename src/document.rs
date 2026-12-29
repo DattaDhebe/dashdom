@@ -609,6 +609,9 @@ impl Dom {
                     .tree
                     .orphan(Node::Element(Element::new(name, vec![])))
                     .id();
+                if extra > 0 {
+                    self.template_content(id)?;
+                }
                 return Ok(json!(self.node_handle(id).0));
             }
             _ => {}
@@ -807,7 +810,7 @@ impl Dom {
             }
             "adjacent" => {
                 self.charge(value.len())?;
-                self.insert_fragment(id, key, value)?;
+                self.insert_fragment(id, id, key, value)?;
             }
             _ => return Err("unknown operation".into()),
         }
@@ -835,7 +838,13 @@ impl Dom {
         }
     }
 
-    fn insert_fragment(&mut self, id: NodeId, position: &str, html: &str) -> Result<(), String> {
+    fn insert_fragment(
+        &mut self,
+        id: NodeId,
+        destination: NodeId,
+        position: &str,
+        html: &str,
+    ) -> Result<(), String> {
         use html5ever::tendril::TendrilSink;
 
         // A fragment inherits the element it is being inserted into. A
@@ -875,16 +884,7 @@ impl Dom {
             children.reverse()
         }
         self.detach_template_contents(wrapper);
-        let destination = self.templates.contents.get(&id).copied().unwrap_or(id);
-        let mut target = self
-            .html
-            .tree
-            .get_mut(if matches!(position, "beforeend" | "afterbegin") {
-                destination
-            } else {
-                id
-            })
-            .unwrap();
+        let mut target = self.html.tree.get_mut(destination).unwrap();
         for child in children {
             match position {
                 "beforebegin" => target.insert_id_before(child),

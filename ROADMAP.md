@@ -15,7 +15,7 @@ isolated worker launchers ship in the matching source archive.
 | Web apps | Quiet waits, event phases, lazy import recovery, live child replacement and [987/987 URL cases](docs/results/v1.0.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
 | Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs and recovery from worker failures |
 | Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
-| Worker isolation | Verified Windows job quotas, Linux x64 restrictions and Docker policy checks before requests | Broader OS coverage, per-site isolation and independent review |
+| Worker isolation | Verified Windows job quotas, Linux x64 restrictions and Docker policy checks before requests | The source launcher adds Linux ARM64 and [one worker per read](integrations/isolation/#isolated-reads-on-linux). Per-site isolation and independent review remain open. |
 | Quality | [100-site static comparison](docs/results/v0.9.0/), [script-on and script-off controls](benchmarks/compat/), [release criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Representative scripted site and workflow samples for the 90% target |
 
 ## Multilingual agent workflows
@@ -73,7 +73,7 @@ and [research behind it](docs/GOAL_RESEARCH.md).
   and a [private reporting and response process](SECURITY.md).
 - [x] Apply [document restrictions](docs/SPEC.md#document-content-policy) to scripts,
   connections, forms and base URLs. Offer a worker per Playwright page or MCP session.
-- [x] Offer Linux x64 workers with Landlock, seccomp and resource limits.
+- [x] Offer Linux x64 and ARM64 workers with Landlock, seccomp and resource limits.
   Document the [architecture](docs/ARCHITECTURE.md) and worker lifetimes.
 - [x] Apply Windows Job Object resource limits before a worker receives MCP requests.
 - [x] Connect Playwright traversal and reload to the native history journal.

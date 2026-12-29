@@ -133,7 +133,15 @@ impl Dom {
         let mut records = Vec::new();
         let mut remaining = 384 * 1024_usize;
         let mut truncated = false;
-        for el in self.html.select(&selector).skip(offset) {
+        // The parser arena also contains detached nodes and inert template
+        // fragments. Pagination must follow the current document order.
+        for el in self
+            .html
+            .root_element()
+            .descendent_elements()
+            .filter(|el| selector.matches(el))
+            .skip(offset)
+        {
             if records.len() == limit {
                 truncated = true;
                 break;
@@ -332,6 +340,42 @@ mod tests {
         assert_eq!(second["elements"][1]["options"][1]["selected"], true);
         assert!(dom.locators("*", 0, 101).is_err());
         assert!(dom.locators("*", 0, 0).is_err());
+    }
+
+    #[test]
+    fn locators_skip_inert_and_detached_controls_and_follow_insertion_order() {
+        let mut dom =
+            page("<main><button>Last</button></main><template><button>Hidden</button></template>");
+        let main = dom.call("query", -1, "main", "").unwrap().as_i64().unwrap() as i32;
+        let fragment = dom.call("createFragment", -1, "", "").unwrap()[0]
+            .as_i64()
+            .unwrap() as i32;
+        let first = dom
+            .call("create", -1, "button", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        dom.call("setText", first, "First", "").unwrap();
+        dom.call("append", fragment, &first.to_string(), "")
+            .unwrap();
+        let buttons = dom.locators("button", 0, 10).unwrap();
+        assert_eq!(buttons["elements"].as_array().unwrap().len(), 1);
+        dom.call("prepend", main, &fragment.to_string(), "")
+            .unwrap();
+        assert_eq!(
+            dom.locators("button", 0, 1).unwrap()["elements"][0]["text"],
+            "First"
+        );
+        assert_eq!(
+            dom.locators("button", 1, 1).unwrap()["elements"][0]["text"],
+            "Last"
+        );
+        dom.call("setHtml", main, "<p>new</p>", "").unwrap();
+        assert!(dom.locators("*", 0, 100).is_ok());
+        assert_eq!(
+            dom.locators("button", 0, 10).unwrap()["elements"],
+            json!([])
+        );
     }
 
     #[test]

@@ -66,6 +66,15 @@ document.querySelector("button").onclick = () => document.querySelector("output"
 
 
 class PlaywrightSelectors(test_locators.LocatorFixture):
+    async def test_only_inserted_template_buttons_participate_in_locators(self):
+        fixture = Path(__file__).resolve().parents[2] / "tests/fixtures/template-list.html"
+        async with self.page(fixture.read_bytes()) as p:
+            self.assertEqual(await p.locator("button").all_text_contents(),
+                             ["Reserve 08:15", "Reserve 10:45"])
+            self.assertEqual(await p.locator("template button").count(), 0)
+            await p.locator('li:has(button:text("10:45")) > button').click(timeout=2000)
+            await expect(p.locator("output")).to_have_text("Reserved 10:45", timeout=2000)
+
     async def test_css_text_scopes_and_actions(self):
         async with self.page(STOPS) as p:
             east = p.locator('ul:has(> li:text("Kyo")) > li:visible')

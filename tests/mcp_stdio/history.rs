@@ -73,10 +73,14 @@ async fn template_contents_are_inert_scoped_and_independently_cloned() {
         flags.push(dynamic.innerHTML === "<p>text<!--comment--></p>" && dynamic.content.firstChild.lastChild.nodeType === 8);
         const parent = document.createElement("main");
         parent.append(dynamic.content.cloneNode(true));
-        flags.push(parent.outerHTML === "<main><p>text<!--comment--></p></main>");
+        flags.push(parent.outerHTML === "<main><p>text<!--comment--></p></main>",
+                   parent.querySelector(":scope > p") === parent.firstElementChild);
+        const empty = dynamic.cloneNode();
+        empty.insertAdjacentHTML("beforeend","<span>ordinary</span>");
+        flags.push(empty.innerHTML === "" && !empty.content.firstChild && empty.childElementCount === 1);
         document.getElementById("log").textContent = flags.map(Number).join("");
         </script>"#,true).await;
-    assert_eq!(tab.text(), "11111111");
+    assert_eq!(tab.text(), "1111111111");
     tab.finish(&["/"]);
 }
 

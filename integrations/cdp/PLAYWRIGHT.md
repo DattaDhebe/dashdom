@@ -61,7 +61,7 @@ The image must already be present and include `/usr/local/bin/dashdom`.
 Containers start offline. Adding `--public-network` enables Docker bridge
 networking with DashDOM's URL checks.
 
-On supported Linux x86-64 hosts, pass `--linux-sandbox` together with
+On supported Linux x64 and ARM64 hosts, use the source bridge and pass `--linux-sandbox` together with
 `--dashdom` to require the [native worker sandbox](../isolation/README.md#native-linux-sandbox).
 The bridge probes the worker before opening its listener. If the sandbox
 cannot start, startup fails. This mode keeps DashDOM's network policy and
