@@ -7,15 +7,15 @@ extract links with `dashdom_extract` and the selector `a[href]`. For a
 bounded crawl of one origin, use `dashdom crawl` on a site you have
 permission to visit. The crawler checks robots.txt.
 
-## Choose an interface for v0.8.0
+## Choose an interface for v0.9.0
 
-- [GitHub release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.8.0) provides the native CLI, the local stdio MCP server, installers and checksums. Start the server with `dashdom mcp`. Named sessions share one process.
-- [Architecture](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/docs/ARCHITECTURE.md) describes the browser engine, where session state lives and which permissions workers retain.
-- [MCP tool reference](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#mcp-contract) describes the 20 tools. Use `dashdom_history` to list redacted entries in the active tab. Visit a returned ID with `action: "go"` or use `action: "reload"` for a fresh GET without dropping forward history.
-- [Crawling](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/docs/CRAWLING.md) covers page limits, request delays and checkpoints. Page scripts are off by default for crawls.
-- [Source setup](https://dattadhebe.github.io/dashdom/install.html?method=source) gives commands to clone the [v0.8.0 source tree](https://github.com/DattaDhebe/dashdom/tree/v0.8.0) and build the engine. The optional Python adapters ship in the source tree and require separate setup.
-- [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/cdp/PLAYWRIGHT.md) supports a subset of Playwright 1.66.1 over a private loopback CDP connection. Each page has a separate worker. Keep the WebSocket address private. See [XPath and regex limits](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/cdp/SELECTORS.md).
-- [MCP workers](https://github.com/DattaDhebe/dashdom/blob/v0.8.0/integrations/isolation/README.md) run one process per named session. Native workers inherit the account’s permissions. The guide covers optional Windows jobs, Linux x86-64 restrictions and Docker containers.
+- [GitHub release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.9.0) provides the native CLI, the local stdio MCP server, installers and checksums. Start the server with `dashdom mcp`. Named sessions share one process.
+- [Architecture](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/docs/ARCHITECTURE.md) describes the browser engine, where session state lives and which permissions workers retain.
+- [MCP tool reference](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#mcp-contract) describes the 22 tools. For known selectors, use dashdom_workflow to load, wait and extract in one call. Inspect recent fetch and XHR completions with dashdom_network. Use form actions only when authorized and never resubmit automatically. Use `dashdom_history` to list redacted entries in the active tab. Visit a returned ID with `action: "go"` or use `action: "reload"` for a fresh GET without dropping forward history.
+- [Crawling](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/docs/CRAWLING.md) covers page limits, request delays and checkpoints. Page scripts are off by default for crawls.
+- [Source setup](https://dattadhebe.github.io/dashdom/install.html?method=source) gives commands to clone the [v0.9.0 source tree](https://github.com/DattaDhebe/dashdom/tree/v0.9.0) and build the engine. The optional Python adapters ship in the source tree and require separate setup.
+- [Playwright bridge](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/integrations/cdp/PLAYWRIGHT.md) supports a subset of Playwright 1.66.1 over a private loopback CDP connection. Each page has a separate worker. Keep the WebSocket address private. See [XPath and regex limits](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/integrations/cdp/SELECTORS.md).
+- [MCP workers](https://github.com/DattaDhebe/dashdom/blob/v0.9.0/integrations/isolation/README.md) run one process per named session. Native workers inherit the account’s permissions. The guide covers optional Windows jobs, Linux x86-64 restrictions and Docker containers.
 
 ## Getting started
 

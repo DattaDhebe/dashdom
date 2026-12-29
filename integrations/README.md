@@ -60,9 +60,9 @@ Open a new session. Check that `dashdom_read` is available, then ask
 recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
-Discovery starts the local Node server. The v0.8.0 Reader checks its
+Discovery starts the local Node server. The v0.9.0 Reader checks its
 cache and PATH for a matching executable on the first read. If needed,
-it downloads the [v0.8.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.8.0)
+it downloads the [v0.9.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.9.0)
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).

@@ -36,7 +36,7 @@ provider account, registry submission or public website is involved in
 the test.
 
 1. Inspector calls `tools/list`. The check requires all
-   [20 expected tools](../../docs/SPEC.md#mcp-contract) with unique names,
+   [22 expected tools](../../docs/SPEC.md#mcp-contract) with unique names,
    including `dashdom_interact`.
 2. In a separate invocation, Inspector calls `dashdom_navigate` with
    `view: "text"` and a 100 ms idle interval. The fixture loads a Japanese
