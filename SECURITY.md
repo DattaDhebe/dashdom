@@ -42,13 +42,22 @@ worker when the broker closes its handle. The broker verifies the assigned
 limits before forwarding requests. A failed check stops the worker.
 A job retains the host account's access to files and the network.
 
-On supported Linux x86-64 hosts, `--linux-sandbox` starts workers under
+On supported Linux x64 and ARM64 hosts, `--linux-sandbox` starts workers under
 [Landlock and seccomp](integrations/isolation/#native-linux-sandbox).
 The launcher restricts filesystem operations and process creation,
 limits CPU and virtual memory and fails startup if confinement fails.
 It shares the host network and kernel. See the
 [architecture and deployment modes](docs/ARCHITECTURE.md) before using
 the broker to process untrusted documents.
+
+The source build's global `--https-only` flag rejects HTTP even on
+redirects. It preserves the default private-address restrictions.
+For one-off static reads, the Linux
+[isolated reader](integrations/isolation/#isolated-reads-on-linux)
+starts a separate worker per call, disables JavaScript and limits outbound
+TCP connections to port 443. This leaves DNS, UDP and host-level network
+access controls to the deployment. Use separate deployments for unrelated
+tenants.
 
 For stronger separation, the optional Linux container runs with a read-only
 root filesystem, no host mounts or capabilities, CPU and memory quotas and

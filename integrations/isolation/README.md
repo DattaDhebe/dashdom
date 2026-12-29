@@ -3,6 +3,7 @@
 Use this stdio server when each named tab needs its own process. It exposes
 the tools from the installed DashDOM binary. Every `session_id` maps to one
 worker for the life of that tab. Omitting the name selects `default`.
+For stateless public reads, [start a fresh sandbox per request](#isolated-reads-on-linux).
 
 ## Start a native server
 
@@ -67,7 +68,8 @@ restricted container for stronger filesystem isolation.
 
 ## Native Linux sandbox
 
-Use `--linux-sandbox` for a restricted native worker on x86_64 Linux.
+Use `--linux-sandbox` for a restricted native worker on x86_64 or
+aarch64 Linux.
 Run as an unprivileged user with 64-bit Python 3.11+, Landlock ABI 4+
 enabled and `libseccomp.so.2`. The launcher targets Ubuntu 24.04's glibc
 paths. A missing kernel feature, filter, required library or executable
@@ -89,7 +91,9 @@ the following restrictions in a fresh single-threaded process.
 - [libseccomp](https://github.com/seccomp/libseccomp) blocks new processes
   while allowing worker threads. The filter also blocks UNIX socket
   creation, ptrace, namespace changes and selected file metadata changes.
-- Each worker can use at most two eligible logical CPUs and 120 cumulative
+- Before starting DashDOM, the launcher reads back CPU affinity, resource
+  limits, the no-new-privileges bit and seccomp filter mode. Any missing
+  restriction stops startup. Each worker can use at most two eligible logical CPUs and 120 cumulative
   CPU seconds for the lifetime of the tab. Hard limits cap virtual address
   space at 1 GiB and open file descriptors at 256. Tokio uses two worker
   threads. Other helper threads share those limits. Use Docker when a
@@ -104,6 +108,47 @@ Use separate OS accounts and host egress controls where required.
 `--linux-sandbox` and `--image` are mutually exclusive. The Linux test
 checks actual denied operations on temporary fixtures, process limits
 after exec and tab isolation under the same restrictions.
+
+## Isolated reads on Linux
+
+Use `--isolated-reads` for authorized public pages where one request
+should leave no reusable browser state. This mode requires the native
+Linux sandbox above and a DashDOM binary with `--https-only` support.
+It rejects private networking, Docker and Windows job flags. An older
+binary or unavailable kernel feature fails startup.
+
+```sh
+python3 -B integrations/isolation/serve.py --dashdom target/release/dashdom --isolated-reads
+```
+
+The broker closes its discovery worker immediately. Each tool call gets
+a new sandbox and temporary directory, discarded before the broker sends
+the response, including on failure. Reusing a `session_id` never reuses a
+process, cookies or page history. There are no open tabs to manage.
+The broker processes one read at a time and never retries.
+
+Only two tools are listed. Supply an absolute URL starting with `https://`
+on the default HTTPS port. Both tools accept an optional language tag.
+
+| Tool | Example arguments |
+| --- | --- |
+| `dashdom_navigate` | `{"url":"https://example.org/","view":"text"}` |
+| `dashdom_workflow` | `{"url":"https://example.org/","selector":"h1","limit":5}` |
+
+Navigation defaults to `text`. Other views are `markdown`, `overview` and
+`summary`. The static workflow accepts a CSS selector and a limit of 1 to
+100 results. JavaScript is forced off. Enabling scripts, filling fields,
+submitting forms and sending unknown arguments are rejected before any
+request is sent to a browser.
+
+The engine checks HTTPS and its public address policy, including on
+redirects. Landlock separately restricts new TCP connections to destination
+port 443. This can prevent a resolver from falling back to TCP for DNS.
+The port rule does not filter UDP, authenticate destinations or limit
+redirects to one site. For narrower network access, enforce egress rules
+on the host. This mode still shares a kernel and broker. Use an independent
+deployment per trust boundary. A GET can reveal data to a site or cause a
+server-side effect. Only request URLs that the caller is authorized to read.
 
 ## Run a local Linux container per tab
 
@@ -151,7 +196,7 @@ reach of untrusted clients. Run a separate broker per trust boundary.
 
 ## Lifecycle and limits
 
-- The first worker supplies the MCP tool catalog and serves the first
+- In tab mode the first worker supplies the MCP tool catalog and serves the first
   opened tab. The broker processes requests serially, with four live
   tabs by default. Set `--max-tabs` from 1 through 32. A full broker
   rejects a new tab and leaves existing tabs intact.

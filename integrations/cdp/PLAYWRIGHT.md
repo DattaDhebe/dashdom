@@ -139,7 +139,7 @@ expect(page.get_by_test_id("status")).to_have_text("Kyoto")
 
 | Operation | Supported subset |
 | --- | --- |
-| Locate | DashDOM CSS, bounded [XPath and regular expressions](SELECTORS.md), `get_by_role`, `get_by_label`, `get_by_text`, `get_by_alt_text`, `get_by_title`, `get_by_placeholder` and `get_by_test_id` |
+| Locate | DashDOM CSS and [Playwright CSS extensions](SELECTORS.md#playwright-css), bounded [XPath and regular expressions](SELECTORS.md), `get_by_role`, `get_by_label`, `get_by_text`, `get_by_alt_text`, `get_by_title`, `get_by_placeholder` and `get_by_test_id` |
 | Narrow | Chaining, `first`, `last`, `nth`, `filter` by text or descendant, `and_` and `or_` |
 | Compare | [ARIA snapshot assertions](SELECTORS.md) for page and locator scopes, including names, states and ordered children |
 | Read | `count`, `inner_text`, `text_content`, both bulk text methods, `input_value`, `get_attribute` for exposed metadata and control state checks |
@@ -205,7 +205,11 @@ title, alt text and test ID locators filter batches of up to 100 elements,
 retaining at most 1,000 candidates. A narrow query can reach a control
 past the first 1,000 nodes. An `or_()` union removes duplicates and keeps
 document order. The evaluation shares a limit of 32 extraction calls.
-Selectors allow up to 20 parts with three levels of nesting.
+Selectors allow up to 20 parts with three levels of nesting. Playwright
+CSS can combine text, visibility and positional filters. For example,
+`page.locator('ul:has(> li:text("Kyoto")) > li:visible')` selects visible
+items in lists with a direct item matching Kyoto. Use a matching source
+worker for `:text-is()` on elements containing nested markup.
 Each page retains at most 256 locator handles and 4 MiB of serialized
 handle data. `element_handles()` accepts up to 100 matches at a time.
 Text reads are bounded to 4,000 characters per element. Private fields

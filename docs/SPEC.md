@@ -233,7 +233,9 @@ The optional Python bridge accepts a stock Playwright 1.66.1 client via
 selected actions, assertions and accessibility snapshots. Its bounded
 [XPath and regular expression support](../integrations/cdp/SELECTORS.md)
 applies to Playwright calls. MCP `selector` arguments still use CSS.
-Full Playwright compatibility remains open. The bridge cannot inspect
+The [source bridge](../integrations/cdp/SELECTORS.md#playwright-css)
+also handles bounded Playwright CSS extensions, including text, grouping
+and sibling selectors. The bridge cannot inspect
 pixel geometry, test occlusion, enter frames or run arbitrary client code.
 
 ### Relative URLs (source build)
@@ -612,8 +614,17 @@ Use `append()`, `prepend()` and `replaceChildren()` on elements to insert
 strings as text or move existing nodes. Calling `replaceChildren()` with
 no arguments empties the element. Moving a focused subtree clears the
 previous focus. Use `lastChild` and `previousSibling` to inspect the new
-order. Full browser focus event ordering and `DocumentFragment` support
-remain incomplete.
+order. Full browser focus event ordering remains incomplete.
+
+In a build from this checkout, use `document.createDocumentFragment()`
+to assemble a detached subtree. A template's `content` stays out of
+document queries and actions until inserted. Use `cloneNode(true)` or
+`document.importNode(template.content, true)` to copy it. Appending
+the fragment moves its children in order and empties it. The
+[train list](../tests/fixtures/template-list.html) binds listeners to
+each copy before insertion. The engine supports one document per page,
+snapshot collections and up to 4,096 nodes per insertion. It does not
+import nodes across frames or copy JavaScript listeners when cloning.
 
 ### Choose how much to return
 
@@ -793,8 +804,12 @@ controlled fixture environment.
 
 The optional [worker integrations](../integrations/isolation/) run one
 process per MCP session or Playwright page. Native workers run with the
-launcher's OS permissions by default. On supported x86-64 Linux hosts,
+launcher's OS permissions by default. On supported Linux x64 and ARM64 hosts,
 `--linux-sandbox` adds filesystem, system call and resource restrictions.
+The source build's global `--https-only` option also rejects HTTP on
+redirects, subrequests and crawl requests. The optional
+[isolated reader](../integrations/isolation/#isolated-reads-on-linux)
+uses this policy and a fresh sandbox for each static read.
 On Windows, `--windows-job` sets process, user CPU and memory limits
 and stops the worker when the broker closes its last handle. The worker
 retains the account's file and network access.

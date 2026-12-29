@@ -9,6 +9,7 @@ mod select;
 mod semantics;
 mod table;
 mod text;
+mod tree;
 mod web_url;
 
 pub use article::{ArticleBlock, ArticleLink, ArticlePage};
@@ -100,6 +101,7 @@ pub(crate) struct Dom {
     // Skip subtree scans on moves in documents that have never had a base.
     has_base_elements: bool,
     nodes: Vec<NodeId>,
+    templates: tree::Templates,
     indices: HashMap<NodeId, usize>,
     pub(crate) generation: u64,
     pub revision: u64,
@@ -136,6 +138,7 @@ impl Dom {
             base: None,
             has_base_elements: false,
             nodes: Vec::new(),
+            templates: Default::default(),
             indices: HashMap::new(),
             generation,
             revision: generation.saturating_mul(1_000_000),
@@ -164,6 +167,7 @@ impl Dom {
                 }
             }
         }
+        dom.detach_template_contents(dom.html.tree.root().id());
         dom
     }
 
@@ -180,6 +184,7 @@ impl Dom {
     fn node_handle(&mut self, id: NodeId) -> (usize, u8) {
         let kind = match self.html.tree.get(id).unwrap().value() {
             Node::Text(_) => 3,
+            Node::Fragment => 11,
             Node::Comment(_) => 8,
             _ => 1,
         };
@@ -559,56 +564,20 @@ impl Dom {
             "parseURL" | "setURL" => return web_url::operation(op, key, value),
             "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
-            "query" | "all" => {
-                let selector = selector(key)?;
-                let root = if index < 0 {
-                    self.html.root_element()
-                } else {
-                    self.element(index as usize)?
-                };
-                let mut matches = root
-                    .descendent_elements()
-                    .filter(|el| (index < 0 || el.id() != root.id()) && selector.matches(el))
-                    .map(|el| self.indices[&el.id()]);
-                return Ok(if op == "query" {
-                    json!(matches.next())
-                } else {
-                    json!(matches.take(4096).collect::<Vec<_>>())
-                });
+            "query" | "all" | "byId" | "byTag" | "byClass" => {
+                return self.query_nodes(index, op, key);
             }
-            "byId" => {
-                return Ok(json!(self
-                    .html
-                    .root_element()
-                    .descendent_elements()
-                    .find(|el| el.attr("id") == Some(key))
-                    .map(|el| self.indices[&el.id()])))
-            }
-            "byTag" | "byClass" => {
-                let root = if index < 0 {
-                    self.html.root_element()
+            "createFragment" | "createComment" => {
+                self.charge(key.len())?;
+                let node = if op == "createFragment" {
+                    Node::Fragment
                 } else {
-                    self.element(index as usize)?
+                    Node::Comment(Comment {
+                        comment: key.into(),
+                    })
                 };
-                let names: Vec<_> = key.split_ascii_whitespace().collect();
-                let matches = root.descendent_elements().filter(|el| {
-                    if index >= 0 && el.id() == root.id() {
-                        return false;
-                    }
-                    if op == "byTag" {
-                        return key == "*" || el.value().name().eq_ignore_ascii_case(key);
-                    }
-                    !names.is_empty()
-                        && names.iter().all(|class| {
-                            el.attr("class").is_some_and(|attr| {
-                                attr.split_ascii_whitespace().any(|s| s == *class)
-                            })
-                        })
-                });
-                return Ok(json!(matches
-                    .take(4096)
-                    .map(|el| self.indices[&el.id()])
-                    .collect::<Vec<_>>()));
+                let id = self.html.tree.orphan(node).id();
+                return Ok(json!(self.node_handle(id)));
             }
             "createText" => {
                 self.charge(key.len())?;
@@ -623,7 +592,12 @@ impl Dom {
                 if !valid_name(key) {
                     return Err("invalid tag".into());
                 }
-                self.charge(key.len())?;
+                let extra = if key.eq_ignore_ascii_case("template") {
+                    128
+                } else {
+                    0
+                };
+                self.charge(key.len() + extra)?;
                 let name = QualName::new(
                     None,
                     html5ever::ns!(html),
@@ -643,9 +617,42 @@ impl Dom {
         let current = self.html.tree.get(id).unwrap();
         match op {
             "parent" => {
-                return Ok(json!(current
+                let parent = current
                     .parent()
-                    .and_then(|p| self.indices.get(&p.id()))))
+                    .filter(|n| !n.value().is_document())
+                    .map(|n| n.id());
+                return Ok(json!(parent.map(|id| self.node_handle(id))));
+            }
+            "clone" => {
+                let copy = self.clone_node(id, key == "true")?;
+                return Ok(json!(self.node_handle(copy)));
+            }
+            "content" => {
+                let fragment = self.template_content(id)?;
+                return Ok(json!(self.node_handle(fragment)));
+            }
+            "editChildren" | "append" | "prepend" | "before" | "replaceChild" => {
+                self.edit_children(id, op, key, value)?;
+                return Ok(Value::Null);
+            }
+            "children" => {
+                let ids: Vec<_> = current
+                    .children()
+                    .filter(|n| n.value().is_element())
+                    .map(|n| self.indices[&n.id()])
+                    .collect();
+                return Ok(json!(ids));
+            }
+            "text" if current.value().is_fragment() => {
+                return Ok(json!(current
+                    .descendants()
+                    .filter_map(|n| n.value().as_text())
+                    .map(|t| t.text.as_ref())
+                    .collect::<String>()));
+            }
+            "setText" | "setHtml" => {
+                self.set_contents(id, op, key)?;
+                return Ok(Value::Null);
             }
             "connected" => return Ok(json!(current.ancestors().any(|n| n.value().is_document()))),
             "firstChild" | "lastChild" | "previousSibling" | "nextSibling" => {
@@ -737,7 +744,9 @@ impl Dom {
             "step" => return Ok(json!(self.focus_step(el, key)?)),
             "tag" => return Ok(json!(el.value().name())),
             "text" => return Ok(json!(el.text().collect::<String>())),
-            "html" => return Ok(json!(el.inner_html())),
+            "html" | "outerHtml" => {
+                return Ok(json!(self.serialize_element(el, op == "outerHtml")))
+            }
             "attr" => return Ok(json!(el.attr(key))),
             "src" | "action" => {
                 let raw = el.attr(op);
@@ -764,12 +773,6 @@ impl Dom {
             "namespace" => return Ok(json!(el.value().name.ns.as_ref())),
             "attributes" => return Ok(json!(el.value().attrs().collect::<Vec<_>>())),
             "matches" => return Ok(json!(selector(key)?.matches(&el))),
-            "children" => {
-                return Ok(json!(el
-                    .child_elements()
-                    .map(|e| self.indices[&e.id()])
-                    .collect::<Vec<_>>()))
-            }
             "set" | "unset" => {
                 if !valid_name(key) {
                     return Err("invalid attribute".into());
@@ -802,89 +805,9 @@ impl Dom {
                     self.refresh_base(Some(id));
                 }
             }
-            "setText" | "setHtml" => {
-                self.charge(key.len())?;
-                self.clear_removed_focus(|_| false, Some(id));
-                let removed_base = self.contains_base(id);
-                let mut target = self.html.tree.get_mut(id).unwrap();
-                while let Some(mut child) = target.first_child() {
-                    child.detach()
-                }
-                if removed_base {
-                    self.refresh_base(None);
-                }
-                if !key.is_empty() {
-                    if op == "setText" {
-                        self.html
-                            .tree
-                            .get_mut(id)
-                            .unwrap()
-                            .append(Node::Text(Text { text: key.into() }));
-                    } else {
-                        self.insert_fragment(id, "beforeend", key)?;
-                    }
-                }
-            }
             "adjacent" => {
                 self.charge(value.len())?;
                 self.insert_fragment(id, key, value)?;
-            }
-            "editChildren" => self.edit_children(id, key, value)?,
-            "append" | "prepend" | "before" => {
-                let child = *self
-                    .nodes
-                    .get(key.parse::<usize>().map_err(|_| "invalid child")?)
-                    .ok_or("invalid child")?;
-                if child == id
-                    || el.ancestors().any(|a| a.id() == child)
-                    || child == self.html.root_element().id()
-                {
-                    return Err("invalid hierarchy".into());
-                }
-                let moves_base = self.has_base_elements
-                    && self
-                        .html
-                        .tree
-                        .get(child)
-                        .unwrap()
-                        .descendants()
-                        .filter_map(ElementRef::wrap)
-                        .any(|el| el.value().name() == "base" && el.attr("href").is_some());
-                if op == "before" {
-                    let sibling = *self
-                        .nodes
-                        .get(value.parse::<usize>().map_err(|_| "invalid sibling")?)
-                        .ok_or("invalid sibling")?;
-                    let sibling = self.html.tree.get(sibling).unwrap();
-                    if sibling.parent().is_none_or(|p| p.id() != id) {
-                        return Err("not a child".into());
-                    }
-                    let sibling = sibling.id();
-                    if child != sibling {
-                        self.charge(0)?;
-                        self.clear_removed_focus(|node| node == child, None);
-                        self.html
-                            .tree
-                            .get_mut(sibling)
-                            .unwrap()
-                            .insert_id_before(child);
-                        if moves_base {
-                            self.refresh_base(None);
-                        }
-                    }
-                    return Ok(Value::Null);
-                }
-                self.charge(0)?;
-                self.clear_removed_focus(|node| node == child, None);
-                let mut parent = self.html.tree.get_mut(id).unwrap();
-                if op == "prepend" {
-                    parent.prepend_id(child);
-                } else {
-                    parent.append_id(child);
-                }
-                if moves_base {
-                    self.refresh_base(None);
-                }
             }
             _ => return Err("unknown operation".into()),
         }
@@ -910,62 +833,6 @@ impl Dom {
         {
             self.focused = None;
         }
-    }
-
-    // Validate and reserve the entire edit before detaching anything. Moving
-    // an existing node preserves its handles, live form state and listeners.
-    fn edit_children(&mut self, id: NodeId, action: &str, handles: &str) -> Result<(), String> {
-        use std::collections::HashSet;
-        if handles.len() > 65536 || !matches!(action, "append" | "prepend" | "replace") {
-            return Err("invalid child list".into());
-        }
-        let indices: Vec<usize> =
-            serde_json::from_str(handles).map_err(|_| "invalid child list")?;
-        if indices.len() > 4096 {
-            return Err("too many children".into());
-        }
-        if indices.is_empty() && action != "replace" {
-            return Ok(());
-        }
-        let target = self.html.tree.get(id).unwrap();
-        let ancestors: HashSet<_> = target.ancestors().map(|n| n.id()).collect();
-        let root = self.html.root_element().id();
-        let mut moved = HashSet::new();
-        let mut order = Vec::new();
-        // Repeated arguments move the same node to its last position.
-        for index in indices.into_iter().rev() {
-            let child = *self.nodes.get(index).ok_or("invalid child")?;
-            if child == id || child == root || ancestors.contains(&child) {
-                return Err("invalid hierarchy".into());
-            }
-            if moved.insert(child) {
-                order.push(child);
-            }
-        }
-        self.charge(order.len().saturating_sub(1) * 128)?;
-        self.clear_removed_focus(
-            |node| moved.contains(&node),
-            (action == "replace").then_some(id),
-        );
-        let mut parent = self.html.tree.get_mut(id).unwrap();
-        if action == "replace" {
-            while let Some(mut child) = parent.first_child() {
-                child.detach();
-            }
-        }
-        if action == "prepend" {
-            for child in order {
-                parent.prepend_id(child);
-            }
-        } else {
-            for child in order.into_iter().rev() {
-                parent.append_id(child);
-            }
-        }
-        if self.has_base_elements {
-            self.refresh_base(None);
-        }
-        Ok(())
     }
 
     fn insert_fragment(&mut self, id: NodeId, position: &str, html: &str) -> Result<(), String> {
@@ -1007,7 +874,17 @@ impl Dom {
         if matches!(position, "afterbegin" | "afterend") {
             children.reverse()
         }
-        let mut target = self.html.tree.get_mut(id).unwrap();
+        self.detach_template_contents(wrapper);
+        let destination = self.templates.contents.get(&id).copied().unwrap_or(id);
+        let mut target = self
+            .html
+            .tree
+            .get_mut(if matches!(position, "beforeend" | "afterbegin") {
+                destination
+            } else {
+                id
+            })
+            .unwrap();
         for child in children {
             match position {
                 "beforebegin" => target.insert_id_before(child),

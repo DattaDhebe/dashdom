@@ -1,0 +1,358 @@
+//! Detached document fragments share the document's node arena and write
+//! budget. Only their children enter the live tree during insertion.
+use super::*;
+use std::collections::HashSet;
+
+#[derive(Default)]
+pub(super) struct Templates {
+    pub(super) contents: HashMap<NodeId, NodeId>,
+    hosts: HashMap<NodeId, NodeId>,
+}
+
+impl Templates {
+    fn associate(&mut self, host: NodeId, fragment: NodeId) {
+        self.contents.insert(host, fragment);
+        self.hosts.insert(fragment, host);
+    }
+}
+
+impl Dom {
+    /// html5ever places the template's content fragment under its host.
+    /// Detach it once, so document queries, event paths and controls cannot
+    /// see inert descendants. Index every element before doing this.
+    pub(super) fn detach_template_contents(&mut self, root: NodeId) {
+        let fragments: Vec<_> = self
+            .html
+            .tree
+            .get(root)
+            .unwrap()
+            .descendants()
+            .skip(1)
+            .filter(|n| n.value().is_fragment())
+            .map(|n| (n.parent().unwrap().id(), n.id()))
+            .collect();
+        for (host, fragment) in fragments {
+            self.html.tree.get_mut(fragment).unwrap().detach();
+            self.templates.associate(host, fragment);
+        }
+    }
+
+    pub(super) fn template_content(&mut self, id: NodeId) -> Result<NodeId, String> {
+        if let Some(fragment) = self.templates.contents.get(&id) {
+            return Ok(*fragment);
+        }
+        let el = self
+            .html
+            .tree
+            .get(id)
+            .and_then(ElementRef::wrap)
+            .ok_or("expected template")?;
+        if el.value().name() != "template" || el.value().name.ns != html5ever::ns!(html) {
+            return Err("expected template".into());
+        }
+        // Creating the wrapper on first access is a read. A dynamically
+        // created template already paid for this fragment in createElement.
+        let fragment = self.html.tree.orphan(Node::Fragment).id();
+        self.templates.associate(id, fragment);
+        Ok(fragment)
+    }
+
+    pub(super) fn query_nodes(&self, index: i32, op: &str, key: &str) -> Result<Value, String> {
+        let root = if index < 0 {
+            self.html.tree.root()
+        } else {
+            self.html
+                .tree
+                .get(*self.nodes.get(index as usize).ok_or("unknown node")?)
+                .unwrap()
+        };
+        let css = matches!(op, "query" | "all")
+            .then(|| selector(key))
+            .transpose()?;
+        let classes: Vec<_> = if op == "byClass" {
+            key.split_ascii_whitespace().collect()
+        } else {
+            Vec::new()
+        };
+        let mut matches = root
+            .descendants()
+            .skip(1)
+            .filter_map(ElementRef::wrap)
+            .filter(|el| match op {
+                "byId" => !key.is_empty() && el.attr("id") == Some(key),
+                "byTag" => key == "*" || el.value().name().eq_ignore_ascii_case(key),
+                "byClass" => {
+                    !classes.is_empty()
+                        && el.attr("class").is_some_and(|attr| {
+                            classes
+                                .iter()
+                                .all(|c| attr.split_ascii_whitespace().any(|s| s == *c))
+                        })
+                }
+                _ => css.as_ref().is_some_and(|css| css.matches(el)),
+            })
+            .map(|el| self.indices[&el.id()]);
+        Ok(if matches!(op, "query" | "byId") {
+            json!(matches.next())
+        } else {
+            json!(matches.take(4096).collect::<Vec<_>>())
+        })
+    }
+
+    pub(super) fn set_contents(&mut self, id: NodeId, op: &str, text: &str) -> Result<(), String> {
+        let node = self.html.tree.get(id).unwrap();
+        let dest = if op == "setHtml"
+            && ElementRef::wrap(node).is_some_and(|el| {
+                el.value().name() == "template" && el.value().name.ns == html5ever::ns!(html)
+            }) {
+            self.template_content(id)?
+        } else if node.value().is_element() || (op == "setText" && node.value().is_fragment()) {
+            id
+        } else {
+            return Err("invalid content target".into());
+        };
+        self.charge(text.len())?;
+        self.clear_removed_focus(|_| false, Some(dest));
+        let removed_base = self.contains_base(dest);
+        let mut parent = self.html.tree.get_mut(dest).unwrap();
+        while let Some(mut child) = parent.first_child() {
+            child.detach();
+        }
+        if removed_base {
+            self.refresh_base(None);
+        }
+        if !text.is_empty() {
+            if op == "setHtml" {
+                self.insert_fragment(id, "beforeend", text)?;
+            } else {
+                self.html
+                    .tree
+                    .get_mut(dest)
+                    .unwrap()
+                    .append(Node::Text(Text { text: text.into() }));
+            }
+        }
+        Ok(())
+    }
+
+    // Build a temporary tree only for markup that includes templates. Serializing
+    // their contents must neither connect those nodes nor change revisions.
+    pub(super) fn serialize_element(&self, el: ElementRef<'_>, outer: bool) -> String {
+        let serialize = |el: ElementRef<'_>| if outer { el.html() } else { el.inner_html() };
+        if self.templates.contents.is_empty()
+            || !el
+                .descendants()
+                .any(|n| self.templates.contents.contains_key(&n.id()))
+        {
+            return serialize(el);
+        }
+        let mut tree = ego_tree::Tree::new(Node::Element(el.value().clone()));
+        let mut pending = vec![(el.id(), tree.root().id())];
+        while let Some((source, target)) = pending.pop() {
+            let children = self
+                .templates
+                .contents
+                .get(&source)
+                .copied()
+                .unwrap_or(source);
+            for child in self.html.tree.get(children).unwrap().children() {
+                let copy = tree
+                    .get_mut(target)
+                    .unwrap()
+                    .append(child.value().clone())
+                    .id();
+                if child.value().is_element() {
+                    pending.push((child.id(), copy));
+                }
+            }
+        }
+        serialize(ElementRef::wrap(tree.root()).unwrap())
+    }
+
+    pub(super) fn clone_node(&mut self, source: NodeId, deep: bool) -> Result<NodeId, String> {
+        // Plan iteratively, reserving the full cost before allocating nodes.
+        // Parent indices refer to earlier entries, including template hosts.
+        let mut plan = vec![(source, None)];
+        let mut cost = 0;
+        let mut next = 0;
+        while next < plan.len() {
+            let node = self.html.tree.get(plan[next].0).unwrap();
+            cost += 128
+                + match node.value() {
+                    Node::Element(el) => {
+                        el.name().len() + el.attrs().map(|(k, v)| k.len() + v.len()).sum::<usize>()
+                    }
+                    Node::Text(t) => t.text.len(),
+                    Node::Comment(c) => c.comment.len(),
+                    Node::Fragment => 0,
+                    _ => return Err("unsupported node type".into()),
+                };
+            if cost > self.budget {
+                return Err("document mutation limit exceeded".into());
+            }
+            if deep {
+                plan.extend(node.children().map(|n| (n.id(), Some(next))));
+                if let Some(&fragment) = self.templates.contents.get(&node.id()) {
+                    plan.push((fragment, Some(next)));
+                }
+            }
+            next += 1;
+        }
+        self.charge(cost - 128)?;
+        let mut copies = Vec::with_capacity(plan.len());
+        for (old, parent) in plan {
+            let value = self.html.tree.get(old).unwrap().value().clone();
+            let fragment = value.is_fragment();
+            let element = value.is_element();
+            let copy = self.html.tree.orphan(value).id();
+            if let Some(parent) = parent {
+                if fragment {
+                    self.templates.associate(copies[parent], copy);
+                } else {
+                    self.html
+                        .tree
+                        .get_mut(copies[parent])
+                        .unwrap()
+                        .append_id(copy);
+                }
+            }
+            if element {
+                let from = self.indices[&old];
+                let to = self.node_handle(copy).0;
+                for states in [&mut self.selected, &mut self.checked] {
+                    if let Some(&state) = states.get(&from) {
+                        states.insert(to, state);
+                    }
+                }
+            }
+            copies.push(copy);
+        }
+        Ok(copies[0])
+    }
+
+    // Validate and reserve the entire edit before moving a single node.
+    pub(super) fn edit_children(
+        &mut self,
+        id: NodeId,
+        op: &str,
+        key: &str,
+        value: &str,
+    ) -> Result<(), String> {
+        let target = self.html.tree.get(id).unwrap();
+        if !target.value().is_element() && !target.value().is_fragment() {
+            return Err("invalid hierarchy".into());
+        }
+        let (action, indices): (&str, Vec<usize>) = if op == "editChildren" {
+            if value.len() > 65536 || !matches!(key, "append" | "prepend" | "replace") {
+                return Err("invalid child list".into());
+            }
+            (
+                key,
+                serde_json::from_str(value).map_err(|_| "invalid child list")?,
+            )
+        } else {
+            (op, vec![key.parse().map_err(|_| "invalid child")?])
+        };
+        if indices.len() > 4096 {
+            return Err("too many children".into());
+        }
+        let sibling = if matches!(action, "before" | "replaceChild") {
+            let index = value.parse::<usize>().map_err(|_| "invalid sibling")?;
+            let sibling = *self.nodes.get(index).ok_or("invalid sibling")?;
+            if self
+                .html
+                .tree
+                .get(sibling)
+                .unwrap()
+                .parent()
+                .is_none_or(|p| p.id() != id)
+            {
+                return Err("not a child".into());
+            }
+            Some(sibling)
+        } else {
+            None
+        };
+        let mut forbidden = HashSet::from([self.html.root_element().id()]);
+        let mut ancestor = Some(id);
+        while let Some(node) = ancestor {
+            forbidden.insert(node);
+            ancestor = self
+                .html
+                .tree
+                .get(node)
+                .unwrap()
+                .parent()
+                .map(|n| n.id())
+                .or_else(|| self.templates.hosts.get(&node).copied());
+        }
+        let mut expanded = Vec::new();
+        let mut seen = HashSet::new();
+        for index in indices {
+            let child = *self.nodes.get(index).ok_or("invalid child")?;
+            if forbidden.contains(&child) {
+                return Err("invalid hierarchy".into());
+            }
+            let node = self.html.tree.get(child).unwrap();
+            if node.value().is_fragment() {
+                // A fragment is drained by its first occurrence. An explicitly
+                // moved child no longer belongs to the fragment at that point.
+                if seen.insert(child) {
+                    expanded.extend(
+                        node.children()
+                            .map(|c| c.id())
+                            .filter(|c| !seen.contains(c)),
+                    );
+                }
+            } else {
+                seen.insert(child);
+                expanded.push(child);
+            }
+            if expanded.len() > 4096 {
+                return Err("too many children".into());
+            }
+        }
+        if expanded.is_empty() && !matches!(action, "replace" | "replaceChild")
+            || sibling.is_some() && expanded.len() == 1 && Some(expanded[0]) == sibling
+        {
+            return Ok(());
+        }
+        let mut moved = HashSet::new();
+        expanded.reverse();
+        expanded.retain(|child| moved.insert(*child));
+        self.charge(expanded.len().saturating_sub(1) * 128)?;
+        self.clear_removed_focus(
+            |node| moved.contains(&node) || (action == "replaceChild" && sibling == Some(node)),
+            (action == "replace").then_some(id),
+        );
+        if let Some(sibling) = sibling {
+            let mut anchor = self.html.tree.get_mut(sibling).unwrap();
+            for child in expanded.into_iter().rev() {
+                anchor.insert_id_before(child);
+            }
+            if action == "replaceChild" {
+                anchor.detach();
+            }
+        } else {
+            let mut parent = self.html.tree.get_mut(id).unwrap();
+            if action == "replace" {
+                while let Some(mut child) = parent.first_child() {
+                    child.detach();
+                }
+            }
+            if action == "prepend" {
+                for child in expanded {
+                    parent.prepend_id(child);
+                }
+            } else {
+                for child in expanded.into_iter().rev() {
+                    parent.append_id(child);
+                }
+            }
+        }
+        if self.has_base_elements {
+            self.refresh_base(None);
+        }
+        Ok(())
+    }
+}

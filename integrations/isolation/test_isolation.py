@@ -14,7 +14,7 @@ from threading import Thread
 import time
 import unittest
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve
@@ -160,6 +160,94 @@ class ProtocolTests(unittest.TestCase):
             guard(name, BytesIO())
             run.assert_called_once_with(["docker", "rm", "--force", "--volumes", name],
                                         stdin=subprocess.DEVNULL, timeout=10, check=False)
+
+
+class IsolatedReadTests(unittest.TestCase):
+    def reader(self):
+        worker = MagicMock(isolated_reads=True)
+        worker.__enter__.return_value = worker
+        worker.tools = [
+            dict(name=name, inputSchema=dict(properties={**schema["properties"], "submit": {}}))
+            for name, schema in serve.READ_TOOLS.items()
+        ] + [dict(name="dashdom_click", inputSchema={})]
+        worker.server_info = {"protocolVersion": "2025-11-25"}
+        return worker
+
+    def setUp(self):
+        self.discovery, self.first, self.second = self.reader(), self.reader(), self.reader()
+        self.spawn = Mock(side_effect=[self.discovery, self.first, self.second])
+        self.broker = serve.Broker(self.spawn, 1, isolated_reads=True)
+        self.addCleanup(self.broker.close)
+        self.broker.dispatch("initialize", {})
+        self.url = "https://example.test/search"
+
+    def test_static_apis_only_and_fresh_worker_per_call(self):
+        tools = self.broker.dispatch("tools/list", {})["tools"]
+        self.assertEqual([t["name"] for t in tools], ["dashdom_navigate", "dashdom_workflow"])
+        for tool in tools:
+            schema = tool["inputSchema"]
+            self.assertFalse(schema["additionalProperties"])
+            self.assertNotIn("submit", schema["properties"])
+            self.assertEqual(schema["properties"]["javascript"]["enum"], [False])
+        self.discovery.close.assert_called_once()
+        call(self.broker, "same", "dashdom_navigate", url=self.url)
+        self.first.call.assert_called_once_with(
+            "dashdom_navigate", {"url": self.url, "javascript": False, "view": "text"})
+        self.first.__exit__.assert_called_once()
+        args = dict(url="https://example.test:443/path", javascript=False, selector="h1", limit=2)
+        call(self.broker, "same", "dashdom_workflow", **args)
+        self.second.call.assert_called_once_with("dashdom_workflow", args)
+        self.second.__exit__.assert_called_once()
+        self.assertFalse(self.broker.tabs)
+        self.assertIsNone(self.broker.spare)
+
+    def test_unsupported_arguments_are_rejected_before_worker_start(self):
+        for item in (dict(url="http://example.test"), dict(url="https://example.test:8080"),
+                     dict(url="https://example.test:65536"), dict(url="https://user@example.test"),
+                     dict(url="https:///"), dict(url="https://[invalid"), dict(url=None),
+                     dict(url="https://example.test\n"), dict(url="https://example.test\\path"),
+                     dict(javascript=True), dict(javascript=None), dict(javascript=0), dict(wait_text="ready"),
+                     dict(fields=[]), dict(submit="Send"), dict(selector=" "), dict(limit=True),
+                     dict(limit=101), dict(future_action=True)):
+            with self.subTest(item=item), self.assertRaises(serve.RpcError):
+                call(self.broker, tool="dashdom_workflow", **dict(dict(url=self.url, selector="p"), **item))
+        for name in ("dashdom_click", "dashdom_snapshot", "dashdom_close_session"):
+            with self.subTest(name=name), self.assertRaises(serve.RpcError):
+                call(self.broker, tool=name)
+        with self.assertRaises(serve.RpcError):
+            call(self.broker, tool="dashdom_navigate", url=self.url, view="refs")
+        self.spawn.assert_called_once()
+
+    def test_unconfined_and_incompatible_workers_never_receive_input(self):
+        self.first.isolated_reads = False
+        self.second.tools[0]["inputSchema"]["properties"].pop("javascript")
+        for worker in (self.first, self.second):
+            result = call(self.broker, tool="dashdom_navigate", url=self.url)
+            self.assertTrue(result["isError"])
+            worker.call.assert_not_called()
+            worker.__exit__.assert_called_once()
+
+    def test_discard_after_rpc_failure_and_timeout(self):
+        self.first.call.side_effect = serve.RpcError(-32602, "rejected")
+        with self.assertRaises(serve.RpcError):
+            call(self.broker, tool="dashdom_navigate", url=self.url)
+        self.first.__exit__.assert_called_once()
+        self.second.call.side_effect = TimeoutError("private input")
+        result = call(self.broker, tool="dashdom_navigate", url=self.url)
+        self.assertTrue(result["isError"])
+        self.assertNotIn("private input", str(result))
+        self.second.__exit__.assert_called_once()
+        self.assertEqual(self.spawn.call_count, 3)
+
+    def test_incompatible_options_never_fall_back(self):
+        with patch.object(subprocess, "Popen") as popen:
+            for options in (dict(image="trusted"), dict(windows_job=True), dict(allow_private_network=True),
+                            dict(public=True)):
+                with self.subTest(options=options), patch.object(sys, "platform", "linux"), self.assertRaises(ValueError):
+                    serve.Browser("dashdom", isolated_reads=True, **options)
+            with patch.object(sys, "platform", "win32"), self.assertRaises(ValueError):
+                serve.Browser("dashdom", isolated_reads=True)
+            popen.assert_not_called()
 
 
 class ContainerPolicyTests(unittest.TestCase):
@@ -490,6 +578,28 @@ class LinuxTests(unittest.TestCase):
         libc.syscall.return_value = -1
         with self.assertRaises(OSError):
             filesystem(libc, DASHDOM)
+
+    def test_fresh_sandbox_per_read_with_private_addresses_blocked(self):
+        workers = []
+
+        def spawn():
+            worker = serve.Browser(DASHDOM, isolated_reads=True)
+            workers.append(worker)
+            return worker
+
+        broker = serve.Broker(spawn, 1, isolated_reads=True)
+        self.addCleanup(broker.close)
+        broker.dispatch("initialize", {})
+        for name, extra in [("dashdom_navigate", {}), ("dashdom_workflow", {"selector": "h1"})]:
+            result = call(broker, "same", name, url="https://127.0.0.1/", **extra)
+            self.assertTrue(result["isError"])
+            self.assertEqual(result["structuredContent"]["diagnostic"]["code"], "policy")
+        self.assertEqual(len(workers), 3)
+        self.assertFalse(broker.tabs)
+        for worker in workers:
+            self.assertIn("--https-only", worker._proc.args)
+            self.assertIsNotNone(worker._proc.poll())
+            self.assertFalse(Path(worker.folder.name).exists())
 
 
 class DockerTests(unittest.TestCase):

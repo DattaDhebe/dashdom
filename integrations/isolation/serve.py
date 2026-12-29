@@ -9,6 +9,7 @@ import re
 import sys
 from threading import Timer
 from time import monotonic
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from isolated_worker import Worker
@@ -21,6 +22,69 @@ class RpcError(Exception):
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
+
+
+READ_VIEWS = ("text", "markdown", "overview", "summary")
+READ_COMMON = {
+    "url": dict(type="string", pattern="^https://", maxLength=16384,
+                description="An authorized public HTTPS URL on the default port."),
+    "language": dict(type="string", description="Language tag for Accept-Language."),
+    "javascript": dict(type="boolean", enum=[False], default=False),
+    "session_id": dict(type="string", pattern="^[a-zA-Z0-9_.-]{1,128}$",
+                       description="Optional client label. No session state is retained."),
+}
+READ_TOOLS = {
+    "dashdom_navigate": dict(required=["url"], properties={
+        **READ_COMMON, "view": dict(type="string", enum=list(READ_VIEWS), default="text")}),
+    "dashdom_workflow": dict(required=["url", "selector"], properties={
+        **READ_COMMON, "selector": dict(type="string", description="CSS selector for text extraction."),
+        "limit": dict(type="integer", minimum=1, maximum=100, default=20)}),
+}
+
+
+def read_catalog(worker):
+    # Only expose static input schemas matching the broker's allowlist. Never
+    # inherit an action, wait or new option from an updated engine by default.
+    if worker.isolated_reads is not True:
+        raise RuntimeError("Isolated reader unavailable")
+    tools = {tool["name"]: tool["inputSchema"] for tool in worker.tools}
+    catalog = []
+    for name, schema in READ_TOOLS.items():
+        if not schema["properties"].keys() <= tools[name]["properties"].keys():
+            raise RuntimeError("Incompatible reader binary")
+        subject = "Read a page" if name == "dashdom_navigate" else "Extract text by CSS selector"
+        catalog.append(dict(name=name, description=subject + " in a fresh worker with JavaScript disabled.",
+                            inputSchema=dict(type="object", additionalProperties=False, **schema)))
+    return catalog
+
+
+def read_args(name, args):
+    schema = READ_TOOLS[name]
+    url = args.get("url")
+    try:
+        if (args.keys() - schema["properties"].keys() or not set(schema["required"]) <= args.keys()
+                or args.get("javascript", False) is not False
+                or not isinstance(url, str) or not url.startswith("https://") or len(url) > 16384
+                or re.search(r"[\x00-\x20\\]", url)
+                or not isinstance(args.get("language", "en"), str)
+                or args.get("view", "text") not in READ_VIEWS):
+            raise ValueError
+        parsed = urlsplit(url)
+        if (not parsed.hostname or parsed.username is not None or parsed.netloc.endswith(":")
+                or parsed.port not in (None, 443)):
+            raise ValueError
+        if name == "dashdom_workflow":
+            limit = args.get("limit", 20)
+            if (not isinstance(args["selector"], str) or not args["selector"].strip()
+                    or type(limit) is not int or not 1 <= limit <= 100):
+                raise ValueError
+    except ValueError:
+        raise RpcError(-32602, "Expected a static HTTPS read on port 443 with supported arguments") from None
+    result = dict(args, javascript=False)
+    result.pop("session_id", None)
+    if name == "dashdom_navigate":
+        result.setdefault("view", "text")
+    return result
 
 
 def tool_result(data, error=False):
@@ -61,12 +125,13 @@ class Browser(Worker):
 
 
 class Broker:
-    def __init__(self, factory, capacity):
+    def __init__(self, factory, capacity, *, isolated_reads=False):
         self.factory = factory
         self.capacity = capacity
         self.tabs = {}
         self.spare = None
         self.tools = None
+        self.isolated_reads = isolated_reads
 
     def close(self):
         with ExitStack() as cleanup:
@@ -84,11 +149,17 @@ class Broker:
             if self.tools is not None:
                 raise RpcError(-32600, "Already initialized")
             try:
-                self.spare = self.factory()
+                with ExitStack() as cleanup:
+                    worker = self.factory()
+                    cleanup.callback(worker.close)
+                    tools = read_catalog(worker) if self.isolated_reads else worker.tools
+                    info = dict(worker.server_info)
+                    if not self.isolated_reads:
+                        self.spare = worker
+                        cleanup.pop_all()
             except Exception:
                 raise RpcError(-32603, "Cannot start the configured DashDOM worker") from None
-            self.tools = self.spare.tools
-            info = dict(self.spare.server_info)
+            self.tools = tools
             if params.get("protocolVersion") in ("2025-06-18", "2025-11-25"):
                 info["protocolVersion"] = params["protocolVersion"]
             return info
@@ -105,6 +176,18 @@ class Broker:
         tab = args.get("session_id", "default")
         if not isinstance(tab, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", tab):
             raise RpcError(-32602, "Invalid session_id")
+        if self.isolated_reads:
+            args = read_args(name, args)
+            try:
+                # Discard all state even when the caller repeats a tab name
+                # or the worker rejects a request. No operation is retried.
+                with self.factory() as worker:
+                    read_catalog(worker)
+                    return worker.call(name, args)
+            except RpcError:
+                raise
+            except Exception:
+                return tool_result(dict(error="Isolated read failed. Worker unavailable."), True)
         if name == "dashdom_close_session":
             worker = self.tabs.pop(tab, None)
             if worker is not None:
@@ -178,6 +261,8 @@ def main():
     parser.add_argument("--public-network", action="store_true", help="Enable Docker bridge networking")
     parser.add_argument("--allow-private-network", action="store_true", help="Native local testing only")
     parser.add_argument("--linux-sandbox", action="store_true", help="Require native Linux confinement")
+    parser.add_argument("--isolated-reads", action="store_true",
+                        help="Fresh Linux sandbox for each static HTTPS read. No actions or scripts.")
     parser.add_argument("--windows-job", action="store_true", help="Require a Windows Job Object per worker")
     parser.add_argument("--max-tabs", type=int, default=4)
     args = parser.parse_args()
@@ -191,13 +276,16 @@ def main():
         parser.error("--linux-sandbox requires a native Linux worker")
     if args.windows_job and (args.image or sys.platform != "win32"):
         parser.error("--windows-job requires a native Windows worker")
+    if args.isolated_reads and (sys.platform != "linux" or args.image is not None
+                                or args.allow_private_network or args.public_network or args.windows_job):
+        parser.error("--isolated-reads requires native Linux with private networking disabled")
 
     def spawn():
         return Browser(args.dashdom, image=args.image, public=args.public_network,
                        allow_private_network=args.allow_private_network, linux_sandbox=args.linux_sandbox,
-                       windows_job=args.windows_job)
+                       windows_job=args.windows_job, isolated_reads=args.isolated_reads)
 
-    serve(Broker(spawn, args.max_tabs), sys.stdin.buffer, sys.stdout.buffer)
+    serve(Broker(spawn, args.max_tabs, isolated_reads=args.isolated_reads), sys.stdin.buffer, sys.stdout.buffer)
 
 
 if __name__ == "__main__":

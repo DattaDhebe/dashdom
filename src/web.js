@@ -262,7 +262,9 @@
         if (index == null) return null;
         if (!nodes.has(index)) {
             const tag = kind === 1 ? invoke("tag", index) : null;
+            if (kind === 11) return new DocumentFragment(nodeId, index);
             const Wrapper = kind === 3 ? Text : kind === 8 ? Comment :
+                tag === "template" ? HTMLTemplateElement :
                 tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
             const wrapper = new Wrapper(index);
             if (tag) localNames.set(wrapper, tag);
@@ -275,14 +277,35 @@
         get baseURI() { return invoke("baseURI"); }
         get ownerDocument() { return this === document ? null : document; }
         get isConnected() { return this === document || invoke("connected", this[nodeId]); }
-        get parentElement() { return this === document ? null : node(invoke("parent", this[nodeId])); }
-        get parentNode() { return this.parentElement || (this !== document && this.isConnected ? document : null); }
+        get parentNode() {
+            if (this === document) return null;
+            return node(invoke("parent", this[nodeId])) || (this.isConnected ? document : null);
+        }
+        get parentElement() {
+            const parent = this.parentNode;
+            return parent instanceof Element ? parent : null;
+        }
+        getRootNode() {
+            let root = this, parent;
+            while ((parent = root.parentNode)) root = parent;
+            return root;
+        }
+        cloneNode(deep = false) {
+            if (this === document) throw new DOMException("Cannot clone document", "NotSupportedError");
+            return node(invoke("clone", childHandle(this), !!deep));
+        }
         get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
         get previousSibling() { return this === document ? null : node(invoke("previousSibling", this[nodeId])); }
         contains(other) {
             for (let n = other; n; n = n.parentNode) if (n === this) return true;
             return false;
         }
+    }
+    for (const [key, value] of Object.entries({
+        ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_FRAGMENT_NODE: 11
+    })) {
+        for (const target of [Node, Node.prototype])
+            Object.defineProperty(target, key, {value, enumerable:true});
     }
     class CharacterData extends Node {
         get data() { return invoke("data", this[nodeId]); }
@@ -392,7 +415,47 @@
             ? document.createTextNode(child)[nodeId] : childHandle(child));
         insertNodes(parent, "editChildren", operation, stringify(handles));
     }
-    class Element extends Parent {
+    class Container extends Parent {
+        get childNodes() { return invoke("childNodes", this[nodeId]).map(node); }
+        get firstChild() { return node(invoke("firstChild", this[nodeId])); }
+        get lastChild() { return node(invoke("lastChild", this[nodeId])); }
+        get children() { return invoke("children", this[nodeId]).map(node); }
+        get firstElementChild() { return this.children[0] || null; }
+        get lastElementChild() { return this.children.at(-1) || null; }
+        get textContent() { return invoke("text", this[nodeId]); }
+        set textContent(value) { invoke("setText", this[nodeId], value ?? ""); }
+        appendChild(child) { insertNodes(this, "append", childHandle(child)); return child; }
+        insertBefore(child, before) {
+            if (before == null) return this.appendChild(child);
+            insertNodes(this, "before", childHandle(child), childHandle(before));
+            return child;
+        }
+        removeChild(child) {
+            if (!(child instanceof Node)) throw new TypeError("Expected a node");
+            if (child.parentNode !== this) throw new DOMException("not a child", "NotFoundError");
+            child.remove();
+            return child;
+        }
+        append(...children) { editChildren(this, "append", children); }
+        prepend(...children) { editChildren(this, "prepend", children); }
+        replaceChildren(...children) { editChildren(this, "replace", children); }
+        get childElementCount() { return this.children.length; }
+        hasChildNodes() { return this.firstChild !== null; }
+        replaceChild(child, old) {
+            insertNodes(this, "replaceChild", childHandle(child), childHandle(old));
+            return old;
+        }
+    }
+    class DocumentFragment extends Container {
+        constructor(token, index) {
+            super(token === nodeId ? index : invoke("createFragment")[0]);
+            nodes.set(this[nodeId], this);
+        }
+        get nodeType() { return 11; }
+        get nodeName() { return "#document-fragment"; }
+        getElementById(id) { return node(invoke("byId", this[nodeId], id)); }
+    }
+    class Element extends Container {
         // The engine has no layout viewport. A scroll request cannot move
         // an element or generate a scroll event.
         scrollIntoView() {}
@@ -417,9 +480,6 @@
         get nodeType() { return 1; }
         get namespaceURI() { return invoke("namespace", this[nodeId]); }
         get attributes() { return invoke("attributes", this[nodeId]).map(([name, value]) => ({name, value})); }
-        get childNodes() { return invoke("childNodes", this[nodeId]).map(node); }
-        get firstChild() { return node(invoke("firstChild", this[nodeId])); }
-        get lastChild() { return node(invoke("lastChild", this[nodeId])); }
         get classList() { return new TokenList(this); }
         get dataset() {
             const element = this;
@@ -442,36 +502,17 @@
             for (let p = this; p; p = p.parentElement) if (p.matches(css)) return p;
             return null;
         }
-        get children() { return invoke("children", this[nodeId]).map(node); }
-        get firstElementChild() { return this.children[0] || null; }
-        get lastElementChild() { return this.children.at(-1) || null; }
-        get textContent() { return invoke("text", this[nodeId]); }
-        set textContent(value) { invoke("setText", this[nodeId], value ?? ""); }
         get innerText() { return this.textContent; }
         set innerText(value) { this.textContent = value; }
+        get outerHTML() { return invoke("outerHtml", this[nodeId]); }
         get innerHTML() { return invoke("html", this[nodeId]); }
         set innerHTML(value) { invoke("setHtml", this[nodeId], value); }
         getAttribute(key) { return invoke("attr", this[nodeId], String(key).toLowerCase()); }
         hasAttribute(key) { return this.getAttribute(key) !== null; }
         setAttribute(key, value) { invoke("set", this[nodeId], String(key).toLowerCase(), value); }
         removeAttribute(key) { invoke("unset", this[nodeId], String(key).toLowerCase()); }
-        appendChild(child) { insertNodes(this, "append", childHandle(child)); return child; }
-        insertBefore(child, before) {
-            if (before == null) return this.appendChild(child);
-            insertNodes(this, "before", childHandle(child), childHandle(before));
-            return child;
-        }
-        removeChild(child) {
-            if (!(child instanceof Node)) throw new TypeError("Expected a node");
-            if (child.parentElement !== this) throw new DOMException("not a child", "NotFoundError");
-            child.remove();
-            return child;
-        }
         focus() { moveFocus(this); }
         blur() { if (document.activeElement === this) moveFocus(null); }
-        append(...children) { editChildren(this, "append", children); }
-        prepend(...children) { editChildren(this, "prepend", children); }
-        replaceChildren(...children) { editChildren(this, "replace", children); }
         insertAdjacentHTML(position, html) { invoke("adjacent", this[nodeId], String(position).toLowerCase(), html); }
         remove() { invoke("remove", this[nodeId]); }
         get selectedOptions() { if (this.tagName === "SELECT") return invoke("options", this[nodeId], "selected").map(node); }
@@ -573,6 +614,12 @@
         static [Symbol.hasInstance](node) {
             return node instanceof Element && node.namespaceURI === "http://www.w3.org/1999/xhtml";
         }
+    }
+    class HTMLTemplateElement extends HTMLElement {
+        static [Symbol.hasInstance](node) {
+            return node instanceof HTMLElement && node.localName === "template";
+        }
+        get content() { return node(invoke("content", this[nodeId])); }
     }
     class HTMLIFrameElement extends HTMLElement {
         static [Symbol.hasInstance](node) {
@@ -851,6 +898,9 @@
             if (namespace !== "http://www.w3.org/1999/xhtml") throw new Error("unsupported element namespace");
             return this.createElement(name);
         }
+        createDocumentFragment() { return new DocumentFragment(); }
+        createComment(text) { return node(invoke("createComment", -1, String(text))); }
+        importNode(source, deep = false) { return Node.prototype.cloneNode.call(source, deep); }
         createTextNode(text) { return node(invoke("createText", -1, String(text))); }
         getElementById(id) { return node(invoke("byId", -1, id)); }
         get body() { return this.querySelector("body"); }
@@ -1230,7 +1280,7 @@
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException,
-        Document, HTMLElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
+        Document, DocumentFragment, HTMLElement, HTMLTemplateElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),

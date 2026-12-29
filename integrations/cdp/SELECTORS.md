@@ -1,4 +1,4 @@
-# XPath and regex locators
+# CSS, XPath and regex locators
 
 Use Playwright 1.66.1 through the [CDP bridge](PLAYWRIGHT.md). The examples
 use the loopback page in [test_selectors.py](test_selectors.py).
@@ -86,6 +86,36 @@ with no client-side code execution or regex backtracking.
 Unsupported syntax and exhausted budgets return a locator error. The
 bridge never falls back to evaluating an expression from the caller.
 
+## Playwright CSS
+
+Use the [matching bridge and executable](PLAYWRIGHT.md) for CSS extensions.
+The parser comes from Playwright. The bridge resolves the parsed steps
+against one document revision without evaluating client JavaScript.
+
+```python
+stops = page.locator('ul:has(> li:text("Kyoto")) > li:visible')
+await expect(stops).to_have_text(["Kyoto 12", "Osaka 3"])
+await expect(page.locator(':nth-match(li:visible, 2)')).to_have_text("Osaka 3")
+await page.locator('button:has-text("book"):visible').click()
+```
+
+- `:has-text("book")` includes descendant text. `:text("book")` selects
+  the smallest matching elements. Both normalize whitespace and ignore case.
+- `:text-is("Buy")` tests each direct text run for a case-sensitive,
+  whitespace-normalized match. In `<button>Buy <b>now</b></button>` the
+  button matches `Buy`. Use the matching worker to preserve text boundaries.
+  More than 64 direct runs fails this read.
+- `:text-matches("^book", "i")` uses the bounded regular expression
+  engine above. `:nth-match(selector, n)` counts from one.
+- Combine `:visible`, `:has()`, `:is()`, `:where()` and `:not()` with
+  child, descendant, adjacent sibling and subsequent sibling combinators.
+  Comma groups remove duplicates in document order. Layout predicates
+  such as `:near()` remain unsupported.
+
+CSS extensions allow up to 20 steps including nested selector lists,
+eight functions per step and three levels of nesting. They share the
+same scan and comparison budgets as other parts of the locator.
+
 ## Scoped locators
 
 Pass a locator to `locator()` to evaluate it separately under each
@@ -103,9 +133,9 @@ await expect(lists.filter(has=second)).to_have_count(len(items))
 `has` and `has_not` apply nested positions within the candidate's
 subtree. `:scope` denotes the current element. Chained CSS can select
 direct children with `> li` or `:scope > li` and continue with child
-or descendant steps such as `:scope > li span`. Explicitly scoped CSS
-accepts one group of up to 20 steps without additional Playwright
-pseudo-classes. One resolution allows 250,000 scoped candidate and root
+or descendant steps such as `:scope > li span`. Each matched parent
+provides its own scope for CSS extensions and positions.
+One resolution allows 250,000 scoped candidate and root
 visits. Descendant queries on element handles check the handle's
 original revision. Reacquire a stale handle after the page changes.
 

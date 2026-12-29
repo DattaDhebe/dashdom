@@ -17,6 +17,118 @@ import js_snapshots
 import project_pages
 import run
 import score
+import workflows
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.plan = Path(folder.name) / "plan.json"
+        self.manifest = collect.sites()
+        self.html = b"<output id=answer>initial</output>"
+        self.task = dict(url=self.manifest[0]["url"], sha256=js_snapshots.digest(self.html),
+                         target_id="answer", before="initial", after="hidden result",
+                         field=dict(name="hidden label", value="private value"), button="Go")
+
+    def write(self, *tasks):
+        self.plan.write_bytes(json.dumps(dict(format=workflows.FORMAT, tasks=tasks)).encode())
+
+    def test_registration_binds_sources_and_expected_transitions_before_launch(self):
+        self.write(self.task)
+        args = SimpleNamespace(trusted_plan=self.plan, first=None, register=True)
+        with patch("workflows.engines") as engines:
+            receipt = workflows.run(args)
+            args.register, args.registration = False, receipt["registration"]
+            self.write(dict(self.task, button="Other"))
+            with self.assertRaisesRegex(ValueError, "Register the plan"):
+                workflows.run(args)
+            engines.assert_not_called()
+        self.assertEqual((receipt["planned"], receipt["selected"]), (1, 100))
+        self.assertNotIn("private", json.dumps(receipt))
+
+    def test_reject_unregistered_actions_wrong_urls_and_duplicate_copies(self):
+        for changes in (dict(url="https://www.python.org/other"), dict(after="initial"),
+                        dict(target_id="answer, script"), dict(field=dict(name="q", value="")),
+                        dict(script="arbitrary script"), dict(button=None)):
+            self.write(dict(self.task, **changes))
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                workflows.register(self.plan, self.manifest)
+        for changes in (dict(url=self.manifest[1]["url"]), dict(sha256="f" * 64)):
+            self.write(self.task, dict(self.task, **changes))
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                workflows.register(self.plan, self.manifest)
+
+    def test_optional_first_attempt_binding_uses_validated_hashes(self):
+        first = workflows.ROOT / "docs/results/v0.9.0/first.json"
+        archived = json.loads(first.read_bytes())
+        self.write(self.task)
+        with self.assertRaisesRegex(ValueError, "digest differs"):
+            workflows.register(self.plan, self.manifest, first)
+        self.write(dict(self.task, sha256=archived["cases"][0]["sha256"]))
+        receipt, _ = workflows.register(self.plan, self.manifest, first)
+        standalone, _ = workflows.register(self.plan, self.manifest)
+        self.assertNotEqual(receipt["registration"], standalone["registration"])
+
+    def test_missing_and_changed_copies_never_run_or_reduce_denominator(self):
+        self.write(self.task, dict(self.task, url=self.manifest[1]["url"], sha256="f" * 64))
+        binding, _ = workflows.register(self.plan, self.manifest)
+        (self.plan.parent / "www.python.org.html").write_bytes(b"changed")
+        args = SimpleNamespace(trusted_plan=self.plan, first=None, register=False, dashdom=self.plan,
+                               registration=binding["registration"])
+        with patch("workflows.engines", return_value={"dashdom": Mock(version="a")}), \
+                patch("workflows.replay"), patch("workflows.attempt") as attempt:
+            report = workflows.run(args)
+            attempt.assert_not_called()
+        summary = report["summary"]
+        self.assertEqual(summary["unavailable"],
+                         dict(not_planned=98, digest_mismatch=1, missing_or_invalid_file=1))
+        self.assertEqual((summary["selected"], summary["verified_site_copies"]), (100, 0))
+        self.assertNotIn("hidden", json.dumps(report))
+        self.assertNotIn("private", json.dumps(report))
+
+    def test_require_unique_initial_and_final_state_and_one_request_each(self):
+        task = dict(self.task, path="/", language="en")
+        workflows.check_before(dict(task, before=None), [])
+        for values in ([], ["wrong"], ["initial", "initial"]):
+            with self.assertRaisesRegex(collect.Unavailable, "wrong_initial_state"):
+                workflows.check_before(task, values)
+
+        def attempt(control, final, requests=1):
+            server = SimpleNamespace(server_port=1234, requests=0)
+
+            def visit(texts, count):
+                server.requests += count
+                return texts
+
+            adapter = Mock()
+            adapter.read.side_effect = lambda *_: visit(control, 1)
+            with patch("workflows.dashdom_action", side_effect=lambda *_: visit(final, requests)):
+                return workflows.attempt(server, adapter, "dashdom", task, self.html)
+
+        answer = [task["after"]]
+        self.assertEqual(attempt(answer, answer), "already_static")
+        self.assertEqual(attempt([], answer * 2), "wrong_final_state")
+        self.assertEqual(attempt([], answer, 2), "action_request_count")
+        self.assertEqual(attempt([], answer), "pass")
+
+    def test_threshold_requires_paired_agreement_and_full_manifest(self):
+        versions = {"dashdom": "a", "firefox": "b"}
+        rows = [{"id": x["id"], "engines": dict.fromkeys(versions, "pass")} for x in self.manifest]
+        for index in range(89, 100):
+            rows[index] = dict(id=rows[index]["id"], unavailable="not_planned")
+        self.assertFalse(workflows.summarize(rows, versions, False)["at_least_90_verified_copies"])
+        rows[89] = dict(id=rows[89]["id"], engines=dict.fromkeys(versions, "pass"))
+        self.assertTrue(workflows.summarize(rows, versions, False)["at_least_90_verified_copies"])
+        self.assertFalse(workflows.summarize(rows, versions, True)["at_least_90_verified_copies"])
+        with self.assertRaisesRegex(ValueError, "all 100"):
+            workflows.summarize(rows[:90], versions, False)
+        rows[0]["engines"]["firefox"] = "action_failed"
+        result = workflows.summarize(rows, versions, False)
+        self.assertEqual((result["verified_site_copies"], result["remaining_to_90"]), (89, 1))
+        for row in rows[:90]:
+            del row["engines"]["firefox"]
+        self.assertEqual(workflows.summarize(rows, {"dashdom": "a"}, False)["verified_site_copies"], 0)
 
 
 class SnapshotTests(unittest.TestCase):

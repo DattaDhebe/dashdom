@@ -19,6 +19,9 @@ struct Cli {
         help = "Allow access to private, loopback, and local network addresses"
     )]
     allow_private_network: bool,
+    /// Require HTTPS for navigation, redirects, crawls and subrequests.
+    #[arg(long, global = true)]
+    https_only: bool,
     /// Allow anonymous cross-origin JavaScript module requests subject to CORS.
     #[arg(long, global = true)]
     allow_cross_origin_modules: bool,
@@ -202,6 +205,7 @@ async fn navigate(
 async fn main() {
     let cli = Cli::parse();
     let policy = NetworkPolicy::new(cli.allow_private_network)
+        .with_https_only(cli.https_only)
         .with_cross_origin_modules(cli.allow_cross_origin_modules);
     let profile = match (&cli.profile_dir, &cli.profile_origin, &cli.persist_key) {
         (None, None, keys) if keys.is_empty() => Ok(None),

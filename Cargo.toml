@@ -14,6 +14,7 @@ include = [
     "/src/web.js",
     "/tests/**/*.rs",
     "/tests/fixtures/releases.html",
+    "/tests/fixtures/template-list.html",
     "/LICENSE",
     "/README.md",
     "/assets/*.svg",

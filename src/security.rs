@@ -18,6 +18,7 @@ pub enum UrlPolicyError {
 #[derive(Clone, Copy, Debug)]
 pub struct NetworkPolicy {
     allow_private_network: bool,
+    https_only: bool,
     pub(crate) allow_cross_origin_modules: bool,
 }
 
@@ -25,8 +26,17 @@ impl NetworkPolicy {
     pub fn new(allow_private_network: bool) -> Self {
         Self {
             allow_private_network,
+            https_only: false,
             allow_cross_origin_modules: false,
         }
+    }
+
+    /// Require HTTPS for all outgoing requests, including redirect hops.
+    /// Address restrictions still apply independently.
+    #[must_use]
+    pub fn with_https_only(mut self, required: bool) -> Self {
+        self.https_only = required;
+        self
     }
 
     /// Permit anonymous cross-origin JavaScript module GETs with a valid CORS response.
@@ -41,6 +51,11 @@ impl NetworkPolicy {
         let url = Url::parse(input).map_err(|error| UrlPolicyError::Invalid(error.to_string()))?;
         if !matches!(url.scheme(), "http" | "https") {
             return Err(UrlPolicyError::UnsupportedScheme);
+        }
+        if self.https_only && url.scheme() != "https" {
+            return Err(UrlPolicyError::Invalid(
+                "this process requires HTTPS".into(),
+            ));
         }
         if !url.username().is_empty() || url.password().is_some() {
             return Err(UrlPolicyError::UserInformation);
@@ -187,6 +202,25 @@ mod tests {
         let policy = NetworkPolicy::new(false);
         assert!(policy.parse_url("https://example.com/").is_ok());
         assert!(policy.parse_url("http://93.184.216.34/").is_ok());
+    }
+
+    #[test]
+    fn https_only_rechecks_redirects_and_preserves_host_policy() {
+        let policy = NetworkPolicy::new(false)
+            .with_https_only(true)
+            .with_cross_origin_modules(true);
+        let from = policy.parse_url("https://example.org/").unwrap();
+        assert!(policy
+            .parse_url(from.join("/more").unwrap().as_str())
+            .is_ok());
+        for location in ["http://example.org:443/next", "//127.0.0.1/", "file:///tmp"] {
+            let target = from.join(location).unwrap();
+            assert!(policy.parse_url(target.as_str()).is_err());
+        }
+        assert!(NetworkPolicy::new(true)
+            .with_https_only(true)
+            .parse_url("http://localhost/")
+            .is_err());
     }
 
     #[test]

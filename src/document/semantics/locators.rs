@@ -95,6 +95,33 @@ fn text_content(el: ElementRef<'_>, budget: &mut Budget) -> Result<(String, bool
     Ok((truncate(&text, 4000), too_long))
 }
 
+// Playwright's :text-is() tests each direct text run, not all descendant
+// text joined together. Only collect runs for unmasked, complete records.
+// Omit the common case where the single run is already in "text".
+fn text_runs(el: ElementRef<'_>, text: &str, budget: &mut Budget) -> Result<Option<Value>, String> {
+    let mut runs = Vec::<String>::new();
+    let mut adjacent = false;
+    for child in el.children() {
+        budget.charge(0)?;
+        if let Some(value) = child.value().as_text() {
+            if !adjacent {
+                if runs.len() >= 64 {
+                    return Ok(Some(Value::Null));
+                }
+                runs.push(String::new());
+            }
+            runs.last_mut().unwrap().push_str(value);
+            adjacent = true;
+        } else {
+            adjacent = false;
+        }
+    }
+    if runs.len() == 1 && runs[0] == text {
+        return Ok(None);
+    }
+    Ok(Some(json!(runs)))
+}
+
 impl Dom {
     pub(crate) fn locators(&self, css: &str, offset: usize, limit: usize) -> Result<Value, String> {
         if !(1..=100).contains(&limit) || offset > 100_000 {
@@ -208,6 +235,11 @@ impl Dom {
                 row["role"] = json!(role);
             }
             if !masked && !private(el) {
+                if !text_truncated && !text.is_empty() {
+                    if let Some(runs) = text_runs(el, &text, &mut budget)? {
+                        row["text_runs"] = runs;
+                    }
+                }
                 match tag {
                     "input" | "textarea" => {
                         let fallback = if tag == "textarea" {
@@ -300,6 +332,19 @@ mod tests {
         assert_eq!(second["elements"][1]["options"][1]["selected"], true);
         assert!(dom.locators("*", 0, 101).is_err());
         assert!(dom.locators("*", 0, 0).is_err());
+    }
+
+    #[test]
+    fn locator_direct_text_preserves_boundaries_and_limits() {
+        let dom = page("<main><p>A <b>B</b> C</p><span>plain</span></main>");
+        let rows = dom.locators("main,p,span", 0, 100).unwrap();
+        assert_eq!(rows["elements"][0]["text_runs"], json!([]));
+        assert_eq!(rows["elements"][1]["text_runs"], json!(["A ", " C"]));
+        assert_eq!(rows["elements"][1]["text"], "A B C");
+        assert!(rows["elements"][2].get("text_runs").is_none());
+        let dom = page(&format!("<main>{}</main>", "x<br>".repeat(65)));
+        let rows = dom.locators("main", 0, 100).unwrap();
+        assert_eq!(rows["elements"][0].get("text_runs"), Some(&Value::Null));
     }
 
     #[test]

@@ -3,10 +3,9 @@ import json
 import re
 
 from locator_query import normalize, require, LocatorError
-from locator_limits import Work
+from locator_limits import UNDEFINED, Work
 from locator_patterns import Pattern
 
-UNDEFINED = object()
 NO_RESULT = "--playwright--no--result--value--"
 
 

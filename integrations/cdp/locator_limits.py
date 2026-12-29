@@ -1,6 +1,9 @@
 """Shared, sanitized failures and per-query work limits for CDP locators."""
 
 
+UNDEFINED = object()
+
+
 class LocatorError(Exception):
     """Only fixed messages may be sent back to the client."""
 

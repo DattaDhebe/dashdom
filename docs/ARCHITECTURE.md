@@ -97,7 +97,8 @@ uses its own stored destination when it needs to fetch a page.
 | --- | --- | --- |
 | Native | Separate memory, minimal environment and temporary working directory | Host account permissions, network and kernel |
 | [Windows job](../integrations/isolation/#native-windows-jobs) | One worker, 768 MiB of committed memory and 120 seconds of user CPU. Closing the last job handle stops the worker. | Filesystem access, network and host account permissions |
-| Linux x64 sandbox | Landlock file rules, seccomp filters, no new privileges, CPU affinity and resource limits. Setup must succeed before the worker runs. | Host kernel, network and PID namespace |
+| Linux x64 and ARM64 sandbox | Landlock file rules, seccomp filters, no new privileges, CPU affinity and resource limits. Setup must succeed before the worker runs. | Host kernel, network and PID namespace |
+| [Isolated Linux reads](../integrations/isolation/#isolated-reads-on-linux) | A fresh sandbox for each static HTTPS navigation or CSS extraction. Outbound TCP connections are restricted to port 443. | Host kernel, resolver and broker. UDP traffic requires separate host controls. |
 | Docker | Unprivileged user, read-only root, dropped capabilities, CPU, memory and process limits. Networking is off by default. | Host kernel. Enabling bridge networking requires host-level egress controls for stronger restrictions. |
 
 The broker checks the Windows job limits after assignment. In Docker

@@ -66,6 +66,60 @@ document.querySelector("button").onclick = () => document.querySelector("output"
 
 
 class PlaywrightSelectors(test_locators.LocatorFixture):
+    async def test_css_text_scopes_and_actions(self):
+        async with self.page(STOPS) as p:
+            east = p.locator('ul:has(> li:text("Kyo")) > li:visible')
+            await expect(east).to_have_text(["Kyoto 12", "Osaka 3"])
+            self.assertEqual(await p.locator('li:visible:text-matches("^osaka", "i")').count(), 1)
+            self.assertEqual(await p.locator('li:not(:visible)').text_content(), "  Nara   7  ")
+            self.assertEqual(await p.locator('ul:has-text("NARA 7")').get_attribute("id"), "west")
+            self.assertEqual(await p.locator('li:where(:visible):not(.start)').all_text_contents(),
+                             ["Osaka 3", "Kobe 14"])
+            self.assertEqual(await p.locator('ul:is(#west, #east):has(li:visible):not(:has(li[hidden]))')
+                             .get_attribute("id"), "east")
+            with self.assertRaisesRegex(Error, "strict mode violation"):
+                await p.locator('li:visible:has-text("o")').click(timeout=1000)
+            await p.locator('button:has-text("book"):visible').click()
+            await expect(p.locator("output")).to_have_text("Done")
+
+    async def test_css_direct_text_keeps_child_boundaries(self):
+        html = b"""<button>Buy <b>now</b> please</button><button>Buy now</button>
+                   <section><em>Buy</em></section><p>plain</p>"""
+        async with self.page(html) as p:
+            self.assertEqual(await p.locator('button:text-is("Buy")').text_content(), "Buy now please")
+            self.assertEqual(await p.locator('button:text-is("please")').count(), 1)
+            self.assertEqual(await p.locator('button:text-is("buy")').count(), 0)
+            self.assertEqual(await p.locator('button:text-is("Buy now please")').count(), 0)
+            self.assertEqual(await p.locator('section:text-is("Buy")').count(), 0)
+            self.assertEqual(await p.locator('p:text-is("plain")').count(), 1)
+            self.assertEqual(await p.locator('button:text("now")').all_text_contents(), ["Buy now"])
+            self.assertEqual(await p.locator('button:has-text("now")').count(), 2)
+
+    async def test_css_positions_groups_and_siblings(self):
+        async with self.page(STOPS) as p:
+            lists = p.locator("ul")
+            await expect(lists.locator(":nth-match(li, 2)")).to_have_text(["Osaka 3", "Nara 7"])
+            await expect(lists.locator('> li:text("Osaka"), :scope > li.start, > li.start')).to_have_text(
+                ["Kyoto 12", "Osaka 3"])
+            await expect(p.locator(":nth-match(li:visible, li.start, 2)")).to_have_text("Osaka 3")
+            await expect(p.locator("li:has(+ li:visible)")).to_have_text("Kyoto 12")
+            await expect(p.locator("li:visible + li")).to_have_text(["Osaka 3", "Nara 7"])
+            await expect(p.locator("ul:visible ~ button")).to_have_text(["Book 12", "Cancel"])
+            self.assertEqual(await p.locator("ul:visible + button").count(), 0)
+
+    async def test_css_rejects_unsupported_or_excessive_operations(self):
+        async with self.page(STOPS) as p:
+            for selector, message in (("li:near(li)", "Unsupported CSS function"),
+                                      (":nth-match(li,0)", "positive index"),
+                                      ("li:has-text(5)", "Invalid CSS text arguments"),
+                                      ('li:text-matches("(?=Book)")', "Unsupported regular expression")):
+                with self.subTest(selector=selector), self.assertRaisesRegex(Error, message):
+                    await p.locator(selector).count()
+            self.assertEqual(await p.locator("output").text_content(), "Waiting")
+        async with self.page(b"<main>" + b"x<br>" * 65 + b"</main>") as p:
+            with self.assertRaisesRegex(Error, "Direct text run limit exceeded"):
+                await p.locator('main:text-is("x")').count()
+
     async def test_axes_positions_and_scope(self):
         async with self.page(STOPS) as p:
             first = p.locator("//ul/li[1]")

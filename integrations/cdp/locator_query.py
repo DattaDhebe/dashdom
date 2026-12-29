@@ -4,12 +4,9 @@ import json
 import re
 
 from locator_limits import LocatorError, Work, require
+from locator_css import CSS, normalize
 from locator_patterns import Pattern
 from locator_xpath import Path, Tree
-
-
-def normalize(value):
-    return " ".join(value.replace("\u200b", "").replace("\u00ad", "").split())
 
 
 def aria_ref(row, revision):
@@ -263,33 +260,32 @@ class Query:
             require(not any(row["text_truncated"] for row in rows), "Text query exceeded the read limit")
         return rows
 
+    def spend(self, visits):
+        self.scoped_candidates -= visits
+        require(self.scoped_candidates >= 0, "Scoped locator scan limit exceeded")
+
     def within(self, roots, candidates, direct=False):
         if roots is None:
             return candidates
-        self.scoped_candidates -= len(candidates) + len(roots)
-        require(self.scoped_candidates >= 0, "Scoped locator scan limit exceeded")
+        self.spend(len(candidates) + len(roots))
         parents = {row["reference"] for row in roots}
         if direct:
             return [row for row in candidates if row["ancestors"] and row["ancestors"][0] in parents]
         return [row for row in candidates if parents.intersection(row["ancestors"])]
 
-    async def scoped_css(self, part, roots):
-        """Use the parsed CSS combinators so '> li span' scopes the li, not the span."""
-        groups = part["body"]
-        require(isinstance(groups, list) and len(groups) == 1, "Unsupported scoped CSS group")
-        steps = groups[0]["simples"]
-        require(isinstance(steps, list) and 1 <= len(steps) <= 20)
-        require(steps[0]["selector"]["functions"] == [{"name": "scope", "args": []}]
-                and not isinstance(steps[0]["selector"].get("css"), str),
-                "Unsupported scope modifier")
-        current = roots if roots is not None else await self.css(":root")
-        for prev, step in zip(steps, steps[1:]):
-            glue, selector = prev["combinator"], step["selector"]
-            require(glue in ("", ">") and not selector["functions"], "Unsupported scoped CSS step")
-            css = selector["css"]
-            require(isinstance(css, str) and 0 < len(css) <= 4096)
-            current = self.within(current, await self.css(css), direct=glue == ">")
-        return current
+    async def ordered(self, refs):
+        # Element IDs can predate a DOM move. Read document order on the
+        # pinned revision without retaining unrelated rows.
+        require(len(refs) <= 1000, "Locator scan limit exceeded")
+        rows = []
+        if refs:
+            async for batch in self.batches("*", filtered=True):
+                self.spend(len(batch))
+                rows.extend(row for row in batch if row["reference"] in refs)
+                if len(rows) == len(refs):
+                    break
+            require(len(rows) == len(refs), "Incomplete locator union")
+        return rows
 
     async def resolve(self, parsed, depth=0, root=None):
         require(depth <= 3 and isinstance(parsed, dict))
@@ -302,8 +298,6 @@ class Query:
             require(isinstance(name, str) and isinstance(source, str) and len(source) <= 4096)
             if name == "internal:describe":
                 require(rows is not None)
-            elif name == "css" and source.startswith((":scope", ">")):
-                rows = await self.scoped_css(part, rows)
             elif name == "xpath":
                 rows = await self.xpath(source, rows)
             elif name == "aria-ref":
@@ -349,16 +343,7 @@ class Query:
                         rows = [row for row in rows if row["reference"] in refs]
                     else:
                         refs.update(row["reference"] for row in rows)
-                        require(len(refs) <= 1000, "Locator scan limit exceeded")
-                        # Element IDs can predate a DOM move. Read document
-                        # order on this revision without retaining unrelated rows.
-                        rows = []
-                        if refs:
-                            async for batch in self.batches("*", filtered=True):
-                                rows.extend(row for row in batch if row["reference"] in refs)
-                                if len(rows) == len(refs):
-                                    break
-                            require(len(rows) == len(refs), "Incomplete locator union")
+                        rows = await self.ordered(refs)
             elif name in ("internal:has-text", "internal:has-not-text", "visible"):
                 require(rows is not None)
                 rows = filter_rows(rows, name, source, self.work)
@@ -366,12 +351,7 @@ class Query:
                           "internal:label", "internal:attr", "internal:testid"):
                 rows = await self.semantic(name, source, rows)
             elif name == "css":
-                visible = source.endswith(":visible")
-                if visible:
-                    source = source[:-8] or "*"
-                rows = self.within(rows, await self.css(source))
-                if visible:
-                    rows = [row for row in rows if row["visible"]]
+                rows = await CSS(self).select(part, rows)
             else:
                 raise LocatorError("Unsupported selector engine")
         return rows

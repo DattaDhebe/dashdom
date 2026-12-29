@@ -83,7 +83,7 @@ jobs:
           python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
           python -B integrations/limits/test_limits.py --dashdom target/release/dashdom -v
       - name: Verify Linux sandbox restrictions and isolated session state
-        if: matrix.os == 'ubuntu-24.04'
+        if: runner.os == 'Linux'
         run: python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v
       - name: Verify the isolated browser image offline
         if: matrix.os == 'ubuntu-24.04'
@@ -160,6 +160,8 @@ jobs:
           python -B scripts/check_v1_contract.py $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/js_snapshots.py --project --dashdom $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/workflows.py --project --dashdom $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_policy.py $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -257,6 +259,8 @@ jobs:
           python -B scripts/check_v1_contract.py $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/js_snapshots.py --project --dashdom $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/workflows.py --project --dashdom $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_policy.py $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -265,6 +265,13 @@ class Replay(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        with self.server.count_lock:
+            self.server.requests += 1
+        return True
+
     def do_GET(self):
         path, mime, body, javascript = self.server.page
         if path != self.path:
@@ -285,6 +292,7 @@ class Replay(BaseHTTPRequestHandler):
 def replay():
     with ThreadingHTTPServer(("127.0.0.1", 0), Replay) as server:
         server.page = ("", "", b"", False)
+        server.requests, server.count_lock = 0, threading.Lock()
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -323,7 +331,8 @@ class Reference:
         self.browser = browser
         self.version = browser.version
 
-    def read(self, url, case):
+    @contextmanager
+    def session(self, url, case):
         context = self.browser.new_context(
             locale=case["language"], java_script_enabled=bool(case.get("javascript")),
             service_workers="block", accept_downloads=False)
@@ -341,11 +350,21 @@ class Reference:
             response = page.goto(url, wait_until="domcontentloaded", timeout=15000)
             if response is None or response.status != 200 or page.url != url:
                 raise Unavailable("unexpected_navigation")
+            yield page
+        finally:
+            context.close()
+
+    def read(self, url, case):
+        with self.session(url, case) as page:
             matches = page.locator("css=" + case["selector"])
             if case.get("javascript"):
                 matches.first.wait_for(state="attached")
-            # Mirror DashDOM's markup-based extraction without requiring CSS or layout.
-            return matches.evaluate_all("""els => els.slice(0, 100).map(el => {
+            return self.texts(matches)
+
+    @staticmethod
+    def texts(matches):
+        # Mirror DashDOM's markup-based extraction without requiring CSS or layout.
+        return matches.evaluate_all("""els => els.slice(0, 100).map(el => {
                 const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
                 let result = "";
                 for (let node; result.length < 4096 && (node = walker.nextNode());) {
@@ -355,8 +374,6 @@ class Reference:
                 }
                 return result.slice(0, 4096);
             })""")
-        finally:
-            context.close()
 
 
 def local_endpoint(endpoint):

@@ -117,6 +117,91 @@ Reports retain plan and content hashes, version information and outcome
 codes. They omit HTML and expected text. Both modes give **zero** credit to
 the public collection and cannot establish 90% website compatibility.
 
+## Verify a user interaction on each page
+
+[workflows.py](workflows.py) checks a transition in a live document.
+The project demo fills the Spanish train booking form, confirms the seat
+and checks a receipt with one submission. A second task uses a dynamically
+created button to switch developer challenges and checks the new heading.
+A third [template-based train list](../../tests/fixtures/template-list.html)
+creates two buttons in a detached fragment. The check selects the second
+train and verifies its time in the receipt.
+Try it without a reference browser first, then add the reference flags.
+
+```sh
+python -B benchmarks/compat/workflows.py --project --dashdom target/debug/dashdom
+python -B benchmarks/compat/workflows.py --project --dashdom target/debug/dashdom \
+  --browser chrome --browser edge --browser firefox
+```
+
+For your own site evidence, use a **private folder** of authorized,
+reviewed, self-contained UTF-8 copies from [the frozen site list](sites.csv).
+Use the listed URL and language for each page. Each file must be at
+most 2 MiB, named after its host with the suffix `.html`. Only use
+trusted inline scripts, test values and buttons whose entire operation
+stays in the current document. Never include secrets, logins or personal
+information. DashDOM runs with loopback access, so isolate the worker and
+disable outbound access at the OS level. Replay applies a restrictive
+content policy and intercepts reference browser requests. It cannot
+establish the safety or authenticity of a user-supplied copy.
+
+Declare one action per host in `plan.json`. Substitute the URL, lowercase
+SHA-256 of the exact HTML bytes, accessible control names and expected
+states below. Omit `field` for a button-only task. A `null` initial state
+means that the target element must be absent before the action.
+
+```json
+{
+  "format": "dashdom-site-workflows-v1",
+  "tasks": [{
+    "url": "<exact URL from sites.csv>",
+    "sha256": "<64 hex characters>",
+    "field": {"name": "<textbox name>", "value": "<test value>"},
+    "button": "<button name>",
+    "target_id": "result",
+    "before": "<one initial answer>",
+    "after": "<one different final answer>"
+  }]
+}
+```
+
+Register the plan before evaluating an engine. Store the returned
+`registration` hash independently, for example in a dated review record.
+This fingerprint binds both the plan and corpus. For copies retained
+from an approved first-attempt collection, optionally add `--first
+PATH_TO_FIRST_JSON` to both commands. That binds the full fresh audit
+and checks that each task uses the corresponding collected bytes.
+The checked-in static reports contain hashes only. Registration does
+not recover HTML, download pages or prove when the plan was written.
+
+```sh
+python -B benchmarks/compat/workflows.py --trusted-plan /private/plan.json --register
+python -B benchmarks/compat/workflows.py --trusted-plan /private/plan.json \
+  --registration "$REGISTRATION" --dashdom target/debug/dashdom \
+  --browser chrome --browser edge --browser firefox --require-90
+```
+
+Each engine first reads the document with scripts off. The final answer
+must be absent. In a fresh session with scripts on, the engine checks
+the initial state, optionally fills a uniquely named textbox, clicks a
+uniquely named button once, then waits up to four seconds for the final
+text. The target must return exactly one matching value after whitespace
+normalization. Each phase requires one HTTP request received by the
+replay server. The report omits private text and field values.
+
+The default exit status checks planned tasks. `--require-90` instead
+requires DashDOM and **every** selected reference browser to pass the
+same interactions on at least 90 distinct copies out of all 100 original
+hosts. Missing, changed and unplanned pages earn no credit. This gate
+requires at least one reference browser. DashDOM alone and the project
+demo contribute zero verified site copies. Keep first attempts and
+record any subsequent runs separately.
+
+This is an offline measure of the supplied tasks. It does not establish
+the broader live-site goal. External scripts, live server responses,
+cross-page workflows, coverage of real users and provenance require
+separate evidence.
+
 ## Compare engines
 
 The optional Python Playwright package runs installed Chrome and Edge and

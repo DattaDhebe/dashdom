@@ -118,7 +118,11 @@ def docker_output(cmd, cwd):
 
 class Worker(DashDOM):
     def __init__(self, binary, *, allow_private_network=False, image=None, public=False,
-                 linux_sandbox=False, windows_job=False):
+                 linux_sandbox=False, windows_job=False, isolated_reads=False):
+        if isolated_reads:
+            if allow_private_network or image is not None or windows_job or public:
+                raise ValueError("Isolated reads require a native Linux worker with public address checks")
+            linux_sandbox = True
         if image == "" or (public and not image):
             raise ValueError("Expected a local Docker image")
         if linux_sandbox and (image or sys.platform != "linux"):
@@ -180,6 +184,10 @@ class Worker(DashDOM):
                     self._job = WindowsJob()
                 if allow_private_network:
                     cmd.append("--allow-private-network")
+                if isolated_reads:
+                    # This also tells the launcher to require its TCP port rule.
+                    # An older binary will reject the flag before the handshake.
+                    cmd.append("--https-only")
                 cmd.append("mcp")
                 env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ}
                 env.update(TOKIO_WORKER_THREADS="2", DASHDOM_WORKER_SLOT=str(slot),
@@ -198,6 +206,7 @@ class Worker(DashDOM):
                 # reach the trusted executable until membership is verified.
                 self._job.attach(self._proc)
             super().__init__(_child=self._proc)
+            self.isolated_reads = isolated_reads
         except BaseException:
             self.close()
             raise

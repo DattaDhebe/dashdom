@@ -23,7 +23,16 @@ if __name__ == "__main__":
     if fixture.read_bytes() != b"fixture":
         raise RuntimeError("Expected a readable fixture")
     libc = ctypes.CDLL(None)
-    confine(binary, os.getppid())
+    # Use a dedicated, unprivileged local port that is known to accept
+    # connections. The broker's read mode must deny it at the kernel layer.
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    address = listener.getsockname()
+    with socket.socket() as control:
+        control.connect(address)
+        listener.accept()[0].close()
+    confine(binary, os.getppid(), isolated_reads=True)
     parent_signal = ctypes.c_int()
     if libc.prctl(2, ctypes.byref(parent_signal), 0, 0, 0) or parent_signal.value != signal.SIGKILL:
         raise RuntimeError("Missing parent death signal")
@@ -35,4 +44,7 @@ if __name__ == "__main__":
     denied(lambda: fixture.with_name("output").write_bytes(b"blocked"))
     denied(lambda: os.listdir(fixture.parent))
     denied(lambda: socket.socket(socket.AF_UNIX))
+    with socket.socket() as client:
+        denied(lambda: client.connect(address))
+    listener.close()
     denied(os.fork)

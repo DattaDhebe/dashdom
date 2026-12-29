@@ -1,7 +1,9 @@
 """Local end-to-end checks of the source build's document content restrictions."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
+import subprocess
 import sys
 from threading import Thread
 import unittest
@@ -69,6 +71,16 @@ class BrowserPolicy(unittest.TestCase):
         browser = DashDOM(BINARY, allow_private_network=True)
         self.addCleanup(browser.close)
         self.tab = browser.tab()
+
+    def test_https_only_rejects_http_before_transport(self):
+        for command in ("navigate", "crawl"):
+            result = subprocess.run(
+                [BINARY, "--allow-private-network", "--https-only", "--json-errors",
+                 command, self.origin + "/open"], capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(result.stdout)
+            self.assertEqual(json.loads(result.stderr)["diagnostic"]["code"], "policy")
+        self.assertEqual(self.seen, [])
 
     def test_repeated_headers_and_navigation_reset(self):
         self.assertEqual(self.tab.read(self.origin + "/restricted")["title"], "Restricted")

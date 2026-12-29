@@ -7,11 +7,17 @@ import stat
 import sys
 
 
-# Linux UAPI, x86_64. Never use these syscall numbers on another architecture.
+# Linux UAPI. These syscall numbers agree on x86_64 and aarch64.
 CREATE_RULESET, ADD_RULE, RESTRICT_SELF = 444, 445, 446
 PR_SET_PDEATHSIG, PR_SET_NO_NEW_PRIVS = 1, 38
+PR_GET_SECCOMP, PR_GET_NO_NEW_PRIVS = 21, 39
 EXECUTE, READ_FILE = 1, 4
-RULE_PATH_BENEATH = 1
+RULE_PATH_BENEATH, RULE_NET_PORT = 1, 2
+BIND_TCP, CONNECT_TCP = 1, 2
+RUNTIMES = {
+    "x86_64": ("/lib64/ld-linux-x86-64.so.2", "/lib/x86_64-linux-gnu/"),
+    "aarch64": ("/lib/ld-linux-aarch64.so.1", "/lib/aarch64-linux-gnu/"),
+}
 LIBRARIES = ("libgcc_s.so.1", "libc.so.6", "libm.so.6", "libpthread.so.0",
              "libstdc++.so.6", "libdl.so.2", "librt.so.1", "libresolv.so.2",
              "libnss_files.so.2", "libnss_dns.so.2")
@@ -22,6 +28,10 @@ CONFIG = ("/etc/ld.so.cache", "/etc/nsswitch.conf", "/etc/gai.conf",
 class PathRule(c.Structure):
     _pack_ = 1
     _fields_ = [("allowed_access", c.c_uint64), ("parent_fd", c.c_int32)]
+
+
+class PortRule(c.Structure):
+    _fields_ = [("allowed_access", c.c_uint64), ("port", c.c_uint64)]
 
 
 class Comparison(c.Structure):
@@ -35,13 +45,14 @@ def checked(result):
     return result
 
 
-def filesystem(libc, binary):
+def filesystem(libc, binary, *, isolated_reads=False):
     # ABI 4 handles file truncation, cross-directory references and TCP bind.
     abi = checked(libc.syscall(CREATE_RULESET, None, 0, 1))
     if abi < 4:
         raise RuntimeError("Landlock ABI 4 or later required")
     fs_bits = 16 if abi >= 5 else 15  # Include device ioctl where supported.
-    attrs = [(1 << fs_bits) - 1, 1]  # All these file rights and TCP bind denied by default.
+    net = BIND_TCP | CONNECT_TCP if isolated_reads else BIND_TCP
+    attrs = [(1 << fs_bits) - 1, net]  # Handled rights are denied until explicitly granted.
     if abi >= 6:
         attrs.append(3)  # Restrict signals and abstract UNIX sockets to this domain.
     rules = (c.c_uint64 * len(attrs))(*attrs)
@@ -63,10 +74,14 @@ def filesystem(libc, binary):
             finally:
                 os.close(fd)
 
+        if isolated_reads:
+            https = PortRule(CONNECT_TCP, 443)
+            checked(libc.syscall(ADD_RULE, policy, RULE_NET_PORT, c.byref(https), 0))
+        loader, libraries = RUNTIMES[os.uname().machine]
         allow(binary, READ_FILE | EXECUTE, required=True)
-        allow("/lib64/ld-linux-x86-64.so.2", READ_FILE | EXECUTE)
+        allow(loader, READ_FILE | EXECUTE)
         for name in LIBRARIES:
-            allow("/lib/x86_64-linux-gnu/" + name, READ_FILE)
+            allow(libraries + name, READ_FILE)
         for path in CONFIG:
             allow(path, READ_FILE)
         checked(libc.syscall(RESTRICT_SELF, policy, 0))
@@ -94,13 +109,18 @@ def filter_syscalls():
                     c.byref(condition) if condition is not None else None) != 0:
                 raise RuntimeError(f"Cannot filter {name}")
 
+        # The arm64 syscall table has no standalone fork, vfork or legacy
+        # file operations. The corresponding clone and *at calls are below.
+        if os.uname().machine == "x86_64":
+            for name in "fork vfork chmod chown lchown utime utimes futimesat".split():
+                deny(name)
         for name in (
-            "fork vfork unshare setns ptrace process_vm_readv process_vm_writev pidfd_getfd "
+            "unshare setns ptrace process_vm_readv process_vm_writev pidfd_getfd "
             "pidfd_send_signal kill tkill rt_sigqueueinfo rt_tgsigqueueinfo "
             "mount umount2 pivot_root chroot open_by_handle_at bpf perf_event_open "
             "io_uring_setup userfaultfd keyctl add_key request_key "
             "sched_setaffinity sched_setattr sched_setscheduler sched_setparam setpriority "
-            "chmod fchmod fchmodat fchmodat2 chown fchown lchown fchownat utime utimes futimesat utimensat "
+            "fchmod fchmodat fchmodat2 fchown fchownat utimensat "
             "setxattr fsetxattr lsetxattr removexattr fremovexattr lremovexattr"
         ).split():
             deny(name)
@@ -117,9 +137,9 @@ def filter_syscalls():
         lib.seccomp_release(ctx)
 
 
-def confine(binary, parent):
-    if sys.platform != "linux" or os.uname().machine != "x86_64" or c.sizeof(c.c_void_p) != 8:
-        raise RuntimeError("Native sandbox requires Linux x86_64")
+def confine(binary, parent, *, isolated_reads=False):
+    if sys.platform != "linux" or os.uname().machine not in RUNTIMES or c.sizeof(c.c_void_p) != 8:
+        raise RuntimeError("Native sandbox requires Linux x86_64 or aarch64")
     if os.geteuid() == 0:
         raise RuntimeError("Run the broker as an unprivileged user")
     import resource
@@ -131,16 +151,23 @@ def confine(binary, parent):
         raise RuntimeError("Worker parent exited")
     checked(libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0))
     os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:2])
+    if not 1 <= len(os.sched_getaffinity(0)) <= 2:
+        raise RuntimeError("Could not verify worker CPU affinity")
     for which, maximum in ((resource.RLIMIT_CORE, 0), (resource.RLIMIT_FSIZE, 0),
                            (resource.RLIMIT_AS, 1024 ** 3), (resource.RLIMIT_NOFILE, 256),
                            (resource.RLIMIT_CPU, 120)):
         soft, hard = resource.getrlimit(which)
         limit = min(x for x in (soft, hard, maximum) if x != resource.RLIM_INFINITY)
         resource.setrlimit(which, (limit, limit))
+        if resource.getrlimit(which) != (limit, limit):
+            raise RuntimeError("Could not verify worker resource limit")
     filter_syscalls()
-    filesystem(libc, binary)
+    if (libc.prctl(PR_GET_NO_NEW_PRIVS, 0, 0, 0, 0) != 1
+            or libc.prctl(PR_GET_SECCOMP, 0, 0, 0, 0) != 2):
+        raise RuntimeError("Could not verify sandbox restrictions")
+    filesystem(libc, binary, isolated_reads=isolated_reads)
 
 
 if __name__ == "__main__":
-    confine(sys.argv[2], int(sys.argv[1]))
+    confine(sys.argv[2], int(sys.argv[1]), isolated_reads="--https-only" in sys.argv[3:])
     os.execv(sys.argv[2], sys.argv[2:])

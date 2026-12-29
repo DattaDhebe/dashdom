@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<title>Train departures</title>
+<template id="departure"><li><button type="button">Reserve</button></li></template>
+<main>
+  <h1>Train departures</h1>
+  <ul></ul>
+  <output id="log">Choose a train</output>
+</main>
+<script>
+const departures = document.createDocumentFragment();
+const row = document.getElementById('departure');
+for (const time of ['08:15', '10:45']) {
+    const item = document.importNode(row.content, true);
+    const button = item.querySelector('button');
+    button.textContent += ' ' + time;
+    button.addEventListener('click', () => {
+        document.getElementById('log').textContent = 'Reserved ' + time;
+    });
+    departures.appendChild(item);
+}
+document.querySelector('ul').replaceChildren(departures);
+</script>
+</html>

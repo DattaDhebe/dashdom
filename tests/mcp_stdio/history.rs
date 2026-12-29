@@ -7,6 +7,79 @@ use tokio::{
     net::TcpListener,
 };
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_inserted_template_controls_are_actionable() {
+    let mut tab = Tab::open(include_str!("../fixtures/template-list.html"), true).await;
+    let buttons = tab.client.call(
+        "dashdom_extract",
+        json!({"selector":"button","text_only":true}),
+    );
+    assert_eq!(buttons["texts"], json!(["Reserve 08:15", "Reserve 10:45"]));
+    tab.click("Reserve 10:45");
+    assert_eq!(tab.text(), "Reserved 10:45");
+    tab.click("Reserve 08:15");
+    assert_eq!(tab.text(), "Reserved 08:15");
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fragments_move_children_atomically_and_keep_identity() {
+    let mut tab = Tab::open(r#"<main><i>z</i></main><output id="log"></output><script>
+        const main = document.querySelector("main"), frag = new DocumentFragment();
+        const text = document.createTextNode("B"), comment = document.createComment("slot");
+        const a = document.createElement("span"); a.id = "first"; a.textContent = "A";
+        frag.append(text, comment);
+        frag.prepend(a);
+        const flags = [
+            frag.nodeType === Node.DOCUMENT_FRAGMENT_NODE && frag.nodeName === '#document-fragment',
+            a.parentNode === frag && a.parentElement === null && !a.isConnected && a.getRootNode() === frag,
+            frag.childElementCount === 1 && frag.firstElementChild === a && frag.lastChild === comment,
+            frag.getElementById("first") === a && !document.getElementById("first") && frag.textContent === "AB"
+        ];
+        try { frag.append("C", frag); } catch(e) { flags.push(e.name === "HierarchyRequestError"); }
+        flags.push(frag.childNodes.length === 3);
+        const last = main.lastChild;
+        flags.push(main.insertBefore(frag, last) === frag && !frag.hasChildNodes(),
+                   a.parentNode === main && text.previousSibling === a && comment.nextSibling === last,
+                   a.isConnected && a.getRootNode() === document && main.textContent === "ABz");
+        frag.append("x", "y");
+        flags.push(main.replaceChild(frag, last) === last && !last.isConnected && main.textContent === "ABxy");
+        frag.append(a, comment);
+        flags.push(frag.removeChild(a) === a && !a.parentNode);
+        frag.textContent = "new";
+        flags.push(frag.childNodes.length === 1 && !comment.parentNode && frag.textContent === "new");
+        document.getElementById("log").textContent = flags.map(Number).join("");
+        </script>"#, true).await;
+    assert_eq!(tab.text(), "111111111111");
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn template_contents_are_inert_scoped_and_independently_cloned() {
+    let mut tab = Tab::open(r#"<output id="log"></output>
+        <template id="t"><base href="/inert/"><b id="x">old</b><template><i>A</i></template><script>document.title="Bad"</script></template>
+        <script>
+        const t = document.getElementById("t"), copy = t.cloneNode(true);
+        const inside = copy.content.querySelector("template");
+        const flags = [t instanceof HTMLTemplateElement && !t.firstChild && t.textContent === "",
+            document.baseURI === location.href && document.title === "" && !document.querySelector("b"),
+            t.content === t.content && t.content !== copy.content && !copy.content.isConnected,
+            !t.cloneNode().content.hasChildNodes() && t.innerHTML === copy.innerHTML,
+            !copy.content.querySelector("i") && inside.content.querySelector("i").textContent === "A"];
+        copy.content.getElementById("x").textContent = "fresh";
+        flags.push(t.content.getElementById("x").textContent === "old");
+        const dynamic = document.createElement("template");
+        dynamic.innerHTML = "<p>text<!--comment--></p>";
+        flags.push(dynamic.innerHTML === "<p>text<!--comment--></p>" && dynamic.content.firstChild.lastChild.nodeType === 8);
+        const parent = document.createElement("main");
+        parent.append(dynamic.content.cloneNode(true));
+        flags.push(parent.outerHTML === "<main><p>text<!--comment--></p></main>");
+        document.getElementById("log").textContent = flags.map(Number).join("");
+        </script>"#,true).await;
+    assert_eq!(tab.text(), "11111111");
+    tab.finish(&["/"]);
+}
+
 struct Tab {
     client: Client,
     origin: String,
