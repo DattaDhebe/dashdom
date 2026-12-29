@@ -53,6 +53,7 @@ encoding_rs = "0.8"
 html5ever = "0.39"
 reqwest = { version = "0.12", default-features = false, features = ["cookies", "rustls-tls", "stream"] }
 rquickjs = { version = "0.15", features = ["loader"] }
+ring = "0.17"
 rmcp = { version = "3.17", default-features = false, features = ["macros", "schemars", "server", "transport-io"] }
 scraper = { version = "0.27", features = ["atomic"] }
 schemars = "1"

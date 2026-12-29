@@ -1,7 +1,15 @@
 //! Bounded, anonymous same-origin crawling. Static by default. Scripted pages
 //! share the crawler's request limits, never its neighbors' browser state.
 mod checkpoint;
+mod export;
+mod journal;
+pub use export::ExportFormat;
+#[cfg(test)]
+mod map_tests;
+mod maps;
 mod robots;
+mod sitemap;
+pub use maps::SitemapStats;
 #[cfg(test)]
 mod tests;
 
@@ -14,7 +22,7 @@ use crate::{
 use checkpoint::{Frontier, Job};
 use reqwest::{header, Response, StatusCode};
 use robots::Robots;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     path::PathBuf,
@@ -33,6 +41,7 @@ use url::Url;
 
 const MAX_URL: usize = 4096;
 const MAX_LINKS: usize = 256;
+const MAX_RELATIONS: usize = 16;
 const MAX_PAGES: usize = 100;
 
 /// Request limits apply to the entire crawl, not to each worker.
@@ -62,6 +71,12 @@ impl Default for CrawlOptions {
 /// Optional features for [crawl_with]. Without these the crawl stays static.
 #[derive(Clone, Debug, Default)]
 pub struct CrawlSettings {
+    /// Discover sitemap pages when committing the first successful depth-zero HTML page.
+    pub sitemaps: bool,
+    /// Prioritize explicit rel=next destinations within the ordinary queue.
+    pub pagination: bool,
+    /// Add a single non-conflicting canonical link as a new candidate.
+    pub canonical: bool,
     /// Include the engine's bounded, structured preview for each HTML page.
     pub overview: bool,
     /// Accept-Language for documents and scripts, also used by navigator.language.
@@ -77,8 +92,26 @@ pub struct CrawlSettings {
     pub retries: u8,
     /// Save a new immutable queue file after every committed document attempt.
     pub checkpoint: Option<PathBuf>,
+    /// Stream committed records beside the checkpoint. Requires a new directory.
+    pub export: Option<ExportFormat>,
     /// Read one trusted queue file from an earlier invocation.
     pub resume: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Relations {
+    pagination: bool,
+    canonical: bool,
+}
+
+impl CrawlSettings {
+    fn relations(&self) -> Option<Relations> {
+        (self.pagination || self.canonical).then_some(Relations {
+            pagination: self.pagination,
+            canonical: self.canonical,
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -168,6 +201,9 @@ pub struct CrawlReport {
     pub retry_failures: Vec<CrawledPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub javascript: Option<ScriptStats>,
+    /// Extra anonymous sitemap GETs, independent of the page and script budgets.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sitemaps: Option<SitemapStats>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<Progress>,
 }
@@ -243,6 +279,7 @@ impl Pace {
 // Waiting for the next start holds a slot. Return it after the body is
 // consumed and *before* executing scripts, even at concurrency one.
 pub(crate) struct Access {
+    relations: Option<Relations>,
     recover_scripts: bool,
     origin: url::Origin,
     overview: bool,
@@ -295,6 +332,7 @@ async fn permissions(
     network: &Network,
     seed: &Url,
     pace: &mut Pace,
+    sitemaps: bool,
 ) -> Result<(u16, Robots), BrowserError> {
     let mut url = seed
         .join("/robots.txt")
@@ -311,7 +349,7 @@ async fn permissions(
             StatusCode::NOT_FOUND | StatusCode::GONE => Robots::default(),
             StatusCode::OK | StatusCode::NO_CONTENT => {
                 let text = read_bounded_body(response, false).await?;
-                Robots::parse(&text)?
+                Robots::parse(&text, sitemaps)?
             }
             _ => {
                 return Err(BrowserError::Http(format!(
@@ -460,7 +498,7 @@ async fn visit(
             if access.overview {
                 page.overview = Some(dom.overview()?);
             }
-            Ok(discover(dom, &access.origin, follow_links))
+            Ok(discover(dom, access, follow_links))
         });
     }
     let mut dom = Dom::new(url, status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
@@ -474,32 +512,76 @@ async fn visit(
     if access.overview {
         page.overview = Some(dom.overview().map_err(BrowserError::Document)?);
     }
-    Ok(discover(&dom, &access.origin, follow_links))
+    Ok(discover(&dom, access, follow_links))
 }
 
-fn discover(dom: &Dom, origin: &url::Origin, follow_links: bool) -> Discovery {
+fn discover(dom: &Dom, access: &Access, follow_links: bool) -> Discovery {
     let mut found = Discovery::default();
-    if follow_links {
-        for (index, href) in dom.crawl_links().enumerate() {
-            if index == MAX_LINKS {
+    if !follow_links {
+        return found;
+    }
+    let resolve = |href: &str| {
+        let mut url = dom.resolve_url(href).ok()?;
+        url.set_fragment(None);
+        eligible(&url, &access.origin).then_some(url)
+    };
+    let mut canonical = None;
+    let mut conflict = false;
+    if let Some(mode) = access.relations {
+        // Scan explicit hints independently so page navigation at the end of
+        // a long list can compete for a slot. Keep the final page cap intact.
+        for (index, hint) in dom
+            .crawl_relations(mode.pagination, mode.canonical)
+            .enumerate()
+        {
+            if index == MAX_RELATIONS {
                 found.truncated = true;
+                conflict = true;
                 break;
             }
-            let Ok(mut next) = dom.resolve_url(href) else {
+            let Some(url) = resolve(hint.href).filter(|_| !hint.href.trim().is_empty()) else {
+                conflict |= hint.canonical;
                 continue;
             };
-            next.set_fragment(None);
-            if matches!(next.scheme(), "http" | "https")
-                && next.origin() == *origin
-                && next.username().is_empty()
-                && next.password().is_none()
-                && next.as_str().len() <= MAX_URL
-            {
-                found.links.push(next);
+            if hint.canonical {
+                conflict |= canonical.as_ref().is_some_and(|previous| previous != &url);
+                canonical = Some(url.clone());
+            }
+            if hint.next && !found.links.contains(&url) {
+                found.links.push(url);
             }
         }
     }
+    let prioritized = found.links.len();
+    for (index, href) in dom.crawl_links().enumerate() {
+        if index == MAX_LINKS {
+            found.truncated = true;
+            break;
+        }
+        if let Some(url) = resolve(href) {
+            if !found.links[..prioritized].contains(&url) {
+                found.links.push(url);
+            }
+        }
+    }
+    // A canonical is a hint only. Never replace a request URL, merge two
+    // documents or discard an ordinary link on the strength of metadata.
+    if let Some(url) = canonical.filter(|url| !conflict && !found.links.contains(url)) {
+        found.links.push(url);
+    }
+    if found.links.len() > MAX_LINKS {
+        found.truncated = true;
+        found.links.truncate(MAX_LINKS);
+    }
     found
+}
+
+fn eligible(url: &Url, origin: &url::Origin) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && url.origin() == *origin
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.as_str().len() <= MAX_URL
 }
 
 fn enqueue_links(
@@ -508,14 +590,14 @@ fn enqueue_links(
     rules: &Robots,
     frontier: &mut Frontier,
     report: &mut CrawlReport,
-) {
-    report.truncated |= found.truncated;
+) -> bool {
+    let mut truncated = found.truncated;
     for link in found.links {
         if frontier.seen.contains(&link) {
             continue;
         }
         if frontier.seen.len() >= frontier.limit {
-            report.truncated = true;
+            truncated = true;
             break;
         }
         if !rules.allows(&link) {
@@ -524,16 +606,30 @@ fn enqueue_links(
         }
         if frontier.resumable() && link.query().is_some() {
             frontier.skipped_queries += 1;
-            report.truncated = true;
+            truncated = true;
             continue;
         }
         frontier.seen.insert(link.clone());
         if found.redirect {
-            frontier.queue.push_front(Job::first(link, depth));
+            // The committed prefix can end with a redirect while a sibling
+            // is still in flight. Keep those peers ahead of the new job in
+            // resumable queues, regardless of batch size or remaining budget.
+            let at = if frontier.resumable() {
+                frontier
+                    .queue
+                    .iter()
+                    .take_while(|job| job.depth == depth)
+                    .count()
+            } else {
+                0
+            };
+            frontier.queue.insert(at, Job::first(link, depth));
         } else {
             frontier.queue.push_back(Job::first(link, depth + 1));
         }
     }
+    report.truncated |= truncated;
+    truncated
 }
 
 /// Crawl one origin in bounded breadth-first batches, following the first
@@ -569,6 +665,11 @@ pub async fn crawl_with(
     if settings.retries > 3 {
         return Err(invalid("expected 0–3 retries per document URL"));
     }
+    if settings.sitemaps && options.max_depth == 0 {
+        return Err(invalid(
+            "sitemap discovery requires a depth of at least one",
+        ));
+    }
     if let Some(extraction) = &settings.extract {
         if !(1..=100).contains(&extraction.limit) {
             return Err(invalid("expected 1–100 extracted elements per page"));
@@ -603,7 +704,7 @@ pub async fn crawl_with(
         last: None,
         delay: Duration::from_millis(options.delay_ms),
     };
-    let (robots_status, rules) = permissions(&network, &seed, &mut pace).await?;
+    let (robots_status, rules) = permissions(&network, &seed, &mut pace, settings.sitemaps).await?;
     let mut report = CrawlReport {
         robots_status,
         delay_ms: pace.delay.as_millis() as u64,
@@ -612,6 +713,7 @@ pub async fn crawl_with(
         pages: Vec::new(),
         retry_failures: Vec::new(),
         javascript: None,
+        sitemaps: settings.sitemaps.then(SitemapStats::default),
         progress: None,
     };
     if !rules.allows(&seed) {
@@ -619,6 +721,7 @@ pub async fn crawl_with(
         return Ok(report);
     }
     let access = Arc::new(Access {
+        relations: settings.relations(),
         recover_scripts: settings.recover_scripts,
         origin: seed.origin(),
         overview: settings.overview,
@@ -635,6 +738,8 @@ pub async fn crawl_with(
     let queued = frontier.queue.len();
     frontier.queue.retain(|job| access.rules.allows(&job.url));
     report.blocked += queued - frontier.queue.len();
+    frontier.skip_denied(queued - frontier.queue.len());
+    let mut maps_pending = settings.sitemaps;
     while let Some(first) = frontier.queue.front() {
         let spent = report.pages.len() + report.retry_failures.len();
         if spent == options.max_pages {
@@ -713,8 +818,19 @@ pub async fn crawl_with(
                     frontier.reschedule(job, delay);
                     report.retry_failures.push(page);
                 } else {
+                    let discover_maps =
+                        maps_pending && depth == 0 && !found.redirect && page.error.is_none();
+                    frontier.record(&page)?;
                     report.pages.push(page);
                     enqueue_links(found, depth, &access.rules, &mut frontier, &mut report);
+                    if discover_maps {
+                        maps_pending = false;
+                        // Save ordinary links and the extra destinations in one ordered commit.
+                        let stats =
+                            maps::discover(&network, &access, &mut frontier, &mut report).await;
+                        report.truncated |= stats.truncated;
+                        report.sitemaps = Some(stats);
+                    }
                 }
                 frontier.save()?;
             }

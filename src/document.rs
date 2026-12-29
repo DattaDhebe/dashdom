@@ -31,6 +31,12 @@ use url::Url;
 
 use crate::security::{is_sensitive, redact_url};
 
+pub(crate) struct CrawlRelation<'a> {
+    pub href: &'a str,
+    pub next: bool,
+    pub canonical: bool,
+}
+
 // Only fixed browser queries are cached. Page-supplied selectors remain bounded
 // and are dropped after the request.
 static INTERACTIVE: LazyLock<Selector> = LazyLock::new(|| {
@@ -396,6 +402,35 @@ impl Dom {
 
     // Never follow a display URL, which may have been clipped or redacted.
     pub(crate) fn crawl_links(&self) -> impl Iterator<Item = &str> {
+        self.crawl_elements(false).filter_map(|el| el.attr("href"))
+    }
+
+    pub(crate) fn crawl_relations(
+        &self,
+        pagination: bool,
+        canonical: bool,
+    ) -> impl Iterator<Item = CrawlRelation<'_>> {
+        self.crawl_elements(true).filter_map(move |el| {
+            if el.value().name.ns != html5ever::ns!(html) {
+                return None;
+            }
+            let rel = el.attr("rel")?;
+            let has = |name: &str| {
+                rel.split_ascii_whitespace()
+                    .any(|s| s.eq_ignore_ascii_case(name))
+            };
+            let next = pagination && has("next");
+            let canonical = canonical && el.value().name() == "link" && has("canonical");
+            (next || canonical).then(|| CrawlRelation {
+                // An incomplete canonical declaration makes a second one ambiguous.
+                href: el.attr("href").unwrap_or_default(),
+                next,
+                canonical,
+            })
+        })
+    }
+
+    fn crawl_elements(&self, include_links: bool) -> impl Iterator<Item = ElementRef<'_>> {
         use ego_tree::iter::Edge;
         let mut template = None;
         self.html.root_element().traverse().filter_map(move |edge| {
@@ -413,7 +448,9 @@ impl Dom {
             if el.value().name() == "template" {
                 template = Some(node.id());
             }
-            if el.value().name() != "a"
+            let tag = el.value().name();
+            let candidate = tag == "a" || (include_links && tag == "link");
+            if !candidate
                 || el.attr("rel").is_some_and(|rel| {
                     rel.split_ascii_whitespace()
                         .any(|s| s.eq_ignore_ascii_case("nofollow"))
@@ -421,7 +458,7 @@ impl Dom {
             {
                 return None;
             }
-            el.attr("href")
+            Some(el)
         })
     }
 

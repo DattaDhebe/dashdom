@@ -326,6 +326,11 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--max-pages` | 10 | 1–100 page requests including redirects and failures |
 | `--retries` | 0 | 0–3 additional attempts per document for [transient failures](CRAWLING.md). Each attempt consumes a page request. Available since v0.9.0 |
 | `--max-depth` | 2 | 0–10 link hops, with the seed at depth 0 |
+| `--sitemaps` | off | [Discover sitemap pages](CRAWLING.md#sitemap-discovery) at depth one with up to eight additional GETs including redirects |
+| `--pagination` | off | Prioritize [explicit next links](CRAWLING.md#pagination-and-canonical-links) from same-origin `link` and `a` elements |
+| `--canonical` | off | Append at most one [canonical destination](CRAWLING.md#pagination-and-canonical-links) per page without merging different URLs |
+| `--output` | unset | Save an [ordered export and resumable checkpoints](CRAWLING.md#export-a-resumable-crawl) to a new directory. Incompatible with `--checkpoint` |
+| `--format` | jsonl | Select `jsonl`, `csv` or `markdown` for the exported files. Requires `--output`. The CLI still reports JSON on stdout |
 | `--concurrency` | 2 | 1–8 concurrent requests |
 | `--delay-ms` | 500 | 0–60000 milliseconds between request starts across all workers |
 | `--language` | en | Request and script language tag |

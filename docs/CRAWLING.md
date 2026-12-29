@@ -23,6 +23,9 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--max-pages` | 10 | 1–100 document attempts per run, including redirects, failures and retries |
 | `--retries` | 0 | 0–3 extra attempts per document URL for transient GET failures |
 | `--max-depth` | 2 | 0–10 link hops from the seed. Redirects keep their depth |
+| `--sitemaps` | off | Discover depth-one pages from robots.txt. Requires depth 1 or greater and permits up to eight extra sitemap GETs |
+| `--pagination` | off | Prioritize explicit `rel=next` links from the same origin |
+| `--canonical` | off | Consider one unambiguous same-origin canonical URL after ordinary links |
 | `--concurrency` | 2 | 1–8 requests in flight, shared by documents and scripts |
 | `--delay-ms` | 500 | 0–60000 ms between starts, including script requests |
 | `--overview` | off | Add a bounded structured preview to each HTML result |
@@ -35,6 +38,115 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5000 ms of DOM and network quiet. Requires `--javascript` |
 | `--wait-for` | unset | A CSS selector that must match on every HTML page. Requires `--javascript` |
+| `--output` | unset | New directory for page records and version 3 checkpoints. Replaces `--checkpoint` |
+| `--format` | jsonl | `jsonl`, `csv` or `markdown`. Requires `--output` |
+
+## Export a resumable crawl
+
+Choose a private directory that does not yet exist. The first command
+saves the seed outcome and its pending links. The second command copies
+only the verified output prefix and continues in a fresh directory.
+
+```sh
+dashdom crawl https://example.org/ --output first --format csv --max-pages 1
+dashdom crawl https://example.org/ --output continued --format csv --resume first/batch-001.json
+```
+
+| Format | File | Contents |
+| --- | --- | --- |
+| `jsonl` | `pages.jsonl` | One JSON object per final page, including requested structured fields |
+| `csv` | `pages.csv` | Fixed header, quoted text and JSON inside structured cells. Formula-like text receives a protective prefix |
+| `markdown` | `pages.md` | One readable section per page with page-supplied markup escaped |
+
+The ordinary JSON response on stdout describes the current invocation.
+The file contains final outcomes in discovery order across all resumed
+runs. An attempt that will be retried stays in the JSON report only.
+A final failure gets one record. Page previews and extraction limits still
+apply. Use JSONL when exact strings matter. Treat exported content as
+untrusted and use a text import mode when opening CSV in a spreadsheet.
+
+Each new record is flushed and synchronized before committing the matching
+queue file. The record limit is 8 MiB and the output file limit is 128 MiB.
+A version 3 checkpoint records the format, number of committed records,
+byte length and SHA-256 of the saved prefix. Resume needs that file beside
+its checkpoint. It rejects a short, changed or incompatible prefix before
+making requests. An interrupted write can leave a partial tail. Select
+the last complete checkpoint and keep the original directory intact.
+The new run ignores the tail. Previously uncommitted GETs can repeat.
+
+Keep the seed, depth, retry count, pagination, canonical links, extraction,
+language, JavaScript and format settings unchanged. Query URLs are excluded
+as in other resumable crawls. Keep page records private even when their
+URLs are redacted.
+Only use checkpoints you trust. A digest can detect accidental damage
+and cannot authenticate someone else's files.
+
+## Pagination and canonical links
+
+Use either option independently. Both work on static HTML and on the
+ready DOM with `--javascript`.
+
+```sh
+dashdom crawl https://example.org/ --pagination --canonical --max-depth 2
+```
+
+`--pagination` queues `<link rel="next">` and `<a rel="next">` destinations
+in document order before a page's ordinary anchors. It never clicks buttons
+or guesses page numbers. By default an anchor marked `next` keeps its usual
+place among the anchors and a `link` element adds no destination.
+
+`--canonical` can append one destination from `<link rel="canonical">`
+after the anchors. Eligible declarations must agree after URL resolution
+and fragment removal. Invalid, off-origin or conflicting declarations
+prevent this addition. A canonical hint never replaces a requested URL
+or merges different pages. Exact duplicate destinations share a queue entry.
+
+The crawler checks up to 16 matching elements separately from the first
+256 anchors. Extra matches mark the report `truncated` and prevent adding
+a canonical hint. The final limit stays at 256 candidates per page.
+The same origin, `nofollow`, template, robots, depth and page limits apply.
+Ordinary runs request the original query even when the report redacts it.
+Resumable runs skip query URLs and require the same two option settings on
+`--resume`, including exports.
+
+## Sitemap discovery
+
+Use `--sitemaps` on the **first run** to include pages listed in sitemaps.
+These commands assume the seed returns HTML without a redirect.
+
+```sh
+dashdom crawl https://example.org/ --sitemaps --max-pages 1 --checkpoint first
+dashdom crawl https://example.org/ --resume first/batch-001.json
+```
+
+After the first successful depth-zero HTML read, the crawler queues ordinary
+links before sitemap pages. Both enter the same depth-one queue. Only
+absolute `Sitemap` declarations in `robots.txt` start discovery. There is
+no automatic request for `/sitemap.xml`. Map requests share the crawler's
+origin, robots, timing and concurrency rules. The crawler considers up to
+32 declarations and follows up to two index edges. Each map request and
+redirect hop uses one of eight additional GETs. Discovered pages still
+consume the normal page budget. Discovery stops when the frontier fills.
+
+Maps must be uncompressed UTF-8 XML, at most 512 KiB and 256 locations
+per file. If supplied, the media type must be `application/xml` or
+`text/xml`. The reader accepts XML 1.0 with ASCII qualified names, the
+standard sitemap 0.9 namespace or no namespace, and the five predefined
+and numeric XML references. DTDs and external entities are unsupported.
+A malformed map contributes no partial results. Check the optional
+`sitemaps` report for `requests`, `indexes`, `urlsets`, `pages_queued`,
+`blocked_by_robots`, `rejected`, `failed` and `truncated`. The usual
+`blocked` counter covers page URLs denied by robots.
+
+The seed checkpoint saves accepted page destinations together. Resume
+without `--sitemaps` after that checkpoint. The crawler rechecks robots
+and continues the saved queue without loading the maps again. Adding
+`--sitemaps` after depth zero is complete is rejected. If the saved queue
+still starts with a pending seed retry or redirect at depth zero, repeat
+`--sitemaps` to enable discovery when that document succeeds. Version
+1 and 2 checkpoints retain no map settings. As with page requests,
+uncommitted sitemap GETs may repeat after an interruption. Query links
+remain excluded from checkpoint files.
 
 ## JavaScript and extraction
 
@@ -141,8 +253,9 @@ already saved. Uncommitted GETs may repeat, including a page that finished
 before an earlier sibling. A resumed retry waits its full delay again.
 No file is written if the seed is denied or no work remains on entry.
 
-Keep the seed, depth, JavaScript mode and retry limit the same. Every resume
-reads robots rules again. It skips completed destinations, including final
+Keep the seed, depth, pagination, canonical links, JavaScript mode and retry
+limit the same. Every resume reads robots rules again. It skips completed
+destinations, including final
 failures. Retry counts survive a restart. Version 1 files use the default
 of zero retries. The combined queue holds at most 100 distinct URLs across all
 batches. Each invocation gets fresh page and script request budgets. The

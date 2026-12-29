@@ -1,7 +1,9 @@
 use clap::{Args, Parser, Subcommand};
 use dashdom::{
     browser::{Browser, BrowserError, NavigationOptions, StorageProfile},
-    crawl::{crawl_with, CrawlExtraction, CrawlOptions, CrawlSettings, ScriptOptions},
+    crawl::{
+        crawl_with, CrawlExtraction, CrawlOptions, CrawlSettings, ExportFormat, ScriptOptions,
+    },
     mcp,
     security::NetworkPolicy,
 };
@@ -76,6 +78,15 @@ struct CrawlArgs {
     /// Maximum link hops from the starting page (0–10).
     #[arg(long, default_value_t = 2)]
     max_depth: usize,
+    /// Discover pages from robots.txt sitemaps at depth one. Up to 8 extra GETs.
+    #[arg(long)]
+    sitemaps: bool,
+    /// Prioritize explicit rel=next destinations on HTML links and anchors.
+    #[arg(long)]
+    pagination: bool,
+    /// Add an unambiguous same-origin canonical link after the ordinary links.
+    #[arg(long)]
+    canonical: bool,
     /// Maximum simultaneous requests (1–8).
     #[arg(long, default_value_t = 2)]
     concurrency: usize,
@@ -115,6 +126,12 @@ struct CrawlArgs {
     /// Save a query-free queue after each document attempt.
     #[arg(long, value_name = "NEW_DIR")]
     checkpoint: Option<std::path::PathBuf>,
+    /// Write pages and immutable checkpoints into a new directory.
+    #[arg(long, conflicts_with = "checkpoint", value_name = "NEW_DIR")]
+    output: Option<std::path::PathBuf>,
+    /// Output record format. Defaults to jsonl when --output is set.
+    #[arg(long, requires = "output", value_parser = ["jsonl", "csv", "markdown"])]
+    format: Option<String>,
     /// Resume a trusted queue with the same seed, depth, JavaScript mode and retries.
     #[arg(long, value_name = "FILE")]
     resume: Option<std::path::PathBuf>,
@@ -270,6 +287,9 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 delay_ms: args.delay_ms,
             };
             let settings = CrawlSettings {
+                sitemaps: args.sitemaps,
+                pagination: args.pagination,
+                canonical: args.canonical,
                 overview: args.overview,
                 language: args.language,
                 recover_scripts: args.recover_scripts,
@@ -287,7 +307,12 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                         wait_for: args.wait_for,
                     }
                 }),
-                checkpoint: args.checkpoint,
+                export: args.output.as_ref().map(|_| match args.format.as_deref() {
+                    Some("csv") => ExportFormat::Csv,
+                    Some("markdown") => ExportFormat::Markdown,
+                    _ => ExportFormat::Jsonl,
+                }),
+                checkpoint: args.output.or(args.checkpoint),
                 resume: args.resume,
             };
             crawl_with(&args.url, policy, options, settings)
@@ -323,6 +348,40 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crawl_relations_are_independent_opt_ins() {
+        for flags in [
+            vec![],
+            vec!["--pagination"],
+            vec!["--canonical"],
+            vec!["--pagination", "--canonical"],
+        ] {
+            let args = ["dashdom", "crawl", "https://example.org"]
+                .into_iter()
+                .chain(flags.iter().copied());
+            let Command::Crawl(options) = Cli::try_parse_from(args).unwrap().command else {
+                panic!("expected crawl");
+            };
+            assert_eq!(options.pagination, flags.contains(&"--pagination"));
+            assert_eq!(options.canonical, flags.contains(&"--canonical"));
+        }
+    }
+
+    #[test]
+    fn sitemaps_are_an_explicit_crawl_option() {
+        for enabled in [false, true] {
+            let mut args = vec!["dashdom", "crawl", "https://example.org"];
+            if enabled {
+                args.push("--sitemaps");
+            }
+            let Command::Crawl(options) = Cli::try_parse_from(args).unwrap().command else {
+                panic!("expected crawl");
+            };
+            assert_eq!(options.sitemaps, enabled);
+        }
+        assert!(Cli::try_parse_from(["dashdom", "mcp", "--sitemaps"]).is_err());
+    }
 
     #[test]
     fn origin_allowlist_is_optional_repeatable_and_global() {

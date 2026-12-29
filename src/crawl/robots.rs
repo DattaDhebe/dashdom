@@ -1,19 +1,24 @@
 //! A bounded robots.txt parser for the dashdom product token.
-use super::{invalid, BrowserError, Duration, Url};
+use super::{invalid, BrowserError, Duration, Url, MAX_URL};
+
+const MAX_DIRECTIVES: usize = 32;
 
 #[derive(Default)]
 pub(super) struct Robots {
     rules: Vec<(String, bool)>,
     pub delay: Duration,
+    pub sitemaps: Vec<String>,
+    pub sitemaps_truncated: bool,
 }
 
 impl Robots {
-    pub fn parse(text: &str) -> Result<Self, BrowserError> {
+    pub fn parse(text: &str, collect_sitemaps: bool) -> Result<Self, BrowserError> {
         if text.len() > 512 * 1024 {
             return Err(invalid("robots.txt exceeds 512 KiB"));
         }
         // Consecutive user-agent lines form one group. Merge all matching
         // groups, falling back to '*' only when dashdom has no group.
+        let mut result = Self::default();
         let mut fields = Vec::new();
         let (mut group, mut best, mut has_fields) = (0, 0, false);
         for raw in text.trim_start_matches('\u{feff}').split(['\r', '\n']) {
@@ -22,7 +27,14 @@ impl Robots {
                 continue;
             };
             let (name, value) = (name.trim(), value.trim());
-            if name.eq_ignore_ascii_case("user-agent") {
+            if collect_sitemaps && name.eq_ignore_ascii_case("sitemap") {
+                // Sitemap declarations apply globally and never end a user-agent group.
+                if value.len() > MAX_URL || result.sitemaps.len() >= MAX_DIRECTIVES {
+                    result.sitemaps_truncated = true;
+                } else {
+                    result.sitemaps.push(value.to_owned());
+                }
+            } else if name.eq_ignore_ascii_case("user-agent") {
                 if has_fields {
                     group = 0;
                     has_fields = false;
@@ -48,7 +60,6 @@ impl Robots {
                 }
             }
         }
-        let mut result = Self::default();
         for (_, name, value) in fields.into_iter().filter(|f| f.0 == best) {
             if name.eq_ignore_ascii_case("crawl-delay") {
                 let seconds = value
@@ -151,10 +162,11 @@ mod tests {
     fn request_rates_use_the_strictest_applicable_interval() {
         let rules = Robots::parse(
             "User-agent: *\nRequest-rate: 0/10\nUser-agent: DashDOM\nCrawl-delay: 2\nRequest-rate: 3/10\nRequest-rate: 2/1",
+            false,
         ).unwrap();
         assert_eq!(rules.delay, Duration::from_millis(3334));
         for rate in ["0/1", "0/0", "1/61", "10", "1/2 1800-1900"] {
-            assert!(Robots::parse(&format!("User-agent: *\nRequest-rate: {rate}")).is_err());
+            assert!(Robots::parse(&format!("User-agent: *\nRequest-rate: {rate}"), false).is_err());
         }
     }
 
@@ -166,6 +178,7 @@ mod tests {
             Allow: /private/read$\nCrawl-delay: 1.5\n\
             User-agent: dashdom\nDisallow: /img/*.jpg$\nDisallow: /check?*secret\n\
             Disallow: /~users\nDisallow: /日本\nDisallow: /equal\nAllow: /equal\n",
+            false,
         )
         .unwrap();
         assert_eq!(rules.delay, Duration::from_millis(1500));
@@ -183,6 +196,6 @@ mod tests {
         ] {
             assert!(!allowed(path), "{path}");
         }
-        assert!(Robots::parse("User-agent: *\nCrawl-delay: 1000").is_err());
+        assert!(Robots::parse("User-agent: *\nCrawl-delay: 1000", false).is_err());
     }
 }

@@ -1,7 +1,9 @@
 //! A checkpoint contains only canonical, query-free URLs and traversal metadata.
 //! Files are immutable. A partial final write never destroys an earlier one.
+use super::journal::{Journal, Prefix};
 use super::{
-    invalid, BrowserError, CrawlOptions, CrawlSettings, Progress, Url, MAX_PAGES, MAX_URL,
+    invalid, BrowserError, CrawlOptions, CrawlSettings, Progress, Relations, Url, MAX_PAGES,
+    MAX_URL,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -17,6 +19,10 @@ const MAX_FILE: u64 = 512 * 1024;
 #[serde(deny_unknown_fields)]
 struct QueueFile {
     version: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    export: Option<Prefix>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    relations: Option<Relations>,
     seed: String,
     max_depth: usize,
     javascript: bool,
@@ -113,6 +119,22 @@ pub(super) struct Frontier {
     retry: Option<RetryState>,
     directory: Option<PathBuf>,
     last_checkpoint: Option<String>,
+    journal: Option<Journal>,
+    relations: Option<Relations>,
+}
+
+pub(super) fn create_directory(dir: &Path) -> Result<(), BrowserError> {
+    let mut builder = DirBuilder::new();
+    builder.recursive(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder
+        .create(dir)
+        .map_err(|_| invalid("checkpoint requires a new, writable directory"))?;
+    Ok(())
 }
 
 impl Frontier {
@@ -146,30 +168,51 @@ impl Frontier {
             }),
             directory: settings.checkpoint.clone(),
             last_checkpoint: None,
+            journal: None,
+            relations: settings.relations(),
         };
-        if let Some(file) = &settings.resume {
-            frontier.restore(load(file)?)?;
+        if settings.export.is_some() && settings.checkpoint.is_none() {
+            return Err(invalid("crawl exports require a new output directory"));
+        }
+        let prefix = if let Some(file) = &settings.resume {
+            let mut saved = load(file)?;
+            if (saved.version == 3) != saved.export.is_some()
+                || saved.export.is_some() != settings.export.is_some()
+            {
+                return Err(bad_queue());
+            }
+            let prefix = saved.export.take().map(|p| (p, saved.completed.len()));
+            // v3 retains the exact v1/v2 traversal and retry invariants.
+            if saved.version == 3 {
+                saved.version = if saved.retry.is_some() { 2 } else { 1 };
+            }
+            frontier.restore(saved)?;
+            // v1/v2 queues only retain destinations. Never claim a new discovery
+            // option is active after the complete depth-zero outcome was saved.
+            if settings.sitemaps && (frontier.queue.len() != 1 || frontier.queue[0].depth != 0) {
+                return Err(invalid(
+                    "omit sitemap discovery after the seed was committed",
+                ));
+            }
+            prefix
         } else {
             frontier.seen.insert(seed.clone());
             frontier.queue.push_back(Job::first(seed.clone(), 0));
-        }
+            None
+        };
         if let Some(dir) = &frontier.directory {
-            let mut builder = DirBuilder::new();
-            builder.recursive(false);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::DirBuilderExt;
-                builder.mode(0o700);
+            if let Some(format) = settings.export {
+                frontier.journal = Some(Journal::open(dir, settings, format, prefix)?);
+            } else {
+                create_directory(dir)?;
             }
-            builder
-                .create(dir)
-                .map_err(|_| invalid("checkpoint requires a new, writable directory"))?;
         }
         Ok(frontier)
     }
 
     fn restore(&mut self, file: QueueFile) -> Result<(), BrowserError> {
         if file.seed != self.seed.as_str()
+            || file.relations != self.relations
             || file.javascript != self.javascript
             || file.max_depth != self.max_depth
             || file.completed.len() + file.pending.len() > MAX_PAGES
@@ -248,6 +291,19 @@ impl Frontier {
         self.enabled
     }
 
+    pub fn skip_denied(&mut self, count: usize) {
+        if let Some(journal) = &mut self.journal {
+            journal.skip_denied(count);
+        }
+    }
+
+    pub fn record(&mut self, page: &super::CrawledPage) -> Result<(), BrowserError> {
+        if let Some(journal) = &mut self.journal {
+            journal.append(page)?;
+        }
+        Ok(())
+    }
+
     pub fn save(&mut self) -> Result<(), BrowserError> {
         let Some(dir) = &self.directory else {
             return Ok(());
@@ -263,8 +319,20 @@ impl Frontier {
         let sequence = completed.len() + self.retry.map_or(0, |state| state.requeued);
         let name = format!("batch-{sequence:03}.json");
         let file = QueueFile {
-            version: if self.retry.is_some() { 2 } else { 1 },
+            version: if self.journal.is_some() {
+                3
+            } else if self.retry.is_some() {
+                2
+            } else {
+                1
+            },
+            export: self
+                .journal
+                .as_ref()
+                .map(|j| j.prefix(completed.len()))
+                .transpose()?,
             retry: self.retry,
+            relations: self.relations,
             seed: self.seed.to_string(),
             javascript: self.javascript,
             max_depth: self.max_depth,

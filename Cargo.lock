@@ -284,6 +284,7 @@ dependencies = [
  "encoding_rs",
  "html5ever",
  "reqwest",
+ "ring",
  "rmcp",
  "rquickjs",
  "schemars",

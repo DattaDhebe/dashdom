@@ -791,3 +791,147 @@ async fn blocked_seeds_and_unavailable_rules_never_fetch_pages() {
         assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt"]);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn exported_prefix_survives_an_interrupted_write_in_each_format() {
+    use std::fs;
+    use std::io::Write;
+    for format in [
+        ExportFormat::Jsonl,
+        ExportFormat::Csv,
+        ExportFormat::Markdown,
+    ] {
+        let site = Site::new("404 Not Found\n\n").await;
+        let seed = format!("{}/queue", site.origin);
+        let policy = NetworkPolicy::new(true);
+        let root = site.checkpoint_dir();
+        fs::create_dir(&root).unwrap();
+        let configure = |subdir: &str, resume: Option<PathBuf>| CrawlSettings {
+            resume,
+            checkpoint: Some(root.join(subdir)),
+            export: Some(format),
+            ..CrawlSettings::default()
+        };
+        let one = CrawlOptions {
+            max_pages: 1,
+            ..options()
+        };
+        let first = crawl_with(&seed, policy.clone(), one, configure("partial", None))
+            .await
+            .unwrap();
+        let progress = first.progress.unwrap();
+        assert_eq!(progress.pending, 1);
+        let state = root.join("partial").join(progress.last_checkpoint.unwrap());
+        let saved = fs::read_to_string(&state).unwrap();
+        let file = format!("pages.{}", format.extension());
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&saved).unwrap()["version"],
+            3
+        );
+        assert!(!saved.contains("secret"));
+        let original = root.join("partial").join(&file);
+        {
+            let mut f = fs::OpenOptions::new().append(true).open(&original).unwrap();
+            f.write_all(b"partial next record").unwrap();
+        }
+        let resumed = crawl_with(
+            &seed,
+            policy.clone(),
+            one,
+            configure("resumed", Some(state.clone())),
+        )
+        .await
+        .unwrap();
+        assert_eq!(resumed.pages.len(), 1);
+        assert_eq!(
+            *site.requests.lock().unwrap(),
+            ["/robots.txt", "/queue", "/robots.txt", "/resume"]
+        );
+        let complete = crawl_with(&seed, policy.clone(), options(), configure("clean", None))
+            .await
+            .unwrap();
+        assert_eq!(complete.pages.len(), 2);
+        let restored = fs::read(root.join("resumed").join(&file)).unwrap();
+        assert_eq!(restored, fs::read(root.join("clean").join(&file)).unwrap());
+        assert!(fs::read(&original)
+            .unwrap()
+            .ends_with(b"partial next record"));
+        assert!(!restored.windows(19).any(|w| w == b"partial next record"));
+        if format == ExportFormat::Jsonl {
+            assert_eq!(String::from_utf8(restored).unwrap().lines().count(), 2);
+        }
+        let count = site.requests.lock().unwrap().len();
+        let mut other = configure("other", Some(state.clone()));
+        other.language = Some("es".into());
+        assert!(crawl_with(&seed, policy.clone(), one, other).await.is_err());
+        assert!(!root.join("other").exists());
+        let mut changed = fs::read(&original).unwrap();
+        changed[0] ^= 1;
+        fs::write(&original, &changed).unwrap();
+        assert!(crawl_with(
+            &seed,
+            policy.clone(),
+            one,
+            configure("damaged", Some(state.clone()))
+        )
+        .await
+        .is_err());
+        assert!(!root.join("damaged").join(&file).exists());
+        fs::write(&original, []).unwrap();
+        assert!(
+            crawl_with(&seed, policy, one, configure("short", Some(state)))
+                .await
+                .is_err()
+        );
+        assert_eq!(count, site.requests.lock().unwrap().len());
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn export_omits_requeued_attempts_and_rejects_an_incompatible_resume() {
+    use std::fs;
+    let site = Site::new("404 Not Found\n\n").await;
+    let seed = format!("{}/recover", site.origin);
+    let root = site.checkpoint_dir();
+    let policy = NetworkPolicy::new(true);
+    fs::create_dir(&root).unwrap();
+    let options = CrawlOptions {
+        max_pages: 1,
+        ..options()
+    };
+    let settings = CrawlSettings {
+        checkpoint: Some(root.join("first")),
+        export: Some(ExportFormat::Jsonl),
+        retries: 1,
+        ..CrawlSettings::default()
+    };
+    let first = crawl_with(&seed, policy.clone(), options, settings.clone())
+        .await
+        .unwrap();
+    assert_eq!(first.retry_failures.len(), 1);
+    assert!(fs::read(root.join("first/pages.jsonl")).unwrap().is_empty());
+    let saved = root
+        .join("first")
+        .join(first.progress.unwrap().last_checkpoint.unwrap());
+    let resume = CrawlSettings {
+        resume: Some(saved),
+        checkpoint: Some(root.join("second")),
+        ..settings
+    };
+    let invalid = CrawlSettings {
+        export: None,
+        ..resume.clone()
+    };
+    assert!(crawl_with(&seed, policy.clone(), options, invalid)
+        .await
+        .is_err());
+    assert!(!root.join("second").exists());
+    let second = crawl_with(&seed, policy, options, resume).await.unwrap();
+    assert_eq!(second.pages.len(), 1);
+    let page: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("second/pages.jsonl")).unwrap()).unwrap();
+    assert_eq!(page["attempt"], 2);
+    assert_eq!(page["status"], 200);
+    fs::remove_dir_all(root).unwrap();
+}
