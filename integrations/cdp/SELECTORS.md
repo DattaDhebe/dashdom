@@ -1,8 +1,8 @@
 # Playwright locators and live DOM reads
 
 Use Playwright 1.66.1 through the [CDP bridge](PLAYWRIGHT.md) with a
-matching worker. This guide describes v1.2 development builds. For the
-released behavior, see the [v1.1.0 locator guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/SELECTORS.md).
+matching worker. This guide describes v1.2.0. For the previous
+behavior, see the [v1.1.0 locator guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/SELECTORS.md).
 The [paired matrix](matrix/README.md) runs Python and Node against the
 same local pages. Check the [recorded results](../../docs/results/playwright/README.md)
 or [browse individual checks](https://dattadhebe.github.io/dashdom/playwright.html)
@@ -121,7 +121,7 @@ await page.locator('button:has-text("book"):visible').click()
   child, descendant, adjacent sibling and subsequent sibling combinators.
   Comma groups remove duplicates in document order. Layout predicates
   such as `:near()` remain unsupported.
-- In the development build, `:checked`, `input:checked` and
+- In v1.2.0, `:checked`, `input:checked` and
   `option:checked` use live checkbox, radio and selection state.
   An attribute selector such as `[checked]` still reads the markup.
 

@@ -7,29 +7,34 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
 ## Benchmarks
 
-On Windows 11, **DashDOM v1.0.0** completed 20 local automation tasks in
-**81.1 ms** at the median. Chrome for Testing took **903.6 ms**. Each
-browser returned the expected answers on all 1,600 measured tasks.
+On Windows 11, the [v1.2.0 development build](docs/results/engine-cf23c3d/) took
+**163.4 ms** for 20 local tasks at the median. Chrome for Testing took
+**10.2×** as long, Edge **13.0×** and Playwright Firefox **25.9×**.
+Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![Replay the median time for 20 local tasks. DashDOM speedups were 11.1× versus Chrome for Testing, 14.7× versus Edge, 14.9× versus Brave, 17.2× versus Playwright Firefox and 10.3× versus Playwright WebKit.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
+[![DashDOM speedup on this workload. Chrome 10.2×, Edge 13.0×, Brave 12.9×, Playwright Firefox 25.9× and Playwright WebKit 9.2×.](docs/results/engine-cf23c3d/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html)
-· Pause at any time, drag the clock or switch between median and P95.
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d) ·
+[Timings and methodology](docs/results/engine-cf23c3d/#windows-timing-and-memory) ·
+[Raw samples](docs/results/engine-cf23c3d/timing/raw.jsonl.gz)
 
-DashDOM used the Windows GNU build over MCP. Playwright drove the other
-browsers. These speedups compare warm rounds with startup excluded.
-Times varied substantially between [the two trials](docs/BENCHMARKS.md#browser-comparison-on-windows).
-
-[How we measured speedup](#measured-performance) · [MCP reply sizes](#compact-mcp-replies) · [Raw timings](docs/results/desktop-windows/raw.jsonl.gz)
+The test used optimized Windows GNU build `cf23c3d` over MCP and Playwright
+for the other browsers. The 80 rounds exclude startup. In a separate run,
+the highest sampled private memory was **7.8 MiB** for DashDOM and
+**634.9 MiB** for Chrome, including child processes. Short peaks can go
+unobserved. These measurements apply to this workload and machine.
 
 <details>
-<summary>Chrome memory comparison and startup on Linux, macOS and Windows</summary>
+<summary>Earlier v1.0.0 desktop study and hosted startup measurements</summary>
+
+[Replay v1.0.0](https://dattadhebe.github.io/dashdom/browsers.html) ·
+[How we measured speedup](#measured-performance) · [MCP reply sizes](#compact-mcp-replies)
 
 <p align="center">
   <a href="https://dattadhebe.github.io/dashdom/browsers.html"><img src="./assets/chrome-time.svg" width="390" alt="Median round time. DashDOM 81.1 ms and Chrome for Testing 903.6 ms. DashDOM speedup of 11.1×."></a>
@@ -58,7 +63,16 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.1.0
+## New in v1.2.0
+
+The [v1.2.0 Playwright bridge](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.0) passed **115 of 117** non-rendering
+operations in both Python and Node.js. The [searchable API matrix](https://dattadhebe.github.io/dashdom/playwright.html)
+shows each assertion and both outcomes. The [two gaps](docs/results/playwright/)
+involve a protected attribute and the timing of the load event. Use the
+matching source worker and bridge to try [same-origin frames](integrations/cdp/matrix/FRAMES.md)
+and click-triggered popups. Each popup runs in a fresh worker.
+
+## Earlier v1.1.0 checks
 
 The [v1.1.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.1.0)
 includes five native builds for Linux, macOS and Windows. The
@@ -76,20 +90,11 @@ public reads, framework updates and reliable form actions. DashDOM supports
 [scripted crawling](docs/CRAWLING.md) and [four framework checks](tests/spa/).
 See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
-## Playwright development results
-
-The v1.2.0 development build passed **115 of 117** non-rendering
-operations in both Python and Node.js. The [searchable API matrix](https://dattadhebe.github.io/dashdom/playwright.html)
-shows each assertion and both outcomes. The [two gaps](docs/results/playwright/)
-involve a protected attribute and the timing of the load event. Use the
-matching source worker and bridge to try [same-origin frames](integrations/cdp/matrix/FRAMES.md)
-and popup handling. These additions are pending release.
-
 ## Stable CLI and MCP
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
 and the inputs to all 22 MCP tools. The
-[v1.1.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.1.0.zip)
+[v1.2.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.0.zip)
 includes the matching Python bridge and optional workers.
 
 - **Agents** can keep using existing calls. CI compares each tool's
@@ -169,7 +174,7 @@ and checks the receipt. These project pages count toward local tests only.
 
 ### Optional launchers and DOM support
 
-The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.1.0.zip)
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.0.zip)
 includes Python launchers for the Playwright and isolated worker examples.
 
 - **JavaScript** supports `template.content`, `DocumentFragment` and
@@ -351,7 +356,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v1.1.0 executable
+`target/release/dashdom` with the path to your installed v1.2.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh

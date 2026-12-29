@@ -1,5 +1,20 @@
 # DashDOM measurements
 
+## Latest development measurements
+
+The [v1.2.0 development build](results/engine-cf23c3d/#windows-timing-and-memory)
+completed a warm 20-task round in **163.4 ms** at the median.
+[Compare all six browsers](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d) across 80 rounds per browser. The
+separate memory run sampled **7.8 MiB** of private memory at its highest
+observation. The Windows GNU build shares an executable hash across both
+runs and the ten-session check. The downloadable Windows build uses MSVC.
+
+The [previous development run](results/engine-5fd2016/) recorded 142.9 ms
+and 8.4 MiB. These runs used the same workload on a shared workstation.
+Machine load varied, so the difference alone cannot isolate an engine change.
+
+## Release studies
+
 For v1.0.0, see the [startup and memory chart](results/v1.0.0/#hosted-process-measurements)
 and [all 30 launch samples](results/v1.0.0/hosted.json) from the release jobs.
 Those runs measure the DashDOM process alone. The Windows studies below

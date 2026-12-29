@@ -1,6 +1,6 @@
 # DashDOM releases
 
-## Unreleased · v1.2.0 development
+## [1.2.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.0) · 2026-12-30
 
 - Exercise a [fixed set of 117 Playwright operations](integrations/cdp/matrix/)
   in Python and Node.js. Both passed 115 checks. The [two gaps](docs/results/playwright/)

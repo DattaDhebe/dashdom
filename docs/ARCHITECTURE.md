@@ -62,7 +62,7 @@ as a standard MCP server. The [connection guide](CLIENTS.md) describes
 client setup and the [isolation guide](../integrations/isolation/) includes
 the commands to build and run optional worker environments.
 
-## Playwright frames and popups in development
+## Playwright frames and popups
 
 The v1.2.0 source bridge maps each CDP execution context and handle to
 one document. The bridge interprets supported operations without running

@@ -14,6 +14,10 @@ those affecting isolation. Document incomplete features with each release.
 
 ## v1.1.0 · Real websites
 
+The [release checks](results/v1.1.0/) include five native packages.
+The [100-site audit](results/web-reads/) found 16 clean matches and 32
+partial matches. The broader workflow target remains open.
+
 1. Freeze 100 public tasks before collection. Measure each scripted read
    against the original HTML from the same response. Keep denied requests,
    unavailable pages and errors in the denominator. Publish the categories
@@ -31,6 +35,10 @@ those affecting isolation. Document incomplete features with each release.
    interactive application support.
 
 ## v1.2.0 · Playwright and CDP
+
+The [paired client tests](results/playwright/) passed 115 of 117 operations
+in both Python and Node.js. The [source measurements](results/engine-cf23c3d/)
+include scripted actions, URL parsing and concurrent sessions.
 
 1. Inventory non-rendering calls and freeze a versioned API matrix before
    implementation. Exercise each supported operation through Python and

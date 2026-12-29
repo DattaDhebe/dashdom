@@ -2,7 +2,7 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.2.0 development
+## Version 1.2.0
 
 The [Playwright matrix](docs/results/playwright/) covers 117 non-rendering
 operations across 12 groups. The development worker and bridge passed

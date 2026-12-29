@@ -205,7 +205,12 @@
     <div>
       <h1>Browser benchmark replay</h1>
       <p>Six browsers, the same local automation tasks. Measured on Windows with warm sessions.</p>
-      <p><strong id="build-label">Release v1.0.0</strong> · <a id="switch-build" href="?build=5fd2016">View development build 5fd2016</a></p>
+      <p><strong id="build-label">Release v1.0.0</strong></p>
+      <p id="runs" aria-label="Benchmark history">
+        <a data-build="" href="browsers.html">v1.0.0</a> ·
+        <a data-build="5fd2016" href="?build=5fd2016">v1.1 development</a> ·
+        <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a>
+      </p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
   </div>
@@ -302,12 +307,14 @@
   const fmt = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2});
   const count = n => n.toLocaleString('en-US');
 
-  const development = new URLSearchParams(location.search).get('build') === '5fd2016';
+  const selected = new URLSearchParams(location.search).get('build');
+  const development = ['5fd2016', 'cf23c3d'].includes(selected) ? selected : '';
+  const link = byId('runs').querySelector('[data-build="' + development + '"]');
+  link.setAttribute('aria-current', 'page');
+  link.style.fontWeight = 'bold';
   if (development) {
-    byId('build-label').textContent = 'Development build 5fd2016';
-    byId('switch-build').textContent = 'View release v1.0.0';
-    byId('switch-build').href = 'browsers.html';
-    byId('report-link').href = 'results/engine-5fd2016/timing/report.json';
+    byId('build-label').textContent = 'Development build ' + development;
+    byId('report-link').href = 'results/engine-' + development + '/timing/report.json';
   }
   function validate(report) {
     const total = report.measured_blocks * report.tasks_per_block;
@@ -351,7 +358,7 @@
       const place = add(identity, 'span', 'place');
       place.setAttribute('aria-hidden', 'true');
       const label = add(identity, 'span', '', name);
-      add(label, 'small', '', development && id === 'dashdom' ? '5fd2016' : info.product_version || info.version);
+      add(label, 'small', '', development && id === 'dashdom' ? development : info.product_version || info.version);
       const plot = add(item, 'div', 'plot');
       plot.setAttribute('aria-hidden', 'true');
       add(plot, 'div', 'trail');

@@ -8,8 +8,8 @@ WebSocket reads with scripts off.
 
 ## Version and scope
 
-This guide describes **v1.2 development builds**. Use the bridge and worker
-from the same checkout with Playwright 1.66.1. For the released v1.1.0
+This guide describes **v1.2.0**. Use the bridge and worker
+from the same checkout with Playwright 1.66.1. For v1.1.0
 behavior, see its [bridge guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/PLAYWRIGHT.md).
 That release already supports independent pages, history, selected locators
 and network completions. The frame, popup, filtered markup, redirect,
