@@ -496,7 +496,7 @@ impl Browser {
         }
         let generation = document_generation()?;
         let mut dom =
-            Dom::new(url.clone(), status, &html, generation).map_err(BrowserError::Document)?;
+            Dom::new(url.clone(), status, html, generation).map_err(BrowserError::Document)?;
         dom.apply_policy(content);
         let active = Arc::make_mut(&mut network);
         active.content = dom.content.clone();
@@ -1225,6 +1225,32 @@ mod tests {
         assert!(is_redirect(StatusCode::TEMPORARY_REDIRECT));
         assert!(!is_redirect(StatusCode::OK));
         assert!(!is_redirect(StatusCode::BAD_REQUEST));
+    }
+
+    #[tokio::test]
+    async fn incremental_document_scripts_see_the_complete_tree_and_resolved_base() {
+        let mut tab = Browser::new(NetworkPolicy::new(false));
+        let response = ResponseBody {
+            url: Url::parse("https://example.org/docs/").unwrap(),
+            status: 200,
+            content: Default::default(),
+            redirects: vec![],
+            body: format!(
+                "<base href='../manual/'><script>/*{}*/\
+                 document.getElementById('result').textContent = document.querySelector('a').textContent + '!';\
+                 </script><p id=result>Pending</p><a href=next>Ready</a>",
+                "x".repeat(65_536)
+            ),
+        };
+        let page = tab
+            .install_document(tab.network.clone(), true, response, Load::Follow)
+            .await
+            .unwrap();
+        assert_eq!(page.text, "Ready! Ready");
+        assert_eq!(
+            page.elements[0].href.as_deref(),
+            Some("https://example.org/manual/next")
+        );
     }
 
     #[test]

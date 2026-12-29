@@ -7,6 +7,9 @@
   work and per-origin concurrency, close each tab and retire idle workers.
 - Reuse compiled selectors across pages in a crawl. Skip extra link
   and control fields when only text is requested.
+- Feed large decoded HTML documents to the parser in 32 KiB chunks.
+  Check the node limit between chunks and release the input buffer
+  before indexing the document.
 - Allow requests on a warm origin to proceed while a separate HTTP
   client is waiting for DNS resolution.
 - Set [a DNS recheck interval](docs/SPEC.md#dns-rechecks-source-build)

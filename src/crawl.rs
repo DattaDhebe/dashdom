@@ -567,7 +567,7 @@ async fn visit(
             Ok(discover(dom, access, follow_links, &page.title))
         });
     }
-    let mut dom = Dom::new(url, status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
+    let mut dom = Dom::new(url, status.as_u16(), html, 0).map_err(BrowserError::Document)?;
     dom.apply_policy(content);
     let snapshot = dom.snapshot();
     page.title = snapshot.title;

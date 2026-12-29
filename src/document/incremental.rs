@@ -1,0 +1,93 @@
+//! Incremental Unicode input for html5ever, after network decoding.
+use html5ever::tendril::TendrilSink;
+use scraper::{Html, HtmlTreeSink};
+
+const INPUT_BYTES: usize = 32 * 1024;
+
+pub(super) fn parse(input: impl AsRef<str>) -> Result<Html, String> {
+    parse_chunks(input.as_ref(), INPUT_BYTES, super::MAX_NODES)
+}
+
+fn check(html: &Html, limit: usize) -> Result<(), String> {
+    // The tree arena never shrinks and its nodes iterator has an exact size.
+    if html.tree.nodes().len() > limit {
+        return Err("document node limit exceeded".into());
+    }
+    Ok(())
+}
+
+fn parse_chunks(mut source: &str, chunk: usize, limit: usize) -> Result<Html, String> {
+    debug_assert!(chunk >= 4);
+    // html5ever 0.39 tests the leading character of each feed for a BOM.
+    // A literal interior U+FEFF must remain visible even at a chunk boundary.
+    let html = if source.len() <= chunk || source.contains('\u{feff}') {
+        Html::parse_document(source)
+    } else {
+        let sink = HtmlTreeSink::new(Html::new_document());
+        let mut parser = html5ever::parse_document(sink, Default::default());
+        while !source.is_empty() {
+            let mut end = source.len().min(chunk);
+            while !source.is_char_boundary(end) {
+                end -= 1;
+            }
+            let (part, rest) = source.split_at(end);
+            parser.process(part.into());
+            check(&parser.tokenizer.sink.sink.0.borrow(), limit)?;
+            source = rest;
+        }
+        parser.finish()
+    };
+    // EOF can flush text and insert implied elements.
+    check(&html, limit)?;
+    Ok(html)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn incremental_tree_matches_tags_scripts_entities_and_legacy_newlines() {
+        for markup in [
+            "<!doctype html>\r\n<title>Tom &amp; Zoë</title><base href='/x/'>\r\n<p>🍉 &lt;&#x1f34d;",
+            "<html><head><script>if (1<2) { window.a = '</scrip>' }</script><body><button id=go>Go",
+            "<table> before<tr><td>cell<br>o<tr><td>z</table>after<!-- broken",
+            "<template><input checked><textarea>\r\nmany &copy; lines</textarea></template><p>tail",
+            "<svg viewBox='0 0 3 3'><foreignObject><p>β 日本語</p></foreignObject></svg>",
+            "<style>body { color:red }</style><i>ab<b>c</i> d</b><pre>\r\nline\rend\nlast",
+            "test\u{feff}content<script>a()</script>\u{feff}tail",
+        ] {
+            let expected = Html::parse_document(markup);
+            for chunk in 4..markup.len() {
+                let actual = parse_chunks(markup, chunk, 100).unwrap();
+                assert_eq!(actual.tree, expected.tree, "chunk {chunk} for {markup}");
+                assert_eq!(actual.quirks_mode, expected.quirks_mode);
+            }
+        }
+    }
+
+    #[test]
+    fn incremental_parser_applies_node_limit_to_partial_and_finished_trees() {
+        for markup in ["", "abc", "<b>start</b><hr><i>end", "<textarea>text"] {
+            let size = Html::parse_document(markup).tree.nodes().len();
+            for chunk in [4, INPUT_BYTES] {
+                assert!(parse_chunks(markup, chunk, size).is_ok());
+                assert_eq!(
+                    parse_chunks(markup, chunk, size - 1).unwrap_err(),
+                    "document node limit exceeded"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn incremental_large_document_preserves_multibyte_text_and_attributes() {
+        let markup = format!(
+            "<p>{}🍎</p><a href='{}'>go</a><script>let n = 2;</script>",
+            "x".repeat(INPUT_BYTES - 5),
+            "π".repeat(INPUT_BYTES)
+        );
+        let expected = Html::parse_document(&markup);
+        assert_eq!(parse(markup).unwrap().tree, expected.tree);
+    }
+}

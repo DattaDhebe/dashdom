@@ -217,6 +217,21 @@ current state before repeating an action that may have submitted a form.
    guarded actions. The engine has no CSS layout, pixel hit testing or
    screenshot output.
 
+### Large HTML documents
+
+The transport enforces the existing 8 MiB input and decoded limits and
+finishes character decoding before parsing. For documents larger than
+32 KiB the [parser](../src/document/incremental.rs) feeds html5ever up to
+32 KiB of UTF-8 per step. It checks the 100,000-node limit after each
+step and at EOF. Small documents and decoded HTML containing U+FEFF use
+a single input to preserve the tokenizer's handling of byte order marks.
+
+Ordinary navigation and static crawls release the decoded string before
+indexing the DOM. A static comparison can still borrow the response for
+its scripted pass. Scripts start after parsing and content policy checks.
+Clients receive the complete document. Network delivery, parser input
+and script execution remain separate stages.
+
 ## Navigation history
 
 Each tab owns a [bounded journal](../src/document/history.rs). Scripts,

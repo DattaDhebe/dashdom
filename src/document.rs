@@ -3,6 +3,7 @@
 mod article;
 mod forms;
 mod history;
+mod incremental;
 mod overview;
 pub(crate) use history::{location_fields, History};
 mod select;
@@ -130,11 +131,14 @@ pub(crate) fn selector(input: &str) -> Result<Selector, String> {
 }
 
 impl Dom {
-    pub fn new(url: Url, status: u16, html: &str, generation: u64) -> Result<Self, String> {
-        let html = Html::parse_document(html);
-        if html.tree.nodes().count() > MAX_NODES {
-            return Err("document node limit exceeded".into());
-        }
+    pub fn new(
+        url: Url,
+        status: u16,
+        source: impl AsRef<str>,
+        generation: u64,
+    ) -> Result<Self, String> {
+        // Release owned response buffers before indexing elements and controls.
+        let html = incremental::parse(source)?;
         Ok(Self::from_tree(url, status, html, generation))
     }
 
