@@ -200,6 +200,22 @@ state and request count are correct. Report skipped cases, first-attempt
 failures and the workload version. Do not infer either target from a few
 framework demos or treat unlike timing boundaries as speedups.
 
+## Check CLI and MCP compatibility
+
+The [v1 stability policy](STABILITY.md) identifies the public interfaces.
+These checks use local fixtures and a frozen baseline. Run them against
+the candidate executable before tagging a release.
+
+```sh
+python -B scripts/test_v1_contract.py -q
+python -B scripts/check_v1_contract.py target/release/dashdom
+python -B benchmarks/compat/js_snapshots.py --project --dashdom target/release/dashdom
+```
+
+The JavaScript check first verifies that the expected result is absent
+with scripts disabled, then requires it with scripts enabled. The local
+project pages do not count toward the public website target.
+
 ## Release criteria
 
 1. Require a successful native build and package check on every distributed

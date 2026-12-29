@@ -59,6 +59,64 @@ normalizes CRLF to LF before verifying the HTML. The same Chrome, Edge
 and Firefox options shown below also work here. These checks cover one
 project-owned site and contribute zero passes to the public corpus.
 
+## Check which results require JavaScript
+
+The [snapshot runner](js_snapshots.py) reads exactly the same local bytes
+twice per engine in fresh sessions. The first read disables scripts. The
+second enables inline JavaScript. A `js_verified` result requires one exact
+answer after collapsing whitespace and a successful control read that
+either found no match or returned a different value. A script-off match
+is `already_static`. A broken control counts as `control_failed`. Failed
+script-on checks retain their reason. The runner never downloads a page.
+
+Try a separate demonstration on the checked-in Spanish booking and reading
+pages and the developer challenges page. Use the optional reference browser
+flags below for a paired run.
+
+```sh
+python -B benchmarks/compat/js_snapshots.py --project --dashdom target/debug/dashdom
+```
+
+For a reviewed site sample, prepare a **private** folder of authorized,
+trusted, self-contained UTF-8 HTML files, each at most 2 MiB. Use the host
+from [sites.csv](sites.csv) as the filename plus `.html`. For instance
+`www.python.org.html` corresponds to the first row. Use the specified page
+and language. Never include logins, personal data or secrets. Freeze one
+task per source before testing. Choose a body element with an ID that
+identifies the computed result when ready. Replace the example placeholders
+in `plan.json` with the lowercase SHA-256 of the exact file bytes, the
+element ID and the expected case-sensitive text.
+
+```json
+{
+  "format": "dashdom-js-snapshots-v1",
+  "tasks": [
+    {"id": "www.python.org", "sha256": "<64 hex characters>",
+     "target_id": "result", "expected": "<one reviewed answer>"}
+  ]
+}
+```
+
+```sh
+python -B benchmarks/compat/js_snapshots.py --trusted-plan /private/plan.json \
+  --dashdom target/debug/dashdom --browser firefox
+```
+
+The replay server permits inline scripts and blocks subresources and forms
+through its existing content policy. Reference browsers intercept requests.
+DashDOM requires loopback access. Only run trusted, reviewed inputs in an
+isolated environment. The runner cannot establish provenance, authorization
+or faithful capture. It checks the final text of self-contained pages and
+does not exercise live servers, external scripts or interactive sessions.
+
+The trusted plan report preserves all 100 manifest slots. Missing files,
+changed hashes and unplanned hosts remain visible. A zero exit status
+requires all **planned** checks to pass. `verified_by_all` counts cases
+verified across all selected engines and is null without a reference.
+Reports retain plan and content hashes, version information and outcome
+codes. They omit HTML and expected text. Both modes give **zero** credit to
+the public collection and cannot establish 90% website compatibility.
+
 ## Compare engines
 
 The optional Python Playwright package runs installed Chrome and Edge and

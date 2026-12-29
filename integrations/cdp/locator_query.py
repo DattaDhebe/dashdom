@@ -98,41 +98,23 @@ def role_filter(source, work=None):
     return (tags + ",[role]" if tags else "*"), keep
 
 
-def mark_labels(rows):
-    """Track native label associations apart from other accessible name sources."""
-    labelable = {"button", "input", "meter", "output", "progress", "select", "textarea"}
-    identifiers = {}
-    wrapping = set()
-    for row in rows:
-        attrs = row["attributes"]
-        if attrs.get("id"):
-            identifiers.setdefault(attrs["id"], row["reference"])
-        if row["tag"] == "label" and "for" not in attrs:
-            wrapping.add(row["reference"])
-    targets = {identifiers.get(row["attributes"].get("for")) for row in rows if row["tag"] == "label"}
-    for row in rows:
-        attrs = row["attributes"]
-        native = row["tag"] in labelable and not (
-            row["tag"] == "input" and attrs.get("type", "").lower() == "hidden")
-        wrapped = wrapping.intersection(row["ancestors"]) if native else set()
-        # A wrapping label applies only to its first labelable descendant.
-        wrapping.difference_update(wrapped)
-        if (attrs.get("aria-label", "").strip() or
-                any(key in identifiers for key in attrs.get("aria-labelledby", "").split()) or
-                (native and (wrapped or row["reference"] in targets))):
-            row["labelled"] = True
+LABELABLE = ("button", "input", "meter", "output", "progress", "select", "textarea")
+LABEL_SELECTOR = ",".join((*LABELABLE, "label", "[id]", "[aria-label]", "[aria-labelledby]"))
+ATTRIBUTE_SELECTORS = {key: f"[{key}]" for key in (
+    "alt", "title", "placeholder", "data-testid", "data-test", "data-test-id",
+)}
+
+
+def attribute_filter(source, work):
+    attr = re.fullmatch(r'\[([\w:-]+)=(.+)\]', source)
+    require(attr)
+    key, test = attr[1], matcher(attr[2], work)
+    # Never insert client-provided names or patterns into worker CSS.
+    selector = ATTRIBUTE_SELECTORS.get(key, "*")
+    return selector, lambda row: key in row["attributes"] and test(row["attributes"][key])
 
 
 def filter_rows(rows, name, source, work=None):
-    if name == "internal:label":
-        test = matcher(source, work)
-        return [row for row in rows if row.get("labelled") and test(row["name"])]
-    if name in ("internal:attr", "internal:testid"):
-        attr = re.fullmatch(r'\[([\w:-]+)=(.+)\]', source)
-        require(attr)
-        test = matcher(attr[2], work)
-        return [row for row in rows if attr[1] in row["attributes"]
-                and test(row["attributes"][attr[1]])]
     if name in ("internal:has-text", "internal:has-not-text"):
         require(not any(row.get("text_truncated") for row in rows), "Text query exceeded the read limit")
         test = matcher(source, work)
@@ -213,16 +195,47 @@ class Query:
         async for batch in self.batches(selector):
             rows.extend(batch)
             require(len(rows) <= 1000, "Locator scan limit exceeded")
-        if selector == "*":
-            mark_labels(rows)
         self.cache[selector] = rows
         return rows
+
+    async def labels(self, source):
+        # Resolve associations across batches, including labels after their
+        # controls and names supplied by nodes outside a locator's scope.
+        identifiers, targets, wrapping = {}, set(), set()
+        candidates = []
+        test = matcher(source, self.work)
+        async for batch in self.batches(LABEL_SELECTOR, filtered=True):
+            for row in batch:
+                attrs, ref, tag = row["attributes"], row["reference"], row["tag"]
+                if attrs.get("id"):
+                    identifiers.setdefault(attrs["id"], ref)
+                if tag == "label":
+                    if "for" in attrs:
+                        targets.add(attrs["for"])
+                    else:
+                        wrapping.add(ref)
+                native = tag in LABELABLE and not (
+                    tag == "input" and attrs.get("type", "").lower() == "hidden")
+                wrapped = wrapping.intersection(row["ancestors"]) if native else set()
+                # Consume the first labelable descendant even when its name
+                # does not match. Never transfer the label to a later field.
+                wrapping.difference_update(wrapped)
+                direct = bool(wrapped or attrs.get("aria-label", "").strip())
+                target = attrs.get("id") if native else None
+                if (direct or target or attrs.get("aria-labelledby")) and test(row["name"]):
+                    candidates.append((row, direct, target))
+                    require(len(candidates) <= 1000, "Locator scan limit exceeded")
+        return [row for row, direct, target in candidates
+                if direct or (target in targets and identifiers.get(target) == row["reference"])
+                or any(key in identifiers for key in row["attributes"].get("aria-labelledby", "").split())]
 
     async def semantic(self, name, source, roots):
         # Inspect up to the shared call budget without materializing a full
         # document. Always finish the scan before deciding strictness.
         key = (name, source)
         text = name in ("internal:text", "text")
+        if key not in self.cache and name == "internal:label":
+            self.cache[key] = await self.labels(source)
         if key not in self.cache:
             if text:
                 selector = "*"
@@ -231,6 +244,8 @@ class Query:
                 def keep(row):
                     return row["tag"] not in ("script", "style", "head", "template") and (
                         row["text_truncated"] or test(row["text"]))
+            elif name in ("internal:attr", "internal:testid"):
+                selector, keep = attribute_filter(source, self.work)
             else:
                 selector, keep = role_filter(source, self.work)
             rows = []
@@ -334,19 +349,29 @@ class Query:
                         rows = [row for row in rows if row["reference"] in refs]
                     else:
                         refs.update(row["reference"] for row in rows)
-                        rows = [row for row in await self.css("*") if row["reference"] in refs]
+                        require(len(refs) <= 1000, "Locator scan limit exceeded")
+                        # Element IDs can predate a DOM move. Read document
+                        # order on this revision without retaining unrelated rows.
+                        rows = []
+                        if refs:
+                            async for batch in self.batches("*", filtered=True):
+                                rows.extend(row for row in batch if row["reference"] in refs)
+                                if len(rows) == len(refs):
+                                    break
+                            require(len(rows) == len(refs), "Incomplete locator union")
             elif name in ("internal:has-text", "internal:has-not-text", "visible"):
                 require(rows is not None)
                 rows = filter_rows(rows, name, source, self.work)
-            elif name in ("internal:role", "role", "internal:text", "text"):
+            elif name in ("internal:role", "role", "internal:text", "text",
+                          "internal:label", "internal:attr", "internal:testid"):
                 rows = await self.semantic(name, source, rows)
-            else:
-                visible = name == "css" and source.endswith(":visible")
+            elif name == "css":
+                visible = source.endswith(":visible")
                 if visible:
                     source = source[:-8] or "*"
-                candidates = await self.css(source if name == "css" else "*")
-                candidates = self.within(rows, candidates)
+                rows = self.within(rows, await self.css(source))
                 if visible:
-                    candidates = [row for row in candidates if row["visible"]]
-                rows = candidates if name == "css" else filter_rows(candidates, name, source, self.work)
+                    rows = [row for row in rows if row["visible"]]
+            else:
+                raise LocatorError("Unsupported selector engine")
         return rows

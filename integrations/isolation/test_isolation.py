@@ -1,7 +1,8 @@
 """Exercise the isolation broker. Supply --image only on a Docker test host."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import json
@@ -10,6 +11,7 @@ from queue import Queue
 import subprocess
 import sys
 from threading import Thread
+import time
 import unittest
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -109,14 +111,26 @@ class ProtocolTests(unittest.TestCase):
 
     def test_docker_flags_offline_by_default(self):
         argv = container_args("local:trusted", "test", 3, False)
+        self.assertEqual(argv[:2], ["docker", "create"])
         for opt in ["--pull=never", "--rm", "--read-only", "65532:65532", "--ipc=none",
                     "no-new-privileges", "--cap-drop=ALL", "--memory=768m", "--memory-swap=768m",
+                    "--log-driver=none", "--no-healthcheck", "--cgroupns=private", "fsize=0:0", "cpu=120:120",
                     "--cpus=1", "--pids-limit=64", "nofile=256:256", "core=0:0", "DASHDOM_WORKER_SLOT=3"]:
             self.assertIn(opt, argv)
         self.assertEqual(argv[argv.index("--network") + 1], "none")
         self.assertIn("bridge", container_args("local:trusted", "test", 1, True))
+        for key in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "FTP_PROXY", "ALL_PROXY"):
+            for name in (key, key.lower()):
+                self.assertIn(name + "=", argv)
         with self.assertRaises(ValueError):
             container_args("--privileged", "test", 1, False)
+
+    def test_invalid_image_options_do_not_start_native_workers(self):
+        with patch.object(subprocess, "Popen") as popen:
+            for options in ({"image": ""}, {"public": True}, {"image": "local", "allow_private_network": True}):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    serve.Browser("dashdom", **options)
+            popen.assert_not_called()
 
     def test_linux_sandbox_cannot_downgrade_to_other_modes(self):
         with patch.object(subprocess, "Popen") as popen:
@@ -144,7 +158,128 @@ class ProtocolTests(unittest.TestCase):
                 guard("other", BytesIO())
             run.assert_not_called()
             guard(name, BytesIO())
-            run.assert_called_once_with(["docker", "rm", "--force", name], timeout=10, check=False)
+            run.assert_called_once_with(["docker", "rm", "--force", "--volumes", name],
+                                        stdin=subprocess.DEVNULL, timeout=10, check=False)
+
+
+class ContainerPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.cid = "1" * 64
+        self.name = "dashdom-" + "a" * 32
+        self.config = dict(User="65532:65532", OpenStdin=True, Tty=False, Healthcheck=dict(Test=["NONE"]),
+                           Env=["PATH=/usr/bin", "DASHDOM_WORKER_SLOT=3", "TOKIO_WORKER_THREADS=2",
+                                "http_proxy=", "HTTP_PROXY="],
+                           Entrypoint=["/usr/local/bin/dashdom"], Cmd=["mcp"])
+        self.host = dict(LogConfig=dict(Type="none"), ReadonlyRootfs=True, Privileged=False,
+                         AutoRemove=True, NetworkMode="none", IpcMode="none", PidMode="",
+                         UTSMode="", UsernsMode="", CgroupnsMode="private", PublishAllPorts=False,
+                         PortBindings={}, Binds=None, VolumesFrom=None, Devices=[], DeviceRequests=None,
+                         DeviceCgroupRules=None, GroupAdd=None,
+                         CapDrop=["ALL"], CapAdd=None, SecurityOpt=["no-new-privileges"],
+                         Memory=805306368, MemorySwap=805306368, NanoCpus=1_000_000_000, PidsLimit=64,
+                         Ulimits=[dict(Name=k, Hard=n, Soft=n) for k, n in
+                                  (("cpu", 120), ("nofile", 256), ("core", 0), ("fsize", 0))])
+        self.info = dict(Config=self.config, HostConfig=self.host, Id=self.cid, Platform="linux",
+                         Path="/usr/local/bin/dashdom", Args=["mcp"], Name="/" + self.name,
+                         NetworkSettings=dict(Networks={"none": {}}), State=dict(Status="created"), Mounts=[])
+        self.check = partial(isolated_worker.check_container, name=self.name, slot=3)
+
+    def test_docker_inspect_default_shapes(self):
+        for flag in ("no-new-privileges", "no-new-privileges=true", "no-new-privileges:true"):
+            # The daemon may report null slices, empty collections or extra default ulimits.
+            host = dict(self.host, CapAdd=[], Devices=None, SecurityOpt=[flag], PortBindings=None,
+                        Ulimits=[*self.host["Ulimits"], dict(Name="nproc", Soft=128, Hard=128)])
+            for networks in (None, {}, {"none": {}}):
+                self.check(dict(self.info, HostConfig=host, Mounts=None,
+                                NetworkSettings=dict(Networks=networks)), self.cid, False)
+        omitted = {k: v for k, v in self.host.items() if k not in ("DeviceCgroupRules", "DeviceRequests")}
+        self.check(dict(self.info, HostConfig=omitted), self.cid, False)
+        self.check(dict(self.info, HostConfig=dict(self.host, NetworkMode="bridge"),
+                        NetworkSettings=dict(Networks={"bridge": {}})), self.cid, True)
+
+    def test_missing_or_weaker_container_restrictions_are_rejected(self):
+        check = self.check
+        check(self.info, self.cid, False)
+        for key, value in (("Privileged", True), ("CapAdd", ["NET_ADMIN"]), ("CapDrop", []),
+                           ("SecurityOpt", []), ("ReadonlyRootfs", False), ("IpcMode", "host"),
+                           ("SecurityOpt", ["no-new-privileges", "no-new-privileges=false"]),
+                           ("SecurityOpt", ["no-new-privileges", "seccomp=unconfined"]),
+                           ("UTSMode", "host"), ("UsernsMode", "host"), ("CgroupnsMode", "host"),
+                           ("Devices", [{}]), ("DeviceRequests", [{}]), ("DeviceCgroupRules", ["all"]),
+                           ("GroupAdd", ["extra"]), ("Binds", ["source:dest"]), ("Mounts", [{}]),
+                           ("Tmpfs", {"/work": "rw"}), ("VolumesFrom", ["source"]),
+                           ("PublishAllPorts", True), ("PortBindings", {"8080/tcp": []}),
+                           ("PidMode", "host"), ("LogConfig", {"Type": "json-file"}),
+                           ("NetworkMode", "bridge"), ("MemorySwap", -1), ("Memory", 0),
+                           ("PidsLimit", -1), ("NanoCpus", 0), ("Ulimits", []), ("AutoRemove", False)):
+            with self.subTest(key=key), self.assertRaises(RuntimeError):
+                check(dict(self.info, HostConfig=dict(self.host, **{key: value})), self.cid, False)
+        for changes in ({"Id": "other"}, {"Mounts": [{}]}, {"HostConfig": {}},
+                        {"HostConfig": None}, {"Config": []}, {"NetworkSettings": {}},
+                        {"Platform": "windows"}, {"Name": "/other"}, {"Args": []},
+                        {"Path": "/other"}, {"NetworkSettings": dict(Networks={"none": {}, "bridge": {}})},
+                        {"State": {"Status": "running"}}, {"Config": dict(self.config, Tty=True)},
+                        {"Config": dict(self.config, User="root")},
+                        {"Config": dict(self.config, Healthcheck=dict(Test=["CMD", "other"]))},
+                        {"Config": dict(self.config, Volumes={"/tmp": {}})}):
+            with self.subTest(changes=changes), self.assertRaises(RuntimeError):
+                check(dict(self.info, **changes), self.cid, False)
+
+    def test_ambiguous_limits_and_injected_environment_are_rejected(self):
+        for entry in (dict(Name="cpu", Soft=120, Hard=120), dict(Name="core", Hard=False, Soft=False)):
+            host = dict(self.host, Ulimits=[entry, *self.host["Ulimits"]])
+            with self.assertRaises(RuntimeError):
+                self.check(dict(self.info, HostConfig=host), self.cid, False)
+        for env in ([], None, [None], ["DASHDOM_WORKER_SLOT=4", "TOKIO_WORKER_THREADS=2"],
+                    [*self.config["Env"], "DASHDOM_WORKER_SLOT=99"],
+                    [*self.config["Env"], "ALL_PROXY=http://private.test"],
+                    [*self.config["Env"], "https_proxy=https://private.test"]):
+            with self.subTest(env=env), self.assertRaises(RuntimeError):
+                self.check(dict(self.info, Config=dict(self.config, Env=env)), self.cid, False)
+
+    @contextmanager
+    def mock_setup(self):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(sys, "platform", "win32"))  # No Linux guard subprocess
+            stack.enter_context(patch.object(isolated_worker, "SLOTS", iter([3])))
+            stack.enter_context(patch.object(isolated_worker.secrets, "token_hex", return_value="a" * 32))
+            replies = [self.cid.encode(), json.dumps([self.info]).encode()]
+            docker = stack.enter_context(patch.object(isolated_worker, "docker_output", side_effect=replies))
+            popen = stack.enter_context(patch.object(subprocess, "Popen"))
+            remove = stack.enter_context(patch.object(subprocess, "run"))
+            handshake = stack.enter_context(patch.object(DashDOM, "__init__", return_value=None))
+            yield popen, handshake, remove
+            create, inspect = [entry.args[0] for entry in docker.call_args_list]
+            self.assertEqual(create[:2], ["docker", "create"])
+            self.assertEqual(inspect, ["docker", "container", "inspect", self.cid])
+            self.assertEqual(create[create.index("--name") + 1], self.name)
+
+    def test_start_uses_the_verified_container_id(self):
+        with self.mock_setup() as (popen, handshake, remove):
+            popen.return_value.returncode = 0
+            with serve.Browser(None, image="local:trusted") as worker:
+                self.assertEqual(worker.container, self.name)
+                self.assertEqual(popen.call_args.args[0],
+                                 ["docker", "start", "--attach", "--interactive", self.cid])
+                handshake.assert_called_once_with(_child=popen.return_value)
+            remove.assert_not_called()
+
+    def test_rejected_container_is_removed_before_start_or_handshake(self):
+        self.host["NetworkMode"] = "host"
+        with self.mock_setup() as (popen, handshake, remove):
+            with self.assertRaisesRegex(RuntimeError, "Docker worker policy"):
+                serve.Browser(None, image="local:trusted")
+            popen.assert_not_called()
+            handshake.assert_not_called()
+            self.assertEqual(remove.call_args.args[0], ["docker", "rm", "--force", "--volumes", self.name])
+
+    def test_failed_start_uses_verified_id_for_cleanup(self):
+        with self.mock_setup() as (popen, handshake, remove):
+            popen.side_effect = OSError("start failed")
+            with self.assertRaises(OSError):
+                serve.Browser(None, image="local:trusted")
+            handshake.assert_not_called()
+            self.assertEqual(remove.call_args.args[0], ["docker", "rm", "--force", "--volumes", self.cid])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -284,6 +419,14 @@ class WindowsTests(unittest.TestCase):
         self.assertIsNotNone(child.poll())
         self.assertTrue(child.stdin.closed and child.stdout.closed)
 
+    def test_unverified_job_quotas_prevent_handshake(self):
+        from windows_job import ExtendedLimits, WindowsJob
+        with patch.object(WindowsJob, "limits", return_value=ExtendedLimits()), patch.object(
+                DashDOM, "__init__") as handshake:
+            with self.assertRaisesRegex(RuntimeError, "Windows job limits"):
+                isolated_worker.Worker(DASHDOM, windows_job=True)
+            handshake.assert_not_called()
+
     def test_kernel_blocks_second_process(self):
         from windows_job import WindowsJob
         probe = """
@@ -362,19 +505,32 @@ class DockerTests(unittest.TestCase):
             name = broker.tabs[tab].container
             names.add(name)
             data = json.loads(subprocess.check_output(["docker", "inspect", name], timeout=10))[0]
+            self.assertEqual(data["Id"], broker.tabs[tab]._container_id)
+            self.assertEqual(data["State"]["Status"], "running")
             self.assertEqual(data["Config"]["User"], "65532:65532")
             host = data["HostConfig"]
             self.assertTrue(host["ReadonlyRootfs"])
             self.assertEqual(host["NetworkMode"], "none")
+            self.assertEqual(host["CgroupnsMode"], "private")
+            self.assertEqual(host["CapDrop"], ["ALL"])
             self.assertEqual(host["PidsLimit"], 64)
             self.assertEqual(host["NanoCpus"], 1_000_000_000)
             self.assertEqual(host["Memory"], 768 * 1024 * 1024)
+            self.assertEqual(host["LogConfig"]["Type"], "none")
+            self.assertEqual(data["Config"]["Healthcheck"]["Test"], ["NONE"])
+            cpu, = [limit for limit in host["Ulimits"] if limit["Name"] == "cpu"]
+            self.assertEqual((cpu["Hard"], cpu["Soft"]), (120, 120))
             self.assertFalse(data["Mounts"])
         self.assertEqual(len(names), 2)
         broker.close()
         for name in names:
-            self.assertEqual(subprocess.check_output(
-                ["docker", "ps", "-aq", "--filter", f"name=^/{name}$"], timeout=10), b"")
+            # Auto-removal may finish just after the attached CLI exits.
+            deadline = time.monotonic() + 5
+            while subprocess.check_output(
+                    ["docker", "ps", "-aq", "--filter", f"name=^/{name}$"], timeout=10):
+                if time.monotonic() >= deadline:
+                    self.fail(f"Container {name} was not removed")
+                time.sleep(0.1)
 
 
 if __name__ == "__main__":

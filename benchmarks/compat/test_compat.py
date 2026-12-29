@@ -13,9 +13,71 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collect
+import js_snapshots
 import project_pages
 import run
 import score
+
+
+class SnapshotTests(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.plan = Path(folder.name) / "plan.json"
+        self.html = b"<output id='answer'>before</output>"
+        self.task = dict(id="www.python.org", target_id="answer", expected="private answer",
+                         sha256=js_snapshots.digest(self.html))
+
+    def write(self, *tasks):
+        self.plan.write_text(json.dumps(dict(format=js_snapshots.FORMAT, tasks=tasks)), encoding="utf-8")
+
+    def test_reject_ambiguous_and_unscoped_plans(self):
+        for tasks in ((), (self.task, self.task), (dict(self.task, id="../www.python.org"),),
+                      (dict(self.task, target_id="answer, title"),), (dict(self.task, sha256=""),),
+                      (dict(self.task, expected=""),), (dict(self.task, url="other"),)):
+            with self.subTest(tasks=tasks), self.assertRaises(ValueError):
+                self.write(*tasks)
+                js_snapshots.load_plan(self.plan, collect.sites())
+        self.plan.write_text('{"tasks":[],"tasks":[]}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            js_snapshots.load_plan(self.plan, collect.sites())
+
+    def test_require_working_negative_control_and_script_result(self):
+        for control, enabled, result in [
+            ("pass", "pass", "already_static"), ("launch_failed", "pass", "control_failed"),
+            ("timeout", "pass", "control_failed"), ("no_match", "timeout", "js_failed"),
+            ("content_mismatch", "pass", "js_verified"), ("no_match", "pass", "js_verified")
+        ]:
+            self.assertEqual(js_snapshots.classify(control, enabled), result)
+
+    @patch("js_snapshots.replay")
+    @patch("js_snapshots.engines")
+    def test_paired_reads_preserve_denominator_and_do_not_log_answers(self, engines, replay):
+        self.write(self.task, dict(self.task, id="doc.rust-lang.org"), dict(self.task, id="go.dev"))
+        (self.plan.parent / "www.python.org.html").write_bytes(self.html)
+        (self.plan.parent / "doc.rust-lang.org.html").write_bytes(b"changed")
+        server = replay.return_value.__enter__.return_value
+        server.server_port = 4545
+        engines.return_value = {"dashdom": Mock(version="A"), "firefox": Mock(version="B")}
+        for adapter in engines.return_value.values():
+            adapter.read.side_effect = [[], ["private answer"]]
+        args = SimpleNamespace(trusted_plan=self.plan, dashdom=self.plan)
+        report = js_snapshots.run(args)
+        self.assertEqual(report["summary"]["selected"], 100)
+        self.assertEqual(report["summary"]["available"], 1)
+        self.assertEqual(report["summary"]["unavailable"],
+                         {"not_planned": 97, "missing_or_invalid_file": 1, "digest_mismatch": 1})
+        self.assertEqual(report["public_corpus_credit"], 0)
+        self.assertEqual(report["summary"]["verified_by_all"], 1)
+        self.assertTrue(js_snapshots.failed(report))
+        self.assertNotIn("private answer", json.dumps(report))
+        for adapter in engines.return_value.values():
+            calls = adapter.read.call_args_list
+            self.assertEqual([call.args[1]["javascript"] for call in calls], [False, True])
+            self.assertEqual([call.args[0] for call in calls], ["http://127.0.0.1:4545/"] * 2)
+            self.assertEqual(calls[1].args[1]["selector"], "body #answer:not(title)")
+        result = js_snapshots.summarize(report["cases"], ["dashdom"])
+        self.assertIsNone(result["verified_by_all"])
 
 
 class CorpusTests(unittest.TestCase):

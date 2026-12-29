@@ -51,8 +51,11 @@ unsupported.
 
 CSS and XPath scans allow at most 1,000 elements. Role and text queries
 filter batches of up to 100 elements and retain up to 1,000 candidates.
-All steps share a 32-call budget and one revision. A truncated text
-candidate fails the lookup unless a confirmed matching descendant
+The source bridge extends this to label, placeholder, title, alternate
+text and test ID locators. A narrow query can find a field after the
+first 1,000 elements. An `or_()` union keeps document order and accepts
+up to 1,000 distinct matches. All steps share a 32-call budget and one
+revision. A truncated text candidate fails the lookup unless a confirmed matching descendant
 rules out that ancestor. XPath has a 4,096-character limit, 256 tokens, 32 expanded
 steps and a 250,000-unit traversal and comparison budget.
 
@@ -107,7 +110,11 @@ visits. Descendant queries on element handles check the handle's
 original revision. Reacquire a stale handle after the page changes.
 
 `get_by_label` requires an associated native label, `aria-label` or
-resolved `aria-labelledby`. A button's own text can still match
+resolved `aria-labelledby`. The source bridge resolves labels across
+batches, even when the label follows its field or lies outside a scoped
+locator. The first element with a matching ID owns an explicit label
+if that element is labelable. A wrapping label applies only to its first
+labelable descendant. A button's own text can still match
 `get_by_role("button", name=...)`. Name calculation uses the engine's
 bounded markup model.
 

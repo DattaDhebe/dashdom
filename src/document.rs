@@ -648,11 +648,12 @@ impl Dom {
                     .and_then(|p| self.indices.get(&p.id()))))
             }
             "connected" => return Ok(json!(current.ancestors().any(|n| n.value().is_document()))),
-            "firstChild" | "nextSibling" => {
-                let target = if op == "firstChild" {
-                    current.first_child()
-                } else {
-                    current.next_sibling()
+            "firstChild" | "lastChild" | "previousSibling" | "nextSibling" => {
+                let target = match op {
+                    "firstChild" => current.first_child(),
+                    "lastChild" => current.last_child(),
+                    "previousSibling" => current.prev_sibling(),
+                    _ => current.next_sibling(),
                 };
                 let child = target.filter(|n| !n.value().is_doctype()).map(|n| n.id());
                 return Ok(json!(child.map(|id| self.node_handle(id))));
@@ -688,6 +689,7 @@ impl Dom {
                     return Err("cannot remove document root".into());
                 }
                 self.charge(0)?;
+                self.clear_removed_focus(|node| node == id, None);
                 let removed_base = self.contains_base(id);
                 self.html.tree.get_mut(id).unwrap().detach();
                 if removed_base {
@@ -802,6 +804,7 @@ impl Dom {
             }
             "setText" | "setHtml" => {
                 self.charge(key.len())?;
+                self.clear_removed_focus(|_| false, Some(id));
                 let removed_base = self.contains_base(id);
                 let mut target = self.html.tree.get_mut(id).unwrap();
                 while let Some(mut child) = target.first_child() {
@@ -826,6 +829,7 @@ impl Dom {
                 self.charge(value.len())?;
                 self.insert_fragment(id, key, value)?;
             }
+            "editChildren" => self.edit_children(id, key, value)?,
             "append" | "prepend" | "before" => {
                 let child = *self
                     .nodes
@@ -858,6 +862,7 @@ impl Dom {
                     let sibling = sibling.id();
                     if child != sibling {
                         self.charge(0)?;
+                        self.clear_removed_focus(|node| node == child, None);
                         self.html
                             .tree
                             .get_mut(sibling)
@@ -870,6 +875,7 @@ impl Dom {
                     return Ok(Value::Null);
                 }
                 self.charge(0)?;
+                self.clear_removed_focus(|node| node == child, None);
                 let mut parent = self.html.tree.get_mut(id).unwrap();
                 if op == "prepend" {
                     parent.prepend_id(child);
@@ -883,6 +889,83 @@ impl Dom {
             _ => return Err("unknown operation".into()),
         }
         Ok(Value::Null)
+    }
+
+    // Ordinary insertion removes the old subtree before reattaching it.
+    // Dropping focus here prevents reconnecting a node from restoring it.
+    // Replacing a focused element's children leaves that element in place.
+    fn clear_removed_focus(&mut self, moved: impl Fn(NodeId) -> bool, replacing: Option<NodeId>) {
+        let Some(index) = self.focused else {
+            return;
+        };
+        let focused = self.nodes[index];
+        if moved(focused)
+            || self
+                .html
+                .tree
+                .get(focused)
+                .unwrap()
+                .ancestors()
+                .any(|node| Some(node.id()) == replacing || moved(node.id()))
+        {
+            self.focused = None;
+        }
+    }
+
+    // Validate and reserve the entire edit before detaching anything. Moving
+    // an existing node preserves its handles, live form state and listeners.
+    fn edit_children(&mut self, id: NodeId, action: &str, handles: &str) -> Result<(), String> {
+        use std::collections::HashSet;
+        if handles.len() > 65536 || !matches!(action, "append" | "prepend" | "replace") {
+            return Err("invalid child list".into());
+        }
+        let indices: Vec<usize> =
+            serde_json::from_str(handles).map_err(|_| "invalid child list")?;
+        if indices.len() > 4096 {
+            return Err("too many children".into());
+        }
+        if indices.is_empty() && action != "replace" {
+            return Ok(());
+        }
+        let target = self.html.tree.get(id).unwrap();
+        let ancestors: HashSet<_> = target.ancestors().map(|n| n.id()).collect();
+        let root = self.html.root_element().id();
+        let mut moved = HashSet::new();
+        let mut order = Vec::new();
+        // Repeated arguments move the same node to its last position.
+        for index in indices.into_iter().rev() {
+            let child = *self.nodes.get(index).ok_or("invalid child")?;
+            if child == id || child == root || ancestors.contains(&child) {
+                return Err("invalid hierarchy".into());
+            }
+            if moved.insert(child) {
+                order.push(child);
+            }
+        }
+        self.charge(order.len().saturating_sub(1) * 128)?;
+        self.clear_removed_focus(
+            |node| moved.contains(&node),
+            (action == "replace").then_some(id),
+        );
+        let mut parent = self.html.tree.get_mut(id).unwrap();
+        if action == "replace" {
+            while let Some(mut child) = parent.first_child() {
+                child.detach();
+            }
+        }
+        if action == "prepend" {
+            for child in order {
+                parent.prepend_id(child);
+            }
+        } else {
+            for child in order.into_iter().rev() {
+                parent.append_id(child);
+            }
+        }
+        if self.has_base_elements {
+            self.refresh_base(None);
+        }
+        Ok(())
     }
 
     fn insert_fragment(&mut self, id: NodeId, position: &str, html: &str) -> Result<(), String> {
@@ -1028,6 +1111,12 @@ mod tests {
         assert_eq!(parsed[1][1], 8);
         assert_eq!(parsed[2][1], 1);
         assert_eq!(dom.call("firstChild", 0, "", "").unwrap(), parsed[0]);
+        assert_eq!(dom.call("lastChild", 0, "", "").unwrap(), parsed[2]);
+        let last = parsed[2][0].as_i64().unwrap() as i32;
+        assert_eq!(
+            dom.call("previousSibling", last, "", "").unwrap(),
+            parsed[1]
+        );
         let first = parsed[0][0].as_i64().unwrap() as i32;
         assert_eq!(dom.call("nextSibling", first, "", "").unwrap(), parsed[1]);
         assert!(dom.reference(&format!("g7-e{first}")).is_err());

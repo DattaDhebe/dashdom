@@ -43,6 +43,7 @@ jobs:
         shell: bash
         run: |
           python -B benchmarks/compat/test_compat.py -v
+          python -B scripts/test_v1_contract.py -q
           python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
           python -B scripts/test_dedicated_linux.py -v
           python -B scripts/dedicated_linux.py plan
@@ -156,6 +157,10 @@ jobs:
         run: |
           python -B benchmarks/compat/run.py --dashdom $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_v1_contract.py $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/js_snapshots.py --project --dashdom $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_policy.py $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $env:DASHDOM_BIN -v
@@ -248,6 +253,10 @@ jobs:
             throw 'Expected an ARM64 PE executable'
           }
           python -B benchmarks/compat/run.py --dashdom $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_v1_contract.py $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/js_snapshots.py --project --dashdom $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_policy.py $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

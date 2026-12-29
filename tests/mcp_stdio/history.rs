@@ -79,6 +79,102 @@ impl Tab {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn replace_children_moves_handles_and_preserves_literal_strings() {
+    let mut tab = Tab::open(
+        r#"<main><div><button>Save</button></div></main><output id="log"></output>
+        <script>
+        const main = document.querySelector('main'), button = document.querySelector('button');
+        const old = main.firstChild, output = document.querySelector('output');
+        button.onclick = () => output.textContent = 'clicked';
+        main.replaceChildren(button, '<b>', 12, button);
+        const checks = [main.textContent === '<b>12Save', !main.querySelector('b'),
+            !old.isConnected, main.lastElementChild === button];
+        try { main.replaceChildren('wrong', document.body); }
+        catch (e) { checks.push(e.name === 'HierarchyRequestError'); }
+        checks.push(main.textContent === '<b>12Save');
+        main.prepend(button, 'A', button, 'B');
+        main.append('C', null);
+        checks.push(main.textContent === 'ASaveB<b>12Cnull'
+            && main.lastChild.data === 'null' && main.lastChild.previousSibling.data === 'C');
+        old.replaceChildren('discard');
+        old.replaceChildren();
+        checks.push(!old.firstChild);
+        output.textContent = checks.join(',');
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(tab.text(), "true,true,true,true,true,true,true,true");
+    tab.click("Save");
+    assert_eq!(tab.text(), "clicked");
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn moving_or_reattaching_a_subtree_does_not_restore_focus() {
+    let mut tab = Tab::open(
+        r#"<main><section><input value="kept"></section></main><aside></aside><output id="log"></output>
+        <script>
+        const main = document.querySelector('main'), aside = document.querySelector('aside');
+        const section = main.firstChild, field = section.firstChild, checks = [];
+        function record() { checks.push(document.activeElement.tagName); }
+        field.focus(); record();
+        main.replaceChildren(); record();
+        aside.append(section); record();
+        field.focus(); main.prepend(section); record();
+        field.focus(); main.replaceChildren(section); record();
+        field.focus(); main.append('sibling'); record();
+        field.replaceChildren(); record();
+        section.remove(); main.appendChild(section); record();
+        field.focus(); main.insertBefore(section, main.firstChild); record();
+        field.focus(); main.textContent = ''; main.append(section); record();
+        document.getElementById('log').textContent = checks.join(',') + ':' + field.value;
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(
+        tab.text(),
+        "INPUT,BODY,BODY,BODY,BODY,INPUT,INPUT,BODY,BODY,BODY:kept"
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rejected_child_edits_preserve_tree_and_focus() {
+    let mut tab = Tab::open(
+        r#"<main><input><b>original</b></main><aside></aside><output id="log"></output>
+        <script>
+        const main = document.querySelector('main'), aside = document.querySelector('aside');
+        const field = main.firstChild, checks = [];
+        field.focus();
+        for (const action of [
+            () => main.replaceChildren('wrong', Symbol('invalid')),
+            () => main.append(field, Symbol('invalid')),
+            () => main.prepend('wrong', document.body),
+            () => main.appendChild('wrong'),
+            () => main.appendChild(main),
+            () => main.insertBefore(field, aside),
+            () => main.removeChild(aside)
+        ]) {
+            try { action(); checks.push('unexpected success'); }
+            catch (e) { checks.push(e instanceof DOMException ? e.name + e.code : e.name); }
+        }
+        checks.push(document.activeElement === field && main.firstChild === field);
+        checks.push(main.textContent);
+        document.getElementById('log').textContent = checks.join(',');
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(
+        tab.text(),
+        "TypeError,TypeError,HierarchyRequestError3,TypeError,HierarchyRequestError3,NotFoundError8,NotFoundError8,true,original"
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn network_cursor_is_bound_to_one_live_document() {
     let mut tab = Tab::open(
         r#"<script>fetch('/trains/data?query=private#fragment')</script>"#,

@@ -76,6 +76,12 @@ class WindowsJob:
         check(attach(self.handle, int(child._handle)))
         if not self.contains(child):
             raise RuntimeError("Worker is outside the configured Windows job")
+        actual = self.limits()
+        limits = actual.BasicLimitInformation
+        if (limits.LimitFlags & FLAGS != FLAGS or limits.ActiveProcessLimit != 1
+                or limits.PerProcessUserTimeLimit != CPU_TICKS
+                or actual.ProcessMemoryLimit != MEMORY_BYTES):
+            raise RuntimeError("Windows job limits could not be verified")
 
     def contains(self, child):
         member = BOOL()

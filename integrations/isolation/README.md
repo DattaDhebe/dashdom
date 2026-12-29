@@ -49,9 +49,10 @@ python -B integrations/isolation/serve.py --dashdom target/release/dashdom.exe -
 python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom.exe --windows-job -v
 ```
 
-The broker starts the executable with empty input pipes. It assigns and
-checks a separate unnamed [Windows Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
-before sending even the MCP handshake. Each job permits one active process,
+The broker starts the executable with empty input pipes. It assigns a
+separate unnamed [Windows Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+and queries membership and the configured limits before sending the MCP
+handshake. A missing or mismatched quota stops initialization. Each job permits one active process,
 768 MiB of committed process memory and 120 seconds of cumulative user-mode
 CPU time. The broker holds the only job handle. Closing that handle, including
 when Windows ends the broker, terminates the worker. The test queries the
@@ -117,11 +118,25 @@ python3 -B integrations/isolation/serve.py --image dashdom-worker:local
 ```
 
 The broker uses the operator's Docker CLI. Choose a trusted local Docker
-daemon and image. The worker launch uses `--pull=never` and adds no host
-mounts. The example image runs as UID and GID 65532. Each container gets
+daemon and image. The host must support private cgroup namespaces and
+Docker API 1.41 or later. The broker [creates the container](https://docs.docker.com/reference/cli/docker/container/create/)
+with `--pull=never`, inspects the saved configuration, then
+[starts the verified container ID](https://docs.docker.com/reference/cli/docker/container/start/).
+It rejects volumes, mounts, additional devices, published ports and
+incompatible settings before sending browser input. It never falls back
+to a native worker. It overrides Docker CLI proxy defaults with empty
+values and checks for nonempty proxy variables in the container environment.
+Other environment variables from the trusted image remain. Image health checks
+are disabled. The [Docker logging driver](https://docs.docker.com/engine/logging/configure/)
+is `none` to keep MCP replies out of container logs.
+
+The selected executable runs as UID and GID 65532. Each container gets
 a read-only root filesystem, no additional privileges, all capabilities
-dropped, IPC mode `none`, one CPU of quota, 768 MiB memory with no
-extra swap, 64 processes, 256 file descriptors and no core dumps.
+dropped, a private cgroup namespace, IPC mode `none`, one CPU of quota, 768 MiB memory with no
+extra swap, 64 processes, 256 file descriptors and 120 CPU seconds per
+process. File growth and core dumps are disabled. The policy check uses
+the daemon's reported configuration. Runtime enforcement depends on the
+host kernel and Docker daemon.
 Docker removes exited containers automatically. On Linux a separate
 guard watches for broker exit and requests removal of its individual
 worker on unexpected EOF. This cleanup requires a responsive Docker daemon.

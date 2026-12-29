@@ -1,0 +1,188 @@
+{
+  "dashdom_article": {"type": "object",
+    "properties": {
+      "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 20},
+      "offset": {"type": ["integer", "null"], "minimum": 0},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_changes": {"type": "object", "required": ["since"],
+    "properties": {
+      "session_id": {"type": ["string", "null"]},
+      "since": {"type": "integer", "minimum": 0}
+    }
+  },
+  "dashdom_click": {"type": "object",
+    "properties": {
+      "element_ref": {"type": ["string", "null"]},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]},
+      "target": {"type": ["object", "null"], "required": ["role", "name"], "properties": {"name": {"type": "string"}, "role": {"type": "string"}}},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_click_link": {"type": "object", "required": ["element_ref"],
+    "properties": {
+      "element_ref": {"type": "string"},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_close_page": {"type": "object",
+    "properties": {
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_close_session": {"type": "object",
+    "properties": {
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_controls": {"type": "object",
+    "properties": {
+      "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 100},
+      "name": {"type": ["string", "null"]},
+      "offset": {"type": ["integer", "null"], "minimum": 0},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "role": {"type": ["string", "null"]},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_extract": {"type": "object", "required": ["selector"],
+    "properties": {
+      "limit": {"type": ["integer", "null"], "minimum": 0},
+      "locator": {"type": "boolean", "default": false},
+      "offset": {"type": ["integer", "null"], "minimum": 0},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "selector": {"type": "string"},
+      "session_id": {"type": ["string", "null"]},
+      "text_only": {"type": "boolean", "default": false}
+    }
+  },
+  "dashdom_fill": {"type": "object", "required": ["value"],
+    "properties": {
+      "element_ref": {"type": ["string", "null"]},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]},
+      "target": {"type": ["object", "null"], "required": ["role", "name"], "properties": {"name": {"type": "string"}, "role": {"type": "string"}}},
+      "value": {"type": "string"},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_go_back": {"type": "object",
+    "properties": {
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_go_forward": {"type": "object",
+    "properties": {
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_history": {"type": "object",
+    "properties": {
+      "action": {"type": "string", "enum": ["list", "go", "reload"]},
+      "entry_id": {"type": ["integer", "null"], "minimum": 0},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_interact": {"type": "object", "required": ["action"],
+    "properties": {
+      "action": {"type": "string", "enum": ["focus", "blur", "select_text", "insert_text", "type", "backspace", "delete"]},
+      "element_ref": {"type": ["string", "null"]},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]},
+      "target": {"type": ["object", "null"], "required": ["role", "name"], "properties": {"name": {"type": "string"}, "role": {"type": "string"}}},
+      "text": {"type": ["string", "null"]},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_navigate": {"type": "object", "required": ["url"],
+    "properties": {
+      "idle_ms": {"type": ["integer", "null"], "minimum": 1, "maximum": 5000},
+      "javascript": {"type": ["boolean", "null"]},
+      "language": {"type": ["string", "null"]},
+      "session_id": {"type": ["string", "null"]},
+      "timeout_ms": {"type": ["integer", "null"], "minimum": 1, "maximum": 30000},
+      "url": {"type": "string"},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_network": {"type": "object",
+    "properties": {
+      "after": {"type": ["integer", "null"], "minimum": 0},
+      "document_id": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_press": {"type": "object", "required": ["key"],
+    "properties": {
+      "element_ref": {"type": ["string", "null"]},
+      "key": {"type": "string", "enum": ["Enter", "Space", "Tab", "Shift+Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Escape"]},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]},
+      "target": {"type": ["object", "null"], "required": ["role", "name"], "properties": {"name": {"type": "string"}, "role": {"type": "string"}}},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_select": {"type": "object", "required": ["values"],
+    "properties": {
+      "element_ref": {"type": ["string", "null"]},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]},
+      "target": {"type": ["object", "null"], "required": ["role", "name"], "properties": {"name": {"type": "string"}, "role": {"type": "string"}}},
+      "values": {"type": "array", "maxItems": 100, "items": {"type": "string"}},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_snapshot": {"type": "object",
+    "properties": {
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_table": {"type": "object",
+    "properties": {
+      "index": {"type": ["integer", "null"], "minimum": 0},
+      "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 20},
+      "offset": {"type": ["integer", "null"], "minimum": 0},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_text": {"type": "object",
+    "properties": {
+      "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 4000},
+      "offset": {"type": ["integer", "null"], "minimum": 0},
+      "query": {"type": ["string", "null"]},
+      "revision": {"type": ["integer", "null"], "minimum": 0},
+      "session_id": {"type": ["string", "null"]}
+    }
+  },
+  "dashdom_wait": {"type": "object",
+    "properties": {
+      "idle_ms": {"type": ["integer", "null"], "minimum": 1, "maximum": 5000},
+      "selector": {"type": ["string", "null"]},
+      "session_id": {"type": ["string", "null"]},
+      "text": {"type": ["string", "null"]},
+      "timeout_ms": {"type": ["integer", "null"], "minimum": 1, "maximum": 30000},
+      "view": {"type": "string", "enum": ["full", "summary", "text", "refs", "overview", "markdown"]}
+    }
+  },
+  "dashdom_workflow": {"type": "object", "required": ["url", "selector"],
+    "properties": {
+      "fields": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["name", "value"], "properties": {"name": {"type": "string"}, "value": {"type": "string"}}}},
+      "idle_ms": {"type": ["integer", "null"], "minimum": 1, "maximum": 5000},
+      "javascript": {"type": ["boolean", "null"]},
+      "language": {"type": ["string", "null"]},
+      "limit": {"type": ["integer", "null"], "minimum": 1, "maximum": 100},
+      "selector": {"type": "string"},
+      "session_id": {"type": ["string", "null"]},
+      "submit": {"type": ["string", "null"]},
+      "timeout_ms": {"type": ["integer", "null"], "minimum": 1, "maximum": 30000},
+      "url": {"type": "string"},
+      "wait_selector": {"type": ["string", "null"]},
+      "wait_text": {"type": ["string", "null"]}
+    }
+  }
+}

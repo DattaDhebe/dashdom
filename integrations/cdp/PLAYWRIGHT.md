@@ -96,7 +96,7 @@ configuration first. File and network permissions remain unchanged.
 
 ## Network events
 
-With a v0.9.0 worker, each page runs independently. All CDP
+With a v0.9.0 or later worker, each page runs independently. All CDP
 sessions attached to one page share an ordered queue. The bridge accepts
 up to 32 queued commands per page and 64 pending page operations across
 the connection. Excess commands receive an error.
@@ -200,9 +200,11 @@ The adapter decodes Playwright 1.66.1's serialized locator requests. It
 doesn't execute injected client scripts. Each new evaluation queries the
 live document. A scan shares one revision across its pages and sends
 the same revision with the action, so changes can invalidate a target.
-The bridge caps a CSS scan at 1,000 elements. Role and text locators
-filter successive batches of up to 100 elements, retaining at most 1,000
-candidates. The complete evaluation shares a limit of 32 extraction calls.
+CSS and XPath scans stop at 1,000 elements. Role, text, label, placeholder,
+title, alt text and test ID locators filter batches of up to 100 elements,
+retaining at most 1,000 candidates. A narrow query can reach a control
+past the first 1,000 nodes. An `or_()` union removes duplicates and keeps
+document order. The evaluation shares a limit of 32 extraction calls.
 Selectors allow up to 20 parts with three levels of nesting.
 Each page retains at most 256 locator handles and 4 MiB of serialized
 handle data. `element_handles()` accepts up to 100 matches at a time.

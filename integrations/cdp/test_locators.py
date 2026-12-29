@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -376,6 +377,40 @@ class NativeLocators(LocatorFixture):
         async with self.page(html) as p:
             with self.assertRaisesRegex(Error, "Text query exceeded the read limit"):
                 await p.get_by_text("Choose").count()
+
+    async def test_large_document_labels_cross_batches_and_scope(self):
+        # Names refer to labels beyond the scope and on a different batch.
+        rows = b"".join(f'<p id="row{i}"></p>'.encode() for i in range(1250))
+        html = (b"""<section><input id="city"><input id="code" aria-labelledby="code-label">
+                  <input title="City" id="unlabelled"></section><label>Platform""" + rows
+                + b"""<input id="number"><input id="ignored" title="Platform"></label>
+                  <label for="city">City</label><span id="code-label">Stop code</span>
+                  <input aria-label="City" id="other"><input id="city" title="City">
+                  <input id="missing" title="Stop code" aria-labelledby="absent">""")
+        async with self.page(html) as p:
+            self.assertEqual(await p.get_by_label("City", exact=True).count(), 2)
+            with self.assertRaisesRegex(Error, "strict mode violation"):
+                await p.get_by_label("City").fill("Wrong")
+            await p.locator("section").get_by_label("City").fill("Kyoto")
+            self.assertEqual(await p.locator("section input").first.input_value(), "Kyoto")
+            self.assertEqual(await p.get_by_label(re.compile("^Stop code$")).get_attribute("id"), "code")
+            self.assertEqual(await p.get_by_label("Platform").get_attribute("id"), "number")
+
+    async def test_large_document_attribute_selectors(self):
+        html = (b'<div data-testid="choice" title="Info"></div>'
+                + b'<span data-testid="item" title="Other"></span>' * 1250
+                + b"""<section><input placeholder="Search trains" data-testid="choice">
+                    <img title="Info" alt="Route map"></section>""")
+        async with self.page(html) as p:
+            self.assertEqual(await p.get_by_test_id("choice").count(), 2)
+            self.assertEqual(await p.get_by_title(re.compile("^info$", re.I)).count(), 2)
+            await p.get_by_placeholder("Search trains").fill("G24")
+            self.assertEqual(await p.locator("section").get_by_test_id("choice").input_value(), "G24")
+            self.assertEqual(await p.get_by_alt_text("route").get_attribute("title"), "Info")
+            union = p.get_by_alt_text("route").or_(p.get_by_placeholder("Search trains"))
+            self.assertEqual(await union.evaluate_all("list => list.map(el => el.tagName)"), ["INPUT", "IMG"])
+            with self.assertRaisesRegex(Error, "Locator scan limit exceeded"):
+                await p.get_by_test_id("item").count()
 
     async def test_live_option_state_across_locator_batches(self):
         html = (b"<select multiple><option selected>First</option>" + b"<option>Other</option>" * 110

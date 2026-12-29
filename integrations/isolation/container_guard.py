@@ -8,7 +8,8 @@ def guard(name, control):
     if not re.fullmatch(r"dashdom-[0-9a-f]{32}", name):
         raise ValueError("Expected a generated DashDOM worker name")
     if control.read(1) == b"":
-        subprocess.run(["docker", "rm", "--force", name], timeout=10, check=False)
+        subprocess.run(["docker", "rm", "--force", "--volumes", name],
+                       stdin=subprocess.DEVNULL, timeout=10, check=False)
 
 
 if __name__ == "__main__":

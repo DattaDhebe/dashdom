@@ -100,6 +100,12 @@ uses its own stored destination when it needs to fetch a page.
 | Linux x64 sandbox | Landlock file rules, seccomp filters, no new privileges, CPU affinity and resource limits. Setup must succeed before the worker runs. | Host kernel, network and PID namespace |
 | Docker | Unprivileged user, read-only root, dropped capabilities, CPU, memory and process limits. Networking is off by default. | Host kernel. Enabling bridge networking requires host-level egress controls for stronger restrictions. |
 
+The broker checks the Windows job limits after assignment. In Docker
+mode it creates a stopped container, inspects its settings, then attaches
+to that same container ID. A failed check stops startup before the broker
+sends any MCP request. The [isolation guide](../integrations/isolation/)
+lists the checks and host requirements.
+
 Use a separate deployment for each trust boundary. The broker controls
 worker launch and must stay trusted. No mode promises complete browser
 isolation. See [deployment guidance](../SECURITY.md), the

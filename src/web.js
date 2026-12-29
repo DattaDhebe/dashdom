@@ -149,12 +149,14 @@
             this.name = String(name);
         }
         get code() {
-            return this.name === "AbortError" ? 20 : this.name === "TimeoutError" ? 23 :
-                this.name === "InvalidStateError" ? 11 : 0;
+            return this.name === "HierarchyRequestError" ? 3 : this.name === "NotFoundError" ? 8 :
+                this.name === "InvalidStateError" ? 11 : this.name === "AbortError" ? 20 :
+                this.name === "TimeoutError" ? 23 : 0;
         }
     }
     for (const target of [DOMException, DOMException.prototype])
-        for (const [key, value] of Object.entries({INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}))
+        for (const [key, value] of Object.entries({HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
+            INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}))
             Object.defineProperty(target, key, {value, enumerable:true});
 
     // Cancellation runs before the abort event, independent of application
@@ -276,6 +278,7 @@
         get parentElement() { return this === document ? null : node(invoke("parent", this[nodeId])); }
         get parentNode() { return this.parentElement || (this !== document && this.isConnected ? document : null); }
         get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
+        get previousSibling() { return this === document ? null : node(invoke("previousSibling", this[nodeId])); }
         contains(other) {
             for (let n = other; n; n = n.parentNode) if (n === this) return true;
             return false;
@@ -363,6 +366,32 @@
             }
         });
     }
+    function childHandle(child) {
+        if (child === document) throw new DOMException("Invalid child", "HierarchyRequestError");
+        if (!(child instanceof Node) || nodes.get(child[nodeId]) !== child)
+            throw new TypeError("Expected a node");
+        return child[nodeId];
+    }
+    function insertNodes(parent, operation, key, value) {
+        try {
+            invoke(operation, parent[nodeId], key, value);
+        } catch (error) {
+            if (error.message === "invalid hierarchy")
+                throw new DOMException(error.message, "HierarchyRequestError");
+            if (error.message === "not a child")
+                throw new DOMException(error.message, "NotFoundError");
+            throw error;
+        }
+    }
+    function editChildren(parent, operation, children) {
+        if (children.length > 4096) throw new RangeError("too many children");
+        // Complete string conversion before creating text nodes. A later
+        // failed conversion must not change the page revision or its tree.
+        const converted = children.map(child => child instanceof Node ? child : `${child}`);
+        const handles = converted.map(child => typeof child === "string"
+            ? document.createTextNode(child)[nodeId] : childHandle(child));
+        insertNodes(parent, "editChildren", operation, stringify(handles));
+    }
     class Element extends Parent {
         // The engine has no layout viewport. A scroll request cannot move
         // an element or generate a scroll event.
@@ -390,6 +419,7 @@
         get attributes() { return invoke("attributes", this[nodeId]).map(([name, value]) => ({name, value})); }
         get childNodes() { return invoke("childNodes", this[nodeId]).map(node); }
         get firstChild() { return node(invoke("firstChild", this[nodeId])); }
+        get lastChild() { return node(invoke("lastChild", this[nodeId])); }
         get classList() { return new TokenList(this); }
         get dataset() {
             const element = this;
@@ -425,21 +455,23 @@
         hasAttribute(key) { return this.getAttribute(key) !== null; }
         setAttribute(key, value) { invoke("set", this[nodeId], String(key).toLowerCase(), value); }
         removeAttribute(key) { invoke("unset", this[nodeId], String(key).toLowerCase()); }
-        appendChild(child) { invoke("append", this[nodeId], child[nodeId]); return child; }
+        appendChild(child) { insertNodes(this, "append", childHandle(child)); return child; }
         insertBefore(child, before) {
             if (before == null) return this.appendChild(child);
-            invoke("before", this[nodeId], child[nodeId], before[nodeId]);
+            insertNodes(this, "before", childHandle(child), childHandle(before));
             return child;
         }
         removeChild(child) {
-            if (child.parentElement !== this) throw new Error("not a child");
+            if (!(child instanceof Node)) throw new TypeError("Expected a node");
+            if (child.parentElement !== this) throw new DOMException("not a child", "NotFoundError");
             child.remove();
             return child;
         }
         focus() { moveFocus(this); }
         blur() { if (document.activeElement === this) moveFocus(null); }
-        append(...children) { for (const child of children) this.appendChild(child); }
-        prepend(...children) { for (const child of children.reverse()) invoke("prepend", this[nodeId], child[nodeId]); }
+        append(...children) { editChildren(this, "append", children); }
+        prepend(...children) { editChildren(this, "prepend", children); }
+        replaceChildren(...children) { editChildren(this, "replace", children); }
         insertAdjacentHTML(position, html) { invoke("adjacent", this[nodeId], String(position).toLowerCase(), html); }
         remove() { invoke("remove", this[nodeId]); }
         get selectedOptions() { if (this.tagName === "SELECT") return invoke("options", this[nodeId], "selected").map(node); }

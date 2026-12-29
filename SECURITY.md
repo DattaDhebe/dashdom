@@ -38,8 +38,9 @@ command still uses a single process.
 On Windows, `--windows-job` assigns the worker to a
 [Job Object](integrations/isolation/#native-windows-jobs) before MCP
 initialization. The job limits processes, memory and CPU time and ends the
-worker when the broker closes its handle. A failed assignment stops the
-worker. A job retains the host account's access to files and the network.
+worker when the broker closes its handle. The broker verifies the assigned
+limits before forwarding requests. A failed check stops the worker.
+A job retains the host account's access to files and the network.
 
 On supported Linux x86-64 hosts, `--linux-sandbox` starts workers under
 [Landlock and seccomp](integrations/isolation/#native-linux-sandbox).
@@ -51,7 +52,10 @@ the broker to process untrusted documents.
 
 For stronger separation, the optional Linux container runs with a read-only
 root filesystem, no host mounts or capabilities, CPU and memory quotas and
-networking disabled by default. Enabling `--public-network` selects Docker
+networking disabled by default. The broker inspects the stopped container
+before starting it by ID and rejects unexpected mounts or missing limits.
+Image health checks and Docker logging are disabled for these workers.
+Enabling `--public-network` selects Docker
 bridge networking. Enforce outbound restrictions on the host as well.
 Keep the Docker daemon and socket private. Containers share the host kernel.
 
