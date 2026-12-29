@@ -46,6 +46,7 @@ jobs:
           python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
           python -B scripts/test_dedicated_linux.py -v
           python -B scripts/dedicated_linux.py plan
+          python -B integrations/codspeed/test_benchmark.py -v
           python -B integrations/local-api/test_server.py -v
       - name: Check agent installation manifests and the published MCP catalog
         run: python -B scripts/check_integrations.py

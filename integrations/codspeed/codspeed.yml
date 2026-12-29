@@ -1,0 +1,3 @@
+benchmarks:
+  - name: DashDOM CLI and Python harness on 15 local pages
+    exec: python3 -B dashdom/benchmarks/compat/run.py --dashdom dashdom/target/release/dashdom

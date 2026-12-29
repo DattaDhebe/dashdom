@@ -5,6 +5,15 @@ Lightpanda on an exclusively reserved physical x86_64 Linux machine. It runs
 the existing [frozen workload and acceptance checks](BENCHMARKS.md#frozen-workload).
 The launcher does not reserve a machine, install software or submit results.
 
+## Use a hosted physical runner
+
+The [CodSpeed companion repository](../integrations/codspeed/) includes a
+manual workflow for a private GitHub organization repository. Start with
+`probe` to check the actual runner and its resource controls. A successful
+probe does not establish exclusivity. The comparison requires independent
+confirmation, repeats the checks and saves a build record and evidence for
+offline verification. No CodSpeed hardware result has been recorded.
+
 ## Preview anywhere
 
 From the repository root with Python 3.11 or newer, inspect the exact commands
@@ -14,6 +23,7 @@ binaries or network connection and produce no performance measurements.
 ```sh
 python3 -B scripts/dedicated_linux.py plan
 python3 -B scripts/test_dedicated_linux.py -v
+python3 -B integrations/codspeed/test_benchmark.py -v
 ```
 
 ## Prepare the machine

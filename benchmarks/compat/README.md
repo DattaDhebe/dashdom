@@ -62,6 +62,21 @@ CDP support for isolated contexts, routing and DOM queries. Unsupported
 operations or an unavailable endpoint count as failures. No Lightpanda
 installation or browser download is part of this runner.
 
+## Run the GitHub Actions audit
+
+On the default branch, select **Actions → Static extraction audit → Run
+workflow**. The [workflow](../../.github/workflows/site-audit.yml) builds
+DashDOM and checks the 15 local pages against Firefox. By default it never
+contacts the sites in the public list.
+
+Only after checking permission for automated reads, select the public
+collection checkbox to attempt all 100 sites once. Both browsers receive
+the same document bytes with scripts disabled. The artifact keeps the
+local results, the first attempt and both scores for seven days, including
+when the frozen test falls short of 90 passes. Unavailable sites stay in the
+denominator. This measures static extraction on this list. It cannot establish
+compatibility with 90% of websites.
+
 ## Opt into public collection
 
 Only enable this mode where automated reads are permitted. Start small.

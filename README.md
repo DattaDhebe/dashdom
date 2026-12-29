@@ -42,8 +42,9 @@ after every task. Brief peaks between samples could be higher.
 These charts describe the measured Windows build. The separate
 [v0.8.0 process measurements](docs/results/v0.8.0/#hosted-process-measurements)
 show startup and idle memory on six GitHub-hosted runners. The
-[dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
-when a physical host is available. No dedicated-host result has been recorded.
+[dedicated Linux comparison](docs/DEDICATED_LINUX.md) can run on a reserved
+machine or through the [CodSpeed setup](integrations/codspeed/) after
+the machine passes its checks. No dedicated-host result has been recorded.
 
 ## Browser architecture
 

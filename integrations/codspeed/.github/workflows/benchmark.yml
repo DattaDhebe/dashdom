@@ -1,0 +1,105 @@
+name: DashDOM on dedicated Linux
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Choose compare-exclusive only after confirming exclusive physical host access for this job"
+        type: choice
+        required: true
+        default: probe
+        options:
+          - probe
+          - compare-exclusive
+
+permissions: {}
+
+concurrency:
+  group: dashdom-dedicated
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    if: >-
+      github.event.repository.private &&
+      github.event.repository.owner.type == 'Organization' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (inputs.mode == 'probe' || inputs.mode == 'compare-exclusive')
+    runs-on: codspeed-macro-x64-ryzen-9950x-ubuntu-24-04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DASHDOM_REV: 6d80b85a9e90c3e59b2d2db594bb6f2b72653a4d # v0.8.0
+    defaults:
+      run:
+        shell: bash
+        working-directory: dashdom
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: DattaDhebe/dashdom
+          ref: ${{ env.DASHDOM_REV }}
+          path: dashdom
+          persist-credentials: false
+      - name: Check the reservation environment before building
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DASHDOM_REV"
+          mkdir -p target
+          systemd-run --user --scope --quiet -p MemoryMax=2G -p CPUQuota=200% \
+            python3 -B ../benchmark.py probe 2>&1 | tee target/probe.log
+      - if: inputs.mode == 'compare-exclusive'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13.11'
+      - name: Test the workload and record the locked release build
+        if: inputs.mode == 'compare-exclusive'
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          python3 -B benchmarks/test_bench.py -v
+          rustup toolchain install 1.101.0 --profile minimal
+          rustup override set 1.101.0
+          python3 -B scripts/dedicated_linux.py build --build-record target/dedicated-build.json \
+            2>&1 | tee target/dedicated-build.log
+          curl -fsSL --retry 3 https://github.com/lightpanda-io/browser/releases/download/1.0.11/lightpanda-x86_64-linux -o target/lightpanda
+          echo '8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120  target/lightpanda' | sha256sum -c -
+          chmod +x target/lightpanda
+      - name: Measure the frozen workload once, outside CodSpeed instrumentation
+        if: inputs.mode == 'compare-exclusive'
+        id: paired
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          systemd-run --user --scope --quiet -p MemoryMax=2G -p CPUQuota=200% \
+            python3 -B ../benchmark.py compare-exclusive 2>&1 | tee target/paired.log
+      - name: Replay even a comparison that missed a performance gate
+        if: ${{ !cancelled() && (steps.paired.outcome == 'success' || steps.paired.outcome == 'failure') }}
+        run: |
+          set -euo pipefail
+          python3 -B ../benchmark.py verify 2>&1 | tee target/replay.log
+      - name: Preserve the probe, build and raw evidence even after failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dashdom-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dashdom/target/probe.log
+            dashdom/target/dedicated-build.*
+            dashdom/target/paired.log
+            dashdom/target/replay.log
+            dashdom/target/dedicated-linux/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Track the separate 15-page offline suite in CodSpeed
+        if: ${{ !cancelled() && (steps.paired.outcome == 'success' || steps.paired.outcome == 'failure') && hashFiles('dashdom/target/dedicated-linux/evidence.json') != '' }}
+        timeout-minutes: 4
+        uses: CodSpeedHQ/action@01e9a8a1ba73bc29137fe35fcee980e6c565fe16 # v5.8.3
+        with:
+          mode: walltime
