@@ -14,6 +14,7 @@ import sys
 
 
 HERE = Path(__file__).resolve()
+BENCHMARKS = HERE.parents[1]
 SIZES = {"small": 2, "large": 2048}
 SELECTOR = "main [data-proof]"
 
@@ -46,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
 def measure(binary, port, name):
     """One fresh helper per CLI child keeps Unix RUSAGE_CHILDREN independent."""
     if sys.platform == "win32":
-        sys.path.insert(0, str(HERE.parent))
+        sys.path.insert(0, str(BENCHMARKS))
         from windows_usage import usage
     else:
         import resource
@@ -69,18 +70,21 @@ def measure(binary, port, name):
         if child.returncode:
             raise RuntimeError(f"{name} command failed with exit {child.returncode}")
         if sys.platform == "win32":
-            peak = (usage(child.pid)[1] or 0) * 1024
+            cpu, peak_kib = usage(child.pid)
+            peak = (peak_kib or 0) * 1024
         else:
-            peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+            counters = resource.getrusage(resource.RUSAGE_CHILDREN)
+            cpu = counters.ru_utime + counters.ru_stime
+            peak = counters.ru_maxrss
             if sys.platform == "linux":
                 peak *= 1024
     expected = [{"tag": "h1", "text": f"{name} & complete"},
                 {"tag": "p", "text": "Middle 東京"},
                 {"tag": "footer", "text": "End 🍎"}]
-    if peak <= 0 or elapsed <= 0 or json.loads(output) != {"url": url, "elements": expected}:
+    if cpu is None or cpu < 0 or peak <= 0 or elapsed <= 0 or json.loads(output) != {"url": url, "elements": expected}:
         raise RuntimeError(f"{name} failed output or process-counter validation")
     digest = sha256(output.replace(origin.encode(), b"<loopback>")).hexdigest()
-    return dict(elapsed_ns=elapsed, peak_bytes=peak, output_sha256=digest)
+    return dict(elapsed_ns=elapsed, cpu_ns=round(cpu * 1e9), peak_bytes=peak, output_sha256=digest)
 
 
 def run(builds, pairs):
@@ -115,7 +119,7 @@ def run(builds, pairs):
         for build in builds:
             rows = [s for s in samples if s["pair"] and s["page"] == name and s["build"] == build]
             medians[name][build] = {key: median(row[key] for row in rows)
-                                    for key in ("elapsed_ns", "peak_bytes")}
+                                    for key in ("elapsed_ns", "cpu_ns", "peak_bytes")}
     return dict(fixtures=fixtures, samples=samples, medians=medians)
 
 
@@ -139,7 +143,7 @@ def main():
     hashes = {name: digest(path) for name, path in builds.items()}
     if hashes["baseline"] == hashes["candidate"]:
         parser.error("The two executable files are identical")
-    scripts = [HERE, HERE.with_name("windows_usage.py")]
+    scripts = [HERE, BENCHMARKS / "windows_usage.py"]
     report = dict(scope="One fresh CLI process per static loopback extraction, pair 0 excluded",
                   os=platform.platform(), arch=platform.machine(), python=platform.python_version(),
                   counter="peak working set" if sys.platform == "win32" else "peak RSS",
