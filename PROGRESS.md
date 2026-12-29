@@ -4,6 +4,20 @@ Updated 2026-12-29. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v1.0.0
 
+The [implementation plan](docs/VERSIONS.md) covers v1.1.0 through v2.0.0.
+The v1.1.0 work starts with [100 public page reads](docs/results/web-reads/)
+and [local JavaScript actions](benchmarks/compat/INTERACTIONS.md). The
+public test counts each site once and separates initial HTML, settled
+reads and partial results. The [ten-session test](benchmarks/compat/SESSIONS.md)
+checks overlap, state separation and reuse of session names.
+
+On [5fd2016](docs/results/engine-5fd2016/), Linux x64 passed 57/57
+local workflows, 60/60 checks on ten overlapping sessions and 987/987
+pinned URL constructor cases. The [Windows comparison](docs/results/interactions/windows-57.json)
+passed all 57 cases on each of four engines. The public recovery audit
+found 16 clean and 32 partial matches. Neither result verifies the broader
+website goal.
+
 The [three local interactions](docs/results/interactions/) now pass in
 DashDOM, Chrome, Edge and Firefox. DashDOM v1.0.0 missed the template
 case. The source build supports cloning detached fragments and limits

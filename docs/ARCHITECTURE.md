@@ -6,6 +6,38 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 
 ![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
 
+## How the compatibility runner reads a page
+
+The development [public read suite](../benchmarks/compat/live_workflows.py)
+starts a fresh, confined Linux process for each site. Each worker receives
+one task and makes anonymous HTTPS requests. Its scripted and static reads
+share the same document response, including the response content policy.
+
+```mermaid
+flowchart TD
+    Plan[100 declared tasks] --> Worker[One confined worker per site]
+    Worker --> Gate[HTTPS, origin, robots and request budgets]
+    Gate --> Response[One HTML response]
+    Response --> Before[Extract original text]
+    Before --> Release[Drop the control tree]
+    Release --> Active[Live document and QuickJS]
+    Active --> Assets[Checked script requests]
+    Assets --> Active
+    Active --> Ready[Wait for quiet and capture one revision]
+    Ready --> After[Read matched text and links]
+    Before --> Compare[Classify the outcome]
+    After --> Compare
+    Active --> Issues[Script failures and partial reads]
+    Issues --> Compare
+    Gate --> Denied[Unavailable or blocked]
+    Denied --> Compare
+    Compare --> Report[Counts and categories without page content]
+```
+
+The [dashboard](compatibility.html) uses the recorded report. Viewing a
+report issues no requests to the tested sites. A partial match stays
+separate from a read completed without recorded startup failures.
+
 ## Choose a process boundary
 
 | Entry point | Where state lives | When it ends |

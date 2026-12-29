@@ -4,6 +4,26 @@
 The [1.x stability policy](docs/STABILITY.md) defines the core interface.
 See the [browser reference](docs/SPEC.md) for web API coverage.
 
+## From v1.1.0 to v2.0.0
+
+The recommended order starts with real sites, then automation compatibility,
+then isolation. The [version plans](docs/VERSIONS.md) list implementation
+steps, tests and proposed targets for every release. The last published
+baseline is [v1.0.0](docs/results/v1.0.0/).
+
+| Version | Implementation priority | How to check it |
+| --- | --- | --- |
+| **v1.1.0** · in development | Make page reads, hydration and actions reliable | [100 public reads](benchmarks/compat/#public-reads-with-javascript), 50+ local workflows, 987 URL cases |
+| v1.2.0 | Expand Playwright and CDP | A fixed Python and Node API suite with 100+ regression tests |
+| v1.3.0 | Confine untrusted work per site | Native platform tests, resource limits and independent review |
+| v1.4.0 | Crawl and extract structured data | Resume an interrupted run and verify its exports |
+| v1.5.0 | Reduce memory and scale concurrent work | Matched browser benchmarks, 100 sessions and a 24-hour run |
+| v1.6.0 | Expand JavaScript and web APIs | Pinned web tests and framework applications |
+| v1.7.0 | Integrate agents and SDKs | Installation, discovery, consent and replay tests |
+| v1.8.0 | Make failures and timings inspectable | An optional inspector with redacted traces and reproducible reports |
+| v1.9.0 | Prove release readiness | 1,000 tasks, seven continuous days and signed packages |
+| v2.0.0 | Orchestrate isolated browser workers | Multi-tenant deployments, 2,000 tasks and 500+ sessions |
+
 ## Version 1.0.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.

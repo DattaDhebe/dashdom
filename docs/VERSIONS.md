@@ -1,0 +1,196 @@
+# DashDOM implementation plan through v2.0.0
+
+DashDOM runs JavaScript for browser automation, crawling and AI agents.
+It has no graphical renderer. Keep screenshots, pixel hit testing and
+bundled AI models outside the engine. A developer should be able to run a
+local browser without deploying a service or supplying an AI provider key.
+
+[Current releases](../CHANGELOG.md) · [Progress and evidence](../PROGRESS.md) ·
+[Contributor roadmap](../ROADMAP.md) · [Stable interfaces](STABILITY.md)
+
+Only v1.0.0 of the milestones below has shipped. The recommendations are
+ordered within each release. Ship fixes as patches when ready, particularly
+those affecting isolation. Document incomplete features with each release.
+
+## v1.1.0 · Real websites
+
+1. Freeze 100 public tasks before collection. Measure each scripted read
+   against the original HTML from the same response. Keep denied requests,
+   unavailable pages and errors in the denominator. Publish the categories
+   and cases in an interactive dashboard.
+2. Ship template, fragment and locator changes. Check hydration and keyed
+   updates in React and Vue, split modules in Angular and route changes
+   with dynamically loaded Next.js chunks. Verify content and history.
+3. Add Shadow DOM traversal, slots, event propagation and focus tests.
+   Exercise late mutations, readiness events, lazy data, named-control
+   waits, form validation and submitter behavior.
+4. Check at least 50 local workflows against browsers, retain all 987 URL
+   constructor passes and preserve the CLI and MCP contracts. Expand the
+   public sample with sites where a user action or a script is necessary.
+   A read that already succeeds from static HTML is weak evidence for
+   interactive application support.
+
+## v1.2.0 · Playwright and CDP
+
+1. Inventory non-rendering calls and freeze a versioned API matrix before
+   implementation. Exercise each supported operation through Python and
+   Node.js with the same assertions. Give unsupported operations explicit
+   diagnostics and make the matrix searchable.
+2. Implement locator chains, filtering, assertions and action readiness.
+   Cover keyboard input and form actions with changing DOMs. Never repeat a
+   dispatched gesture on a retry.
+3. Bind same-origin frame navigation and frame locators to the correct
+   document. Test popups, new pages and independent contexts along with
+   ordered navigation, lifecycle, request and response events in CDP.
+4. Run 100 or more automated regressions. Target 90% of the predefined
+   API suite. Report unsupported calls and failed cases individually.
+
+## v1.3.0 · Browser isolation
+
+1. Check the Linux x64 and ARM64 workers, Windows process limits and
+   available macOS restrictions on native hosts. Report the guarantees
+   available on each platform before accepting a request.
+2. Add configurable per-site workers, disposable contexts, restricted
+   filesystem access and session CPU and memory budgets. Terminate workers
+   that exhaust their budgets and clear state before reuse.
+3. Apply destination allowlists, CSP and origin checks to navigations,
+   redirects and subrequests. Enforce agent permissions at the action
+   boundary and record decisions in a redacted audit trail.
+4. Arrange an independent security review, track findings and verify fixes.
+   Distinguish platform test results from the independent assessment.
+
+## v1.4.0 · Crawling and extraction
+
+1. Discover sitemaps, sitemap indexes and pagination. Resolve canonical
+   links within configured domain and depth boundaries. Respect robots
+   rules, adapt pacing and deduplicate URLs conservatively.
+2. Persist a recoverable frontier and prior content fingerprints for
+   incremental crawls. Detect changed pages and duplicate content.
+3. Extract structured JSON, JSON-LD and Schema.org data, articles, tables
+   and Markdown. Validate against a declared schema. Stream CSV, JSONL and
+   Markdown exports without repeating completed records after a restart.
+4. Interrupt a multi-page crawl, resume it and compare the exported rows
+   and requests with a clean run. Document the planned output options
+   before exposing them in the stable CLI.
+
+## v1.5.0 · Throughput and memory
+
+1. Measure cold and warm execution separately. Profile JavaScript startup,
+   DOM allocation and selectors, then evaluate streaming HTML parsing,
+   connection reuse, cache validation and DNS expiration.
+2. Schedule independent pages in a bounded worker pool with per-domain
+   concurrency, idle cleanup and resource limits. Retire workers on memory
+   pressure and verify session state cannot cross task boundaries.
+3. Test 100 concurrent sessions, 300 representative workflows and 24
+   continuous hours. Re-run matched Chrome, Edge and Firefox measurements.
+   The proposed speed ratios are 15×, 18× and 20× respectively. Compute
+   each ratio from timings on the same host and workload.
+
+## v1.6.0 · JavaScript and web APIs
+
+1. Extend module resolution, dynamic imports, import maps, custom element
+   lifecycle callbacks, web components, MutationObserver and SPA history.
+2. Extend Web Storage, IndexedDB, workers and internationalization. Cover
+   Fetch, streams, WebSocket and server-sent events with bounded resources,
+   cancellation and the same origin and permission policies.
+3. Add pinned Web Platform Tests and rerun the application suite. Evaluate
+   QuickJS upgrades using comparable compatibility, latency and memory data.
+
+## v1.7.0 · Agent integrations
+
+1. Provide a single installation command with discovery, an explicit
+   selection of clients and configurable permission profiles. Preserve
+   each client's authorization and approval rules.
+2. Offer semantic controls, compact snapshots and incremental updates.
+   Bound reply size. Record and replay structured steps, recover stale
+   references only for safe reads, prevent duplicate actions and return
+   machine-readable diagnostics.
+3. Publish tested Python and TypeScript SDKs and examples. Verify MCP
+   configuration in Claude Code, Codex, Cursor, Gemini CLI and Windsurf.
+   Exercise tools or readers for LangChain, LlamaIndex, CrewAI, AutoGen
+   and n8n. Support local Ollama-based agents and custom REST clients.
+   Report tested client versions separately from sample configurations.
+
+## v1.8.0 · Developer tools
+
+1. Keep the inspector optional. Connect its DOM explorer, mutation log,
+   console and script diagnostics to the same session timeline as requests,
+   resource usage and action history.
+2. Show network waterfalls, CPU and memory profiles. Redact sensitive
+   fields before emitting JSON traces and OpenTelemetry events.
+3. Add local inspection, trace replay, dashboard, benchmark and diagnostic
+   commands. Generate compatibility reports, benchmark history and animated
+   architecture and release views from recorded data.
+
+## v1.9.0 · Production readiness
+
+1. Verify crash recovery, cancellation, graceful shutdown, persistent
+   crawls, quota enforcement and startup configuration validation.
+2. Maintain dependencies, verify reproducible builds and issue signed
+   artifacts with a software bill of materials. Exercise installation and
+   upgrade paths on every supported target. Supply migration guides,
+   multilingual documentation and deployment examples.
+3. Run 100+ concurrent sessions, a continuous seven-day test and 1,000
+   representative website workflows. Seek independent compatibility
+   verification. Require all stable contract tests to pass and resolve
+   known critical release blockers before tagging.
+
+## v2.0.0 · Production-scale infrastructure
+
+1. Separate the Rust engine, session manager and scheduler behind stable
+   extension interfaces. Keep independent contexts and optimized DOM and
+   JavaScript execution available locally. Expand standards coverage.
+2. Add optional remote execution with distributed queues, load balancing
+   and horizontal worker scaling. Demonstrate self-hosted containers and
+   Kubernetes deployments with explicit isolation and resource policies.
+3. Share semantic page state, incremental context, extraction schemas and
+   reusable workflows through one agent interface. Coordinate multi-agent
+   sessions with human approval checkpoints for sensitive actions.
+4. Enforce workspace separation, role-based access, retention settings and
+   organization resource policies. Provide audit and usage reports.
+5. Stabilize the Rust API, publish Python, JavaScript and TypeScript SDKs,
+   provide Go and Java clients and document plugins and marketplace
+   packaging. Publish the compatibility dashboard with its test definitions.
+
+```mermaid
+flowchart TD
+    Clients[AI agents, developers and crawlers] --> Entry[CLI, MCP, CDP and REST]
+    Entry --> Sessions[Session manager]
+    Sessions --> Queue[Task scheduler]
+    Queue --> Workers[Isolated workers]
+    Workers --> Engine[DashDOM Rust engine]
+    Engine --> DOM[HTML and DOM]
+    Engine --> JS[JavaScript runtime]
+    Engine --> Net[Networking]
+    Engine --> Store[Storage]
+    DOM & JS & Net & Store --> Extract[Structured extraction]
+    Extract --> Output[JSON, Markdown and agent context]
+    Sessions --> Diagnostics[Monitoring and diagnostics]
+    Workers --> Policy[Permissions and resource limits]
+```
+
+## Proposed milestones
+
+Only the v1.0.0 [local benchmark](BENCHMARKS.md) column contains
+measurements. Session counts are load-test sizes. The website percentages
+require representative workflows and cannot be inferred from API tests,
+static replay or local examples.
+
+| Measure | v1.0.0 | v1.1.0 | v1.5.0 | v1.9.0 | v2.0.0 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Median for 20 tasks | 81.1 ms | ≤75 ms | ≤60 ms | ≤55 ms | ≤50 ms |
+| Sampled private memory | 7.2 MiB | ≤7 MiB | ≤6 MiB | ≤6 MiB | ≤5 MiB |
+| Representative workflows | Unverified | 100 | 300 | 1,000 | 2,000 |
+| Website success | Unverified | ≥90% | ≥90% | ≥90% | ≥95% |
+| Concurrent sessions | Unverified | 10 | 100 | 100+ | 500+ |
+| Agent integration targets | — | 5 | 8 | 14 | 15+ |
+
+## Release checks
+
+1. Implement the planned changes with regression and reference browser tests.
+2. Verify isolation, quotas, performance, memory and all Linux, Windows
+   and macOS builds. Archive raw measurements and identify the tested commit.
+3. Refresh architecture diagrams, generated benchmark animations, the
+   README and the profile using verified figures. Record limitations.
+4. Publish the changelog, release and supported packages. Check clean
+   installation and upgrades from the previous version.

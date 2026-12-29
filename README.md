@@ -58,6 +58,14 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
+## Testing v1.1.0
+
+The [implementation plan through v2.0.0](docs/VERSIONS.md) starts with
+public reads, framework updates and reliable form actions. The current
+source supports [late controls and exact-text waits](docs/SPEC.md),
+[scripted crawling](docs/CRAWLING.md) and [four framework checks](tests/spa/).
+See the [changelog](CHANGELOG.md) for scope and remaining limitations.
+
 ## New in v1.0.0
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
@@ -92,6 +100,20 @@ includes the matching Python bridge and optional workers.
 
 ## Website compatibility
 
+### Public reads with JavaScript
+
+The [interactive dashboard](https://dattadhebe.github.io/dashdom/compatibility.html)
+shows the result for every site, including denied requests and timeouts.
+The [development audit](docs/results/web-reads/) compares the settled page
+with its original HTML from the same response. The test checks text
+retrieval. It cannot establish that an entire application works.
+
+With recovery enabled, **16 of 100** reads matched without a recorded
+startup failure. Another **32 partial reads** found the text despite
+classic script failures. All 48 phrases were already in the HTML.
+The [strict baseline](docs/results/web-reads/baseline.json) matched 17
+of 100. These live runs used different builds and fresh responses.
+
 ### Static HTML from 100 public sites
 
 On 29 December 2026, DashDOM v1.0.0, Chrome, Edge and Firefox each passed
@@ -110,7 +132,14 @@ unverified.** It requires representative tasks on sites that run JavaScript.
 
 ### JavaScript interactions
 
-The [development build](docs/results/interactions/) completed **3 of 3**
+DashDOM, Chrome, Edge and Firefox each passed **57 of 57**
+[local workflows](docs/results/interactions/windows-57.json) in the
+development comparison. Each [test](benchmarks/compat/INTERACTIONS.md)
+checks the script-disabled page, then performs actions with JavaScript on.
+The [Linux run](docs/results/engine-5fd2016/) also verified ten concurrent
+sessions and 987 URL cases. These local checks earn no public website credit.
+
+An [earlier development build](docs/results/interactions/) completed **3 of 3**
 local workflows. The v1.0.0 release completed **2 of 3**. The added case
 clones a train timetable from an HTML template, selects the 10:45 train
 and checks the receipt. These project pages count toward local tests only.

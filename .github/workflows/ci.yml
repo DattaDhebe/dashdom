@@ -44,6 +44,7 @@ jobs:
         run: |
           python -B benchmarks/compat/test_compat.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
+          python -B scripts/check_read_dashboard.py
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
@@ -350,13 +351,13 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.0.0
+          ## New in 1.1.0
 
-          * Keep existing CLI and MCP calls working with the [1.x compatibility policy](https://github.com/DattaDhebe/dashdom/blob/v1.0.0/docs/STABILITY.md). CI checks inputs for all 22 tools and selected CLI and MCP replies.
-          * [Find controls](https://github.com/DattaDhebe/dashdom/blob/v1.0.0/integrations/cdp/SELECTORS.md) beyond the first 1,000 elements by label, title, test ID, alt text or placeholder in the optional Playwright bridge.
-          * Update live elements with append(), prepend() and replaceChildren(). Moving a focused subtree clears stale focus.
-          * Verify [Windows job limits and Docker worker settings](https://github.com/DattaDhebe/dashdom/blob/v1.0.0/integrations/isolation/README.md) before forwarding requests. Docker workers disable image health checks and logging.
-          * Replay local pages with JavaScript off and on. Broad website compatibility remains unverified. The Playwright bridge supports a subset of browser operations.
+          * Wait for a named control with `wait_ms` and check a single element's exact normalized text with `dashdom_wait`. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/docs/STABILITY.md) retains the 22 MCP tool names.
+          * Handle template fragments, slots, shadow roots, form validation, keyboard modifiers and unprefixed SVG and MathML elements.
+          * Run same-origin classic script chunks, idle callbacks and additional lifecycle events. Check updates and routing in [four application frameworks](https://github.com/DattaDhebe/dashdom/tree/v1.1.0/tests/spa).
+          * [Extract CSS matches](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/docs/CRAWLING.md) before and after scripts on one response. Opt in to recovery for partial reads.
+          * Explore the [100-site results](https://dattadhebe.github.io/dashdom/compatibility.html). The broader 90% website target remains unverified. The Playwright adapter supports a subset of non-rendering operations.
 
           ## Install
 

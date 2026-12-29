@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Inspect DashDOM’s 100 public page reads with JavaScript enabled and the original HTML as a control.">
+<title>Website reads · DashDOM</title>
+<style>
+:root {
+  --ink:#092f35; --quiet:#435e60; --paper:#faf6ea; --rule:#c6d0c5; --light:#fffef7;
+  --mint:#78e4c7; --peach:#ffaf65; --mono:ui-monospace,Consolas,monospace;
+  background:var(--paper); color:var(--ink); font:1rem/1.5 system-ui,sans-serif;
+}
+* {box-sizing:border-box}
+body {width:min(70rem,93%); margin:auto; padding-bottom:2rem}
+a {color:inherit; text-underline-offset:.24em}
+a:hover {text-decoration-thickness:2px}
+:focus-visible {outline:3px solid currentColor; outline-offset:4px}
+nav,footer,.line {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.85rem}
+nav,footer {padding:1.3rem 0}
+nav strong {font-size:1.2rem; letter-spacing:-.04em}
+nav strong::before {content:""; display:inline-block; width:1em; height:.7em; transform:skewX(-22deg);
+  margin-right:.6em; border-left:.3em solid; background:linear-gradient(90deg,transparent 20%,#058671 20% 46%,transparent 46% 66%,#e46925 66%)}
+nav a:first-of-type {margin-left:auto}
+header {background:var(--ink); color:var(--paper); padding:clamp(1.1rem,4vw,3rem); border-radius:1.5rem}
+header p, h1,h2,figure {margin:0}
+.kicker, #stamp, .number, .code {font: .85rem/1.6 var(--mono); font-variant-numeric:tabular-nums}
+.kicker {letter-spacing:.12em; text-transform:uppercase; color:var(--mint)}
+.runs {margin-top:1.35rem; display:flex; flex-wrap:wrap; gap:.55rem}
+.runs a {text-decoration:none; padding:.55rem .84rem; border-radius:.4rem; border:1px solid #6c928c}
+.runs a:hover {border-color:var(--mint)}
+.runs a[aria-current] {font-weight:650; color:var(--ink); background:var(--mint)}
+.runs a:focus-visible {outline-color:var(--peach)}
+#stamp {color:#c3d8d4}
+h1 {font-size:clamp(1.9rem,5vw,3.85rem); line-height:1.1; letter-spacing:-.05em; margin:.5em 0 .34em}
+header p {max-width:64ch; color:#dcece6}
+header .score {font-weight:700; font-size:clamp(2.8rem,7vw,5rem); letter-spacing:-.065em; line-height:1.2}
+.score span {color:var(--mint)}
+#strip {display:flex; height:1rem; gap:2px; margin:1.65rem 0 .65rem}
+#strip i {border-radius:2px; background:var(--shade); animation:grow .55s ease-out both; transform-origin:left}
+@keyframes grow {from {transform:scaleX(0)} to {transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce) {#strip i {animation:none}}
+figcaption {display:flex; flex-wrap:wrap; gap:.3rem 1.7rem; font-size:.94rem}
+figcaption span::before {content:""; display:inline-block; width:.72em; height:.72em; background:var(--shade); margin-right:.5em}
+.dynamic {--shade:var(--mint)}
+.static {--shade:#b6cde7}
+.partial {--shade:#deb6ff}
+.failed {--shade:var(--peach)}
+aside {display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; margin:1rem 0 2.6rem; color:var(--quiet); font-size:.92rem}
+aside p {flex:1 1 34rem; margin:0}
+aside a {font-weight:650}
+h2 {font-size:1.55rem; letter-spacing:-.04em}
+form {display:grid; grid-template-columns:1.4fr 1fr 1.2fr auto; gap:1rem; margin:1rem 0; align-items:end}
+label {font-weight:600; font-size:.87rem; min-width:0}
+input,select,button {width:100%; min-height:2.85rem; padding:.55rem .7rem; border:1px solid #859b96; border-radius:.45rem;
+  font:400 1rem system-ui,sans-serif; color:var(--ink); background:var(--light); margin-top:.35rem}
+button {width:auto; background:var(--ink); color:var(--paper); border-color:var(--ink); cursor:pointer; padding:0 1.1rem}
+button:hover {background:#155456}
+table {border-spacing:0; width:100%; table-layout:fixed; font-size:.94rem}
+th,td {text-align:left; padding:.84rem .45rem; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
+th {font-size:.81rem; color:var(--quiet)}
+th:first-child {width:32%}
+th:nth-child(2) {width:23%}
+th:nth-child(3) {width:18%}
+td:first-child {font-weight:600}
+td small {display:block; color:var(--quiet); font-weight:400; font-size:.8rem}
+td:last-child {font-weight:600}
+td.success {color:#00624c}
+td.missed {color:#94420e}
+tr:hover td {background:#f3efdf}
+details {padding:1rem 0; border-bottom:1px solid var(--rule); margin-bottom:1rem}
+summary {font-weight:650; cursor:pointer}
+details p {max-width:78ch}
+#count,footer {color:var(--quiet)}
+[hidden] {display:none!important}
+@media(max-width:760px) {
+  form {grid-template-columns:1fr 1fr; gap:.8rem}
+  nav a:first-of-type {margin-left:0}
+  table,tbody,tr,td {display:block; width:100%}
+  thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  tr {padding:.8rem 0; border-bottom:1px solid var(--rule)}
+  td {display:flex; justify-content:space-between; gap:.5rem; border:0; padding:.3rem 0; text-align:right}
+  td:first-child {display:block; text-align:left; font-size:1.05rem}
+  td[data-label]::before {content:attr(data-label); font-size:.86rem; font-weight:400; color:var(--quiet); text-align:left}
+}
+@media(max-width:470px) {form {grid-template-columns:1fr} nav {font-size:.9rem} nav strong {width:100%}}
+</style>
+</head>
+<body>
+<nav aria-label="DashDOM"><strong>DashDOM</strong><a href="index.html">Home</a><a href="browsers.html">Benchmarks</a><a href="https://github.com/DattaDhebe/dashdom">GitHub</a></nav>
+<main>
+<header>
+  <div class="line"><p class="kicker">Compatibility / public reads</p><div id="stamp"></div></div>
+  <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
+  <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
+  <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=baseline" id="baseline">Strict baseline</a>
+    <a href="?run=recovery" id="recovery">Recovery enabled</a>
+  </div>
+  <figure hidden id="chart">
+    <div id="strip" aria-hidden="true"></div>
+    <figcaption id="legend"></figcaption>
+  </figure>
+</header>
+<aside>
+  <p id="note">Loading the recorded run…</p>
+  <a id="run" hidden>CI run</a>
+  <a id="raw" href="results/web-reads/recovery.json">Download JSON</a>
+  <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
+</aside>
+<section id="explore" hidden aria-labelledby="title">
+  <div class="line"><h2 id="title">Explore the sites</h2><output id="count" aria-live="polite"></output></div>
+  <form role="search" id="filters">
+    <label>Site or language<input id="search" type="search" placeholder="Filter by host or language"></label>
+    <label>Site group<select id="group"><option value="">All groups</option></select></label>
+    <label>Outcome<select id="outcome"><option value="">All outcomes</option></select></label>
+    <button type="reset">Reset</button>
+  </form>
+  <details>
+    <summary>What counts as a match?</summary>
+    <p>Each task specifies a site, language, selector and expected phrase. DashDOM checks the first 100 matches after 300 ms of quiet. Missing pages, blocked requests and timeouts remain in the total. A dash means no measurement was available.</p>
+    <p>Eligible scripts are candidates before loading. Some may fail or be blocked. A phrase present in the initial HTML can still be found without JavaScript. A match after scripts alone does not establish that an entire application works.</p>
+    <p>In recovery mode a partial match means the expected text was found after a classic script was blocked, failed to load or threw an exception. Those reads are excluded from the headline score. Script diagnostics cover startup only.</p>
+    <p>The sample favors public information and documentation. It excludes login, checkout and other account actions. Local interaction tests are reported separately.</p>
+  </details>
+  <table aria-label="Individual website results">
+    <thead><tr><th scope="col">Site and language</th><th scope="col">Original HTML</th><th scope="col">Eligible scripts</th><th scope="col">After JavaScript</th></tr></thead>
+    <tbody id="sites"></tbody>
+  </table>
+  <p id="empty" hidden>No sites match these filters.</p>
+</section>
+</main>
+<noscript>JavaScript is required to filter the results. The JSON download also lists all cases.</noscript>
+<footer><span>DashDOM · Browser automation without graphical rendering</span><a href="#top">Back to top ↑</a></footer>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const runName = new URLSearchParams(location.search).get("run") === "baseline" ? "baseline" : "recovery";
+get(runName).setAttribute("aria-current","page");
+get("raw").href = "results/web-reads/"+runName+".json";
+const groups = {language:"Languages", web:"Web tools", infra:"Infrastructure", community:"Community",
+  standards:"Standards", science:"Science", education:"Education", public:"Public services",
+  world:"International", multilingual:"Multilingual"};
+const labels = {
+  javascript:"Script failure", document:"Document failure", request_failed:"Request failed",
+  redirect:"Redirect stopped", cross_origin_redirect:"Origin restriction", response_too_large:"Size limit",
+  robots_denied:"Blocked by robots rules", worker_timeout:"Worker timed out", timeout:"Page timed out",
+  not_html:"Non-HTML response", http_status:"HTTP error", page_changed:"Page changed",
+  selector_missing:"No element found", text_mismatch:"Different text", lost_match:"Match disappeared",
+  static:"Matched both", dynamic:"Appeared after scripts", access_request:"Access request failed",
+  access_error:"Access failed", access_navigation:"Navigation blocked", access_policy:"Policy restriction",
+  no_page:"No page collected", invalid_report:"Invalid measurement", partial_match:"Partial match"
+};
+const category = row => row.result === "matched" ? (row.static_match ? "static" : "dynamic") : row.result;
+const format = key => labels[key] || key.replaceAll("_"," ");
+function add(parent, tag, text) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  parent.append(element);
+  return element;
+}
+function options(select, keys, describe) {
+  const counts = new Map();
+  for (const item of keys) counts.set(item,(counts.get(item)||0)+1);
+  for (const [key, n] of [...counts].sort((a,b)=>b[1]-a[1])) {
+    select.add(new Option(describe(key)+" ("+n+")",key));
+  }
+}
+function draw(report) {
+  const rows = report.cases;
+  const total = rows.length;
+  const matched = rows.filter(r => r.result === "matched");
+  const original = matched.filter(r => r.static_match).length;
+  const partial = rows.filter(r => r.result === "partial_match").length;
+  if (report.mode !== "public_js_read" || (report.script_policy === "recover") !== (runName === "recovery") ||
+      total !== 100 || new Set(rows.map(r => r.id)).size !== total ||
+      matched.length !== report.summary.matched || original !== report.summary.already_in_html ||
+      partial !== (report.summary.partial_matches ?? 0) ||
+      !/^[0-9a-f]{40}$/.test(report.github_sha) || !/^[0-9]+$/.test(report.github_run_id)) throw Error("Report mismatch");
+  get("stamp").textContent = report.finished.slice(0,10)+" · "+report.github_sha.slice(0,7);
+  get("run").href = "https://github.com/DattaDhebe/dashdom/actions/runs/"+report.github_run_id;
+  get("run").hidden = false;
+  get("score").setAttribute("aria-label",matched.length+" of "+total+" reads matched");
+  add(get("score"),"span",matched.length);
+  get("score").append("/"+total);
+  for (const [kind,count,label] of [
+    ["static",original,"matched both"],["dynamic",matched.length-original,"appeared after scripts"],
+    ["partial",partial,"partial matches"], ["failed",total-matched.length-partial,"missed or unavailable"]
+  ]) {
+    if (kind === "partial" && report.script_policy !== "recover") continue;
+    if (count) {
+      const bar = add(get("strip"),"i","");
+      bar.className = kind;
+      bar.style.flex = String(count);
+    }
+    add(get("legend"),"span",count+" "+label).className = kind;
+  }
+  get("chart").hidden = false;
+  get("note").textContent = rows.filter(r=>typeof r.static_match === "boolean").length +
+    " sites supplied a control. " + (partial ? "The headline excludes "+partial+" partial matches. " : "") +
+    "All 100 sites stay in the total. Broader website compatibility is unverified.";
+  options(get("group"),rows.map(r=>r.group),key=>groups[key]||key);
+  options(get("outcome"),rows.map(category),format);
+  function filter() {
+    const search = get("search").value.trim().toLowerCase();
+    const group = get("group").value, outcome = get("outcome").value;
+    const selected = rows.filter(r => (!group || r.group === group) && (!outcome || category(r) === outcome) &&
+      (r.id+" "+r.language).toLowerCase().includes(search));
+    const body = get("sites");
+    body.replaceChildren();
+    for (const row of selected) {
+      const tr = add(body,"tr","");
+      const site = add(tr,"td",row.id);
+      add(site,"small",(groups[row.group]||row.group)+" · "+row.language);
+      const state = typeof row.static_match === "boolean" ? (row.static_match ? "Matched" : "No match") : "—";
+      add(tr,"td",state).dataset.label = "Original HTML";
+      add(tr,"td",row.candidates ?? "—").dataset.label = "Eligible scripts";
+      const result = add(tr,"td",format(category(row)));
+      result.dataset.label = "After JavaScript";
+      result.className = row.result === "matched" ? "success" : "missed";
+      if (row.http >= 300) add(result,"small","HTTP "+row.http);
+      const issues = [[row.blocked_sources,"blocked"],[row.failed_sources,"failed loads"],
+        [row.exceptions,"exceptions"]].filter(([count]) => count);
+      if (issues.length) add(result,"small",issues.map(([count,label]) => count+" "+label).join(" · "));
+    }
+    get("count").textContent = selected.length+" of "+total+" sites";
+    get("empty").hidden = selected.length !== 0;
+  }
+  get("filters").addEventListener("input",filter);
+  get("filters").addEventListener("reset",()=>setTimeout(filter,0));
+  get("filters").addEventListener("submit",event=>event.preventDefault());
+  get("explore").hidden = false;
+  filter();
+}
+fetch(get("raw").href).then(response=>{
+  if (!response.ok) throw Error("No evidence");
+  return response.json();
+}).then(draw).catch(()=>{
+  get("note").setAttribute("role","alert");
+  get("note").textContent = "The recorded run could not be verified. Open the JSON data or try again using the hosted page.";
+});
+</script>
+</body>
+</html>

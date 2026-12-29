@@ -1,5 +1,30 @@
 # DashDOM releases
 
+## Unreleased · v1.1.0 development
+
+- Clone template content and move document fragments. Traverse element
+  siblings and create unprefixed SVG and MathML elements. Read and update
+  open or closed shadow trees from page scripts with named slots and
+  retargeted events.
+- Load dynamically inserted same-origin classic scripts. Handle readiness
+  events, idle callbacks and late script completion. Test hydration in
+  React and Vue and route changes in [Angular and Next.js](tests/spa/).
+- Check form constraints, respect submitter overrides and preserve
+  keyboard modifiers. Add optional named-control waits and exact-text
+  waits to the existing MCP tools.
+- Add [CSS extraction and static controls](docs/CRAWLING.md) to the
+  crawler. Honor request rates. Allow opt-in recovery from individual
+  classic script failures and report incomplete execution separately.
+- Add [public read evidence](docs/results/web-reads/), [local action
+  checks](benchmarks/compat/INTERACTIONS.md) and a [ten-session
+  test](benchmarks/compat/SESSIONS.md). The source launcher also supports
+  isolated Linux reads on x64 and ARM64.
+
+The public website target remains unverified. MCP snapshots do not
+traverse shadow trees. Dynamic module elements, graphical rendering,
+complete Playwright coverage and comprehensive sandboxing remain outside
+the verified feature set.
+
 ## [1.0.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.0.0) · 2026-12-29
 
 - Define [1.x compatibility](docs/STABILITY.md) for CLI and MCP clients.
