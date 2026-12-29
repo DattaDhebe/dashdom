@@ -10,8 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_npm import NOTICES, TARGETS, read_archives
 
-VERSION = "1.2.1"
-MANIFEST_SHA256 = "7fd380fa42faec17213d1ec334948459268b66429c6566841937e96e45166cd2"
+VERSION = "1.3.0"
+MANIFEST_SHA256 = "2b6db5810f010bfd4e66d85d5c1fea7f7b6f97bc39ba65e607424011bc4552a1"
 # Linux's highest required glibc symbol and macOS deployment targets in the release.
 TAGS = {
     "linux-x64": "manylinux_2_35_x86_64",
