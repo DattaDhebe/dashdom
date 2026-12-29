@@ -20,6 +20,9 @@ distribution for every browser. Speedups compare medians within one run.
 
 ## Release studies
 
+The [v1.3.0 release measurements](results/v1.3.0/#hosted-process-measurements)
+cover six runners and five packaged binaries. [Download all 30 samples](results/v1.3.0/hosted.json).
+
 The [v1.2.1 release measurements](results/v1.2.1/#hosted-process-measurements)
 cover six runners and five packaged binaries. [Download all 30 samples](results/v1.2.1/hosted.json).
 

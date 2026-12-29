@@ -3,7 +3,7 @@
   "name": "io.github.DattaDhebe/dashdom",
   "title": "DashDOM",
   "description": "A fast, lightweight browser engine for automation, crawling and AI agents.",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "repository": {
     "url": "https://github.com/DattaDhebe/dashdom",
     "source": "github"
@@ -12,8 +12,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1.mcpb",
-      "fileSha256": "77434022e944ed0bda1d9be51a78389e5efafce511123d369aa37ac5cfab8d02",
+      "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0.mcpb",
+      "fileSha256": "2252f0fe0eb1a7e3eba16a706992b55bcf7582a4f16a76cc5f6bc92fd89c5204",
       "transport": {
         "type": "stdio"
       }

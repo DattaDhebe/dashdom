@@ -4,6 +4,9 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.3.0
 
+The [release checks](docs/results/v1.3.0/) cover 29 assets, all 22 MCP tools,
+installation and upgrades from v1.2.1.
+
 The [worker checks](docs/results/engine-20b7a85/) cover Linux, macOS and
 Windows on x64 and ARM64. Each host interrupted a local CPU-bound child,
 kept two origins separate and discarded state after disposable calls.

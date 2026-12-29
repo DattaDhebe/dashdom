@@ -58,6 +58,7 @@ include scripted actions, URL parsing and concurrent sessions.
 
 ## v1.3.0 · Browser isolation
 
+The [v1.3.0 release checks](results/v1.3.0/) cover packages and upgrades.
 The [development checks](results/engine-20b7a85/) cover six native hosts,
 disposable workflows and site assignments. See the [review scope](../integrations/isolation/REVIEW.md)
 for the outstanding independent assessment.

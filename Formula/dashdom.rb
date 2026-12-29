@@ -1,28 +1,28 @@
 class Dashdom < Formula
   desc "Fast, lightweight browser engine for automation, crawling and AI agents"
   homepage "https://github.com/DattaDhebe/dashdom"
-  version "1.2.1"
+  version "1.3.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-aarch64-apple-darwin.tar.gz"
-      sha256 "edeab50d3af4ef520e8b5fb7f5c8c615040c37ccf4ac7567a7e70c7f800d2f6e"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-aarch64-apple-darwin.tar.gz"
+      sha256 "763e308856811f183b91998865ba6ab364883817d95fd7c8f3e194ddabc0eee5"
     end
     on_intel do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-x86_64-apple-darwin.tar.gz"
-      sha256 "f8a48d5017749b7efd2f50b9d2da3e371033964dad3b22cec302997e0d031e4d"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-x86_64-apple-darwin.tar.gz"
+      sha256 "a949c5558fd99aece41d1cb051ccefc03157ab5b0a873f271a3a7d269369237f"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "fb28b3e1357f74a9975ba1f40ef56d368a9019ea3585bf9988c4b3a8fcc87345"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "d5cb9902d3d75d93d4b8add1983339861c8bc7bbe72de040ab61304744ed2eff"
     end
     on_intel do
-      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "6926486da80b18934cff471a67cdbcea3d1bb9da098f78d49de38b78b6e7ffa3"
+      url "https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "4700e0f31250e203c3be41438a1b1311e33b2acee2d5e3de59ac7a46c6e90604"
     end
   end
 
