@@ -16,7 +16,8 @@ pool for a day. Set an optional `--max-rss-mib` for the whole pool.
 
 ```sh
 python -B benchmarks/compat/soak.py --dashdom target/release/dashdom --sessions 100 --rounds 1 --checkpoint overlap.json
-python -B benchmarks/compat/soak.py --dashdom target/release/dashdom --sessions 100 --duration-seconds 86400 --interval-ms 5000 --checkpoint soak.json
+python -B benchmarks/compat/soak.py --dashdom target/release/dashdom --sessions 100 --duration-seconds 86400 --interval-ms 60000 --max-rss-mib 512 --checkpoint soak.json
+python -B benchmarks/compat/check_endurance.py soak.json --dashdom target/release/dashdom --max-rss-mib 512
 ```
 
 ## Evidence
@@ -68,6 +69,17 @@ summary atomically. Ctrl+C requests shutdown and a partial report. Workers
 that do not exit after stdin closes are terminated. A nonzero exit code or
 any status other than `passed` signals an incomplete or failed trial. Start
 a new run after interruption to measure continuous duration.
+
+The [offline endurance check](check_endurance.py) accepts only a completed
+24-hour report for 100 overlapping sessions on four workers. It checks
+the request totals, session lifecycle counts, timing consistency, final
+slot outcomes, memory samples, configured budget and clean shutdown.
+It hashes the supplied executable without running it. For archived data,
+replace `--dashdom PATH` with `--sha256 DIGEST` from the build record.
+Use the budget agreed before starting the test. The example permits
+512 MiB of aggregate sampled working memory. A missing sample fails
+that check. Summary validation cannot prove a report's provenance or
+exclude memory peaks between samples.
 
 This fixture repeats one synthetic workflow. Record the observed session
 count, topology, duration and executable digest with any published result.

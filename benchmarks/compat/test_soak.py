@@ -15,6 +15,60 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import soak
+from check_endurance import verify
+
+
+class EnduranceChecks(unittest.TestCase):
+    """Synthetic totals exercise the checker only. No measured duration credit."""
+
+    def report(self):
+        rounds = 1441
+        n = 100 * rounds
+        return dict(schema="dashdom-soak-v1", status="passed", phase="complete", clean_exit=True,
+                    executable_sha256="a" * 64, origin="loopback", requested_seconds=86400,
+                    requested_rounds=None, sessions=100, sessions_per_worker=[25] * 4,
+                    peak_open_sessions=100, peak_pending_initial_requests=100,
+                    interval_ms=60000, round_timeout_seconds=30, elapsed_seconds=86402,
+                    active_ms=1441000,
+                    rounds_passed=rounds, rounds_started=rounds, max_start_gap_ms=60100,
+                    samples_started=n, samples_passed=n, samples_failed=0, samples_incomplete=0,
+                    requests=3 * n, checks=dict.fromkeys(soak.PHASES, n),
+                    last_samples=[dict(slot=i, status="passed", phase="release", elapsed_ms=1000)
+                                  for i in range(100)],
+                    session_completion_ms=dict(count=n, p50=1000, p95=1100, p99=1200),
+                    rss_limit_mib=512, sampled_worker_rss_bytes=dict(
+                        samples=1 + 2 * rounds, unavailable=0, initial=100, peak=400,
+                        last_open=300, last_release=200))
+
+    def test_full_duration_checked_against_independent_limits(self):
+        report = self.report()
+        self.assertEqual(verify(report, "a" * 64, 512)["samples"], 144100)
+        for digest, limit in [("b" * 64, 512), ("a" * 64, 256)]:
+            with self.assertRaises(ValueError):
+                verify(report, digest, limit)
+
+    def test_rejects_partial_trials_and_wrong_counts(self):
+        for key, value in [("status", "running"), ("phase", "completed_round"),
+                           ("clean_exit", False), ("elapsed_seconds", 86399.999),
+                           ("active_ms", 86402000), ("reason", "unclean"),
+                           ("elapsed_seconds", float("nan")), ("requested_rounds", 1000),
+                           ("max_start_gap_ms", 90001), ("max_start_gap_ms", 1),
+                           ("rounds_started", 1442), ("peak_pending_initial_requests", 99),
+                           ("samples_failed", 1), ("requests", 1)]:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                verify(dict(self.report(), **{key: value}), "a" * 64, 512)
+
+    def test_checks_samples_memory_and_all_release_phases(self):
+        for field, key, value in [("last_samples", "slot", 99), ("last_samples", "status", "failed"),
+                                  ("checks", "reopen", 144099), ("session_completion_ms", "p99", 20),
+                                  ("session_completion_ms", "p50", False), ("last_samples", "slot", False),
+                                  ("sampled_worker_rss_bytes", "peak", 512 * 2**20 + 1),
+                                  ("sampled_worker_rss_bytes", "unavailable", 1),
+                                  ("sampled_worker_rss_bytes", "samples", 10)]:
+            data = self.report()
+            (data[field][0] if field == "last_samples" else data[field])[key] = value
+            with self.subTest(field=field, key=key), self.assertRaises(ValueError):
+                verify(data, "a" * 64, 512)
 
 
 class UnitTests(unittest.TestCase):
