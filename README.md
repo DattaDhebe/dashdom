@@ -47,9 +47,9 @@ the highest sampled private memory was **7.2 MiB** for DashDOM and
 **715.0 MiB** for Chrome for Testing. Samples include child processes
 after each task. Brief peaks between samples could be higher.
 
-[![DashDOM v1.3.0 on six shared GitHub runners. Median startup ranged from 3.58 ms to 14.78 ms over five launches per runner.](docs/results/v1.3.0/hosted.svg)](docs/results/v1.3.0/#hosted-process-measurements)
+[![DashDOM v1.4.0 on six shared GitHub runners. Median startup ranged from 3.39 ms to 20.20 ms over five launches per runner.](docs/results/v1.4.0/hosted.svg)](docs/results/v1.4.0/#hosted-process-measurements)
 
-The [30 startup samples](docs/results/v1.3.0/hosted.json) include MCP
+The [30 startup samples](docs/results/v1.4.0/hosted.json) include MCP
 initialization and tool discovery. Idle memory measures a process with
 no page loaded. Windows ARM64 was tested in CI only.
 
@@ -65,6 +65,11 @@ edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
 ## New in v1.4.0
+
+The [release checks](docs/results/v1.4.0/) cover all 29 assets and
+the v1.3.0 upgrade. Median startup through tool discovery ranged from
+**3.39 to 20.20 ms** on six shared GitHub runners.
+Intel macOS missed the 20 ms startup target by 0.20 ms.
 
 Use the [crawler](docs/CRAWLING.md) to follow sitemap entries,
 pagination and canonical links on one origin. Compare two runs and
@@ -138,7 +143,7 @@ See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
 and the inputs to all 22 MCP tools. The
-[v1.3.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.3.0.zip)
+[v1.4.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.4.0.zip)
 includes the matching Python bridge and optional workers.
 
 - **Agents** can keep using existing calls. CI compares each tool's
@@ -220,7 +225,7 @@ and checks the receipt. These project pages count toward local tests only.
 
 ### Optional launchers and DOM support
 
-The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.3.0.zip)
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.4.0.zip)
 includes Python launchers for the Playwright and isolated worker examples.
 
 - **JavaScript** supports `template.content`, `DocumentFragment` and
@@ -299,16 +304,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v1.3.0 release** download for the machine running your agent.
+Choose a **v1.4.0 release** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -318,34 +323,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:1.3.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:1.4.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.3.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.4.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.3.0/dashdom-1.3.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.3.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.4.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -403,7 +408,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v1.3.0 executable
+`target/release/dashdom` with the path to your installed v1.4.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh
