@@ -12,7 +12,7 @@ isolated worker launchers ship in the matching source archive.
 
 | Area | Available in 1.0.0 | Remaining work |
 | --- | --- | --- |
-| Web apps | Quiet waits, event phases, lazy import recovery, framework exercises and [987/987 URL cases](docs/results/v0.8.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
+| Web apps | Quiet waits, event phases, lazy import recovery, live child replacement and [987/987 URL cases](docs/results/v1.0.0/urls.json) | More framework routing, chunk loaders and URL setter cases |
 | Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs and recovery from worker failures |
 | Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
 | Worker isolation | Verified Windows job quotas, Linux x64 restrictions and Docker policy checks before requests | Broader OS coverage, per-site isolation and independent review |

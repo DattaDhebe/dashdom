@@ -1,5 +1,19 @@
 # DashDOM v1.0.0 verification
 
+The [release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.0.0)
+contains 29 files, including checksums. We compared all downloaded
+files with their GitHub digests. We also checked the native executables
+against the MCP bundle, npm archive and [five Python wheels](../../wheels/).
+The [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/1.0.0)
+identifies the same bundle digest.
+
+- [Installer jobs](https://github.com/DattaDhebe/dashdom/actions/runs/52526797616) built the wheels, Debian and RPM packages, and local WinGet manifests.
+- [Image jobs](https://github.com/DattaDhebe/dashdom/actions/runs/52526797506) published Linux x64 and ARM64 images.
+- [Installation tests](https://github.com/DattaDhebe/dashdom/actions/runs/52526797464) exercised Homebrew, Scoop and both Docker architectures.
+
+The [Windows browser comparison](../../BENCHMARKS.md#browser-comparison-on-windows)
+records 1,600 scored tasks per browser and separate memory samples.
+
 ## Hosted process measurements
 
 ![Startup, idle memory and executable size on six GitHub-hosted runners](hosted.svg)
