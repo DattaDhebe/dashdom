@@ -120,7 +120,9 @@ def render(report):
         '<path fill="#ff8c45" d="M1090 56l63-24-85 68z"/>'
         '<path fill="#ffedb9" d="M1090 56l-34 12 14-14 72-5z"/>'
         '<path fill="#d86234" d="M1090 56l-22 44 4-38z"/>')
-    text(44, 45, "WINDOWS 11    /    HEADLESS AUTOMATION", 18, MINT, 700, spacing=2.5)
+    version = report["browsers"]["dashdom"]["version"]
+    text(44, 45, f"DASHDOM {version}    /    WINDOWS 11    /    HEADLESS AUTOMATION",
+         18, MINT, 700, spacing=2.5)
     text(42, 101, title, 47, weight=700, spacing=-1.5)
     text(44, 143, f"{rounds} warm rounds per browser   ·   Local pages   ·   Shorter bars mean less time", 24, FADED)
 

@@ -1,7 +1,7 @@
 {
   "host": {
     "os": "Windows-11-10.0.26300-SP0",
-    "recorded_utc": "2026-12-28T06:55:55.801132+00:00",
+    "recorded_utc": "2026-12-29T12:58:19.742125+00:00",
     "psutil": "7.2.2",
     "sources": {
       "scripts/browser_bench.py": "0d524e30b22af053340e3afff1c3aaa5bdd2f3068fd5655e4580af8c1e6b1b7e",
@@ -15,14 +15,14 @@
     {
       "dashdom": {
         "samples": 800,
-        "peak_private_bytes": 5570560,
+        "peak_private_bytes": 7540736,
         "min_processes": 1,
         "max_processes": 1,
         "exited_during_sampling": 0
       },
       "chrome": {
         "samples": 800,
-        "peak_private_bytes": 624005120,
+        "peak_private_bytes": 705421312,
         "min_processes": 8,
         "max_processes": 10,
         "exited_during_sampling": 0
@@ -31,14 +31,14 @@
     {
       "chrome": {
         "samples": 800,
-        "peak_private_bytes": 662310912,
+        "peak_private_bytes": 749776896,
         "min_processes": 8,
         "max_processes": 10,
         "exited_during_sampling": 0
       },
       "dashdom": {
         "samples": 800,
-        "peak_private_bytes": 6008832,
+        "peak_private_bytes": 7413760,
         "min_processes": 1,
         "max_processes": 1,
         "exited_during_sampling": 0
@@ -46,8 +46,8 @@
     }
   ],
   "peak_private_bytes": {
-    "dashdom": 6008832,
-    "chrome": 662310912
+    "dashdom": 7540736,
+    "chrome": 749776896
   },
-  "raw_sha256": "26d5470d9a57e9a94f10ceb682170c9bfa4570a1c357c038a74c88bd56c4ad0b"
+  "raw_sha256": "10bf71f74bb1b5b5bbc62d91a61dc9e535b6e51b959855e28ffc0e81b04efcf8"
 }

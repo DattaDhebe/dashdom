@@ -13,26 +13,27 @@ MCP. One executable runs without a separate browser, model account or API key.
 
 ## Benchmarks
 
-DashDOM completed a round of 20 local automation tasks **13.7× as fast as
-Chrome for Testing**, **18.7× as fast as Edge** and **24.5× as fast as
-Playwright Firefox**, based on median times on Windows 11. Each of the six
-browsers completed all 1,600 measured tasks correctly.
+The **DashDOM v1.0.0** Windows GNU build completed a 20-task round
+**11.1× as fast as Chrome for Testing**, **14.7× as fast as Edge**
+and **17.2× as fast as Playwright Firefox**, based on median times
+on Windows 11. Each browser completed all 1,600 measured tasks correctly.
+Times varied substantially between [the two trials](docs/BENCHMARKS.md#browser-comparison-on-windows).
 
-[![DashDOM speedup for a 20-task Windows round using median times. 13.7× versus Chrome for Testing, 18.7× versus Edge, 17.9× versus Brave, 24.5× versus Playwright Firefox and 11.7× versus Playwright WebKit.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
+[![DashDOM speedup on one round of 20 local tasks. 11.1× versus Chrome for Testing, 14.7× versus Edge, 14.9× versus Brave, 17.2× versus Playwright Firefox and 10.3× versus Playwright WebKit.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
 
 [Explore by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html) · [How we measured speedup](#measured-performance) · [Versions and raw data](docs/BENCHMARKS.md#browser-comparison-on-windows)
 
 ### DashDOM and Chrome for Testing
 
 <p align="center">
-  <a href="https://dattadhebe.github.io/dashdom/browsers.html"><img src="./assets/chrome-time.svg" width="390" alt="Median round time. DashDOM 102.5 ms and Chrome for Testing 1,407.8 ms. DashDOM speedup of 13.7×."></a>
-  <a href="docs/BENCHMARKS.md#private-memory-on-windows"><img src="./assets/chrome-memory.svg" width="390" alt="Highest sampled private memory. DashDOM 5.7 MiB and Chrome for Testing 631.6 MiB. DashDOM used 99.1% less."></a>
+  <a href="https://dattadhebe.github.io/dashdom/browsers.html"><img src="./assets/chrome-time.svg" width="390" alt="Median round time. DashDOM 81.1 ms and Chrome for Testing 903.6 ms. DashDOM speedup of 11.1×."></a>
+  <a href="docs/BENCHMARKS.md#private-memory-on-windows"><img src="./assets/chrome-memory.svg" width="390" alt="Highest sampled private memory. DashDOM 7.2 MiB and Chrome for Testing 715.0 MiB. DashDOM used 99.0% less."></a>
 </p>
 
 | Metric | DashDOM | Chrome for Testing | Difference |
 | --- | ---: | ---: | ---: |
-| Median time per 20 tasks | 102.5 ms | 1,407.8 ms | 13.7× speedup |
-| Highest sampled private memory | 5.7 MiB | 631.6 MiB | 99.1% less |
+| Median time per 20 tasks | 81.1 ms | 903.6 ms | 11.1× speedup |
+| Highest sampled private memory | 7.2 MiB | 715.0 MiB | 99.0% less |
 
 DashDOM used MCP and Chrome used Playwright. Both ran warm, with startup
 excluded. A [separate memory run](docs/BENCHMARKS.md#private-memory-on-windows)

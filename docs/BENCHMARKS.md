@@ -2,8 +2,13 @@
 
 For v0.8.0, see the [startup and memory chart](results/v0.8.0/#hosted-process-measurements)
 and [all 30 launch samples](results/v0.8.0/hosted.json) from the release jobs.
-Those runs measure the DashDOM process alone. The browser comparisons below
-use earlier builds and different workloads.
+Those runs measure the DashDOM process alone. The Windows studies below
+measure complete automation tasks and browser process trees.
+
+The archived v0.1.0 Windows runs include [timings](results/v0.1.0/desktop-windows/report.json),
+[raw observations](results/v0.1.0/desktop-windows/raw.jsonl.gz),
+[private memory](results/v0.1.0/memory-windows/report.json) and
+[task-end samples](results/v0.1.0/memory-windows/samples.jsonl.gz).
 
 The [dedicated Linux runbook](DEDICATED_LINUX.md) covers machine checks,
 binary hashes, the paired workload and the output files. Preview it with
@@ -15,25 +20,31 @@ below remain specific to their recorded builds and environments.
 
 [Explore the interactive chart](https://dattadhebe.github.io/dashdom/browsers.html) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)
 
-**2026-12-28 · Windows 11 x64 · Playwright 1.66.1 · Python 3.13.11**
+**2026-12-29 UTC · Windows 11 x64 · Playwright 1.66.1 · Python 3.13.11**
+
+Both Windows studies used a locally compiled, optimized GNU build of
+[DashDOM v1.0.0](https://github.com/DattaDhebe/dashdom/commit/a135112c697a57ea57decbb577737683bdc0d5ee).
+The published Windows ZIP uses MSVC.
+The executable’s SHA-256 was
+`06af51ea1bb815cc83190f86c58c3ad22c231761ea8e0776c160b592f14c10ac`.
 
 All six browsers returned the correct answers and request sequences for
-all 1,600 measured tasks each. These are milliseconds per **20-task round**.
+all 1,600 measured tasks each. Times are milliseconds per **20-task round**.
 Each trial column gives the median of 40 rounds. Median and P95 pool all
 80 rounds. The final column divides each browser’s unrounded median by
-DashDOM’s unrounded median (102.46795 ms). A larger multiple means a
+DashDOM’s unrounded median (81.05005 ms). A larger multiple means a
 greater speedup for DashDOM.
 
 | Browser | Version | Correct tasks | Trial 1 | Trial 2 | Median | P95 | DashDOM speedup |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| DashDOM | 0.1.0 | 1,600 / 1,600 | 113.5 | 94.3 | 102.5 | 167.7 | **1.0×** |
-| Chrome for Testing | 159.0.8154.112 | 1,600 / 1,600 | 1,554.8 | 1,347.7 | 1,407.8 | 2,255.7 | **13.7×** |
-| Microsoft Edge | 159.0.4402.78 | 1,600 / 1,600 | 1,972.2 | 1,828.8 | 1,912.3 | 2,462.4 | **18.7×** |
-| Brave | 159.1.101.68 | 1,600 / 1,600 | 2,007.2 | 1,689.3 | 1,837.0 | 2,710.5 | **17.9×** |
-| Playwright Firefox | 162.0.1 | 1,600 / 1,600 | 2,563.1 | 2,373.4 | 2,505.8 | 4,586.4 | **24.5×** |
-| Playwright WebKit | 27.2 | 1,600 / 1,600 | 1,237.9 | 1,145.4 | 1,202.7 | 1,882.4 | **11.7×** |
+| DashDOM | 1.0.0 | 1,600 / 1,600 | 104.5 | 55.5 | 81.1 | 151.7 | **1.0×** |
+| Chrome for Testing | 159.0.8154.112 | 1,600 / 1,600 | 1,188.3 | 626.1 | 903.6 | 1,469.5 | **11.1×** |
+| Microsoft Edge | 159.0.4402.78 | 1,600 / 1,600 | 1,650.6 | 819.8 | 1,195.0 | 1,935.3 | **14.7×** |
+| Brave | 159.1.101.68 | 1,600 / 1,600 | 1,571.9 | 773.2 | 1,210.9 | 1,938.8 | **14.9×** |
+| Playwright Firefox | 162.0.1 | 1,600 / 1,600 | 1,927.1 | 829.4 | 1,395.8 | 2,679.2 | **17.2×** |
+| Playwright WebKit | 27.2 | 1,600 / 1,600 | 1,012.1 | 543.6 | 837.1 | 1,203.1 | **10.3×** |
 
-![DashDOM speedup for a 20-task Windows round using median times. 13.7× versus Chrome for Testing, 18.7× versus Edge, 17.9× versus Brave, 24.5× versus Playwright Firefox and 11.7× versus Playwright WebKit.](../assets/browser-times.svg)
+![DashDOM speedup for a 20-task Windows round using median times. 11.1× versus Chrome for Testing, 14.7× versus Microsoft Edge, 14.9× versus Brave, 17.2× versus Playwright Firefox and 10.3× versus Playwright WebKit.](../assets/browser-times.svg)
 
 ### Individual task times
 
@@ -41,19 +52,18 @@ Each cell shows **median / p95** milliseconds per single task in that group.
 
 | Browser | Documents | Extraction | Dynamic JS | Forms | Navigation |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| DashDOM | 1.71 / 3.91 | 2.96 / 6.22 | 5.06 / 17.82 | 9.90 / 22.38 | 3.31 / 6.31 |
-| Chrome for Testing | 48.31 / 80.39 | 48.00 / 80.57 | 47.21 / 75.26 | 102.45 / 180.73 | 104.68 / 198.08 |
-| Microsoft Edge | 68.33 / 92.10 | 67.72 / 95.69 | 65.59 / 88.92 | 119.91 / 167.70 | 146.45 / 239.53 |
-| Brave | 63.83 / 94.22 | 63.01 / 108.90 | 61.82 / 99.92 | 121.84 / 178.16 | 138.80 / 231.81 |
-| Playwright Firefox | 85.81 / 205.49 | 84.03 / 168.88 | 79.58 / 173.70 | 173.81 / 340.05 | 182.74 / 502.47 |
-| Playwright WebKit | 33.60 / 60.33 | 40.88 / 70.56 | 35.01 / 61.59 | 109.98 / 193.19 | 71.92 / 129.04 |
+| DashDOM | 1.15 / 2.70 | 2.08 / 4.07 | 4.05 / 15.62 | 8.74 / 16.86 | 2.13 / 5.05 |
+| Chrome for Testing | 30.30 / 52.72 | 29.70 / 56.82 | 29.57 / 52.42 | 70.31 / 124.99 | 64.94 / 119.23 |
+| Microsoft Edge | 41.28 / 69.55 | 41.47 / 70.31 | 39.54 / 68.17 | 79.53 / 131.42 | 95.39 / 180.87 |
+| Brave | 39.53 / 73.45 | 38.51 / 70.61 | 39.64 / 71.35 | 80.86 / 159.17 | 89.40 / 175.56 |
+| Playwright Firefox | 48.52 / 100.44 | 48.45 / 99.07 | 45.84 / 85.03 | 104.12 / 192.93 | 98.79 / 238.12 |
+| Playwright WebKit | 23.36 / 38.51 | 26.95 / 42.14 | 25.44 / 36.88 | 77.59 / 126.44 | 49.64 / 91.26 |
 
 ### What was measured
 
 The [driver](../scripts/browser_bench.py) times one complete automation task
-from navigation through the decoded answer. DashDOM uses the public
-[v0.1.0 Windows x64 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.1.0)
-with default MCP replies over stdio. The other five use the
+from navigation through the decoded answer. DashDOM uses default MCP
+replies over stdio. The other five use the
 [Playwright adapter](../scripts/desktop_adapter.py) in headless mode. The
 client calls, IPC, browser work, local HTTP requests and readiness waits
 are all included. Process launch, tool discovery, fixture installation,
@@ -85,10 +95,19 @@ The clients and browser capabilities differ. Desktop engines can also
 perform layout and rendering work that DashDOM omits. The timings describe
 these local workflows on one Windows machine. They cannot predict general
 website speed, visual fidelity, memory use or page compatibility.
-The machine also ran other applications. The second trial was faster for
-all six browsers. During teardown the fixture logged connection resets
-while reading idle HTTP connections. All expected requests were accounted
-for, and both trials passed the response and request checks.
+Every engine was faster in the second trial. DashDOM’s median shifted
+from 104.5 to 55.5 ms and Chrome’s shifted from 1,188.3 to 626.1 ms.
+The shared Windows machine also ran other applications. These timings
+cannot predict performance on other machines or establish how much
+the engine has changed since the earlier run.
+
+An initial Chrome launch in a restricted environment closed before
+the first task. The complete run used normal browser sandboxing and
+fresh profiles. At trial shutdown, the local server logged connection
+resets while waiting for requests. Each trial accounted for all 9,102
+task requests plus four favicon requests. Replay validated the recorded
+answers, requests, order, timings and digests for both trials.
+
 The [Lightpanda study](#linux-measurements-on-2026-12-27) used an earlier
 DashDOM build in a Linux VM and has its own baseline.
 
@@ -108,12 +127,10 @@ python -B scripts/render_browsers.py --check
 
 To collect a new run, use a fresh output directory on Windows with the
 same versions. Install the [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/)
-Windows x64 build, Edge and Brave and extract the DashDOM release. Supply
-their full executable paths. The [Firefox and WebKit builds](https://playwright.dev/python/docs/browsers)
+Windows x64 build, Edge and Brave and build DashDOM for `x86_64-pc-windows-gnu`.
+Supply their full executable paths. The [Firefox and WebKit builds](https://playwright.dev/python/docs/browsers)
 come from Playwright. WebKit on Windows is distinct from Apple Safari.
-The Firefox test build required Microsoft's `msvcp140_1.dll` on this host.
-The benchmark used the installed Microsoft desktop runtime version
-14.40.33728.0 alongside the temporary Firefox executable.
+Firefox on Windows may also require Microsoft's `msvcp140_1.dll`.
 
 ```powershell
 python -m pip install playwright==1.66.1
@@ -127,20 +144,21 @@ the local fixture. Leave it out of normal agent configurations.
 
 ## Private memory on Windows
 
-DashDOM’s largest observed private commit was **5.7 MiB**. Chrome for
-Testing reached **631.6 MiB**, or **110.2×** as much. DashDOM’s figure was
-**99.1% lower** using the unrounded byte counts. These are the largest
-task-end samples across both trials. A higher value between samples could
-go unobserved.
+On 2026-12-29 UTC the largest observed private commit for DashDOM v1.0.0
+was **7.2 MiB**. Chrome for Testing reached **715.0 MiB**, or **99.4×** as much.
+DashDOM’s figure was **99.0% lower** using the unrounded byte counts.
+These are the largest task-end samples across both trials. A higher
+value between samples could go unobserved.
 
 | Trial | DashDOM maximum | Chrome maximum | Chrome processes per sample |
 | --- | ---: | ---: | ---: |
-| 1 | 5.3 MiB | 595.1 MiB | 8–10 |
-| 2 | 5.7 MiB | 631.6 MiB | 8–10 |
+| 1 | 7.2 MiB | 672.7 MiB | 8–10 |
+| 2 | 7.1 MiB | 715.0 MiB | 8–10 |
 
 The [memory driver](../scripts/browser_memory.py) reran the same Windows
 binaries and local task schedules separately from the timing study.
-It used Python 3.13.11, Playwright 1.66.1 and psutil 7.2.2.
+It used psutil 7.2.2 to read the Windows process counters.
+
 Each trial gave each browser a fresh profile or process, one 20-task
 warm-up and 40 measured rounds of 20 tasks. Only one browser ran at a
 time. DashDOM went first in trial 1 and Chrome went first in trial 2.
@@ -153,7 +171,7 @@ Python fixture, Playwright driver and other applications. Private commit
 can include memory outside physical RAM. It differs from the resident
 memory measured in the Linux study. The process counters are read
 sequentially, so short-lived child processes may be missed.
-DashDOM ran as one process. No enumerated child exited during a scored sample.
+DashDOM ran as 1 process per sample. The driver counted 0 child process exits during scored samples.
 
 [Raw measurements](results/memory-windows/samples.jsonl.gz) · [Memory report](results/memory-windows/report.json)
 
