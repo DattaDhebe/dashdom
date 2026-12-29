@@ -1,0 +1,292 @@
+"""Offline tests only. Synthetic fixtures are never site evidence."""
+
+import base64
+import copy
+from email.message import Message
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import collect_roster as c
+import roster as r
+import roster_reference as ref
+from test_roster import plan
+
+
+SECRET = "private-content-marker"
+
+
+def worker(row):
+    answer = row["contains"] if "contains" in row else row["after"]
+    return dict(robots_status=200, delay_ms=2000, blocked=0, truncated=False,
+                javascript=dict(subrequests=2, blocked_by_robots=0, over_budget=0),
+                pages=[dict(depth=0, url=c.wire_url(row), status=200,
+                            control=dict(texts=[SECRET], initialized=True, script_candidates=2),
+                            texts=[answer], title=SECRET, text=SECRET)])
+
+
+class Collector(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = plan()
+        cls.pins, cls.cohorts = r.register(cls.plan)
+        cls.row = cls.cohorts["legacy"][0]
+        cls.scripted = cls.cohorts["scripted"][0]
+
+    def setUp(self):
+        self.report = c.report_for(self.pins, "legacy")
+        # A mistaken launch or DNS request is a test failure.
+        self.forbidden = []
+        for module, name in ((socket, "getaddrinfo"), (socket, "create_connection"),
+                             (subprocess, "Popen")):
+            deny = patch.object(module, name, side_effect=AssertionError("Offline only"))
+            self.forbidden.append(deny.start())
+            self.addCleanup(deny.stop)
+
+    def tearDown(self):
+        for call in self.forbidden:
+            call.assert_not_called()
+
+    def test_offline_default_checks_registration_and_never_launches(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(c, "run_live") as run:
+            path = Path(root) / "plan.json"
+            path.write_text(json.dumps(self.plan))
+            with patch("sys.stdout", new=io.StringIO()):
+                c.main([str(path), self.pins["registration"]])
+            for args in ([str(path), "bad", "--live"],
+                         [str(path), self.pins["registration"], "--live"],
+                         [str(path), self.pins["registration"], "--cohort", "interaction"]):
+                with self.assertRaises(SystemExit), patch("sys.stderr", new=io.StringIO()):
+                    c.main(args)
+            run.assert_not_called()
+
+    def test_binary_hash_and_version_preflight(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "binary"
+            path.write_bytes(b"native-v1")
+            pins = copy.deepcopy(self.pins)
+            pins["engines"]["dashdom"]["binary_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            c.verify(pins, {"dashdom": path})
+            path.write_bytes(b"native-v2")
+            with self.assertRaises(ValueError):
+                c.verify(pins, {"dashdom": path})
+        with patch.object(c.live, "command", return_value=Mock(returncode=0, stdout=b"dashdom 1.5.0\n")):
+            self.assertEqual(c.native("binary", "1.5.0", None), {"ready": True})
+            with self.assertRaises(ValueError):
+                c.native("binary", "1.5.1", None)
+
+    def test_unicode_seed_is_encoded_only_for_transport(self):
+        row = next(row for row in self.cohorts["legacy"] if not row["url"].isascii())
+        original = r.digest(row)
+        self.assertIn("%E0%A4", c.wire_url(row))
+        self.assertEqual(c.native_record(row, worker(row))["result"], "observed")
+        self.assertEqual(original, r.digest(row))
+
+    def test_no_launch_if_reservation_cannot_be_flushed(self):
+        attempt = Mock()
+        with self.assertRaises(OSError):
+            c.collect(self.report, self.pins, self.cohorts, "legacy",
+                      attempt, Mock(side_effect=OSError("disk")), 1)
+        attempt.assert_not_called()
+
+    def test_native_strict_flags_status_and_redaction(self):
+        expected = worker(self.row)
+        expected["pages"][0]["texts"] = [SECRET + " " + self.row["contains"].swapcase() + " " + SECRET]
+        proc = Mock(returncode=0, stdout=json.dumps(expected))
+        with patch.object(c.live, "command", return_value=proc) as run:
+            record = c.native("binary", "1.5.0", self.row)
+        args = run.call_args.args[1]
+        self.assertEqual(args[:2], ["--allow-origin", "https://" + self.row["id"]])
+        self.assertEqual(args[-len(c.live.OPTIONS):], c.live.OPTIONS)
+        self.assertNotIn("--recover-scripts", args)
+        self.assertEqual(r.outcome("legacy", self.row, record), "pass")
+        self.assertNotIn(SECRET, json.dumps(record))
+        self.assertFalse(record["static_match"])
+        with patch.object(c.live, "command", side_effect=ValueError(SECRET)):
+            self.assertEqual(c.invoke("dashdom", "binary", "1.5.0", self.row), {"result": "failed"})
+
+    def test_native_disallows_unverified_and_recovered_evidence(self):
+        data = worker(self.row)
+        data["blocked"] = 1
+        self.assertEqual(c.native_record(self.row, data), {"result": "denied"})
+        data["blocked"] = 0
+        data["javascript"]["over_budget"] = 1
+        self.assertEqual(c.native_record(self.row, data), {"result": "partial"})
+        data["javascript"]["over_budget"] = 0
+        data["pages"][0]["error"] = "timeout"
+        self.assertEqual(c.native_record(self.row, data), {"result": "timeout"})
+        for update in ({"script_issues": {}}, {"url": "https://elsewhere.invalid/"},
+                       {"attempt": 2}):
+            data = worker(self.row)
+            data["pages"][0].update(update)
+            with self.assertRaises(ValueError):
+                c.native_record(self.row, data)
+        data = worker(self.row)
+        data["pages"].insert(0, dict(url=self.row["url"], depth=0, status=302))
+        data["pages"][1]["url"] += "news"
+        self.assertEqual(c.native_record(self.row, data)["documents"], 2)
+
+    def test_scripted_exact_control_and_request_counts(self):
+        row = self.scripted
+        self.assertEqual(c.selector(row), "body #receipt:not(title)")
+        good = c.native_record(row, worker(row))
+        self.assertEqual(r.outcome("scripted", row, good), "pass")
+        self.assertEqual(r.outcome("scripted", row, dict(good, documents=2)), "requests")
+        answer = [row["after"]]
+        self.assertEqual(r.outcome("scripted", row, c.observation(row, answer, answer, 200, 1, 2)),
+                         "control")
+        for before, after, reason in (([], answer * 2, "miss"), ([], [SECRET], "miss"),
+                                      ([SECRET] * 100, answer, "partial"), ([], ["x" * 1000], "partial")):
+            self.assertEqual(c.observation(row, before, after, 200, 1, 2), {"result": reason})
+
+    def test_lost_worker_is_consumed_before_restarting(self):
+        journal = []
+        save = lambda report: journal.append(copy.deepcopy(report))
+        with self.assertRaises(KeyboardInterrupt):
+            c.collect(self.report, self.pins, self.cohorts, "legacy",
+                      Mock(side_effect=KeyboardInterrupt), save, 1)
+        self.assertEqual(journal[-1]["cases"][0]["observations"], {"dashdom": {"result": "failed"}})
+        attempt = Mock(return_value={"result": "miss"})
+        c.collect(journal[-1], self.pins, self.cohorts, "legacy", attempt, save, 1)
+        attempt.assert_called_once_with("dashdom", self.cohorts["legacy"][1])
+        self.assertEqual(len(journal[-1]["cases"]), 2)
+
+    def test_resume_rejects_holes_unknown_fields_and_different_identity(self):
+        c.collect(self.report, self.pins, self.cohorts, "legacy",
+                  Mock(return_value={"result": "failed"}), Mock(), 2)
+        altered = copy.deepcopy(self.report)
+        altered["cases"][0]["observations"]["dashdom"]["text"] = SECRET
+        cases = self.report["cases"]
+        for report in (altered, dict(self.report, cases=cases[::-1]), dict(self.report, attempt=2),
+                       dict(self.report, registration=r.digest("other"))):
+            with self.assertRaises(ValueError):
+                c.validate(report, self.pins, self.cohorts, "legacy")
+        cases[0]["observations"]["chrome"] = {"result": "failed"}
+        with self.assertRaises(ValueError):
+            c.validate(self.report, self.pins, self.cohorts, "legacy")
+
+    def test_full_read_cohort_never_fills_missing_study_slots(self):
+        def passing(engine, row):
+            return c.native_record(row, worker(row))
+        with patch.object(c.time, "sleep") as wait:
+            c.collect(self.report, self.pins, self.cohorts, "legacy", passing, Mock(), 400)
+            self.assertEqual(wait.call_count, 300)
+        summary = r.score(self.plan, self.pins["registration"], [self.report])
+        self.assertEqual((summary["planned"], summary["verified"], summary["gate_90"]), (300, 100, False))
+        attempt = Mock()
+        c.collect(self.report, self.pins, self.cohorts, "legacy", attempt, Mock(), 400)
+        attempt.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux directory fsync")
+    def test_private_atomic_checkpoint_round_trip(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "report.json"
+            c.collect(self.report, self.pins, self.cohorts, "legacy",
+                      Mock(return_value={"result": "timeout"}), lambda report: c.persist(path, report), 1)
+            self.assertEqual(r.read(path), self.report)
+            self.assertEqual(os.stat(path).st_mode & 0o077, 0)
+
+    def test_anonymous_https_get_filtered_response(self):
+        with patch.object(ref, "HTTPSConnection") as factory:
+            conn = factory.return_value
+            response = conn.getresponse.return_value
+            response.headers = Message()
+            response.status = 200
+            response.headers["Set-Cookie"] = SECRET
+            response.headers["Content-Type"] = "text/html"
+            response.headers["Content-Security-Policy"] = "default-src 'none'"
+            response.read.return_value = b"page"
+            data = ref.request("public.invalid", "192.0.2.1", "/path", "en")
+            self.assertEqual(set(data["headers"]), {"content-type", "content-security-policy"})
+            self.assertNotIn(SECRET, json.dumps(data))
+            self.assertEqual(conn.request.call_args.args, ("GET", "/path"))
+            self.assertEqual(set(conn.request.call_args.kwargs["headers"]),
+                             {"User-Agent", "Accept-Language", "Accept-Encoding"})
+            response.status = 302
+            with self.assertRaises(ValueError):
+                ref.request("public.invalid", "192.0.2.1", "/path", "en")
+
+    def test_robots_before_document_and_each_asset(self):
+        origin = "https://" + self.row["id"]
+        rule = b"User-agent: *\nCrawl-delay: 4\nDisallow: /forbidden\n"
+        with patch.object(ref.collect, "resolve", return_value="192.0.2.1"), \
+                patch.object(ref.collect, "get", return_value=(200, "text/plain", rule)), \
+                patch.object(ref, "request", return_value={"headers": {"content-type": "text/html"}}) as get, \
+                patch.object(ref.time, "sleep") as wait:
+            with self.assertRaises(ref.collect.Unavailable):
+                ref.Transport(dict(self.row, url=origin + "/forbidden"))
+            get.assert_not_called()
+            broker = ref.Transport(self.row)
+            item = dict(url=origin + "/news.js", method="GET", resource="script")
+            broker.resource(item)
+            self.assertEqual(wait.call_count, 2)
+            wait.assert_called_with(4)
+            self.assertEqual(get.call_args.args[:3], (self.row["id"], "192.0.2.1", "/news.js"))
+            with self.assertRaises(ref.collect.Unavailable):
+                broker.resource(dict(item, url=origin + "/forbidden/a"))
+            for update in (dict(url="https://elsewhere.invalid/a"), dict(method="POST"),
+                           dict(resource="document"), dict(url=origin + "//bad")):
+                with self.assertRaises(ValueError):
+                    broker.resource(dict(item, **update))
+            broker.count = 8
+            with self.assertRaises(ValueError):
+                broker.resource(item)
+            self.assertEqual(get.call_count, 2)
+
+    def test_version_mismatch_never_creates_transport(self):
+        proc = Mock(stdout=io.BytesIO(b'{"version":"1.2.3"}\n'))
+        with patch.object(ref, "Transport") as broker, self.assertRaises(ValueError):
+            ref.exchange(proc, "2.0.0", self.row)
+        broker.assert_not_called()
+
+    def test_activity_requires_both_network_and_dom_quiet(self):
+        page = Mock()
+        state = ref.Activity(page)
+        def with_request(script):
+            state.start("one")
+            state.finish("one")
+            page.evaluate.side_effect = None
+            page.evaluate.return_value = True
+            return True
+        page.evaluate.side_effect = with_request
+        self.assertTrue(state.settled())
+        self.assertEqual(page.evaluate.call_count, 2)
+        page.evaluate.return_value = False
+        self.assertFalse(state.settled())
+
+    def test_reference_reuses_only_control_bytes_without_route_passthrough(self):
+        browser = Mock()
+        contexts = [Mock(), Mock()]
+        browser.new_context.side_effect = contexts
+        task = dict(row=self.row, document=dict(body=base64.b64encode(b"same").decode(), headers={}))
+        for context in contexts:
+            page = context.new_page.return_value
+            page.url = self.row["url"]
+            def navigate(url, ctx=context, p=page, **kwargs):
+                route = Mock()
+                route.request = Mock(url=url, frame=p.main_frame, method="GET", resource_type="document")
+                ctx.route.call_args.args[1](route)
+                route.fulfill.assert_called_once_with(status=200, body=b"same", headers={})
+                route.continue_.assert_not_called()
+                return Mock(status=200)
+            page.goto.side_effect = navigate
+        with patch.object(ref.Reference, "texts", side_effect=[[SECRET], [self.row["contains"]]]):
+            observed = ref.reference(browser, task)
+        self.assertEqual(r.outcome("legacy", self.row, observed), "pass")
+        self.assertEqual([call.kwargs["java_script_enabled"] for call in browser.new_context.call_args_list],
+                         [False, True])
+        for context in contexts:
+            context.close.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

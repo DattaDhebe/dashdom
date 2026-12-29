@@ -2,8 +2,10 @@
 
 This tool reads local JSON and the frozen public read plan. It contacts no
 sites, launches no browsers and provides no new website measurements.
-The repository supplies 100 read definitions. Another 200 reviewed tasks,
-a collector and fresh first-attempt evidence are still needed.
+The repository supplies 100 read definitions. The optional
+[read collector](COLLECT_ROSTER.md) supports legacy and scripted reads on
+Linux. Completing the study requires 200 more reviewed task definitions,
+an interaction collector and fresh first-attempt evidence.
 
 ## Before collecting
 

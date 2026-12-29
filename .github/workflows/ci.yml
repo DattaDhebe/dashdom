@@ -46,6 +46,7 @@ jobs:
           python -B benchmarks/compat/test_live_workflows.py -v
           python -B benchmarks/compat/test_roster.py -v
           python -B benchmarks/compat/test_review_tasks.py -v
+          python -B benchmarks/compat/test_collect_roster.py -v
           python -B scripts/check_read_dashboard.py
           python -B scripts/render_public_reads.py --check
           python -B scripts/render_hosted.py --check
