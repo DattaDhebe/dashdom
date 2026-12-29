@@ -4,29 +4,29 @@ DashDOM is a fast, lightweight browser engine for automation, crawling and
 AI agents. It executes JavaScript without graphical rendering. The executable
 includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
 The native executable works without a separate browser, language runtime
-or API key. These instructions target the v1.1.0 release.
+or API key. These instructions target the v1.2.1 release.
 
 ## Verify the download
 
 For the wheel, Debian, RPM and local WinGet files, check the download
-against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/SHA256SUMS-installers).
+against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/SHA256SUMS-installers).
 Docker archives have individual `.sha256` files. The
 [package manager guide](DISTRIBUTION.md) lists each install command.
 
 Download the archive for your operating system and CPU from the
-[v1.1.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.1.0).
+[v1.2.1 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.1).
 Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.
 Linux builds use glibc. Windows builds target x64.
 
 For an MCP host that imports local bundles, download the
-[MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0.mcpb).
-For Node.js, download the [npm archive](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0.tgz).
+[MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1.mcpb).
+For Node.js, download the [npm archive](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1.tgz).
 Compare the SHA-256 of either
-download to its entry in [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/SHA256SUMS)
+download to its entry in [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/SHA256SUMS)
 before installing.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
 Linux or `shasum -a 256 FILE` on macOS. You can then import the bundle in
-your host or run `npm install -g --ignore-scripts ./dashdom-1.1.0.tgz`.
+your host or run `npm install -g --ignore-scripts ./dashdom-1.2.1.tgz`.
 
 For a native ZIP or tar.gz archive, keep its matching `.sha256` file
 in the same directory. From that directory, use the command
@@ -47,7 +47,7 @@ fails. The checksum verifies file integrity. Obtain it from a trusted source.
 
 Extract the archive into a permanent directory you control. Open a terminal
 in that directory. The version check works offline and should print
-`dashdom 1.1.0`. The second command requests a public page and prints its
+`dashdom 1.2.1`. The second command requests a public page and prints its
 title as JSON.
 
 **Windows PowerShell**
@@ -88,7 +88,7 @@ Escape Windows backslashes in JSON, for example `"C:\\Tools\\dashdom.exe"`.
 
 If the client has its own configuration format, use its server registration
 screen or CLI with the same command and argument. Start a fresh session
-and check `tools/list`. The full v1.1.0 server exposes
+and check `tools/list`. The full v1.2.1 server exposes
 [22 tools](SPEC.md#mcp-contract), including `dashdom_navigate` and
 `dashdom_interact`. A host can limit the tools it shows. Try this request.
 
@@ -128,7 +128,7 @@ arrows or Enter. Enter can submit a form.
 
 ## Optional Python integrations
 
-Download the [matching source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.1.0.zip)
+Download the [matching source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.2.1.zip)
 for the Python adapters. They are separate from the native executable.
 With Python 3.11+ and the executable on PATH, run the following from
 the extracted source root to start a separate worker for each MCP tab.

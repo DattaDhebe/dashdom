@@ -46,9 +46,9 @@ the highest sampled private memory was **7.2 MiB** for DashDOM and
 **715.0 MiB** for Chrome for Testing. Samples include child processes
 after each task. Brief peaks between samples could be higher.
 
-[![DashDOM v1.1.0 on six shared GitHub runners. Median startup ranged from 3.59 ms to 11.25 ms over five launches per runner.](docs/results/v1.1.0/hosted.svg)](docs/results/v1.1.0/#hosted-process-measurements)
+[![DashDOM v1.2.1 on six shared GitHub runners. Median startup ranged from 3.46 ms to 14.97 ms over five launches per runner.](docs/results/v1.2.1/hosted.svg)](docs/results/v1.2.1/#hosted-process-measurements)
 
-The [30 startup samples](docs/results/v1.1.0/hosted.json) include MCP
+The [30 startup samples](docs/results/v1.2.1/hosted.json) include MCP
 initialization and tool discovery. Idle memory measures a process with
 no page loaded. Windows ARM64 was tested in CI only.
 
@@ -64,6 +64,10 @@ edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
 ## New in v1.2.1
+
+The [release checks](docs/results/v1.2.1/) cover all 29 assets and
+the v1.1.0 upgrade. Median startup through tool discovery ranged from
+**3.46 to 14.97 ms** on six shared GitHub runners.
 
 The [Playwright bridge](https://github.com/DattaDhebe/dashdom/releases/tag/v1.2.1) passed **115 of 117** non-rendering
 operations in both Python and Node.js. The [searchable API matrix](https://dattadhebe.github.io/dashdom/playwright.html)
@@ -252,16 +256,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v1.1.0 release** download for the machine running your agent.
+Choose a **v1.2.1 release** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -271,34 +275,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:1.1.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:1.2.1 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.1.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.2.1
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.1.0/dashdom-1.1.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.2.1/dashdom-1.2.1.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.1.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.2.1 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.

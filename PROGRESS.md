@@ -4,6 +4,9 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.2.1
 
+The [release checks](docs/results/v1.2.1/) cover 29 assets, all 22 MCP tools,
+installation and upgrades from v1.1.0.
+
 The [v1.2.0 workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52601347819)
 stopped before publishing packages. The same-URL form regression read the
 page title during navigation. The bridge now retires the old frames and
