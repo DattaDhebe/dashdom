@@ -30,7 +30,10 @@ loopback fixtures and one browser connection per group and client.
 The Chrome reference used a new temporary profile for each connection.
 The two clients share Playwright driver code. The data files identify
 each executable by SHA-256. DashDOM was built from the development tree
-in debug mode for Windows GNU. Its version string still reads 1.1.0.
+in debug mode for Windows GNU. An [optimized Linux x64 run](https://github.com/DattaDhebe/dashdom/actions/runs/52596251041/job/162750230310)
+of [cf23c3d](https://github.com/DattaDhebe/dashdom/commit/cf23c3daa24fb5ea85f5982e30350a808d289cea)
+returned [identical outcomes](../engine-cf23c3d/playwright-linux.json) for every operation in both clients.
+The development version string still reads 1.1.0.
 The released 1.1.0 executable lacks the new APIs in this development tree.
 
 Each entry in the [fixed manifest](../../../integrations/cdp/matrix/v1.tsv)

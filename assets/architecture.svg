@@ -102,7 +102,7 @@
     <text font-size="19" fill="#b2dbd6" x="465" y="333">Or per HTTPS read on Linux</text>
     <path d="M417 366H704" stroke="#4a938d"/>
     <text font-size="24" font-weight="bold" x="465" y="415">Worker per page</text>
-    <text font-size="19" fill="#b2dbd6" x="465" y="443">Independent page tasks</text>
+    <text font-size="19" fill="#b2dbd6" x="465" y="443">Frame sessions per page</text>
     <rect x="406" y="475" width="311" height="63" rx="8" fill="#06383e"/>
     <text font-size="19" fill="#b2dbd6" x="561" y="500" text-anchor="middle">Native, Linux sandbox,</text>
     <text font-size="19" fill="#b2dbd6" x="561" y="524" text-anchor="middle">Windows job or Docker</text>

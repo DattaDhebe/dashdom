@@ -70,6 +70,10 @@ jobs:
           python -B scripts/test_measure_replies.py -v
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
       - run: cargo fmt --all -- --check
+      - name: Avoid overlapping JavaScript worker deadlines on shared Intel Macs
+        if: matrix.os == 'macos-15-intel'
+        shell: bash
+        run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
       - run: cargo test --locked --all-targets
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
@@ -366,14 +370,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.1.0
+          ## New in 1.2.0
 
-          * Wait for a named control with `wait_ms` and check a single element's exact normalized text with `dashdom_wait`. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/docs/STABILITY.md) retains the 22 MCP tool names.
-          * Handle template fragments, slots, shadow roots, form validation, keyboard modifiers and unprefixed SVG and MathML elements.
-          * Run same-origin classic script chunks, idle callbacks and additional lifecycle events. Check updates and routing in [four application frameworks](https://github.com/DattaDhebe/dashdom/tree/v1.1.0/tests/spa).
-          * [Extract CSS matches](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/docs/CRAWLING.md) before and after scripts on one response. Opt in to recovery for partial reads.
-          * Explore the [100-site results](https://dattadhebe.github.io/dashdom/compatibility.html). The broader 90% website target remains unverified. The Playwright adapter supports a subset of non-rendering operations.
-          * The [development build](https://github.com/DattaDhebe/dashdom/tree/v1.1.0/docs/results/engine-5fd2016) took 142.9 ms per 20 local tasks and used 8.4 MiB of sampled private memory on Windows. Both exceeded the proposed 75 ms and 7 MiB targets.
+          * Inspect the [Playwright matrix](https://dattadhebe.github.io/dashdom/playwright.html). DashDOM passed 115 of 117 selected operations in both Python and Node.js on Linux and Windows. Chrome for Testing passed all 117 on Windows.
+          * Use [same-origin frame locators](https://github.com/DattaDhebe/dashdom/blob/v1.2.0/integrations/cdp/matrix/FRAMES.md), follow click-triggered popups in isolated workers and observe delayed route changes and redacted redirects.
+          * Read filtered live markup and original HTML defaults after a form edit. Use held Shift, dispatch bounded events and check accessibility and form assertions.
+          * The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.2.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools. Use the Python bridge from the matching v1.2.0 source archive.
+
+          ## Known limitations
+
+          * The [paired checks](https://github.com/DattaDhebe/dashdom/tree/v1.2.0/docs/results/playwright) still flag a protected attribute and early load notification. Some frames and popups are intentionally blocked. The bridge does not provide full Playwright compatibility.
+          * The [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remains unmet. The local API score measures a different workload.
 
           ## Install
 
