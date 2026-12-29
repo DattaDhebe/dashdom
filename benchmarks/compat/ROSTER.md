@@ -11,6 +11,11 @@ Use Python 3.11 or later from the repository root. Keep the study files
 in a private directory outside the checkout. Create `../dashdom-study`
 before running the example shell commands.
 
+To prepare the plan one task at a time, use the optional
+[offline review helper](REVIEW_TASKS.md). It checks for duplicates,
+reports missing definitions and binds each task to its private review.
+The following commands also support an independently reviewed plan.
+
 ```sh
 python -B benchmarks/compat/test_roster.py
 python -B benchmarks/compat/roster.py starter > ../dashdom-study/plan.json
