@@ -2,7 +2,7 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.3 development
+## Version 1.3.0
 
 The [worker checks](docs/results/engine-20b7a85/) cover Linux, macOS and
 Windows on x64 and ARM64. Each host interrupted a local CPU-bound child,

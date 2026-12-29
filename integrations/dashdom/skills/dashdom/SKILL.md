@@ -7,7 +7,7 @@ license: MIT
 # Browse with DashDOM
 
 Use the host's connected DashDOM tools for stateful tasks. The full
-v1.2.1 server provides 22 MCP tools. Check the live tool schemas for
+v1.3.0 server provides 22 MCP tools. Check the live tool schemas for
 available operations and exact arguments. If only a shell is available, a
 single public page can be read as JSON with the installed CLI.
 
@@ -118,4 +118,4 @@ Check MCP `isError` and use `structuredContent` for successful calls.
 Report the source URL and flag incomplete results. Close the task's own
 session with `dashdom_close_session` when finished.
 
-[Tool reference and browser limits](https://github.com/DattaDhebe/dashdom/blob/v1.2.1/docs/SPEC.md)
+[Tool reference and browser limits](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/docs/SPEC.md)

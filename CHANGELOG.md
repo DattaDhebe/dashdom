@@ -1,6 +1,6 @@
 # DashDOM releases
 
-## 1.3.0 candidate
+## [1.3.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.3.0) · 2026-12-30
 
 - Limit HTTP(S) destinations with repeatable `--allow-origin` options for
   CLI reads, MCP and crawls. Existing private-address and document

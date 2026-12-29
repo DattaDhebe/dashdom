@@ -1,7 +1,7 @@
 # Playwright locators and live DOM reads
 
 Use Playwright 1.66.1 through the [CDP bridge](PLAYWRIGHT.md) with a
-matching worker. This guide describes v1.2.1. For the previous
+matching worker. This guide describes v1.3.0. For earlier
 behavior, see the [v1.1.0 locator guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/SELECTORS.md).
 The [paired matrix](matrix/README.md) runs Python and Node against the
 same local pages. Check the [recorded results](../../docs/results/playwright/README.md)
