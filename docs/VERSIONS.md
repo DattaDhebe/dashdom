@@ -77,6 +77,7 @@ for the outstanding independent assessment.
 
 ## v1.4.0 · Crawling and extraction
 
+The [v1.4.0 release checks](results/v1.4.0/) cover packages, upgrades and the new crawler.
 The [development measurements](results/engine-1638528/) include interrupted
 exports, browser comparisons and native checks.
 The [navigation update](results/playwright/) raised the paired score to 116/117.

@@ -4,6 +4,9 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.4.0
 
+The [release checks](docs/results/v1.4.0/) cover 29 assets, all 22 MCP tools,
+installation and upgrades from v1.3.0.
+
 The [development checks](docs/results/engine-1638528/) cover discovery,
 extraction and recovery. The [crawl guide](docs/CRAWLING.md) documents
 single-origin discovery, optional structured fields and how to resume

@@ -47,6 +47,8 @@ jobs:
           python -B scripts/check_read_dashboard.py
           python -B scripts/render_public_reads.py --check
           python -B scripts/render_hosted.py --check
+          python -B scripts/render_hosted.py docs/results/v1.4.0 --check
+          python -B scripts/test_check_release.py
           python -B scripts/render_hosted.py docs/results/v1.3.0 --check
           python -B scripts/render_hosted.py docs/results/v1.2.1 --check
           python -B integrations/cdp/matrix/validate.py
