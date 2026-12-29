@@ -431,6 +431,7 @@ async fn visit(
                 status: status.as_u16(),
                 body: html,
                 content,
+                redirects: Vec::new(),
             },
         )
         .await;

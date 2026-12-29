@@ -46,6 +46,10 @@ jobs:
           python -B benchmarks/compat/test_live_workflows.py -v
           python -B scripts/check_read_dashboard.py
           python -B scripts/render_public_reads.py --check
+          python -B scripts/render_hosted.py --check
+          python -B integrations/cdp/matrix/validate.py
+          python -B integrations/cdp/matrix/test_results.py
+          python -B integrations/cdp/matrix/render.py --check
           python -B scripts/replay_windows_build.py docs/results/engine-5fd2016
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_sessions.py -v
@@ -94,8 +98,17 @@ jobs:
           python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -v
           python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
           python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_element_reads.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_frames.py --dashdom target/release/dashdom -v
+          python -B integrations/cdp/test_popups.py --dashdom target/release/dashdom -v
           python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
           python -B integrations/limits/test_limits.py --dashdom target/release/dashdom -v
+      - name: Check each Playwright operation in both clients
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          npm install --prefix target/playwright-matrix --ignore-scripts --no-audit --no-fund --no-save --no-package-lock @playwright/test@1.66.1
+          export DASHDOM_PLAYWRIGHT_TEST="$PWD/target/playwright-matrix/node_modules/@playwright/test"
+          python -B integrations/cdp/matrix/run.py target/release/dashdom --baseline docs/results/playwright/dashdom.json
       - name: Verify Linux sandbox restrictions and isolated session state
         if: runner.os == 'Linux'
         run: python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --linux-sandbox -v

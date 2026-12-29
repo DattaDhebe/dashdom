@@ -62,6 +62,34 @@ as a standard MCP server. The [connection guide](CLIENTS.md) describes
 client setup and the [isolation guide](../integrations/isolation/) includes
 the commands to build and run optional worker environments.
 
+## Playwright frames and popups in development
+
+The v1.2.0 source bridge maps each CDP execution context and handle to
+one document. The bridge interprets supported operations without running
+client-supplied function bodies. A frame has a separate session in its
+parent's worker. A popup opened by a permitted click starts a fresh worker.
+
+```mermaid
+flowchart LR
+    Client[Python or Node.js] --> Bridge[Loopback CDP bridge]
+    Bridge --> Queue[Page command queue]
+    subgraph A[Page worker]
+        Main[Top-level session]
+        Child[Same-origin frame session]
+    end
+    Queue --> Main
+    Queue --> Child
+    Bridge -->|Approved popup click| Popup[Separate page worker]
+    Child --> Policy[Origin and embedding checks]
+    Popup --> Policy
+```
+
+Child documents keep their own storage and JavaScript state. The
+[frame limits](../integrations/cdp/matrix/FRAMES.md) constrain depth
+and starts per top-level load. Session separation within a worker
+provides no additional operating system isolation. The
+[test matrix](results/playwright/) records both client outcomes.
+
 ## Follow a form edit
 
 ```mermaid

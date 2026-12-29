@@ -1,0 +1,118 @@
+id	python	node	assertion
+session.connect	BrowserType.connect_over_cdp	BrowserType.connectOverCDP	Connect to the local CDP endpoint and require a live browser with a default context.
+session.new_context	Browser.new_context	Browser.newContext	Disable JavaScript in a new context and check a scripted title changes only in the original context.
+session.contexts	Browser.contexts	Browser.contexts	Opening then closing a secondary context adds then removes only that context from the list.
+session.new_page	BrowserContext.new_page	BrowserContext.newPage	Open a second tab and navigate it without changing the first tab's URL.
+session.pages	BrowserContext.pages	BrowserContext.pages	Both tabs appear exactly once and closing the first removes only that tab.
+session.context_close	BrowserContext.close	BrowserContext.close	Closing a context closes both its tabs and leaves a different context usable.
+session.disconnect	Browser.close	Browser.close	Disconnect the client and require a single disconnected event and a false connection state.
+navigation.goto	Page.goto	Page.goto	Navigate to /board and require a document response with status 200 and the requested URL.
+navigation.url	Page.url	Page.url	A pushState click updates the URL to /chosen without another document request.
+navigation.title	Page.title	Page.title	Read the document title and require the exact Unicode value Departures · G24.
+navigation.reload	Page.reload	Page.reload	Reload a stateful GET and check the server's second document marker replaces the first.
+navigation.back	Page.go_back	Page.goBack	Traverse from /detail to /board and require the original heading and URL.
+navigation.forward	Page.go_forward	Page.goForward	Traverse forward after Back and check the detail heading and URL return.
+navigation.content	Page.content	Page.content	Serialized HTML contains a script-added element and excludes a removed one.
+navigation.evaluate	Page.evaluate	Page.evaluate	Read document.title after a page handler changes it and require the new text.
+locator.css	Page.locator	Page.locator	A direct child CSS selector finds the two station rows and excludes a nested decoy.
+locator.role	Page.get_by_role	Page.getByRole	Select the level-one heading named Stations and read its unique id board-title.
+locator.text	Page.get_by_text	Page.getByText	Exact Kyoto matches the city and excludes Kyoto Central.
+locator.label	Page.get_by_label	Page.getByLabel	Resolve the external Destination label to input id stop rather than the adjacent field.
+locator.placeholder	Page.get_by_placeholder	Page.getByPlaceholder	Find the only input whose placeholder is Train number and read id service.
+locator.alt	Page.get_by_alt_text	Page.getByAltText	Locate Station map by its alternative text and read the local map title.
+locator.title	Page.get_by_title	Page.getByTitle	A title attribute matches the intended map image even when a paragraph has the same text.
+locator.test_id	Page.get_by_test_id	Page.getByTestId	Resolve status to its output and require the initial text Waiting.
+locator.scope	Locator.locator	Locator.locator	Resolve identical child selectors under two different list roots and verify their distinct ids.
+locator.filter	Locator.filter	Locator.filter	Filter rows by a descendant link and exclude the row whose text says Cancelled.
+locator.intersection	Locator.and_	Locator.and	Intersect named buttons with enabled actions and require only id reserve.
+locator.union	Locator.or_	Locator.or	Union overlapping station sets and require unique nodes in document order.
+locator.nth	Locator.nth	Locator.nth	Index one identifies Osaka in a three-stop sequence and index three has no match.
+locator.first	Locator.first	Locator.first	A live first-row locator resolves to a newly prepended station after insertion.
+locator.last	Locator.last	Locator.last	A live last-row locator follows the newest station after an append.
+read.count	Locator.count	Locator.count	Count three station rows and zero matches for the missing service.
+read.all	Locator.all	Locator.all	Enumerate row locators and require their separate data-code values in list order.
+read.inner_text	Locator.inner_text	Locator.innerText	Read the visible station name without its hidden note.
+read.text_content	Locator.text_content	Locator.textContent	Read both the station name and hidden note without trimming the text node.
+read.inner_html	Locator.inner_html	Locator.innerHTML	The station element serializes its nested strong tag without the outer li.
+read.inner_texts	Locator.all_inner_texts	Locator.allInnerTexts	Read Kyoto, Osaka and Nara in order from the three visible station labels.
+read.text_contents	Locator.all_text_contents	Locator.allTextContents	Read three raw labels retaining the empty middle label and its list position.
+read.attribute	Locator.get_attribute	Locator.getAttribute	Distinguish the present empty data-flag string from the missing data-other attribute.
+read.input_value	Locator.input_value	Locator.inputValue	Read the current edited input value Kyoto while its original value attribute stays empty.
+read.checked	Locator.is_checked	Locator.isChecked	Read a checkbox as unchecked before its label click and checked afterwards.
+read.editable	Locator.is_editable	Locator.isEditable	The readonly input rejects editing and its writable sibling reports editable.
+read.enabled	Locator.is_enabled	Locator.isEnabled	A disabled fieldset disables a child input but leaves its first legend's control enabled.
+read.aria	Locator.aria_snapshot	Locator.ariaSnapshot	The accessible hierarchy includes the named list and station links but omits the hidden note.
+read.normalize	Locator.normalize	Locator.normalize	The normalized status locator still resolves the same test id after sibling positions change.
+read.evaluate	Locator.evaluate	Locator.evaluate	Read the selected element's textContent and exclude its sibling's text.
+read.evaluate_all	Locator.evaluate_all	Locator.evaluateAll	Map row ids and require all three values in current document order after a move.
+action.click	Locator.click	Locator.click	Click Reserve and require the status text Reserved exactly once.
+action.fill	Locator.fill	Locator.fill	Fill Destination with Kyoto and require its input listener to mirror Kyoto.
+action.clear	Locator.clear	Locator.clear	Clear a populated field and verify both its value and the input-event mirror become empty.
+action.focus	Locator.focus	Locator.focus	Move focus to Destination and require a focus event on stop.
+action.blur	Locator.blur	Locator.blur	Blur a focused field and require a single focusout carrying its id.
+action.check	Locator.check	Locator.check	Check the empty box twice and require one change event with the checked state.
+action.uncheck	Locator.uncheck	Locator.uncheck	Uncheck a preselected box and require that the submitted selection excludes it.
+action.select	Locator.select_option	Locator.selectOption	Select two options by label and require their returned values and DOM selection in option order.
+action.select_text	Locator.select_text	Locator.selectText	Select existing field text then insert G24 and require the entire prior value to be replaced.
+action.dispatch	Locator.dispatch_event	Locator.dispatchEvent	Dispatch a bubbling custom station event and require the parent listener to record the correct target once.
+keyboard.press	Keyboard.press	Keyboard.press	Tab moves focus from Destination past a disabled input to Train number and Shift+Tab returns.
+keyboard.type	Keyboard.type	Keyboard.type	Typing G24 produces three character keypresses and an input value of G24.
+keyboard.insert	Keyboard.insert_text	Keyboard.insertText	Insert 京都 into the focused field with one input event and no keydown.
+keyboard.down	Keyboard.down	Keyboard.down	Hold Shift while pressing a letter and require the letter's keydown to report shiftKey.
+keyboard.up	Keyboard.up	Keyboard.up	Release Shift and verify a following key reports no modifier and a Shift keyup was delivered.
+keyboard.field_press	Locator.press	Locator.press	Press Enter on an unfocused field and verify its own listener receives the key.
+keyboard.sequential	Locator.press_sequentially	Locator.pressSequentially	Type a sequence into a selected field and require the intermediate values G, G2 and G24.
+wait.locator	Locator.wait_for	Locator.waitFor	Wait for a delayed status element to attach and require its final text Ready.
+wait.url	Page.wait_for_url	Page.waitForURL	Await a delayed same-document route change and require the exact target path /chosen.
+wait.load	Page.wait_for_load_state	Page.waitForLoadState	Wait for load while an external script is gated and require its completion marker before returning.
+wait.action_timeout	Page.set_default_timeout	Page.setDefaultTimeout	A missing locator with no explicit timeout must raise the client's timeout error within the configured bound.
+wait.navigation_timeout	BrowserContext.set_default_navigation_timeout	BrowserContext.setDefaultNavigationTimeout	An unanswered document request times out under the context navigation budget while a normal page still opens.
+wait.event	Page.wait_for_event	Page.waitForEvent	A response predicate ignores the first unrelated completion and resolves with the later matching response.
+lifecycle.dom	Page.on(domcontentloaded)	Page.on(domcontentloaded)	Record DOMContentLoaded exactly once before load on a full document navigation.
+lifecycle.load	Page.on(load)	Page.on(load)	Record one load for the real document and none for the subsequent pushState route.
+lifecycle.close	Page.on(close)	Page.on(close)	Observe the closed page once and verify its isClosed state while its sibling remains open.
+lifecycle.navigation	Page.on(framenavigated)	Page.on(framenavigated)	A pushState route emits a main-frame navigation carrying the new URL.
+lifecycle.attach	Page.on(frameattached)	Page.on(frameattached)	Dynamically inserting one same-origin frame emits one attachment with the expected parent.
+lifecycle.detach	Page.on(framedetached)	Page.on(framedetached)	Removing the child frame emits a detachment for the same frame object.
+frame.lookup	Page.frame	Page.frame	Resolve a child by name and require its own URL while an unknown frame returns no result.
+frame.tree	Page.frames	Page.frames	Enumerate main, child and nested grandchild exactly once with distinct frame URLs.
+frame.children	Frame.child_frames	Frame.childFrames	The main frame exposes only its immediate child and that child exposes only its grandchild.
+frame.parent	Frame.parent_frame	Frame.parentFrame	Follow the grandchild's parent back to the child and verify the main frame has no parent.
+frame.element	Frame.frame_element	Frame.frameElement	Resolve the child frame's owning iframe element and read its expected id in the parent.
+frame.detached	Frame.is_detached	Frame.isDetached	A retained frame reports detached after the iframe is removed and the main frame stays attached.
+frame.scope	Page.frame_locator	Page.frameLocator	Click a child Reserve button through the iframe locator and confirm the parent's namesake remains unchanged.
+frame.nested	FrameLocator.frame_locator	FrameLocator.frameLocator	Resolve the innermost timetable through two iframe scopes and exclude the outer duplicate heading.
+frame.owner	FrameLocator.owner	FrameLocator.owner	Convert a frame locator back to its iframe locator and require the parent's expected title attribute.
+frame.navigate	Frame.goto	Frame.goto	Navigate the child frame to a second same-origin document and check only its URL and heading change.
+popup.open	Page.expect_popup	Page.waitForEvent(popup)	Click a target-blank link and require a separate popup with its own title while the original URL stays unchanged.
+popup.opener	Page.opener	Page.opener	A script-opened child identifies its originating page and a directly created page has no opener.
+popup.context	BrowserContext.expect_page	BrowserContext.waitForEvent(page)	The context emits a new page for the popup and lists it exactly once alongside the opener.
+popup.close	Page.close	Page.close	Close only the popup and verify the opener still responds to a second button click.
+network.request	Page.expect_request	Page.waitForRequest	Match the POST fetch to /reserve and check its URL, HTTP method and resource type.
+network.response	Page.expect_response	Page.waitForResponse	Observe /reserve returning HTTP 201 and verify its associated request is the same POST.
+network.finish	Page.expect_request_finished	Page.waitForEvent(requestfinished)	A completed 404 XHR produces requestfinished after its response and no requestfailed event.
+network.failure	Page.on(requestfailed)	Page.on(requestfailed)	A deliberately dropped local fetch emits one failure without a response for that URL.
+network.redirect	Request.redirected_from	Request.redirectedFrom	The final document request points back to the original redirect request and the initial one has no predecessor.
+network.navigation	Request.is_navigation_request	Request.isNavigationRequest	Distinguish a document request from a script fetch to the same local origin.
+network.request_response	Request.response	Request.response	A completed XHR resolves to its HTTP response while a dropped request resolves to no response.
+network.response_finished	Response.finished	Response.finished	Do not complete until the final bytes of a gated local response have been delivered.
+network.success	Response.ok	Response.ok	A 204 response reports success while a 404 response reports failure.
+network.frame	Request.frame	Request.frame	A child-frame fetch identifies that child as initiator and excludes the parent frame.
+assert.attached	LocatorAssertions.to_be_attached	LocatorAssertions.toBeAttached	An initially missing item passes only after being inserted into the document.
+assert.checked	LocatorAssertions.to_be_checked	LocatorAssertions.toBeChecked	Retry until a delayed change checks the box and reject an unchanged unchecked control.
+assert.disabled	LocatorAssertions.to_be_disabled	LocatorAssertions.toBeDisabled	A submit button becomes disabled while a separate control remains enabled.
+assert.empty	LocatorAssertions.to_be_empty	LocatorAssertions.toBeEmpty	Wait for a text area to clear and reject a nonempty text area.
+assert.focus	LocatorAssertions.to_be_focused	LocatorAssertions.toBeFocused	A scheduled focus transfer satisfies the intended target and clears the former field.
+assert.contains	LocatorAssertions.to_contain_text	LocatorAssertions.toContainText	Match a station subsequence within a longer ordered list and reject the reversed sequence.
+assert.name	LocatorAssertions.to_have_accessible_name	LocatorAssertions.toHaveAccessibleName	A changing aria-labelledby reference updates the computed button name.
+assert.description	LocatorAssertions.to_have_accessible_description	LocatorAssertions.toHaveAccessibleDescription	Require the joined text of the two nodes referenced by aria-describedby in reference order.
+assert.attribute	LocatorAssertions.to_have_attribute	LocatorAssertions.toHaveAttribute	Retry a pending data-state attribute until its exact value becomes ready.
+assert.class	LocatorAssertions.to_have_class	LocatorAssertions.toHaveClass	Require the complete ordered class strings across two independently updated rows.
+assert.count	LocatorAssertions.to_have_count	LocatorAssertions.toHaveCount	Wait until a delayed batch grows a one-row list to exactly three rows.
+assert.role	LocatorAssertions.to_have_role	LocatorAssertions.toHaveRole	An anchor with an href matches the implicit link role and a plain text span does not.
+assert.text	LocatorAssertions.to_have_text	LocatorAssertions.toHaveText	Require normalized text and exact list order after a scheduled row reorder.
+assert.value	LocatorAssertions.to_have_value	LocatorAssertions.toHaveValue	Retry the live value of an edited input when the original HTML attribute remains unchanged.
+assert.values	LocatorAssertions.to_have_values	LocatorAssertions.toHaveValues	Require exactly the two currently selected option values and reject the reversed order.
+assert.aria	LocatorAssertions.to_match_aria_snapshot	LocatorAssertions.toMatchAriaSnapshot	Match a named list with two accessible links and reject a missing child in the expected tree.
+assert.title	PageAssertions.to_have_title	PageAssertions.toHaveTitle	Wait for a scheduled title update and reject a stale title.
+assert.url	PageAssertions.to_have_url	PageAssertions.toHaveURL	Wait until history traversal restores the original pathname and removes the selected fragment.

@@ -77,6 +77,9 @@ impl View {
 struct NavigateArgs {
     #[schemars(description = "An absolute http or https URL to load")]
     url: String,
+    /// For an isolated child session, restrict all navigation and requests
+    /// to this HTTP(S) origin. Set it on the first navigation only.
+    frame_origin: Option<String>,
     #[schemars(
         description = "Language tag for Accept-Language and navigator.language, for example ja-JP. Defaults to en."
     )]
@@ -100,6 +103,9 @@ struct NavigateArgs {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct NetworkArgs {
+    /// Include the current redacted URL and revision to observe route and frame changes.
+    #[serde(default)]
+    document_url: bool,
     /// Continue after this completion cursor. Supply its document_id as well.
     after: Option<u64>,
     document_id: Option<u64>,
@@ -124,6 +130,9 @@ enum HistoryAction {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct HistoryArgs {
+    /// Include document GET redirect statuses and URLs without query or fragment.
+    #[serde(default)]
+    redirects: bool,
     /// Defaults to list. Only go accepts an entry ID. Reload makes a GET.
     #[serde(default)]
     action: HistoryAction,
@@ -189,6 +198,15 @@ struct ExtractArgs {
     /// Return revision-bound element information for a local locator client.
     #[serde(default)]
     locator: bool,
+    /// Optional locator attribute. Supports value on public inputs, empty
+    /// data-* markers and allowlisted data-state words. Private fields stay omitted.
+    locator_attribute: Option<String>,
+    /// Include a filtered inner_html fragment up to 32 KiB per locator.
+    #[serde(default)]
+    locator_markup: bool,
+    /// For an iframe locator scan, list eligible same-origin child sources.
+    #[serde(default)]
+    frame_sources: bool,
     offset: Option<usize>,
     revision: Option<u64>,
     #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
@@ -290,6 +308,10 @@ impl ActionArgs {
 struct ClickArgs {
     #[serde(flatten)]
     action: ActionArgs,
+    /// Capture one same-origin popup URL from this click. The caller must
+    /// open it separately if desired. Defaults to ordinary single-tab navigation.
+    #[serde(default)]
+    capture_popup: bool,
     session_id: Option<String>,
 }
 
@@ -325,7 +347,9 @@ struct InteractArgs {
     #[serde(flatten)]
     control: ActionArgs,
     action: Interaction,
-    /// Required for insert_text (up to 65536 bytes) or type (1024 bytes, no newlines).
+    /// Required for insert_text (65536 bytes), type (1024 bytes, no newlines), or dispatch_event
+    /// (1–64 ASCII letters, digits, dots, underscores, colons or hyphens, starting with a letter).
+    /// For shift_down and shift_up optionally choose ShiftLeft (default) or ShiftRight.
     text: Option<String>,
     session_id: Option<String>,
 }
@@ -373,7 +397,7 @@ enum Action {
     Extract(ExtractArgs),
     Fill(ActionArgs, String),
     Select(ActionArgs, Vec<String>),
-    Click(ActionArgs),
+    Click(ActionArgs, bool),
     Press(ActionArgs, Key),
     Interact(InteractArgs),
     Link(String),
@@ -389,9 +413,16 @@ impl Action {
         let (snapshot, view) = match self {
             Self::Workflow(args) => return args.run(browser).await,
             Self::Network(args) => {
-                return browser.network_events(args.document_id, args.after.unwrap_or(0));
+                return browser.network_events(
+                    args.document_id,
+                    args.after.unwrap_or(0),
+                    args.document_url,
+                );
             }
             Self::Navigate(args) => {
+                if let Some(origin) = args.frame_origin.as_deref() {
+                    browser.restrict_frame_origin(origin)?;
+                }
                 let ms = args.timeout_ms.unwrap_or(5000);
                 if !(1..=30000).contains(&ms)
                     || args.idle_ms.is_some_and(|i| i == 0 || i > 5000 || i >= ms)
@@ -453,6 +484,21 @@ impl Action {
             }
             Self::Changes(since) => return browser.changes(since),
             Self::Extract(args) => {
+                if args.frame_sources {
+                    if !args.locator
+                        || args.selector != "iframe"
+                        || args.text_only
+                        || args.locator_attribute.is_some()
+                        || args.locator_markup
+                        || args.limit.is_some()
+                        || args.offset.is_some()
+                    {
+                        return Err(BrowserError::Document(
+                            "expected an iframe locator scan".into(),
+                        ));
+                    }
+                    return browser.read_page(0, args.revision, |dom| dom.frame_sources());
+                }
                 if args.locator {
                     if args.text_only {
                         return Err(BrowserError::Document(
@@ -461,8 +507,24 @@ impl Action {
                     }
                     let offset = args.offset.unwrap_or(0);
                     return browser.read_page(offset, args.revision, |dom| {
-                        dom.locators(&args.selector, offset, args.limit.unwrap_or(100))
+                        dom.locators(
+                            &args.selector,
+                            offset,
+                            args.limit.unwrap_or(100),
+                            args.locator_attribute.as_deref(),
+                            args.locator_markup,
+                        )
                     });
+                }
+                if args.locator_markup {
+                    return Err(BrowserError::Document(
+                        "locator_markup requires locator".into(),
+                    ));
+                }
+                if args.locator_attribute.is_some() {
+                    return Err(BrowserError::Document(
+                        "locator_attribute requires locator".into(),
+                    ));
                 }
                 if args.offset.is_some() || args.revision.is_some() {
                     return Err(BrowserError::Document(
@@ -492,8 +554,16 @@ impl Action {
                 let (target, revision) = args.prepare(browser, true).await?;
                 (browser.select(target, &values, revision).await?, args.view)
             }
-            Self::Click(args) => {
+            Self::Click(args, capture_popup) => {
                 let (target, revision) = args.prepare(browser, false).await?;
+                if capture_popup {
+                    let (page, popup) = browser.click_with_popup(target, revision).await?;
+                    let mut data = args.view.project(browser, page)?;
+                    if let Some(url) = popup {
+                        data["popup_url"] = json!(url);
+                    }
+                    return Ok(data);
+                }
                 (browser.click_target(target, revision).await?, args.view)
             }
             Self::Press(args, key) => {
@@ -556,7 +626,11 @@ impl Action {
                         "use list without arguments, go with an entry_id, or reload without an entry_id".into(),
                     )),
                 }
-                return browser.navigation_history();
+                let mut data = browser.navigation_history()?;
+                if args.redirects {
+                    data["redirects"] = browser.document_redirects()?;
+                }
+                return Ok(data);
             }
             Self::Back => (browser.go_back().await?, View::Full),
             Self::Forward => (browser.go_forward().await?, View::Full),
@@ -819,8 +893,12 @@ impl BrowserServer {
         Parameters(args): Parameters<ClickArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        self.perform(args.session_id, context, Action::Click(args.action))
-            .await
+        self.perform(
+            args.session_id,
+            context,
+            Action::Click(args.action, args.capture_popup),
+        )
+        .await
     }
 
     #[tool(
@@ -840,7 +918,7 @@ impl BrowserServer {
     }
 
     #[tool(
-        description = "Focus, blur, select text, insert or type text, backspace or delete. Omit the target to use the currently focused control except for focus. Page handlers may send requests."
+        description = "Focus, blur, edit text, press or release Shift, or dispatch a named bubbling event. Focus and dispatch_event require a target. Other actions can use the focused control. Page handlers may send requests."
     )]
     async fn dashdom_interact(
         &self,

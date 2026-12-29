@@ -14,6 +14,7 @@ from playwright_bridge import endpoint
 from locator_aria import match_snapshot
 from locator_limits import LocatorError, Work
 from locator_query import Query
+from locator_values import property_read
 
 BINARY = None
 PAGE = b"""<!doctype html><title>Routes</title><main>
@@ -37,6 +38,20 @@ PAGE = b"""<!doctype html><title>Routes</title><main>
     };
   </script>
 </main>"""
+
+
+class PropertyReads(unittest.TestCase):
+    def test_python_and_node_bulk_text_projections(self):
+        rows = [{"tag": "li", "attributes": {}, "text": city, "text_truncated": False}
+                for city in ("Kyoto", "Osaka")]
+        for source in ("ee => ee.map(e => e.innerText)", "(ee) => ee.map((e) => e.innerText)"):
+            with self.subTest(source=source):
+                self.assertEqual(property_read(rows, source, True), ["Kyoto", "Osaka"])
+        for source in ("(ee => ee.map((e) => e.innerText)", "ee => ee.map(e) => e.innerText)",
+                       "(ee) => other.map((e) => e.innerText)", "(ee) => ee.map((e) => other.innerText)",
+                       "(ee) => ee.map((e, i) => e.innerText)", "(ee) => ee.map((e) => e.click())"):
+            with self.subTest(source=source), self.assertRaises(LocatorError):
+                property_read(rows, source, True)
 
 
 class SnapshotLimits(unittest.TestCase):
@@ -293,6 +308,27 @@ class NativeLocators(LocatorFixture):
                 await p.locator("input").input_value()
             self.assertEqual(await p.locator("xpath=//input").count(), 1)
             self.assertIsNone(await p.locator("xpath=//input").get_attribute("value"))
+
+    async def test_attribute_markers_and_input_defaults(self):
+        html = b"""<form><input id=city value="" data-flag>
+          <input id=train value=G24 data-flag=private><input id=stop>
+          <input id=pin type=password value=private data-flag>
+          <button type=reset>Restore</button></form>"""
+        async with self.page(html) as page:
+            city, train, stop = (page.locator("#" + key) for key in ("city", "train", "stop"))
+            self.assertEqual(await city.get_attribute("DATA-FLAG"), "")
+            self.assertIsNone(await city.get_attribute("data-other"))
+            self.assertIsNone(await train.get_attribute("data-flag"))
+            self.assertIsNone(await page.locator("#pin").get_attribute("data-flag"))
+            self.assertIsNone(await page.locator("#pin").get_attribute("value"))
+            await expect(city).to_have_attribute("data-flag", "")
+            for field, default in ((city, ""), (train, "G24"), (stop, None)):
+                await field.fill("Osaka")
+                self.assertEqual(await field.get_attribute("value"), default)
+                self.assertEqual(await field.input_value(), "Osaka")
+            await expect(train).to_have_attribute("value", "G24")
+            await page.get_by_role("button", name="Restore").click()
+            self.assertEqual([await field.input_value() for field in (city, train, stop)], ["", "G24", ""])
 
     async def test_unsupported_actions_leave_state_unchanged(self):
         async with self.page() as p:

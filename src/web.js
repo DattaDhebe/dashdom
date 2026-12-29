@@ -103,7 +103,7 @@
             this.formData = init.formData;
         }
     }
-    const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "oninvalid", "onformdata", "onfocus", "onblur",
+    const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onreset", "oninvalid", "onformdata", "onfocus", "onblur",
         "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"];
     const listeners = new WeakMap();
     function captures(options) {
@@ -691,10 +691,18 @@
             if (this.tagName !== "OPTION") return;
             if (value) this.setAttribute("selected", ""); else this.removeAttribute("selected");
         }
+        get defaultValue() {
+            return this.tagName === "TEXTAREA" ? this.textContent : this.getAttribute("value") ?? "";
+        }
+        set defaultValue(value) {
+            if (this.tagName === "TEXTAREA") this.textContent = String(value);
+            else this.setAttribute("value", value);
+        }
         get value() {
             if (this.tagName === "SELECT") return invoke("options", this[nodeId], "value");
             if (this.tagName === "OPTION") return invoke("optionValue", this[nodeId]);
-            const value = this.getAttribute("value");
+            const value = this.tagName === "INPUT" || this.tagName === "TEXTAREA" ?
+                invoke("fieldValue", this[nodeId]) : this.getAttribute("value");
             if (value && this.tagName === "INPUT") {
                 const type = this.type.toLowerCase();
                 if (type === "number" && !Number.isFinite(numeric(value))) return "";
@@ -709,9 +717,9 @@
             if (this.tagName === "SELECT") invoke("selectValue", this[nodeId], v);
             else {
                 const value = String(v), changed = textField(this) && value !== this.value;
-                if (this.tagName === "INPUT" && this.type.toLowerCase() === "number" && !numberBases.has(this))
-                    numberBases.set(this, numeric(this.getAttribute("value")));
-                this.setAttribute("value", value);
+                if (this.tagName === "INPUT" || this.tagName === "TEXTAREA")
+                    invoke("setFieldValue", this[nodeId], value);
+                else this.setAttribute("value", value);
                 editedByUser.delete(this);
                 if (changed) selections.set(this, {start:value.length, end:value.length, direction:"none"});
             }
@@ -769,7 +777,23 @@
                 return;
             }
             if (!this.isConnected) return;
+            if (this.tagName === "LABEL" && !activatingLabels.has(this) && submissions === start && !navigation) {
+                // Resolve the current association after the cancellable label
+                // event. A handler may remove the control or change "for".
+                const field = labelControl(this);
+                if (field && !invoke("fieldDisabled", field[nodeId])) {
+                    activatingLabels.add(this);
+                    try {
+                        field.focus();
+                        if (field.isConnected && labelControl(this) === field) field.click();
+                    } finally { activatingLabels.delete(this); }
+                }
+            }
             if (this.tagName === "A" && this.hasAttribute("href")) {
+                if (activation && this.getAttribute("target")?.toLowerCase() === "_blank") {
+                    if (activation.control === this) openWindow(this.getAttribute("href"));
+                    return;
+                }
                 const url = invoke("resolveURL", -1, this.getAttribute("href"));
                 if (url.includes("#") && sameDocument(url)) changeFragment(url);
                 else navigation = {url};
@@ -777,7 +801,24 @@
             // A handler can already have submitted, including via requestSubmit().
             if (isSubmit(this) && !navigation && submissions === start && !invoke("fieldDisabled", this[nodeId]))
                 this.form?.requestSubmit(this);
+            if ((this.tagName === "BUTTON" || this.tagName === "INPUT") &&
+                this.type.toLowerCase() === "reset" && !invoke("fieldDisabled", this[nodeId]))
+                this.form?.reset();
             if (changed) emitInput(this);
+        }
+        reset() {
+            if (this.tagName !== "FORM" || resetting.has(this)) return;
+            resetting.add(this);
+            try {
+                if (!this.dispatchEvent(new Event("reset", {bubbles:true, cancelable:true}))) return;
+                for (const index of invoke("resetForm", this[nodeId])) {
+                    const field = nodes.get(index);
+                    if (!field) continue;
+                    selections.delete(field);
+                    edited.delete(field);
+                    editedByUser.delete(field);
+                }
+            } finally { resetting.delete(this); }
         }
         requestSubmit(submitter = null) {
             checkSubmitter(this, submitter);
@@ -1027,7 +1068,7 @@
         Object.defineProperty(Element.prototype, name, {value:undefined, writable:true, configurable:true});
     // String entries only. Preserve duplicate fields and their document order.
     const validationMessages = new WeakMap(), validityStates = new WeakMap(), validityFields = new WeakMap();
-    const editedByUser = new WeakSet(), numberBases = new WeakMap();
+    const editedByUser = new WeakSet();
     const messages = {
         valueMissing:"Please fill out this field.",
         typeMismatch:"Please enter a valid value.",
@@ -1057,7 +1098,7 @@
         issues.rangeUnderflow = n < min;
         issues.rangeOverflow = n > max;
         if (field.step.toLowerCase() === "any") return;
-        const initial = numberBases.has(field) ? numberBases.get(field) : numeric(field.getAttribute("value"));
+        const initial = numeric(field.getAttribute("value"));
         const base = Number.isFinite(min) ? min : Number.isFinite(initial) ? initial : 0;
         const step = numeric(field.step), units = (n - base) / (step > 0 ? step : 1);
         // Decimal steps such as 0.1 cannot be represented exactly.
@@ -1362,7 +1403,18 @@
     Object.defineProperty(document, "URL", {get: () => address.href});
     Object.defineProperty(document, "documentURI", {get: () => address.href});
     document.referrer = "";
-    const submitting = new Set();
+    const activatingLabels = new WeakSet();
+    function labelControl(label) {
+        const labelable = el => el && (el.tagName === "INPUT" && el.type.toLowerCase() !== "hidden" ||
+            ["BUTTON", "METER", "OUTPUT", "PROGRESS", "SELECT", "TEXTAREA"].includes(el.tagName));
+        if (label.hasAttribute("for")) {
+            const target = label.getRootNode().getElementById?.(label.getAttribute("for"));
+            return labelable(target) ? target : null;
+        }
+        return Array.from(label.querySelectorAll("input, button, meter, output, progress, select, textarea"))
+            .find(labelable) ?? null;
+    }
+    const submitting = new Set(), resetting = new Set();
     let submissions = 0;
     const windowEvents = new EventTarget();
     function storage(index) {
@@ -1376,6 +1428,19 @@
     }
 
     let next = 0, navigation = null, tasks = [], aborted = [];
+    // A host-authorized click can propose one new tab synchronously.
+    // Neither side gets a script handle to the other document.
+    let activation = null, popup = null;
+    function openWindow(url, target = "_blank", features = "") {
+        if (!activation || activation.used) return null;
+        activation.used = true;
+        if (typeof url !== "string" || !url.trim() || url.length > 2048 ||
+            typeof target !== "string" || target.toLowerCase() !== "_blank" ||
+            !["", "noopener", "noreferrer"].includes(features)) return null;
+        try { activation.url = invoke("resolveURL", -1, url); }
+        catch { return null; }
+        return null;
+    }
     const pending = new Map();
     function enqueue(task, callback, timer = false) {
         if (pending.size >= 128 || tasks.length >= 128) throw new Error("task limit exceeded");
@@ -1605,15 +1670,33 @@
         setRange(el, start + replacement.length, start + replacement.length);
         el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
     }
+    const heldShifts = new Set();
     function interact(el, action, text) {
+        if (action === "dispatch_event") {
+            if (!el.isConnected || invoke("fieldDisabled", el[nodeId])) return "control changed before dispatch";
+            el.dispatchEvent(new Event(text, {bubbles:true, cancelable:true, composed:true}));
+            return "";
+        }
         if (!el.isConnected || !invoke("focusable", el[nodeId])) return "control cannot be focused";
         if (action === "blur") { el.blur(); return ""; }
-        if (action !== "focus" && !textField(el)) return "expected a text field";
+        const shift = action === "shift_down" || action === "shift_up";
+        if (action !== "focus" && !shift && !textField(el)) return "expected a text field";
         el.focus();
         const origin = submissions;
         const current = () => document.activeElement === el && !navigation && submissions === origin;
         if (!current()) return "control lost focus before dispatch";
         if (action === "focus") return "";
+        if (shift) {
+            const down = action === "shift_down", code = text || "ShiftLeft";
+            const repeat = down && heldShifts.has(code);
+            if (down) heldShifts.add(code);
+            else heldShifts.delete(code);
+            el.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {
+                key:"Shift", code, keyCode:16, location:code === "ShiftRight" ? 2 : 1, repeat,
+                shiftKey:heldShifts.size > 0, bubbles:true, cancelable:true, composed:true
+            }));
+            return "";
+        }
         if (action === "select_text") { el.select(); return ""; }
         if (el.hasAttribute("readonly")) return "control is read-only";
         if (action === "insert_text") {
@@ -1628,7 +1711,7 @@
                 /^[0-9]$/.test(key) ? "Digit" + key : key === " " ? "Space" : "";
             const keyCode = erase ? (key === "Backspace" ? 8 : 46) : key.toUpperCase().charCodeAt(0);
             const fire = (target, type) => target.dispatchEvent(new KeyboardEvent(type, {
-                key, code, shiftKey:/^[A-Z]$/.test(key), bubbles:true, cancelable:true,
+                key, code, shiftKey:heldShifts.size > 0 || /^[A-Z]$/.test(key), bubbles:true, cancelable:true,
                 keyCode:type === "keypress" ? key.charCodeAt(0) : keyCode
             }));
             if (fire(el, "keydown") && current() && (erase || fire(el, "keypress")) && current()) {
@@ -1747,7 +1830,8 @@
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
-        window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
+        window:globalThis, self:globalThis, open:openWindow, opener:null,
+        document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
@@ -1799,7 +1883,16 @@
                 el.focus();
                 if (document.activeElement !== el) return "control lost focus before dispatch";
             } else if (event.type === "press") return "control cannot be focused";
-            if (event.type === "click") el.click();
+            if (event.type === "click" && event.capturePopup) {
+                activation = {control:el, used:false, url:null};
+                try {
+                    el.click();
+                    popup = activation.url;
+                } finally {
+                    activation = null;
+                }
+            }
+            else if (event.type === "click") el.click();
             else if (event.type === "press") press(el, event.key);
             else {
                 if (el.hasAttribute("readonly") || !el.isConnected || invoke("fieldDisabled", el[nodeId]))
@@ -1817,10 +1910,11 @@
                 emitInput(el);
             }
         } else if (event.type === "flush") {
-            const output = stringify({tasks,navigation,aborted});
+            const output = stringify({tasks,navigation,aborted,popup});
             tasks = [];
             aborted = [];
             navigation = null;
+            popup = null;
             return output;
         }
         return "";

@@ -142,6 +142,9 @@ pub(crate) struct Network {
     pub(crate) events: RequestLog,
     pub(crate) content: ContentPolicy,
     policy: NetworkPolicy,
+    // A child session stays pinned through history, form submissions,
+    // redirects and script requests, even after the first document load.
+    frame_origin: Option<url::Origin>,
     crawl: Option<Arc<crate::crawl::Access>>,
     /// Per-page diagnostics enabled only for opt-in, read-only crawls.
     pub(crate) script_issues: Option<Arc<std::sync::Mutex<crate::crawl::ScriptIssues>>>,
@@ -155,6 +158,13 @@ pub(crate) struct ResponseBody {
     pub status: u16,
     pub body: String,
     pub content: ContentPolicy,
+    pub redirects: Vec<RedirectHop>,
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct RedirectHop {
+    url: String,
+    status: u16,
 }
 
 impl ResponseBody {
@@ -193,6 +203,7 @@ impl Network {
         Self {
             events: RequestLog::default(),
             policy,
+            frame_origin: None,
             content: ContentPolicy::default(),
             crawl: None,
             script_issues: None,
@@ -200,6 +211,22 @@ impl Network {
             cookie_jar: Arc::default(),
             language: "en".to_owned(),
         }
+    }
+
+    pub(crate) fn restrict_frame_origin(&mut self, origin: &str) -> Result<(), BrowserError> {
+        let url = self.policy.parse_url(origin)?;
+        if url.path() != "/"
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || self
+                .frame_origin
+                .as_ref()
+                .is_some_and(|old| *old != url.origin())
+        {
+            return Err(BrowserError::ContentPolicy);
+        }
+        self.frame_origin = Some(url.origin());
+        Ok(())
     }
 
     // Share the pinned transport, never a crawler page's script-visible cookies.
@@ -340,7 +367,15 @@ impl Network {
         } else {
             self.policy.parse_url(&request.url)?
         };
+        let mut hops = Vec::new();
         for redirects in 0..=MAX_REDIRECTS {
+            if self
+                .frame_origin
+                .as_ref()
+                .is_some_and(|origin| *origin != target.origin())
+            {
+                return Err(BrowserError::CrossOrigin);
+            }
             if source.is_some_and(|base| !self.content.request(kind, base, &target)) {
                 return Err(BrowserError::ContentPolicy);
             }
@@ -431,6 +466,17 @@ impl Network {
                 if cors_origin.is_some() && next.origin() != target.origin() {
                     return Err(BrowserError::CrossOrigin);
                 }
+                if matches!(kind, Destination::Document) {
+                    // Never retain Location, search parameters or fragments in
+                    // intermediate requests. This trace is for observation only.
+                    let mut public = target.clone();
+                    public.set_query(None);
+                    public.set_fragment(None);
+                    hops.push(RedirectHop {
+                        url: crate::security::redact_url(&public),
+                        status: response.status().as_u16(),
+                    });
+                }
                 target = next;
                 continue;
             }
@@ -458,12 +504,24 @@ impl Network {
             } else {
                 ContentPolicy::default()
             };
+            if document && self.frame_origin.is_some() {
+                // All ancestors of a supported frame have this exact origin.
+                let blocked = response
+                    .headers()
+                    .get_all("x-frame-options")
+                    .iter()
+                    .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"sameorigin"));
+                if blocked || !content.request(Destination::Ancestor, &target, &target) {
+                    return Err(BrowserError::ContentPolicy);
+                }
+            }
             let body = read_bounded_body(response, document).await?;
             return Ok(ResponseBody {
                 url: target,
                 status,
                 body,
                 content,
+                redirects: hops,
             });
         }
         Err(BrowserError::TooManyRedirects)
@@ -738,6 +796,32 @@ pub(crate) fn is_redirect(status: StatusCode) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn frame_origin_never_relaxes_the_transport_policy_or_changes_origin() {
+        let mut network = Network::new(NetworkPolicy::new(false));
+        for invalid in [
+            "https://example.org/path",
+            "https://example.org/?q=1",
+            "https://example.org/#x",
+            "https://127.0.0.1",
+        ] {
+            assert!(network.restrict_frame_origin(invalid).is_err());
+        }
+        network
+            .restrict_frame_origin("https://example.org")
+            .unwrap();
+        network
+            .restrict_frame_origin("https://example.org:443")
+            .unwrap();
+        for other in [
+            "https://other.example.org",
+            "http://example.org",
+            "https://example.org:444",
+        ] {
+            assert!(network.restrict_frame_origin(other).is_err());
+        }
+    }
 
     #[tokio::test]
     async fn module_opt_in_preserves_url_policy_and_limits_requests_to_get() {

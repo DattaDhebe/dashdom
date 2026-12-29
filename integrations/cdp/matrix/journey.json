@@ -1,0 +1,20 @@
+{
+  "navigation.reload": true,
+  "navigation.back": true,
+  "navigation.forward": true,
+  "navigation.content": true,
+  "navigation.evaluate": true,
+  "lifecycle.close": true,
+  "lifecycle.navigation": true,
+  "lifecycle.attach": true,
+  "lifecycle.detach": true,
+  "network.request": true,
+  "network.finish": true,
+  "network.failure": true,
+  "network.redirect": true,
+  "network.navigation": true,
+  "network.request_response": true,
+  "network.response_finished": true,
+  "network.success": true,
+  "network.frame": true
+}

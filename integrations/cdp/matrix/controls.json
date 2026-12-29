@@ -1,0 +1,19 @@
+{
+  "action.clear": ["Osaka", "", ""],
+  "action.focus": "stop",
+  "action.blur": "leaving",
+  "action.check": [false, true, "true"],
+  "action.uncheck": [true, false, "tea"],
+  "action.select": [["L", "E"], "L,E"],
+  "action.dispatch": "signal",
+  "keyboard.type": ["G|2|4", "G24"],
+  "keyboard.down": "a:true",
+  "keyboard.up": "Shift:keyup|b:false",
+  "keyboard.field_press": "code:Enter",
+  "keyboard.sequential": ["G|G2|G24", "G24"],
+  "wait.url": [true, true],
+  "wait.load": [0, 1, "finished"],
+  "wait.action_timeout": [true, true],
+  "wait.navigation_timeout": [true, true, 200, true],
+  "wait.event": [[200, 202], 202, true]
+}

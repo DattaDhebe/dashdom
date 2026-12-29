@@ -14,6 +14,31 @@ from locator_query import LocatorError, Query, require
 from locator_values import (NO_RESULT, UNDEFINED, answer, callback, expectation,
                             property_read, select_values, state, unwrap)
 
+# Match the complete Playwright 1.66.1 callback. Its text is never executed.
+DISPATCH = ("(injectedScript, element3, data) => { "
+            "injectedScript.dispatchEvent(element3, data.type, data.eventInit); "
+            "return { result: void 0 }; }")
+
+
+def requested_attribute(expression, args):
+    """Ask for at most one supplemental attribute on this revision-bound read."""
+    if not isinstance(args, dict):
+        return None
+    if "injected.eval(callbackText2)" in expression and (
+            "result: element3.getAttribute(data.name)" in args.get("callbackText", "")):
+        data = args.get("taskData")
+        name = data.get("name") if isinstance(data, dict) else None
+    elif "injected.expect(elements[0]" in expression and args.get("expression") in (
+            "to.have.attribute", "to.have.attribute.value"):
+        name = args.get("expressionArg")
+    else:
+        return None
+    if isinstance(name, str) and name.isascii() and len(name) <= 64:
+        key = name.lower()
+        if key == "value" or re.fullmatch("data-[a-z0-9_-]+", key):
+            return key
+    return None
+
 
 @dataclass
 class Handle:
@@ -67,6 +92,8 @@ class LocatorRuntime:
                     self.retained -= handle.size
                     if self.pointer is handle:
                         self.pointer = self.point = None
+                        if self.page.tree.pointer is self.page:
+                            self.page.tree.pointer = None
                         self.down = False
                         self.trial = None
                 return {}
@@ -74,14 +101,23 @@ class LocatorRuntime:
                 return await self.function(params)
             elif method == "DOM.describeNode":
                 handle = self.lookup(params["objectId"], "node")
-                if handle.backend_id is None:
+                child = self.page.children.get(handle.value["reference"])
+                if child is not None:
+                    handle.backend_id = child.owner_id
+                elif handle.backend_id is None:
                     handle.backend_id = secrets.randbelow(2**52) + 1
-                return {"node": {"backendNodeId": handle.backend_id, "nodeType": 1,
-                                 "nodeName": handle.value["tag"].upper()}}
+                node = {"backendNodeId": handle.backend_id, "nodeType": 1,
+                        "nodeName": handle.value["tag"].upper()}
+                if child is not None:
+                    node["frameId"] = child.target
+                return {"node": node}
             elif method == "DOM.resolveNode":
                 require(params["executionContextId"] in (self.page.epoch, self.page.epoch + 1))
                 key = params["backendNodeId"]
                 require(type(key) is int)
+                owner = await self.page.tree.resolve_owner(self.page, key)
+                if owner is not None:
+                    return {"object": owner}
                 handle = next((h for h in self.handles.values() if h.backend_id == key), None)
                 require(handle, "Stale node")
                 return {"object": self.store("node", handle.value, handle.revision)["result"]}
@@ -93,6 +129,12 @@ class LocatorRuntime:
                 return {"result": [{"name": str(i), "enumerable": True, "configurable": True,
                                     "value": self.store("node", row, handle.revision)["result"]}
                                    for i, row in enumerate(handle.value)]}
+            elif method == "DOM.getBoxModel":
+                # During a frame gesture only, all ancestor viewports share
+                # the same virtual coordinate system as the target slot.
+                owner = self.lookup(params["objectId"], "node")
+                self.page.tree.owner_point(self.page, owner.value)
+                return {"model": {"border": [0, 0, 1024, 0, 1024, 768, 0, 768]}}
             elif method in ("DOM.scrollIntoViewIfNeeded", "DOM.getContentQuads"):
                 target = self.lookup(params["objectId"], "node")
                 if method == "DOM.scrollIntoViewIfNeeded":
@@ -104,6 +146,7 @@ class LocatorRuntime:
                 x = 8 + 8 * (self.next_point % 64)
                 y = 8 + 8 * (self.next_point // 64)
                 self.pointer, self.point = target, (x, y)
+                self.page.tree.pointer = self.page
                 self.down = False
                 self.trial = None
                 return {"quads": [[x-2, y-2, x+2, y-2, x+2, y+2, x-2, y+2]]}
@@ -121,7 +164,8 @@ class LocatorRuntime:
     async def mouse(self, params):
         # Forced gestures skip Playwright's interceptor, including its trial
         # flag. Do not activate a control without that explicit handshake.
-        require(self.pointer and self.trial is not None and self.point == (params["x"], params["y"]))
+        require(self.page.tree.pointer is self.page and self.pointer and self.trial is not None
+                and self.point == (params["x"], params["y"]))
         kind = params["type"]
         if kind == "mouseMoved":
             return {}
@@ -132,6 +176,7 @@ class LocatorRuntime:
             return {}
         require(kind == "mouseReleased" and self.down)
         handle, self.pointer, self.down = self.pointer, None, False
+        self.page.tree.pointer = None
         if not self.trial:
             await self.act(handle, "click")
         return {}
@@ -149,8 +194,13 @@ class LocatorRuntime:
         modifiers = params.get("modifiers", 0)
         require(isinstance(key, str) and key and type(modifiers) is int)
         require(kind in ("rawKeyDown", "keyDown", "keyUp"))
-        # The engine sends keydown and keyup together for each keypress.
-        if kind == "keyUp" or key in ("Shift", "Control", "Meta"):
+        if key == "Shift":
+            code = params.get("code")
+            require(code in ("ShiftLeft", "ShiftRight") and modifiers in (0, 8)
+                    and not params.get("text"), "Unsupported Shift key")
+            return await self.edit("shift_up" if kind == "keyUp" else "shift_down", text=code)
+        # Ordinary key gestures produce keydown and keyup in the engine.
+        if kind == "keyUp" or key in ("Control", "Meta"):
             return {}
         if modifiers in (2, 4) and key in ("a", "A"):
             return await self.edit("select_text")
@@ -180,7 +230,21 @@ class LocatorRuntime:
         require(row["visible"] and not row["disabled"], "Element is hidden or disabled")
         result = await self.page.call("dashdom_" + operation, element_ref=row["reference"],
                                       revision=handle.revision, view="text", **kwargs)
+        if kwargs.get("action") != "dispatch_event":
+            self.page.tree.focus = self.page
         await self.page.update_url(result["url"])
+
+    async def dispatch_event(self, row, revision, data):
+        require(row and row.get("reference") and type(revision) is int,
+                "Dispatch requires a current control")
+        require(isinstance(data, dict) and data.keys() == {"type", "eventInit"})
+        name, options = data["type"], data["eventInit"]
+        require(isinstance(name, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_.:-]{0,63}", name),
+                "Unsupported event name")
+        require(isinstance(options, dict) and options.keys() <= {"bubbles", "cancelable", "composed"}
+                and all(flag is True for flag in options.values()), "Unsupported event options")
+        await self.act(Handle("node", row, revision, 0), "interact", action="dispatch_event", text=name)
+        return UNDEFINED
 
     async def function(self, params):
         args = params["arguments"]
@@ -188,16 +252,33 @@ class LocatorRuntime:
                 and args and args[0] == {"objectId": self.page.loader} and len(args) <= 4)
         expression, data = unwrap(params)
         if len(args) == 1:
-            if expression == "() => ({ width: innerWidth, height: innerHeight })" and self.pointer:
+            if expression == "() => ({ width: innerWidth, height: innerHeight })" and self.page.tree.pointer:
                 return answer({"width": 1024, "height": 768})
             return None
         handles = [self.lookup(arg["objectId"]) for arg in args[1:]]
         item = handles[0]
         if item.kind == "injected":
-            if "injected2.querySelectorAll(params2.info.parsed" in expression:
+            if expression == "(injected2, includeShadow) => injected2.documentContent(includeShadow)":
+                require(len(handles) == 1 and len(data) == 2 and data[1] is False
+                        and params.get("returnByValue") is True, "Unsupported document options")
+                require(self.page.read_markup, "Document content needs a worker with locator markup support")
+                document = await self.page.call("dashdom_extract", selector="html", limit=1,
+                                                locator=True, locator_markup=True)
+                rows = document["elements"]
+                require(len(rows) == 1 and isinstance(rows[0].get("inner_html"), str),
+                        "Document content exceeds the safe markup limit or is unavailable")
+                await self.page.update_url(document["url"])
+                return answer("<html>" + rows[0]["inner_html"] + "</html>")
+            if expression == "(injected2, elements) => elements.map((element3) => injected2.utils.isElementVisible(element3))":
+                require(len(handles) == 2 and handles[1].kind == "list")
+                return answer([row["visible"] for row in handles[1].value])
+            frame_query = ("injected2.querySelectorAll(info2.parsed, scope2 || document)" in expression
+                           and "<iframe> was expected" in expression and "return elements;" in expression)
+            if frame_query or "injected2.querySelectorAll(params2.info.parsed" in expression:
                 require(len(handles) == 1 or (len(handles) == 2 and handles[1].kind == "node"))
                 try:
-                    return await self.resolve(data[1], handles[1] if len(handles) == 2 else None)
+                    return await self.resolve(data[1], handles[1] if len(handles) == 2 else None,
+                                              frame_query=frame_query)
                 except LocatorError as error:
                     # Playwright retries transport failures. Deliver selector
                     # errors as a terminal exception, including strictness.
@@ -217,7 +298,8 @@ class LocatorRuntime:
                 return answer({"log": "", "success": bool(row), "box": UNDEFINED})
         if item.kind in ("list", "node"):
             require(len(handles) == 1 and params.get("returnByValue") is True)
-            if expression == "ee => ee.map(e => e.textContent || '')":
+            if expression in ("ee => ee.map(e => e.textContent || '')",
+                              '(ee) => ee.map((e) => e.textContent || "")'):
                 expression = "ee => ee.map(e => e.textContent)"
             many = item.kind == "list"
             if not many:
@@ -228,8 +310,21 @@ class LocatorRuntime:
             return answer("done")
         raise LocatorError("Unsupported handle operation")
 
-    async def resolve(self, params, scope=None):
-        query = Query(self.page)
+    async def resolve(self, params, scope=None, *, frame_query=False):
+        expression, args = "" if frame_query else params["functionText"], params.get("arg")
+        if ("injected.expect(elements[0]" in expression and isinstance(args, dict)
+                and args.get("expression") in ("to.have.title", "to.have.url")):
+            # Page assertions need no element data. An intervening pushState
+            # could otherwise invalidate a separate scan of the root element.
+            require(scope is None, "A page assertion cannot use a locator handle")
+            document = await self.page.call("dashdom_snapshot")
+            await self.page.update_url(document["url"])
+            return answer(expectation([], args, document))
+        markup = ("injected.eval(callbackText2)" in expression and isinstance(args, dict)
+                  and "result: element3.innerHTML" in args.get("callbackText", ""))
+        if markup:
+            require(self.page.read_markup, "Locator markup support required")
+        query = Query(self.page, attribute=requested_attribute(expression, args), markup=markup)
         info = params["info"]
         if scope is not None:
             require((await self.page.call("dashdom_snapshot"))["revision"] == scope.revision,
@@ -238,9 +333,12 @@ class LocatorRuntime:
         rows = await query.resolve(info["parsed"], root=scope.value if scope else None)
         if info["strict"] and len(rows) > 1:
             raise LocatorError(f"strict mode violation: locator resolved to {len(rows)} elements")
+        if frame_query:
+            require(all(row["tag"] == "iframe" for row in rows), "Expected an iframe")
+            require(len(rows) <= 100)
+            return self.store("list", rows, query.revision)
         if not rows and params.get("callWithoutMatches") is not True:
             return answer(NO_RESULT)
-        expression, args = params["functionText"], params.get("arg")
         row = rows[0] if rows else None
         if expression == "({ elements }) => elements.length":
             return answer(len(rows))
@@ -252,16 +350,19 @@ class LocatorRuntime:
         if "injected.expect(elements[0]" in expression:
             if args["expression"] == "to.match.aria" and row is not None:
                 return answer(await expect_snapshot(query, row, args))
-            document = None
-            if args["expression"] in ("to.have.title", "to.have.url"):
-                document = await self.page.call("dashdom_snapshot")
-                require(document["revision"] == query.revision, "Locator revision changed")
-            return answer(expectation(rows, args, document))
+            if args["expression"] == "to.have.accessible.description" and row is not None:
+                rows = [dict(row, description=await query.description(row))]
+            return answer(expectation(rows, args))
         if "injected.ariaSnapshotJSON(elements[0]" in expression:
             tree = await snapshot(query, row, args)
             return answer({"json": tree, "iframeRefs": [], "iframeDepths": {}, "baseURI": self.page.url})
         if "injected.eval(callbackText2)" in expression:
-            return answer({"log": "", "success": True, "value": {"result": callback(row, args)}})
+            if " ".join(args["callbackText"].split()) == DISPATCH:
+                require(info["strict"] is True and len(rows) == 1)
+                result = await self.dispatch_event(row, query.revision, args.get("taskData"))
+            else:
+                result = callback(row, args)
+            return answer({"log": "", "success": True, "value": {"result": result}})
         if "return injected.elementState(elements[0], \"visible\"" in expression:
             return answer(bool(row and row["visible"]))
         if "attached: !!element4" in expression or "success: !!element4" in expression:
@@ -283,6 +384,12 @@ class LocatorRuntime:
             return answer(state(fresh, "checked"))
         require(len(data) == 1 and isinstance(data[0], list) and len(data[0]) == 3)
         args = data[0][2]
+        if expression == "([injected, iframe]) => injected.describeIFrameStyle(iframe)":
+            self.page.tree.owner_point(self.page, row)
+            return answer({"left": 0, "top": 0})
+        if "return injected.expectHitTarget(hitPoint, element4);" in expression:
+            require(self.page.tree.owner_point(self.page, row) == (args["x"], args["y"]))
+            return answer("done")
         if "injected.ariaSnapshotJSON(element3, opts)" in expression:
             query = Query(self.page)
             query.revision = handle.revision

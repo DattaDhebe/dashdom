@@ -43,8 +43,9 @@ class NativeActions(fixtures.LocatorFixture):
             await expect(query).to_be_focused()
             await query.blur()
             await expect(query).not_to_be_focused()
+            # After Shift+Tab, both Tab and Shift are released on Query.
             self.assertEqual(await page.locator("#events").text_content(),
-                             "focus keydown blur focus keyup blur ")
+                             "focus keydown blur focus keyup keyup blur ")
             await page.locator("#panel").focus()
             await expect(page.locator("#panel")).to_be_focused()
             await page.locator("#panel").blur()
@@ -101,6 +102,58 @@ class NativeActions(fixtures.LocatorFixture):
                 await page.keyboard.insert_text("unwanted")
             await expect(page.locator("#fixed")).to_have_value("original")
             await cdp.detach()
+
+    async def test_shift_transitions_and_held_text_input(self):
+        html = b"""<input><output></output><script>
+            const input = document.querySelector("input"), keys = document.querySelector("output");
+            for (const type of ["keydown", "keyup"]) input.addEventListener(type, e => {
+                keys.textContent += [type,e.code,e.location,e.getModifierState("Shift"),e.repeat].join(":") + "|";
+            });
+            </script>"""
+        async with self.page(html) as page:
+            field = page.locator("input")
+            await field.focus()
+            await page.keyboard.down("ShiftRight")
+            await page.keyboard.down("ShiftRight")
+            await page.keyboard.press("a")
+            await page.keyboard.up("ShiftRight")
+            await page.keyboard.press("b")
+            self.assertEqual(await page.locator("output").text_content(),
+                             "keydown:ShiftRight:2:true:false|keydown:ShiftRight:2:true:true|"
+                             "keydown:KeyA:0:true:false|keyup:KeyA:0:true:false|"
+                             "keyup:ShiftRight:2:false:false|"
+                             "keydown:KeyB:0:false:false|keyup:KeyB:0:false:false|")
+
+    async def test_dispatch_is_bounded_revision_checked_and_preserves_focus(self):
+        html = b"""<input><div><button id="board">Send</button><button disabled>Off</button></div>
+            <output></output><script>
+            document.querySelector("div").addEventListener("train:arrival", e => {
+                document.querySelector("output").textContent +=
+                    [e.target.id,e.bubbles,e.cancelable,e.composed,e.isTrusted].join(":") + "|";
+            });
+            </script>"""
+        async with self.page(html) as page:
+            field, signal = page.locator("input"), page.locator("#board")
+            await field.focus()
+            cdp = await page.context.new_cdp_session(page)
+            controls = await cdp.send("DashDOM.controls", {"role": "button", "name": "Send"})
+            identity = {"element_ref": controls["controls"][0]["reference"],
+                        "revision": controls["revision"], "action": "dispatch_event"}
+            for invalid in ("", "bad name", "x" * 65):
+                with self.assertRaises(Error):
+                    await cdp.send("DashDOM.interact", {**identity, "text": invalid})
+            with self.assertRaises(Error):
+                await cdp.send("DashDOM.interact", {"action": "dispatch_event", "text": "train:arrival"})
+            for locator, options in ((signal, {"detail": 7}), (signal, {"bubbles": False}),
+                                     (page.locator("button"), {}), (page.locator("[disabled]"), {})):
+                with self.assertRaises(Error):
+                    await locator.dispatch_event("train:arrival", options)
+            await signal.dispatch_event("train:arrival")
+            await expect(field).to_be_focused()
+            with self.assertRaises(Error):
+                await cdp.send("DashDOM.interact", {**identity, "text": "train:arrival"})
+            await cdp.detach()
+            self.assertEqual(await page.locator("output").text_content(), "board:true:true:true:false|")
 
     async def test_incompatible_worker_modes(self):
         conflicts = (

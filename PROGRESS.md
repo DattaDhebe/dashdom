@@ -2,7 +2,19 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.2.0 development
+
+The [Playwright matrix](docs/results/playwright/) covers 117 non-rendering
+operations across 12 groups. The development worker and bridge passed
+115 in both clients. Chrome for Testing passed all 117. A sensitive
+attribute stays private and navigation can deliver the load event before
+the client observes commit. This score covers the fixed local API checks.
+
 ## Version 1.1.0
+
+The [release checks](docs/results/v1.1.0/) cover all 29 download files,
+the MCP Registry entry, five packaged binaries, 30 startup measurements
+and Windows npm and wheel upgrades.
 
 The [implementation plan](docs/VERSIONS.md) covers v1.1.0 through v2.0.0.
 The v1.1.0 work starts with [100 public page reads](docs/results/web-reads/)

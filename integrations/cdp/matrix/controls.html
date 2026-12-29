@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Train controls</title>
+<main>
+  <label for="clear">Search</label><input id="clear" value="Osaka">
+  <output id="mirror">Osaka</output>
+  <label for="stop">Destination</label><input id="stop">
+  <output id="focused"></output>
+  <input id="leaving" aria-label="Departure">
+  <output id="blurred"></output>
+
+  <label><input type="checkbox" id="notify">Send updates</label>
+  <output id="changes"></output>
+  <form id="extras">
+    <label><input id="meal" type="checkbox" name="extra" value="meal" checked>Meal</label>
+    <label><input type="checkbox" name="extra" value="tea" checked>Tea</label>
+    <button id="confirm">Save extras</button>
+  </form>
+  <output id="submitted"></output>
+  <select id="trains" aria-label="Trains" multiple>
+    <option value="L">Local</option>
+    <option value="R">Rapid</option>
+    <option value="E">Express</option>
+  </select>
+  <output id="selection"></output>
+  <section id="platform"><button id="signal">Announce</button></section>
+  <output id="stations"></output>
+
+  <input id="typed" aria-label="Ticket"><output id="presses"></output>
+  <input id="held" aria-label="Shift held"><output id="shifted"></output>
+  <input id="released" aria-label="Shift released"><output id="released-keys"></output>
+  <input id="code" aria-label="Code"><output id="field-key"></output>
+  <input id="sequence" aria-label="New train" value="old"><output id="edits"></output>
+
+  <button id="events">Fetch timetable</button>
+  <button id="route">Choose route</button>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const record = (id, value) => {
+    const output = byId(id);
+    output.textContent += (output.textContent ? "|" : "") + value;
+  };
+  byId("clear").oninput = e => byId("mirror").textContent = e.target.value;
+  byId("stop").onfocus = e => record("focused", e.target.id);
+  byId("leaving").addEventListener("focusout", e => record("blurred", e.target.id));
+  byId("notify").onchange = e => record("changes", e.target.checked);
+  byId("extras").onsubmit = e => {
+    e.preventDefault();
+    record("submitted", new FormData(e.target).getAll("extra").join(","));
+  };
+  byId("trains").onchange = e => {
+    const options = Array.from(e.target.selectedOptions, option => option.value);
+    byId("selection").textContent = options.join(",");
+  };
+  byId("platform").addEventListener("station", e => record("stations", e.target.id));
+  byId("typed").onkeypress = e => record("presses", e.key);
+  byId("held").onkeydown = e => {
+    if (e.key.toLowerCase() === "a") record("shifted", e.key.toLowerCase() + ":" + e.shiftKey);
+  };
+  byId("released").onkeyup = e => {
+    if (e.key === "Shift") record("released-keys", e.key + ":" + e.type);
+  };
+  byId("released").onkeydown = e => {
+    if (e.key.toLowerCase() === "b") record("released-keys", e.key.toLowerCase() + ":" + e.shiftKey);
+  };
+  byId("code").onkeydown = e => record("field-key", e.target.id + ":" + e.key);
+  byId("sequence").oninput = e => record("edits", e.target.value);
+  byId("events").onclick = () => fetch("/controls/unrelated").then(() => fetch("/controls/matched"));
+  byId("route").onclick = () => setTimeout(() => history.pushState({}, "", "/chosen"), 100);
+</script>

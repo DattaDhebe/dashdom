@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Station guide</title>
+<main>
+  <section id="platforms">
+    <p class="stop">Kyoto</p>
+    <aside><p class="stop">Depot</p></aside>
+    <p class="stop">Osaka</p>
+  </section>
+  <ul id="outward"><li><span id="east">Express</span></li></ul>
+  <ul id="return"><li><span id="west">Local</span></li></ul>
+  <ul id="departures">
+    <li id="boarding"><a href="#track">Local</a></li>
+    <li id="cancelled"><a href="#track">Express</a> Cancelled</li>
+    <li id="standby">Local</li>
+  </ul>
+  <button class="action" id="reserve">Reserve</button>
+  <button class="action" disabled>Reserve</button>
+  <button class="action">Refund</button>
+  <ol id="stations">
+    <li class="rapid" data-code="K">Kyoto</li>
+    <li class="local rapid" data-code="O">Osaka</li>
+    <li class="local" data-code="N">Nara</li>
+  </ol>
+  <ol id="live"><li>Kyoto</li><li>Osaka</li></ol>
+  <button id="prepend">Earlier stop</button>
+  <button id="append">Later stop</button>
+
+  <ul><li id="station"> <strong>Kyoto</strong><span hidden> staff only</span> </li></ul>
+  <ul id="codes"><li>Kyoto</li><li></li><li>Nara</li></ul>
+  <label for="updates">Updates</label><input id="updates" type="checkbox">
+  <input id="fixed" readonly value="R24"><input id="editable" value="16">
+  <fieldset disabled>
+    <legend><input id="override" type="checkbox">Override</legend>
+    <input id="restricted">
+  </fieldset>
+  <ul id="places" aria-label="Stops">
+    <li><a href="#kyoto">Kyoto</a><span hidden>Staff only</span></li>
+    <li><a href="#osaka">Osaka</a></li>
+  </ul>
+  <div id="feedback"><output data-testid="archive">Old</output><output data-testid="status">Live</output></div>
+  <button id="shift">Shift results</button>
+  <p><span id="platform">Track 6</span><span>Staff exit</span></p>
+  <ol id="moving"><li id="kyoto">Kyoto</li><li id="osaka">Osaka</li><li id="nara">Nara</li></ol>
+  <button id="move">Move Nara first</button>
+
+  <div id="arrivals"></div><button id="attach">Add service</button>
+  <input id="confirmed" type="checkbox"><input id="pending" type="checkbox">
+  <button id="confirm">Confirm transfer</button>
+  <button type="submit" id="send">Submit</button><button id="cancel">Cancel</button>
+  <button id="disable">Close sales</button>
+  <textarea id="draft">Draft</textarea><textarea id="saved">Saved</textarea>
+  <button id="clear">Discard draft</button>
+  <input id="from"><input id="to"><output id="focus-log"></output>
+  <button id="transfer">Move focus</button>
+  <span id="route-label">Choose route</span><span id="seat-label">Pick seat</span>
+  <button id="chooser" aria-labelledby="route-label">Continue</button>
+  <button id="rename">Review seats</button>
+  <span id="deadline">Changes close at noon.</span><span id="hint">Choose a train.</span>
+  <button id="help" aria-describedby="hint deadline">Details</button>
+  <output id="progress" data-state="pending">Loading</output>
+  <button id="finish">Finish loading</button>
+  <ol id="zones"><li class="line">North</li><li class="line">South</li></ol>
+  <button id="assign">Assign zones</button>
+  <ul id="batch"><li>Kyoto</li></ul><button id="expand">More stops</button>
+  <a id="track" href="#places">See stops</a><span id="plain">See stops</span>
+  <ol id="route"><li> Kyoto   South </li><li> Osaka   East </li></ol>
+  <button id="reverse">Reverse route</button>
+  <input id="city" value="Kyoto"><button id="edit">Change city</button>
+  <select multiple id="itinerary">
+    <option value="K" selected>Kyoto</option>
+    <option value="O">Osaka</option>
+    <option value="N" selected>Nara</option>
+  </select>
+  <button id="retitle">Publish guide</button>
+  <button id="choose">Select stop</button><button id="undo">Restore route</button>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  function item(label) {
+    const row = document.createElement("li");
+    row.textContent = label;
+    return row;
+  }
+  function later(id, action) {
+    el(id).onclick = () => setTimeout(action, 80);
+  }
+  el("prepend").onclick = () => el("live").prepend(item("Kobe"));
+  el("append").onclick = () => el("live").append(item("Nara"));
+  el("shift").onclick = () => el("feedback").prepend(document.createElement("output"));
+  el("move").onclick = () => el("moving").prepend(el("nara"));
+  later("attach", () => el("arrivals").innerHTML = '<p id="late">Express</p>');
+  later("confirm", () => el("confirmed").checked = true);
+  later("disable", () => el("send").disabled = true);
+  later("clear", () => el("draft").value = "");
+  const focusHistory = [];
+  for (const id of ["from", "to"]) el(id).onfocus = () => {
+    focusHistory.push(id);
+    el("focus-log").textContent = focusHistory.join(" → ");
+  };
+  el("transfer").onclick = () => {
+    el("from").focus();
+    setTimeout(() => el("to").focus(), 80);
+  };
+  later("rename", () => el("chooser").setAttribute("aria-labelledby", "seat-label"));
+  later("finish", () => el("progress").dataset.state = "ready");
+  el("assign").onclick = () => {
+    setTimeout(() => el("zones").firstElementChild.className = "line open", 40);
+    setTimeout(() => el("zones").lastElementChild.className = "line busy", 90);
+  };
+  later("expand", () => el("batch").append(item("Osaka"), item("Nara")));
+  later("reverse", () => el("route").prepend(el("route").lastElementChild));
+  later("edit", () => el("city").value = "Osaka");
+  later("retitle", () => document.title = "Guide · verified");
+  el("choose").onclick = () => history.pushState({stop:"K"}, "", "/selected#kyoto");
+  later("undo", () => history.back());
+</script>
+</html>

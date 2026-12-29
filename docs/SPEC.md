@@ -31,6 +31,11 @@ The default Rust server keeps these tabs in one OS process. The optional
 to separate workers. It handles one call at a time across all sessions
 and discards a failed worker without automatically repeating the action.
 
+The table describes the **released v1.1.0** interface. The
+[v1.2 development additions](#v12-development-additions) extend these
+same tools. Check the connected server's `tools/list` schemas before
+using new fields or actions.
+
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
 | `dashdom_workflow` | `url`, `selector`, optional [actions and waits](#one-call-workflows) | Return only the final URL, revision and extracted texts. Available since v0.9.0 |
@@ -54,6 +59,110 @@ and discards a failed worker without automatically repeating the action.
 | `dashdom_history` | Optional `action`, `entry_id` for `go`, optional `revision` for `go` or `reload` | List redacted entries, traverse to an existing ID or reload the current document in place |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
+
+### v1.2 development additions
+
+These options apply to the development build. Omit them when targeting
+v1.1.0. The new Boolean arguments default to `false`.
+
+#### Shift and named events
+
+`dashdom_interact` accepts three more `action` values.
+
+| Action | Target and `text` | Behavior |
+| --- | --- | --- |
+| `shift_down`, `shift_up` | Supply a focusable control or use the focused control. Optional `text` selects `ShiftLeft` (default) or `ShiftRight` | Dispatch `keydown` or `keyup`. While either Shift key is held, typing reports `shiftKey`. The characters still come from the supplied text. Release the same side you pressed. |
+| `dispatch_event` | Supply an explicit `element_ref` or `target` and the event name in `text` | Dispatch a bubbling, cancelable, composed `Event` to an enabled control. Page handlers can send requests. |
+
+An event name must start with an ASCII letter and contain 1–64 ASCII
+letters, digits, dots, underscores, colons or hyphens. The call accepts
+no event payload or executable code.
+
+#### Locator attributes and markup
+
+Use either or both options with `dashdom_extract` and `locator` enabled.
+
+```json
+{"name":"dashdom_extract","arguments":{"selector":"#results","locator":true,"locator_attribute":"data-state","locator_markup":true}}
+```
+
+- `locator_attribute` requests one additional field in `attributes`.
+  On a public input, `attributes.value` gives the explicit HTML default
+  while `value` gives the live value. An empty `data-*` marker is also
+  supported. Its name may contain up to 64 bytes including `data-`,
+  with a nonempty suffix of lowercase ASCII letters, digits, underscores
+  or hyphens. Sensitive names are rejected. Missing and protected values
+  are omitted. `data-state` also allows [specific status words](../integrations/cdp/matrix/INPUT-STATE.md#opt-in-attribute-read)
+  outside inputs, textareas, selects and options. The limits are 4 KiB
+  per requested attribute and 16 KiB per live input or textarea value.
+- `locator_markup` adds `inner_html` to each record. This filtered fragment
+  escapes text and selected attributes. It omits scripts, event handlers,
+  comments, embedded documents, navigation URLs, private controls and field
+  values. A fragment over 32 KiB fails the read. The 384 KiB
+  [locator page budget](#locator-records) still applies.
+
+Locator `text` joins descendant text without inserting spaces and
+includes hidden notes. For complete records, `inner_text` appears when
+excluding descendants with the `hidden` attribute changes the text.
+When present, `text_runs` lists direct text runs for exact matching or
+is null if there are more than 64 runs. Simple fragment links can carry
+both a literal `attributes.href` and a `resolved_href`.
+
+#### Frame discovery and popup capture
+
+Enable `frame_sources` and `locator` on `dashdom_extract` with the exact
+selector `iframe` to discover eligible child documents. Only `session_id`
+and `revision` are optional in this scan. Omit pagination, text-only
+extraction and the other locator options.
+
+```json
+{"name":"dashdom_extract","arguments":{"selector":"iframe","locator":true,"frame_sources":true}}
+```
+
+The scan inspects the first 32 iframes without fetching them. It returns
+`revision` and up to four `frames` with `reference`, `name` and `url`.
+It skips frames with `srcdoc`, `sandbox`, `credentialless` or `csp` and
+requires an ordinary `src` allowed by the parent's content policy. Frame
+names are limited to 256 bytes.
+
+To load an eligible URL, use a fresh `session_id` and set `frame_origin`
+to the parent's HTTP(S) origin on the first `dashdom_navigate`. For
+example, given a frame at `https://example.org/help` on the same origin,
+send the following call.
+
+```json
+{"name":"dashdom_navigate","arguments":{"session_id":"help-frame","url":"https://example.org/help","frame_origin":"https://example.org","view":"summary"}}
+```
+
+The origin restriction remains in force for navigations, redirects and
+subrequests in that session. Document loads also check `X-Frame-Options`
+and CSP `frame-ancestors`. The child has separate cookies, storage and
+script state. Close it with `dashdom_close_session` when finished.
+
+Use `capture_popup` on `dashdom_click` to capture a directly clicked
+`target="_blank"` link or a synchronous `window.open` during the click.
+Only the first attempt is considered. `window.open` returns null. It
+must target `_blank` and accepts empty features, `noopener` or `noreferrer`.
+The result adds `popup_url` only for an eligible destination when the
+original tab stays on the same document. The caller decides whether
+to navigate a separate session.
+
+Both frame and popup destinations must be same-origin HTTP(S) URLs of
+at most 2,048 bytes, without a query or any data requiring URL redaction.
+
+#### Route changes and document redirects
+
+- On `dashdom_network`, `document_url` set to `true` adds the current
+  redacted `document_url` and `document_revision`. This lets callers
+  observe a route change even with no new fetch or XHR events. The
+  [cursor rules](#network-completions) still apply. The document URL can
+  retain ordinary query parameters and fragments.
+- On `dashdom_history`, `redirects` set to `true` adds a `redirects` array
+  for the current document after `list`, `go` or `reload`. Each hop gives
+  the `url` that issued the redirect and its HTTP `status` in request
+  order. The trace covers document GETs and excludes form submissions,
+  query strings, fragments and raw `Location` headers. The final URL and
+  status remain in the [history result](#navigation-history).
 
 ### One-call workflows
 
@@ -269,8 +378,10 @@ selected actions, assertions and accessibility snapshots. Its bounded
 applies to Playwright calls. MCP `selector` arguments still use CSS.
 The [source bridge](../integrations/cdp/SELECTORS.md#playwright-css)
 also handles bounded Playwright CSS extensions, including text, grouping
-and sibling selectors. The bridge cannot inspect
-pixel geometry, test occlusion, enter frames or run arbitrary client code.
+and sibling selectors. The bridge cannot inspect pixel geometry, test
+occlusion or run arbitrary client code. The v1.1.0 bridge cannot enter
+frames. See [frame discovery](#frame-discovery-and-popup-capture) for
+the separate child sessions in development.
 
 ### Relative URLs (source build)
 
@@ -472,10 +583,10 @@ nonempty, case-sensitive name. Form serialization respects explicit
 Use `dashdom_interact` to keep a caret or selection between calls. Its
 Rust equivalent is `Browser::interact(target, action, text, revision)`
 with `browser::Interaction`. Supply either an `element_ref` or an exact
-`target` for `focus`. Other actions also accept these arguments and use
-the currently focused control if both are absent. An omitted target with
-no focused control fails. Pass the latest revision to guard against a
-page change, including a change of focus.
+`target` for `focus`. The other actions in the table accept these arguments
+and use the currently focused control if both are absent. An omitted target
+with no focused control fails. Pass the latest revision to guard against
+a page change, including a change of focus.
 
 | `action` | Behavior |
 | --- | --- |
@@ -485,7 +596,9 @@ page change, including a change of focus.
 | `type` | Send key events for each character in `text`. Limit 1,024 UTF-8 bytes. Carriage returns and line feeds are rejected. Use `dashdom_press` for Enter. |
 | `backspace`, `delete` | Remove the selected text or one Unicode code point before or after the caret. |
 
-Pass `text` only for `insert_text` and `type`. Both require it. After navigating
+Of the actions above, only `insert_text` and `type` take `text`. Both
+require it. See [Shift and named events](#shift-and-named-events) for
+the additional development actions. After navigating
 to the [example booking form](booking.html), run these calls in the same
 session to replace the passenger nickname and release focus.
 
@@ -860,8 +973,8 @@ the complete example with different catalogs and both response orders.
   selector tied to completion to avoid partial results. A timed-out wait
   does not resubmit.
 - **Limits of compatibility.** No complete DOM, browser event ordering, CSS
-  rendering, frames, service workers, arbitrary headers or cross-document
-  JavaScript location navigation.
+  rendering, shared frame contexts, service workers, arbitrary headers or
+  cross-document JavaScript location navigation.
   A click, press, select, edit or fill can trigger navigation within the same turn.
   Cross-document navigation from page startup, timers or network callbacks
   produces an explicit error.

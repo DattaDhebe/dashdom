@@ -1,0 +1,21 @@
+{
+  "session.new_context": ["Interactive departures", "Static departures"],
+  "session.contexts": [true, true],
+  "session.new_page": [true, true],
+  "session.pages": [true, true],
+  "session.context_close": [true, true, "Interactive departures"],
+  "frame.lookup": [true, true],
+  "frame.tree": ["/nested", "/windows", "/windows#inner"],
+  "frame.children": [["stops"], ["details"]],
+  "frame.parent": [true, true, true],
+  "frame.element": "departures",
+  "frame.detached": [true, false],
+  "frame.scope": ["Reserved", "Available"],
+  "frame.nested": ["Timetable", "inner-title"],
+  "frame.owner": "Departure list",
+  "frame.navigate": [true, "Revised schedule", true, "Timetable"],
+  "popup.open": [true, "Receipt", true],
+  "popup.opener": [true, true],
+  "popup.context": [true, true],
+  "popup.close": [true, "2"]
+}

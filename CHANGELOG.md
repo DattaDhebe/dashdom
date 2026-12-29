@@ -1,5 +1,19 @@
 # DashDOM releases
 
+## Unreleased · v1.2.0 development
+
+- Exercise a [fixed set of 117 Playwright operations](integrations/cdp/matrix/)
+  in Python and Node.js. Both passed 115 checks. The [two gaps](docs/results/playwright/)
+  involve protected data attributes and the order of commit and load notifications.
+- Keep HTML defaults separate from edited input values. Read filtered live
+  markup, use scoped label activation and improve text and accessibility
+  assertions. Support held Shift and bounded custom event dispatch.
+- Report redacted GET redirects, delayed same-document navigation and
+  child-frame requests. Add bounded [same-origin frames](integrations/cdp/matrix/FRAMES.md)
+  and isolated popups from explicit clicks. Storage stays separate.
+- Give trusted JavaScript binding setup its own bounded initialization step.
+  Preserve the page script execution budget and report binding setup failures.
+
 ## [1.1.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.1.0) · 2026-12-30
 
 - Clone template content and move document fragments. Traverse element

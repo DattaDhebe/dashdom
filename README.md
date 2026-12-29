@@ -76,6 +76,15 @@ public reads, framework updates and reliable form actions. DashDOM supports
 [scripted crawling](docs/CRAWLING.md) and [four framework checks](tests/spa/).
 See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
+## Playwright development results
+
+The v1.2.0 development build passed **115 of 117** non-rendering
+operations in both Python and Node.js. The [searchable API matrix](https://dattadhebe.github.io/dashdom/playwright.html)
+shows each assertion and both outcomes. The [two gaps](docs/results/playwright/)
+involve a protected attribute and the timing of the load event. Use the
+matching source worker and bridge to try [same-origin frames](integrations/cdp/matrix/FRAMES.md)
+and popup handling. These additions are pending release.
+
 ## Stable CLI and MCP
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI

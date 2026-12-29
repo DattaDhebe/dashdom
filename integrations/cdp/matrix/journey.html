@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Schedule</title>
+<body>
+<h1>Journey</h1><span id="obsolete">Old</span>
+<button id="rename">Rename</button><button id="navigate">Next</button>
+<button id="post">Send</button><button id="missing">Find missing</button>
+<button id="empty">No content</button><button id="drop">Disconnected</button>
+<button id="gate">Read stream</button><button id="attach">Add frame</button>
+<button id="detach">Remove frame</button>
+<script>
+const byId = id => document.getElementById(id);
+const badge = document.createElement("strong");
+badge.id = "current"; badge.textContent = "Today";
+byId("obsolete").remove(); document.body.appendChild(badge);
+byId("rename").onclick = () => { document.title = "Journey 24"; };
+byId("navigate").onclick = () => history.pushState({}, "", "/travel");
+byId("post").onclick = () => fetch("/reserve", {method:"POST"});
+byId("missing").onclick = () => {
+  const request = new XMLHttpRequest();
+  request.open("GET", "/missing"); request.send();
+};
+byId("empty").onclick = () => fetch("/empty");
+byId("drop").onclick = () => fetch("/drop").catch(() => {});
+byId("gate").onclick = () => fetch("/gated");
+byId("attach").onclick = () => {
+  const frame = document.createElement("iframe");
+  frame.id = "carriage"; frame.src = "/child"; document.body.appendChild(frame);
+};
+byId("detach").onclick = () => byId("carriage").remove();
+</script>

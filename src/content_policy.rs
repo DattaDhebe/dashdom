@@ -14,6 +14,8 @@ pub(crate) struct Policy {
 #[derive(Clone, Copy)]
 pub(crate) enum Destination {
     Document,
+    Frame,
+    Ancestor,
     Form,
     Connect,
     Script,
@@ -26,6 +28,8 @@ impl Destination {
     fn directives(self) -> &'static [&'static str] {
         match self {
             Self::Document => &[],
+            Self::Frame => &["frame-src", "child-src", "default-src"],
+            Self::Ancestor => &["frame-ancestors"],
             Self::Form => &["form-action"],
             Self::Base => &["base-uri"],
             Self::Script | Self::Module => &["script-src-elem", "script-src", "default-src"],
@@ -81,6 +85,7 @@ impl Policy {
             && self.lists.iter().all(|policy| {
                 if let Some(sandbox) = policy.get("sandbox") {
                     let permission = match kind {
+                        Destination::Frame | Destination::Ancestor => return false,
                         Destination::Script | Destination::Module | Destination::Handler => {
                             "allow-scripts"
                         }
@@ -176,6 +181,20 @@ impl Policy {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frame_policy_checks_owners_and_embedded_responses_separately() {
+        let here = Url::parse("https://example.org/start").unwrap();
+        let mut p = Policy::default();
+        p.add("default-src 'none'; child-src 'self'");
+        assert!(p.request(Destination::Frame, &here, &here));
+        assert!(p.request(Destination::Ancestor, &here, &here));
+        p.add("frame-src 'none'; child-src *");
+        assert!(!p.request(Destination::Frame, &here, &here));
+        assert!(p.request(Destination::Ancestor, &here, &here));
+        p.add("frame-ancestors 'none'");
+        assert!(!p.request(Destination::Ancestor, &here, &here));
+    }
 
     #[test]
     fn source_lists_are_intersected_with_directive_fallback_and_nonce_case_preserved() {

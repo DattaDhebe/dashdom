@@ -108,6 +108,8 @@ pub(crate) struct Dom {
     pub revision: u64,
     budget: usize,
     forms: std::sync::OnceLock<forms::Forms>,
+    // User edits and script property writes leave the HTML default intact.
+    dirty_values: HashMap<NodeId, String>,
     checked: HashMap<usize, bool>,
     selected: HashMap<usize, bool>,
     focused: Option<usize>,
@@ -146,6 +148,7 @@ impl Dom {
             revision: generation.saturating_mul(1_000_000),
             budget: MAX_WRITES,
             forms: Default::default(),
+            dirty_values: HashMap::new(),
             checked: HashMap::new(),
             selected: HashMap::new(),
             focused: None,
@@ -198,11 +201,15 @@ impl Dom {
     }
 
     pub fn reference(&self, reference: &str) -> Result<usize, String> {
-        self.resolve_reference(reference, false)
+        self.resolve_reference(reference, false, false)
+    }
+
+    pub(crate) fn click_reference(&self, reference: &str) -> Result<usize, String> {
+        self.resolve_reference(reference, false, true)
     }
 
     pub fn focusable_reference(&self, reference: &str) -> Result<usize, String> {
-        self.resolve_reference(reference, true)
+        self.resolve_reference(reference, true, false)
     }
 
     pub fn focus_reference(&self) -> Option<String> {
@@ -215,7 +222,12 @@ impl Dom {
             .map(|index| format!("g{}-e{}", self.generation, index))
     }
 
-    fn resolve_reference(&self, reference: &str, focus_only: bool) -> Result<usize, String> {
+    fn resolve_reference(
+        &self,
+        reference: &str,
+        focus: bool,
+        click: bool,
+    ) -> Result<usize, String> {
         let stale = "element reference is stale or invalid";
         let index = reference
             .strip_prefix(&format!("g{}-e", self.generation))
@@ -223,7 +235,11 @@ impl Dom {
             .ok_or(stale)?;
         let element = self.element(index).map_err(|_| stale)?;
         if !element.ancestors().any(|n| n.value().is_document())
-            || !(INTERACTIVE.matches(&element) || (focus_only && self.can_focus(element)))
+            || !(INTERACTIVE.matches(&element)
+                || (focus && self.can_focus(element))
+                || (click
+                    && element.value().name() == "label"
+                    && element.value().name.ns == html5ever::ns!(html)))
         {
             return Err(stale.into());
         }
@@ -475,7 +491,7 @@ impl Dom {
                 } else if tag == "select" {
                     self.select_snapshot_value(el)
                 } else {
-                    el.attr("value").map(|v| truncate(v, 256))
+                    self.field_value(el).map(|v| truncate(v, 256))
                 };
                 let options = if tag == "select" && !sensitive {
                     el.select(&OPTION)
@@ -766,6 +782,20 @@ impl Dom {
         match op {
             "form" => return Ok(json!(self.forms().owner(index as usize))),
             "fields" => return Ok(json!(self.forms().fields(index as usize)?)),
+            "resetForm" => return Ok(json!(self.reset_form(index as usize)?)),
+            "fieldValue" => return Ok(json!(self.field_value(el))),
+            "setFieldValue" => {
+                if el.value().name() == "input"
+                    && forms::reflects_value(el.attr("type").unwrap_or(""))
+                {
+                    return self.call("set", index, "value", key);
+                }
+                if !matches!(el.value().name(), "input" | "textarea") {
+                    return Err("expected a form field".into());
+                }
+                self.charge(key.len() + "value".len())?;
+                self.dirty_values.insert(id, key.to_owned());
+            }
             "checked" => return Ok(json!(self.is_checked(el))),
             "setChecked" => self.set_checked(index as usize, key == "true")?,
             "checkedPeer" => return Ok(json!(self.forms().selected(index as usize))),
@@ -866,6 +896,13 @@ impl Dom {
                     });
                 }
                 self.charge(key.len() + value.len())?;
+                if op == "set"
+                    && key == "type"
+                    && forms::reflects_value(value)
+                    && name.local.as_ref() == "input"
+                {
+                    self.dirty_values.remove(&id);
+                }
                 *self.html.tree.get_mut(id).unwrap().value() =
                     Node::Element(Element::new(name, attrs));
                 if edits_base {

@@ -3,6 +3,15 @@ use super::{select, semantics::Budget, Dom, ElementRef, HashMap, Node};
 use ego_tree::{iter::Edge, NodeRef};
 use std::collections::HashSet;
 
+// These controls use the content attribute for their submitted value.
+// Checkedness and option selection already have independent live state.
+pub(super) fn reflects_value(kind: &str) -> bool {
+    matches!(
+        kind.to_ascii_lowercase().as_str(),
+        "hidden" | "submit" | "button" | "reset" | "image" | "radio" | "checkbox" | "file"
+    )
+}
+
 /// Rebuilt lazily after mutation. Group IDs are the indices of the first
 /// members. An unnamed radio is its own group, even inside a form.
 #[derive(Default)]
@@ -112,6 +121,46 @@ impl Forms {
 }
 
 impl Dom {
+    pub(super) fn field_value<'a>(&'a self, el: ElementRef<'a>) -> Option<&'a str> {
+        self.dirty_values
+            .get(&el.id())
+            .map(String::as_str)
+            .or_else(|| {
+                if el.value().name() == "textarea" {
+                    // The caller supplies the textarea's child text as its default.
+                    None
+                } else {
+                    el.attr("value")
+                }
+            })
+    }
+
+    pub(super) fn reset_form(&mut self, index: usize) -> Result<Vec<usize>, String> {
+        if self.element(index)?.value().name() != "form" {
+            return Err("expected a form".into());
+        }
+        // Resolve ownership after the reset event. Check all limits before
+        // clearing any state, including options in externally owned selects.
+        let fields = self.forms().fields(index)?.to_vec();
+        let mut options = Vec::new();
+        let mut budget = Budget::default();
+        for &field in &fields {
+            let el = self.element(field)?;
+            if el.value().name() == "select" {
+                options.extend(self.options(el, &mut budget)?.nodes);
+            }
+        }
+        self.charge((fields.len() + options.len()) * 8)?;
+        for &field in &fields {
+            self.dirty_values.remove(&self.nodes[field]);
+            self.checked.remove(&field);
+        }
+        for option in options {
+            self.selected.remove(&option);
+        }
+        Ok(fields)
+    }
+
     pub(super) fn forms(&self) -> &Forms {
         self.forms.get_or_init(|| Forms::build(self))
     }

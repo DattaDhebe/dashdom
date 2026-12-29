@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Search 117 Playwright automation checks for DashDOM. Compare Python and Node.js outcomes and inspect the assertions.">
+<title>Playwright compatibility · DashDOM</title>
+<style>
+:root { font:1rem/1.48 system-ui,sans-serif; color:#102f36; background:#f9f6eb; --paper:#fffef9; --ink:#092f35; --rule:#bfd0c9; --good:#066450; --bad:#923d1b }
+* { box-sizing:border-box }
+body { width:min(72rem,93%); margin:auto; padding-bottom:3rem }
+a { color:inherit; text-underline-offset:.2em }
+a:hover { text-decoration-thickness:2px }
+nav { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin:1.2rem 0 }
+nav a:first-child { font:bold 1.36rem ui-monospace,monospace; margin-right:auto; text-decoration:none; letter-spacing:-.07em }
+header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1.6rem; background:var(--ink); color:#fffef9; padding:clamp(1.4rem,4vw,3rem); border-radius:1.25rem }
+header>div:first-child { flex:2 1 25rem }
+header>div:last-child { flex:1 0 13rem; max-width:19rem }
+header small { color:#85e6ca; font-weight:650; text-transform:uppercase; letter-spacing:.1em }
+h1 { font-size:clamp(2rem,4vw,3.4rem); line-height:1.06; letter-spacing:-.055em; margin:.6rem 0 }
+header p { max-width:52ch; margin-bottom:0; color:#d8eae3 }
+#score { display:block; font-size:clamp(3.5rem,7vw,5.5rem); line-height:1.1; letter-spacing:-.06em; font-weight:700; color:#a0efd8 }
+.track { height:.55rem; background:#3d6064; border-radius:1rem; margin:.8rem 0; overflow:hidden }
+.track span { display:block; height:100%; width:@@score@@; background:#85e6ca; transform-origin:left }
+@media (prefers-reduced-motion:no-preference) { .track span { animation:reveal 900ms ease-out } @keyframes reveal { from {transform:scaleX(0)} } }
+main>p { max-width:85ch }
+form { display:flex; flex-wrap:wrap; gap:.8rem; align-items:flex-end; margin:1.5rem 0 .7rem }
+label { display:grid; flex:1 1 11rem; font-size:.88rem; font-weight:650; gap:.3rem }
+label:first-child { flex-grow:2 }
+select,input,button { border:1px solid #69918c; border-radius:.48rem; background:var(--paper); color:inherit; font:normal 1rem system-ui; padding:.63rem; min-width:0; width:100%; min-height:2.85rem }
+button { background:var(--ink); color:#fff; cursor:pointer; width:auto; padding-inline:1.3rem }
+:focus-visible { outline:3px solid #c86515; outline-offset:3px }
+output { display:block; margin:1rem 0; font-weight:600 }
+table { width:100%; table-layout:fixed; border-collapse:collapse; background:var(--paper); text-align:left; overflow-wrap:anywhere }
+td,th { vertical-align:top; padding:1rem; border-bottom:1px solid var(--rule) }
+thead th { background:var(--ink); color:white; position:sticky; top:0; z-index:1 }
+thead th:first-child { width:42% }
+tr { scroll-margin:4rem }
+tbody th { font-weight:400 }
+th span { display:block; font-size:.95rem; margin-top:.4rem }
+tbody a { font:bold .96rem ui-monospace,monospace }
+code { font: .93rem ui-monospace,monospace; display:block; margin-bottom:.5rem }
+td strong { display:inline-block; font-size:.84rem; padding:.15rem .6rem; background:#fee4ce; color:var(--bad); border-radius:1rem }
+.pass { color:var(--good); background:#d7f3e8 }
+tbody tr:target { background:#fff1bd }
+footer { margin-top:1.4rem }
+[hidden] { display:none!important }
+@media(max-width:44rem) {
+  thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  tr { display:grid; grid-template-columns:1fr 1fr }
+  th { grid-column:span 2; border:0; padding-bottom:.4rem }
+  td { padding:.55rem 1rem 1.1rem }
+  td::before { content:"Python"; display:block; margin-bottom:.35rem; font-weight:650; font-size:.85rem }
+  td:last-child::before { content:"Node.js" }
+  code { min-height:2.5em }
+  form label:first-child { flex-basis:100% }
+}
+</style>
+</head>
+<body>
+<nav aria-label="DashDOM"><a href="./">DashDOM</a><a href="compatibility.html">Website reads</a><a href="browsers.html">Benchmarks</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/integrations/cdp/matrix">Tests</a></nav>
+<header>
+<div><small>Development build · Playwright @@version@@</small>
+<h1>Playwright compatibility</h1>
+<p>Each row checks one behavior on local pages. An operation counts once, after the Python and Node.js clients both pass.</p></div>
+<div><span id="score">@@score@@</span><div class="track" aria-hidden="true"><span></span></div><b>@@passed@@ of @@total@@</b> passed in both clients</div>
+</header>
+<main>
+<p>Chrome passed the same @@total@@ checks in both clients. These checks cover a selected set of non-rendering APIs. Website compatibility is measured <a href="compatibility.html">separately</a>. <a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/playwright">See builds and limitations</a>.</p>
+<form hidden id="filters" role="search">
+<label>Find an operation<input type="search" id="query" placeholder="Try getByRole or wait_for_url"></label>
+<label>Group<select id="group"><option value="">All groups</option>
+@@groups@@
+</select></label>
+<label>Result<select id="state"><option value="">All results</option><option value="both">Both pass</option><option value="gap">Any gap</option><option value="mixed">One passes</option><option value="neither">Neither passes</option></select></label>
+<button type="reset">Reset</button>
+</form>
+<output id="count" aria-live="polite">Showing @@total@@ operations</output>
+<table aria-label="Paired Playwright results"><thead><tr><th scope="col">Operation and expected behavior</th><th scope="col">Python</th><th scope="col">Node.js</th></tr></thead>
+<tbody>
+@@rows@@
+</tbody></table>
+<footer>Mismatch means a call returned a different result. Error includes unsupported calls, timeouts and privacy restrictions. <a href="results/playwright/dashdom.json">DashDOM data</a> · <a href="results/playwright/chromium.json">Chrome data</a> · <a href="#">Back to top</a></footer>
+</main>
+<script>
+const byId = key => document.getElementById(key);
+const filters = byId("filters");
+const rows = Array.from(document.querySelectorAll("tbody tr"), row => ({
+  row, text:row.textContent.toLowerCase(), group:row.dataset.group, state:row.dataset.state
+}));
+function show() {
+  const words = byId("query").value.trim().toLowerCase().split(/\s+/);
+  const group = byId("group").value;
+  const state = byId("state").value;
+  let count = 0;
+  for (const item of rows) {
+    const result = !state || (state === "gap" ? item.state !== "both" : state === item.state);
+    item.row.hidden = !result || (group && group !== item.group) || !words.every(w => item.text.includes(w));
+    if (!item.row.hidden) count++;
+  }
+  byId("count").textContent = count ? "Showing " + count + " of " + rows.length + " operations" : "No matching operations. Reset to see all checks.";
+}
+filters.addEventListener("input", show);
+filters.addEventListener("reset", () => queueMicrotask(show));
+filters.addEventListener("submit", event => event.preventDefault());
+filters.hidden = false;
+show();
+</script>
+</body>
+</html>

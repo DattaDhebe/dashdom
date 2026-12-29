@@ -1,7 +1,15 @@
-# CSS, XPath and regex locators
+# Playwright locators and live DOM reads
 
-Use Playwright 1.66.1 through the [CDP bridge](PLAYWRIGHT.md). The examples
-use the loopback page in [test_selectors.py](test_selectors.py).
+Use Playwright 1.66.1 through the [CDP bridge](PLAYWRIGHT.md) with a
+matching worker. This guide describes v1.2 development builds. For the
+released behavior, see the [v1.1.0 locator guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/SELECTORS.md).
+The [paired matrix](matrix/README.md) runs Python and Node against the
+same local pages. Check the [recorded results](../../docs/results/playwright/README.md)
+or [browse individual checks](https://dattadhebe.github.io/dashdom/playwright.html)
+for the tested scope.
+
+The examples use Python's async client. The first uses the loopback page
+in [test_selectors.py](test_selectors.py).
 
 ```python
 import re
@@ -41,7 +49,8 @@ Only one outer path group is supported. Use one XPath part inside a
 
 The engine reads the same sanitized revision as other locators. Only
 [exposed attributes](locator_xpath.py) can be queried. For anchors,
-`href` uses DashDOM's resolved and redacted link. Private form values,
+simple fragment links retain their literal `href`. Other links use
+DashDOM's resolved and redacted URL. Private form values,
 script bodies and other masked text remain unavailable. The dot reads
 aggregate text. Use `text()` on leaf elements only. Direct text-node
 boundaries of mixed content are unavailable. A text predicate fails on a
@@ -55,9 +64,10 @@ The source bridge extends this to label, placeholder, title, alternate
 text and test ID locators. A narrow query can find a field after the
 first 1,000 elements. An `or_()` union keeps document order and accepts
 up to 1,000 distinct matches. All steps share a 32-call budget and one
-revision. A truncated text candidate fails the lookup unless a confirmed matching descendant
-rules out that ancestor. XPath has a 4,096-character limit, 256 tokens, 32 expanded
-steps and a 250,000-unit traversal and comparison budget.
+revision. A truncated text candidate fails the lookup unless a confirmed
+matching descendant rules out that ancestor. XPath has a 4,096-character
+limit, 256 tokens, 32 expanded steps and a 250,000-unit traversal and
+comparison budget.
 
 ## Regular expressions
 
@@ -111,12 +121,30 @@ await page.locator('button:has-text("book"):visible').click()
   child, descendant, adjacent sibling and subsequent sibling combinators.
   Comma groups remove duplicates in document order. Layout predicates
   such as `:near()` remain unsupported.
+- In the development build, `:checked`, `input:checked` and
+  `option:checked` use live checkbox, radio and selection state.
+  An attribute selector such as `[checked]` still reads the markup.
 
 CSS extensions allow up to 20 steps including nested selector lists,
 eight functions per step and three levels of nesting. They share the
 same scan and comparison budgets as other parts of the locator.
 
 ## Scoped locators
+
+Locators resolve again when used. A stored `first` or `last` can point
+to a different item after the page inserts a sibling. Use `filter` to
+combine descendant and text conditions, `and_` for an intersection or
+`or_` for a union. Single-target actions need one current match.
+The [element fixture](matrix/elements.html) contains a cancelled journey
+and two buttons named Reserve.
+
+```python
+departures = page.locator("#departures li")
+boarding = departures.filter(has=page.get_by_role("link"), has_not_text="Cancelled")
+await expect(boarding).to_have_attribute("id", "boarding")
+reserve = page.get_by_role("button", name="Reserve", exact=True)
+await expect(reserve.and_(page.locator(".action:not([disabled])"))).to_have_count(1)
+```
 
 Pass a locator to `locator()` to evaluate it separately under each
 matched parent. For example, on a page with several lists these calls
@@ -138,6 +166,16 @@ provides its own scope for CSS extensions and positions.
 One resolution allows 250,000 scoped candidate and root
 visits. Descendant queries on element handles check the handle's
 original revision. Reacquire a stale handle after the page changes.
+Each document keeps at most 256 handles and 4 MiB of serialized handle
+data. `element_handles()` returns at most 100 matches at once.
+
+Selectors operate within one document. To enter an eligible child, start
+with `page.frame_locator("#departures")` on the [window fixture](matrix/windows.html).
+Call `frame_locator("#details")` on that scope to enter the nested child.
+The [frame guide](matrix/FRAMES.md) covers origin checks, lifecycle and
+budgets. Popups have their own page and locator scope. Use the page
+returned by [the popup event](PLAYWRIGHT.md#frames-and-popups). Neither
+CSS nor XPath traverses shadow trees exposed to page scripts.
 
 `get_by_label` requires an associated native label, `aria-label` or
 resolved `aria-labelledby`. The source bridge resolves labels across
@@ -147,6 +185,41 @@ if that element is labelable. A wrapping label applies only to its first
 labelable descendant. A button's own text can still match
 `get_by_role("button", name=...)`. Name calculation uses the engine's
 bounded markup model.
+
+## Live text and markup
+
+On the [element fixture](matrix/elements.html), choose a read by the
+content you need. The worker excludes protected fields and script content.
+
+```python
+station = page.locator("#station")
+assert await station.inner_text() == "Kyoto"
+assert "staff only" in await station.text_content()
+assert "<strong>Kyoto</strong>" in await station.inner_html()
+assert await page.locator("#codes li").all_text_contents() == ["Kyoto", "", "Nara"]
+```
+
+| Read | Development behavior |
+| --- | --- |
+| `inner_text()` and `all_inner_texts()` | Omit hidden descendants and collapse ordinary HTML whitespace. No style or layout calculation. |
+| `text_content()` and `all_text_contents()` | Keep hidden notes, whitespace and empty entries in document order. |
+| `inner_html()` and `page.content()` | Return filtered live markup. The page form wraps the document element's contents in `<html>`. Oversized fragments fail. |
+| `evaluate()` and `evaluate_all()` | Read an allowed property, literal attribute, collection length or a one-property map. Arbitrary callbacks are rejected. |
+
+Text reads have a 4,000-character limit per element. Filtered markup
+is limited to 32 KiB per fragment and omits comments, scripts, event
+handlers, embedded documents, navigation URLs, private controls and field
+values. For a link with `href='#north'`, `get_attribute("href")` can
+return `#north` while `evaluate("el => el.href")` returns the resolved URL.
+Use the [input state guide](matrix/INPUT-STATE.md) for the worker limits.
+
+An attribute read can distinguish an empty public marker from an absent
+attribute. Only eligible public values are returned. A missing result
+can also mean that a value was withheld. Arbitrary nonempty custom data
+is unavailable. The worker exposes test IDs and selected `data-state`
+words such as `pending` and `ready` on eligible elements. The matrix
+keeps `read.all` as a known gap because that assertion asks each row for
+`data-code`, a protected name. Enumerating locators leaves this rule intact.
 
 ## Accessibility assertions
 
@@ -186,7 +259,38 @@ layout, hidden subtrees and some mixed inline text. Native input
 indeterminacy is unavailable. Role-based checkboxes can expose
 `aria-checked="mixed"`.
 
+For targeted checks, `to_have_accessible_name` follows live label changes.
+`to_have_accessible_description` reads up to 16 ordered
+`aria-describedby` references in one revision and rejects truncated text.
+Use retrying assertions for delayed attachment, focus, state, text,
+attribute, class, count and selection changes. A list passed to
+`to_contain_text` must match in order. `to_have_text` with a list checks
+the full sequence. The [assertion cases](matrix/elements.py) include
+positive and negated checks.
+
 ## Form state and properties
+
+On the [board fixture](matrix/board.html), the HTML value stays empty
+after the field is edited. The current value is used for validation and
+form submission.
+
+```python
+field = page.get_by_label("Destination")
+assert await field.get_attribute("data-flag") == ""
+assert await field.get_attribute("data-other") is None
+await field.fill("Kyoto")
+assert await field.input_value() == "Kyoto"
+assert await field.get_attribute("value") == ""
+```
+
+Typing, clearing, filling and page script edits affect the live value.
+Changing the markup updates the live value only until the first edit.
+A successful form reset restores defaults. A cancelled reset preserves
+the edits. Activating an associated label can toggle an enabled checkbox.
+Cancelling the label click prevents that default action. Use
+`select_option` with a list to edit a multi-select and `to_have_values`
+to check the selection in option order. Duplicate values can make a
+label or index ambiguous.
 
 `to_be_editable(editable=False)` tests the effective editable state.
 `to_have_js_property` and simple property projections read exposed
@@ -205,4 +309,7 @@ repository root. Use `target/release/dashdom.exe` on Windows.
 python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_element_reads.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_frames.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_popups.py --dashdom target/release/dashdom -v
 ```

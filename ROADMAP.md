@@ -14,7 +14,7 @@ steps, tests and proposed targets for every release. Compare the
 | Version | Implementation priority | How to check it |
 | --- | --- | --- |
 | **v1.1.0** | Make page reads, hydration and actions reliable | [100 public reads](benchmarks/compat/#public-reads-with-javascript), 57 local workflows, 987 URL cases |
-| v1.2.0 | Expand Playwright and CDP | A fixed Python and Node API suite with 100+ regression tests |
+| **v1.2.0** | Expand Playwright and CDP | [115/117 paired checks](docs/results/playwright/) on a development build. Review load timing and protected attributes. |
 | v1.3.0 | Confine untrusted work per site | Native platform tests, resource limits and independent review |
 | v1.4.0 | Crawl and extract structured data | Resume an interrupted run and verify its exports |
 | v1.5.0 | Reduce memory and scale concurrent work | Matched browser benchmarks, 100 sessions and a 24-hour run |

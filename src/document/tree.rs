@@ -233,6 +233,7 @@ impl Dom {
         while next < plan.len() {
             let node = self.html.tree.get(plan[next].0).unwrap();
             cost += 128
+                + self.dirty_values.get(&node.id()).map_or(0, String::len)
                 + match node.value() {
                     Node::Element(el) => {
                         el.name().len() + el.attrs().map(|(k, v)| k.len() + v.len()).sum::<usize>()
@@ -275,6 +276,9 @@ impl Dom {
             if element {
                 let from = self.indices[&old];
                 let to = self.node_handle(copy).0;
+                if let Some(value) = self.dirty_values.get(&old).cloned() {
+                    self.dirty_values.insert(copy, value);
+                }
                 for states in [&mut self.selected, &mut self.checked] {
                     if let Some(&state) = states.get(&from) {
                         states.insert(to, state);

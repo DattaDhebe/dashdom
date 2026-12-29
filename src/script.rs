@@ -163,6 +163,7 @@ struct Effects {
     tasks: Vec<Task>,
     aborted: Vec<u32>,
     navigation: Option<Request>,
+    popup: Option<String>,
 }
 #[derive(Deserialize)]
 struct Task {
@@ -176,7 +177,12 @@ struct Task {
     cancellable: bool,
 }
 
-type Reply = oneshot::Sender<Result<Option<Request>, String>>;
+pub(crate) struct ActionResult {
+    pub navigation: Option<Request>,
+    pub popup: Option<String>,
+}
+
+type Reply = oneshot::Sender<Result<ActionResult, String>>;
 
 struct QueuedAction {
     event: Value,
@@ -241,7 +247,7 @@ impl Script {
         Ok(engine)
     }
 
-    pub async fn act(&self, event: Value, revision: u64) -> Result<Option<Request>, BrowserError> {
+    pub async fn act(&self, event: Value, revision: u64) -> Result<ActionResult, BrowserError> {
         let (reply, result) = oneshot::channel();
         self.send
             .send(QueuedAction {
@@ -299,10 +305,18 @@ impl PageLoop {
             }
         };
         context.with(|ctx| {
+            // Installing the trusted web bindings is a separate bounded phase.
+            // A busy host or module preparation must not consume its budget.
+            // The first page script receives its own normal turn below.
+            deadline.set(Instant::now() + TURN_BUDGET);
             let imports = dynamic::Imports::install(&ctx, modules.clone());
-            let dispatch = self
-                .bind(&ctx, &url)
-                .map_err(|_| "could not install browser APIs")?;
+            let dispatch = match self.bind(&ctx, &url) {
+                Ok(dispatch) => dispatch,
+                Err(_) => {
+                    let _ = ready.send(Err("could not install browser APIs".into()));
+                    return Ok(());
+                }
+            };
             let mut work = JoinSet::new();
             let mut cancellations = HashMap::<u32, CancellationToken>::new();
             let mut budget = MAX_TASKS;
@@ -333,7 +347,7 @@ impl PageLoop {
                 }
                 let action = matches!(
                     event["type"].as_str(),
-                    Some("click" | "fill" | "press" | "select")
+                    Some("click" | "fill" | "press" | "select" | "interact")
                 );
                 let completed = lazy.is_some()
                     || (event["type"] == "task"
@@ -352,7 +366,7 @@ impl PageLoop {
                     &modules,
                     &mut pending_modules,
                 )?;
-                if !action && result.navigation.is_some() {
+                if !action && (result.navigation.is_some() || result.popup.is_some()) {
                     return Err(String::from("background navigation is unsupported"));
                 }
                 let requests = imports.take_new();
@@ -421,7 +435,10 @@ impl PageLoop {
                 }
                 activity.scheduled = !tasks.is_empty();
                 self.state.changed.notify_waiters();
-                Ok(result.navigation)
+                Ok(ActionResult {
+                    navigation: result.navigation,
+                    popup: result.popup,
+                })
             };
             let first = turn(json!({"type":"ready"}), sources, &mut work, None);
             let failed = first.is_err();

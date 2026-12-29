@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Departures · G24</title>
+<main>
+  <h1 id="board-title">Stations</h1>
+  <h2>Stations</h2>
+  <ul id="stops">
+    <li class="stop" data-code="K"><span>Kyoto</span></li>
+    <li class="stop" data-code="O"><span>Osaka</span></li>
+    <li class="stop" data-code="N"><span>Nara</span></li>
+  </ul>
+  <p>Kyoto Central</p>
+  <p>Local map</p>
+  <img id="map" alt="Station map" title="Local map">
+  <label for="stop">Destination</label>
+  <input id="stop" value="" data-flag="">
+  <input disabled>
+  <input id="service" placeholder="Train number">
+  <output id="mirror"></output>
+  <button id="reserve">Reserve</button>
+  <output id="answer" data-testid="status">Waiting</output>
+  <button id="start">Start</button>
+  <button id="route">Choose</button>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const inputs = [];
+  byId("stop").oninput = event => {
+    inputs.push(event.target.value);
+    byId("mirror").textContent = inputs.join("|");
+  };
+  let keys = 0, edits = 0;
+  for (const id of ["stop", "service"])
+    byId(id).onfocus = () => byId("mirror").textContent = id;
+  byId("service").onkeydown = () => ++keys;
+  byId("service").oninput = () => byId("mirror").textContent = ++edits + ":" + keys;
+  let reservations = 0;
+  byId("reserve").onclick = () => {
+    byId("answer").textContent = ++reservations === 1 ? "Reserved" : "Duplicate";
+    fetch("/reserve", {method: "POST"});
+  };
+  byId("start").onclick = () => setTimeout(() => {
+    const next = document.createElement("output");
+    next.id = "late";
+    next.textContent = "Ready";
+    document.body.appendChild(next);
+  }, 50);
+  byId("route").onclick = () => history.pushState({}, "", "/chosen");
+</script>

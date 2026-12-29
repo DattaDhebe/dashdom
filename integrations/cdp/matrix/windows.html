@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Static departures</title>
+<main>
+  <h1 id="outer-title">Timetable</h1>
+  <button id="reserve">Reserve</button>
+  <output id="status">Available</output>
+  <button id="remove">Remove frame</button>
+  <button id="ping">Ping</button>
+  <output id="count">0</output>
+  <a id="receipt" href="/nested#receipt" target="_blank">Receipt</a>
+  <button id="open">Open receipt</button>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  document.title = "Interactive departures";
+  byId("reserve").onclick = () => byId("status").textContent = "Reserved";
+  byId("remove").onclick = () => byId("departures")?.remove();
+  byId("open").onclick = () => {
+    if (typeof window.open === "function") window.open("/nested#receipt", "_blank");
+  };
+  let count = 0;
+  byId("ping").onclick = () => byId("count").textContent = String(++count);
+  if (location.hash === "#inner") {
+    byId("outer-title").id = "inner-title";
+  } else if (location.hash === "#alternate") {
+    byId("outer-title").textContent = "Revised schedule";
+  } else {
+    const frame = document.createElement("iframe");
+    frame.id = "departures";
+    frame.name = "stops";
+    frame.title = "Departure list";
+    frame.src = "/nested";
+    document.body.appendChild(frame);
+  }
+</script>

@@ -74,7 +74,16 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                 };
               </script>"""
             path = request.split()[1].split(b"?")[0]
-            if path == b"/events":
+            if path in (b"/redirect", b"/hop"):
+                hop = (b"302 Found\r\nLocation: /hop?ordinary=private#hidden"
+                       if path == b"/redirect" else b"307 Temporary Redirect\r\nLocation: /static")
+                writer.write(b"HTTP/1.1 " + hop + b"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                await writer.drain()
+                writer.close()
+                return
+            if path == b"/timer":
+                page = b"""<button onclick="setTimeout(() => history.pushState({}, '', '/late'), 80)">Next</button>"""
+            elif path == b"/events":
                 page = b"""<!doctype html><title>Events</title>
                   <script>window.cancel = new AbortController()</script>
                   <button onclick="fetch('/slow?q=secret#hash',{method:'POST',body:'private'})">Load</button>
@@ -114,6 +123,37 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                 yield browser
             finally:
                 await browser.close()
+
+    async def test_redirect_chain_is_redacted_and_bound_to_loader(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            requests = []
+            page.on("request", lambda r: requests.append(r.url))
+            response = await page.goto(self.url + "redirect?code=hidden", timeout=7000)
+            self.assertEqual(response.status, 202)
+            last = response.request
+            middle = last.redirected_from
+            first = middle.redirected_from
+            self.assertIsNone(first.redirected_from)
+            self.assertEqual(first.redirected_to, middle)
+            self.assertEqual(middle.redirected_to, last)
+            self.assertEqual((await first.response()).status, 302)
+            self.assertEqual((await middle.response()).status, 307)
+            self.assertEqual(requests, [self.url + path for path in ("redirect", "hop", "static")])
+            self.assertEqual(self.requests, [b"/redirect?code=hidden", b"/hop?ordinary=private", b"/static"])
+            direct = await page.goto(self.url)
+            self.assertIsNone(direct.request.redirected_from)
+
+    async def test_delayed_route_event_without_followup_actions(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            await page.goto(self.url + "timer")
+            events = []
+            page.on("framenavigated", lambda f: events.append(f.url))
+            await page.get_by_role("button").click()
+            await page.wait_for_url(self.url + "late", timeout=3000)
+            self.assertEqual(events, [self.url + "late"])
+            self.assertEqual(self.requests, [b"/timer"])
 
     async def test_tab_progress_and_same_target_order(self):
         async with self.browser(local=True) as browser:

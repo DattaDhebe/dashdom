@@ -75,6 +75,90 @@ async fn check(html: &str, expected: Value) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dirty_fields_keep_defaults_and_reset_by_current_form_owner() {
+    check(
+        r#"
+        <form id=f>
+          <input id=a value=first><input id=b>
+          <textarea id=t>note</textarea><input id=c type=checkbox checked>
+          <select id=s><option selected>Red</option><option>Blue</option></select>
+          <button id=reset type=reset>Reset</button>
+        </form>
+        <input id=outside form=f value=old><input id=other value=old>
+        <script>
+        const by = id => document.getElementById(id), f = by("f"), a = by("a"), b = by("b");
+        const t = by("t"), c = by("c"), s = by("s"), out = [];
+        a.defaultValue = "initial";
+        out.push(a.value, a.getAttribute("value"));
+        a.value = "live"; b.value = "typed"; t.value = "edited"; c.checked = false; s.value = "Blue";
+        by("outside").value = by("other").value = "new";
+        const clone = a.cloneNode();
+        a.setAttribute("value", "replacement"); t.defaultValue = "revised";
+        out.push(a.value, a.defaultValue, a.matches("[value=replacement]"), b.getAttribute("value"),
+            t.value, t.defaultValue, clone.value, clone.defaultValue);
+        f.addEventListener("reset", e => { f.reset(); e.preventDefault(); }, {once: true});
+        f.reset();
+        out.push(a.value, c.checked, s.value);
+        by("reset").click();
+        out.push(a.value, b.value, t.value, c.checked, s.value, by("outside").value, by("other").value);
+        a.removeAttribute("value");
+        out.push(a.value, a.getAttribute("value"));
+        by("log").textContent = JSON.stringify(out);
+        </script>
+        "#,
+        json!(["initial","initial","live","replacement",true,null,"edited","revised",
+            "live","initial","live",false,"Blue","replacement","","revised",true,"Red","old","new","",null]),
+    ).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn input_locator_defaults_are_revision_bound_and_submission_uses_live_text() {
+    let mut client = page(
+        r#"<form method=post action=/book>
+        <input aria-label=Destination name=city value="" data-flag>
+        <input aria-label=Route name=route value=N80>
+        <button>Reserve</button></form>"#,
+    )
+    .await;
+    let initial = client.call(
+        "dashdom_extract",
+        json!({"selector":"input","locator":true,"locator_attribute":"data-flag","limit":1}),
+    );
+    assert_eq!(initial["elements"][0]["attributes"]["data-flag"], "");
+    assert!(initial["elements"][0]["attributes"].get("value").is_none());
+    assert!(client
+        .error(
+            "dashdom_extract",
+            json!({"selector":"input","locator_attribute":"value"})
+        )
+        .contains("requires locator"));
+    let filled = client.call(
+        "dashdom_fill",
+        json!({"target":{"role":"textbox","name":"Destination"},"value":"Kyoto"}),
+    );
+    assert_eq!(filled["elements"][0]["value"], "Kyoto");
+    assert!(client
+        .error(
+            "dashdom_extract",
+            json!({"selector":"input","locator":true,"locator_attribute":"value",
+        "offset":1,"revision":initial["revision"]})
+        )
+        .contains("revision"));
+    let current = client.call(
+        "dashdom_extract",
+        json!({"selector":"input[value='']","locator":true,"locator_attribute":"value"}),
+    );
+    assert_eq!(current["elements"][0]["attributes"]["value"], "");
+    assert_eq!(current["elements"][0]["value"], "Kyoto");
+    client.call(
+        "dashdom_click",
+        json!({"target":{"role":"button","name":"Reserve"}}),
+    );
+    assert_eq!(log(&mut client), "POST /book city=Kyoto&route=N80");
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn invalid_events_block_submission_until_valid_or_explicitly_bypassed() {
     check(
         r#"

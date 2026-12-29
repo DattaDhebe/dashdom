@@ -145,6 +145,7 @@ impl BrowserError {
 struct Page {
     state: Arc<State>,
     script: Option<Script>,
+    redirects: Vec<crate::network::RedirectHop>,
 }
 
 /// Settings for an explicit navigation and the links, forms and history
@@ -189,7 +190,7 @@ pub enum Key {
     Escape,
 }
 
-/// A DOM focus or text editing action. Only Type and InsertText carry text.
+/// A DOM control action. DispatchEvent carries a name, never executable code.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize, rmcp::schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
@@ -201,6 +202,9 @@ pub enum Interaction {
     Type,
     Backspace,
     Delete,
+    ShiftDown,
+    ShiftUp,
+    DispatchEvent,
 }
 
 enum Gesture<'a> {
@@ -244,6 +248,13 @@ impl Browser {
         }
     }
 
+    pub(crate) fn restrict_frame_origin(&mut self, origin: &str) -> Result<(), BrowserError> {
+        if self.page.is_some() {
+            return Err(BrowserError::ContentPolicy);
+        }
+        Arc::make_mut(&mut self.network).restrict_frame_origin(origin)
+    }
+
     /// Loads a document with language en and page JavaScript enabled.
     /// Use [Self::wait] for content that depends on timers or network responses.
     pub async fn navigate(&mut self, address: &str) -> Result<PageSnapshot, BrowserError> {
@@ -273,6 +284,11 @@ impl Browser {
     /// Read up to 50 redacted entries without exposing script state.
     pub fn navigation_history(&self) -> Result<Value, BrowserError> {
         self.read_page(0, None, |dom| Ok(dom.navigation_history()))
+    }
+
+    pub(crate) fn document_redirects(&self) -> Result<Value, BrowserError> {
+        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
+        Ok(json!(page.redirects))
     }
 
     /// Visit an existing entry, or reload the current one with a checked GET.
@@ -436,6 +452,7 @@ impl Browser {
             status,
             body: html,
             content,
+            redirects,
         } = response;
         if !(200..300).contains(&status) {
             return Err(BrowserError::Http(format!("server returned HTTP {status}")));
@@ -546,7 +563,11 @@ impl Browser {
         self.network = network;
         self.javascript = javascript;
         self.closed_history = document::History::default();
-        self.page = Some(Page { state, script });
+        self.page = Some(Page {
+            state,
+            script,
+            redirects,
+        });
         self.snapshots.lock().unwrap().clear();
         Ok(self.remember(snapshot))
     }
@@ -691,18 +712,29 @@ impl Browser {
         &self,
         document_id: Option<u64>,
         after: u64,
+        include_document: bool,
     ) -> Result<Value, BrowserError> {
         let state = self.state()?;
-        let generation = state.read(|dom| dom.generation)?;
+        let scheduled = state.scheduled();
+        let (generation, document) = state.read(|dom| {
+            (
+                dom.generation,
+                include_document.then(|| (crate::security::redact_url(&dom.url), dom.revision)),
+            )
+        })?;
         if document_id.is_some_and(|id| id != generation) || (after > 0 && document_id.is_none()) {
             return Err(BrowserError::UnknownRevision);
         }
         let mut result = self
             .network
             .events
-            .read(after, state.scheduled())
+            .read(after, scheduled)
             .ok_or(BrowserError::UnknownRevision)?;
         result["document_id"] = json!(generation);
+        if let Some((url, revision)) = document {
+            result["document_url"] = json!(url);
+            result["document_revision"] = json!(revision);
+        }
         Ok(result)
     }
 
@@ -784,6 +816,24 @@ impl Browser {
         match (action, text) {
             (Interaction::InsertText, Some(t)) if t.len() <= 65536 => {}
             (Interaction::Type, Some(t)) if t.len() <= 1024 && !t.contains(['\n', '\r']) => {}
+            (
+                Interaction::ShiftDown | Interaction::ShiftUp,
+                None | Some("ShiftLeft" | "ShiftRight"),
+            ) => {}
+            (Interaction::DispatchEvent, name) => {
+                if target.is_none()
+                    || !name.is_some_and(|s| {
+                        s.len() <= 64
+                            && s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                            && s.bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || b"_.:-".contains(&c))
+                    })
+                {
+                    return Err(BrowserError::Document(
+                        "expected an explicit control and valid event name".into(),
+                    ));
+                }
+            }
             (Interaction::Type | Interaction::InsertText, _) | (_, Some(_)) => {
                 return Err(BrowserError::Document(
                     "invalid interaction text or length".into(),
@@ -815,6 +865,29 @@ impl Browser {
         gesture: Gesture<'_>,
         revision: Option<u64>,
     ) -> Result<PageSnapshot, BrowserError> {
+        self.perform_action(target, gesture, revision, false)
+            .await
+            .map(|(page, _)| page)
+    }
+
+    /// Let the adapter decide whether to create a separate, origin-pinned
+    /// page. The ordinary click API never issues an extra request.
+    pub(crate) async fn click_with_popup(
+        &mut self,
+        target: ControlTarget<'_>,
+        revision: Option<u64>,
+    ) -> Result<(PageSnapshot, Option<String>), BrowserError> {
+        self.perform_action(target, Gesture::Click, revision, true)
+            .await
+    }
+
+    async fn perform_action(
+        &mut self,
+        target: ControlTarget<'_>,
+        gesture: Gesture<'_>,
+        revision: Option<u64>,
+        capture_popup: bool,
+    ) -> Result<(PageSnapshot, Option<String>), BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
         let fill = matches!(
             gesture,
@@ -836,9 +909,18 @@ impl Browser {
                 ControlTarget::Reference(reference) => {
                     let index = if matches!(
                         gesture,
-                        Gesture::Interact(Interaction::Focus | Interaction::Blur, _)
+                        Gesture::Interact(
+                            Interaction::Focus
+                                | Interaction::Blur
+                                | Interaction::ShiftDown
+                                | Interaction::ShiftUp
+                                | Interaction::DispatchEvent,
+                            _
+                        )
                     ) {
                         d.focusable_reference(reference)
+                    } else if matches!(gesture, Gesture::Click) {
+                        d.click_reference(reference)
                     } else {
                         d.reference(reference)
                     }
@@ -870,6 +952,7 @@ impl Browser {
         if matches!(gesture, Gesture::Click | Gesture::Link)
             && page.script.is_none()
             && !inline_click
+            && !capture_popup
         {
             if let Ok(href) = href {
                 let target = base
@@ -877,7 +960,8 @@ impl Browser {
                     .map_err(|_| BrowserError::InvalidNavigationTarget)?;
                 return self
                     .load(Request::get(target.as_str()), None, Load::Follow)
-                    .await;
+                    .await
+                    .map(|page| (page, None));
             }
         }
         if page.script.is_none() {
@@ -899,18 +983,36 @@ impl Browser {
             Gesture::Press(key) => json!({"type":"press", "index":index, "key":key}),
             Gesture::Fill(value) => json!({"type":"fill", "index":index, "value":value}),
             Gesture::Select(values) => json!({"type":"select", "index":index, "values":values}),
-            Gesture::Click | Gesture::Link => json!({"type":"click", "index":index}),
+            Gesture::Click | Gesture::Link => {
+                json!({"type":"click", "index":index, "capturePopup":capture_popup})
+            }
         };
-        if let Some(mut request) = page.script.as_ref().unwrap().act(event, guard).await? {
+        let result = page.script.as_ref().unwrap().act(event, guard).await?;
+        if let Some(mut request) = result.navigation {
             let url = page.state.read(|dom| dom.url.clone())?;
             let target = url
                 .join(&request.url)
                 .map_err(|_| BrowserError::InvalidNavigationTarget)?;
             request.url = target.to_string();
             let source = (request.form || request.post).then_some(url);
-            self.load(request, source, Load::Follow).await
+            self.load(request, source, Load::Follow)
+                .await
+                .map(|page| (page, None))
         } else {
-            self.snapshot()
+            let popup = if let Some(raw) = result.popup.filter(|_| capture_popup) {
+                page.state.read(|dom| {
+                    let url = Url::parse(&raw).ok()?;
+                    (raw.len() <= 2048
+                        && matches!(url.scheme(), "http" | "https")
+                        && url.origin() == dom.url.origin()
+                        && url.query().is_none()
+                        && crate::security::redact_url(&url) == raw)
+                        .then_some(raw)
+                })?
+            } else {
+                None
+            };
+            Ok((self.snapshot()?, popup))
         }
     }
 
@@ -1074,6 +1176,7 @@ mod tests {
     fn clear_discards_the_page_and_invalidates_its_references() {
         let mut browser = Browser::new(NetworkPolicy::new(false));
         browser.page = Some(Page {
+            redirects: Vec::new(),
             state: State::new(
                 Dom::new(
                     Url::parse("https://example.com/").unwrap(),

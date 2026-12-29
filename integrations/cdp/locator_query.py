@@ -124,8 +124,10 @@ def filter_rows(rows, name, source, work=None):
 
 class Query:
     """One evaluation only. Each extra CSS query and each page must match its revision."""
-    def __init__(self, page):
+    def __init__(self, page, *, attribute=None, markup=False):
         self.page = page
+        self.attribute = attribute
+        self.markup = markup
         self.revision = None
         self.cache = {}
         self.remaining = 32
@@ -148,12 +150,16 @@ class Query:
         offset = 0
         # Option positions only make sense in a scan that also includes
         # every sibling option and its owning select.
-        options = selector in ("*", ROLE_TAGS["option"] + ",[role]")
+        options = selector in ("*", ROLE_TAGS["option"] + ",[role]", "input,select,option")
         selections = {}
         while True:
             self.remaining -= 1
             require(self.remaining >= 0 and (filtered or offset < 1000), "Locator scan limit exceeded")
             args = dict(selector=selector, locator=True, limit=100)
+            if self.attribute is not None:
+                args["locator_attribute"] = self.attribute
+            if self.markup:
+                args["locator_markup"] = True
             if self.revision is not None:
                 args["revision"] = self.revision
             if offset:
@@ -188,12 +194,39 @@ class Query:
     async def css(self, selector):
         if selector in self.cache:
             return self.cache[selector]
+        if selector.lower() in ("input:checked", "option:checked", ":checked"):
+            # Use live checkbox and selection state, including changes made
+            # since parsing. The static checked/selected attributes can differ.
+            tag = selector.lower().split(":")[0]
+            rows = await self.css("input,select,option")
+            return [row for row in rows if (not tag or row["tag"] == tag) and (
+                row["tag"] == "option" and row.get("selected") or
+                row["tag"] == "input" and row["attributes"].get("type", "").lower() in
+                ("checkbox", "radio") and row["checked"])]
         rows = []
         async for batch in self.batches(selector):
             rows.extend(batch)
             require(len(rows) <= 1000, "Locator scan limit exceeded")
         self.cache[selector] = rows
         return rows
+
+    async def description(self, row):
+        attrs = row["attributes"]
+        refs = list(dict.fromkeys(attrs.get("aria-describedby", "").split()))
+        require(len(refs) <= 16, "Too many description references")
+        if refs:
+            labels = {}
+            for item in await self.css("[id]"):
+                key = item["attributes"].get("id")
+                if key in refs and key not in labels:
+                    require(not item["text_truncated"], "Description exceeds the read limit")
+                    labels[key] = item["text"]
+            if labels:
+                value = normalize(" ".join(labels[key] for key in refs if key in labels))
+                require(len(value) <= 4000, "Description exceeds the read limit")
+                return value
+        hint = attrs.get("aria-description") or attrs.get("title", "")
+        return normalize(hint) if "aria-description" in attrs or hint != row.get("name") else ""
 
     async def labels(self, source):
         # Resolve associations across batches, including labels after their
