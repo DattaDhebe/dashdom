@@ -1,5 +1,7 @@
 //! All page loads and script requests go through the same checked transport.
 mod events;
+mod revalidation;
+pub(crate) use revalidation::StoredDocument;
 #[cfg(test)]
 mod resource_tests;
 use encoding_rs::{CoderResult, Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252, X_USER_DEFINED};
@@ -185,6 +187,8 @@ impl OriginClients {
 
 #[derive(Clone)]
 pub(crate) struct Network {
+    #[cfg(test)]
+    pub(crate) revalidation_fixture: bool,
     pub(crate) events: RequestLog,
     pub(crate) content: ContentPolicy,
     policy: NetworkPolicy,
@@ -247,6 +251,8 @@ impl Request {
 impl Network {
     pub fn new(policy: NetworkPolicy) -> Self {
         Self {
+            #[cfg(test)]
+            revalidation_fixture: false,
             events: RequestLog::default(),
             policy,
             frame_origin: None,
@@ -329,9 +335,22 @@ impl Network {
         source: Option<&Url>,
         kind: Destination,
     ) -> Result<ResponseBody, BrowserError> {
-        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source, kind))
+        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source, kind, None))
             .await
             .map_err(|_| BrowserError::Timeout)?
+    }
+
+    pub(crate) async fn revalidate_document(
+        &self,
+        request: Request,
+        slot: &mut Option<Box<StoredDocument>>,
+    ) -> Result<ResponseBody, BrowserError> {
+        tokio::time::timeout(
+            REQUEST_TIMEOUT,
+            self.follow(request, None, Destination::Document, Some(slot)),
+        )
+        .await
+        .map_err(|_| BrowserError::Timeout)?
     }
 
     // Anonymous, single-hop transport. The crawler schedules each redirect
@@ -399,6 +418,7 @@ impl Network {
         mut request: Request,
         source: Option<&Url>,
         kind: Destination,
+        mut validation: Option<&mut Option<Box<StoredDocument>>>,
     ) -> Result<ResponseBody, BrowserError> {
         let module = matches!(kind, Destination::Module);
         if self.crawl.is_some() && (request.post || request.form || !request.body.is_empty()) {
@@ -413,6 +433,14 @@ impl Network {
         } else {
             self.policy.parse_url(&request.url)?
         };
+        let mut prior = validation.as_mut().and_then(|slot| slot.take());
+        if validation.is_some()
+            && (!matches!(kind, Destination::Document)
+                || source.is_some()
+                || !self.permits_validation(&request, &target))
+        {
+            validation = None;
+        }
         let mut hops = Vec::new();
         for redirects in 0..=MAX_REDIRECTS {
             if self
@@ -460,9 +488,18 @@ impl Network {
                 builder = builder.header(header::ORIGIN, origin);
             } else if self.crawl.is_none() {
                 if let Some(mut cookies) = self.cookie_jar.cookies(&target) {
+                    validation = None;
                     cookies.set_sensitive(true);
                     builder = builder.header(header::COOKIE, cookies);
                 }
+            }
+            let candidate = prior
+                .take()
+                .filter(|entry| validation.is_some() && entry.matches(&target, &self.language));
+            if let Some(entry) = &candidate {
+                builder = builder
+                    .header(header::IF_NONE_MATCH, entry.tag())
+                    .header(header::CACHE_CONTROL, "no-cache");
             }
             let response = builder
                 .header(reqwest::header::ACCEPT_LANGUAGE, &self.language)
@@ -492,6 +529,8 @@ impl Network {
                 );
             }
             if is_redirect(response.status()) {
+                // Do not carry validators across any hop, including same-origin hops.
+                validation = None;
                 if redirects == MAX_REDIRECTS {
                     return Err(BrowserError::TooManyRedirects);
                 }
@@ -529,7 +568,11 @@ impl Network {
                 target = next;
                 continue;
             }
-            if source.is_none() && !response.status().is_success() {
+            // An unsolicited or unsuitable 304 follows the ordinary HTTP error path.
+            let refreshed = candidate
+                .filter(|_| response.status() == StatusCode::NOT_MODIFIED)
+                .and_then(|entry| entry.refresh(response.headers()));
+            if source.is_none() && !response.status().is_success() && refreshed.is_none() {
                 return Err(BrowserError::Http(format!(
                     "server returned HTTP {}",
                     response.status().as_u16()
@@ -541,7 +584,11 @@ impl Network {
             {
                 return Err(BrowserError::ResponseTooLarge);
             }
-            let status = response.status().as_u16();
+            let status = if refreshed.is_some() {
+                200
+            } else {
+                response.status().as_u16()
+            };
             if response.status().is_success() {
                 let headers = response.headers();
                 if module && !javascript_mime(headers) {
@@ -560,7 +607,10 @@ impl Network {
             }
             let document = matches!(kind, Destination::Document | Destination::Form);
             let content = if document {
-                ContentPolicy::from_headers(response.headers())
+                let headers = refreshed
+                    .as_ref()
+                    .map_or_else(|| response.headers(), |entry| &entry.headers);
+                ContentPolicy::from_headers(headers)
             } else {
                 ContentPolicy::default()
             };
@@ -575,7 +625,11 @@ impl Network {
                     return Err(BrowserError::ContentPolicy);
                 }
             }
-            let body = read_bounded_body(response, document).await?;
+            let body = if let Some(slot) = validation {
+                StoredDocument::read(response, refreshed, &target, &self.language, slot).await?
+            } else {
+                read_bounded_body(response, document).await?
+            };
             return Ok(ResponseBody {
                 url: target,
                 status,

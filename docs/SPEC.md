@@ -40,7 +40,7 @@ using new fields or actions.
 | --- | --- | --- |
 | `dashdom_workflow` | `url`, `selector`, optional [actions and waits](#one-call-workflows) | Return only the final URL, revision and extracted texts. Available since v0.9.0 |
 | `dashdom_network` | Optional `after` and `document_id` | [Recent fetch and XHR results](#network-completions) for one document. Available since v0.9.0 |
-| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`, `idle_ms` and `timeout_ms` | Load HTTP(S), run supported scripts by default and return the requested view |
+| `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`, `idle_ms`, `timeout_ms` and [`revalidate`](#conditional-static-navigation-source-build) | Load HTTP(S), run supported scripts by default and return the requested view |
 | `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
 | `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
 | `dashdom_article` | Optional `offset`, `limit`, `revision` | Read ordered blocks and source links from the main article. Available since v0.3.0 |
@@ -59,6 +59,34 @@ using new fields or actions.
 | `dashdom_history` | Optional `action`, `entry_id` for `go`, optional `revision` for `go` or `reload` | List redacted entries, traverse to an existing ID or reload the current document in place |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
 | `dashdom_close_session` | None | Cancel outstanding operations and discard the tab and its state |
+
+### Conditional static navigation (source build)
+
+`revalidate` defaults to `false`. On an authorized public page, send the
+following request twice in the same MCP session. Rust callers can use
+`Browser::navigate_static_revalidated(address, language)`.
+
+```json
+{"name":"dashdom_navigate","arguments":{"url":"https://example.org/","javascript":false,"revalidate":true,"session_id":"docs"}}
+```
+
+Use only for non-sensitive public HTML. The option requires
+`javascript: false` and excludes `frame_origin` and `idle_ms`. One tab
+can retain a single in-memory response of at most 128 KiB plus bounded
+metadata. An eligible repeat at the same URL and language sends an
+[If-None-Match](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2)
+GET. A matching [304 response](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.3.4)
+with compatible headers creates a new document from the validated body,
+with a new revision and effective status 200. A changed 200 response
+replaces the prior content. A failed validation never serves stale data.
+
+Only direct 200 responses with a strong ETag, explicit length, plain
+`text/html` with optional UTF-8 charset and `Cache-Control: public`
+with optional `max-age` qualify. Other cache directives, `Vary`, cookies,
+`Last-Modified`, policy headers and unsupported metadata prevent storage.
+Private-network mode, frames, query URLs, fragments, redirects, previous
+active scripts, forms, scripted requests and crawls never use this slot.
+Other document loads and closing the page or session discard it.
 
 ### v1.2.1 additions
 

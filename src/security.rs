@@ -29,6 +29,10 @@ pub struct NetworkPolicy {
 }
 
 impl NetworkPolicy {
+    pub(crate) fn public_addresses_only(&self) -> bool {
+        !self.allow_private_network
+    }
+
     pub fn new(allow_private_network: bool) -> Self {
         Self {
             allow_private_network,

@@ -1,4 +1,6 @@
 mod profile;
+#[cfg(test)]
+mod revalidation_tests;
 pub use profile::StorageProfile;
 use serde_json::{json, Value};
 use std::{
@@ -218,6 +220,7 @@ enum Gesture<'a> {
 
 enum Load {
     Navigate(NavigationOptions),
+    Revalidate(NavigationOptions),
     Follow,
     History(usize, document::History),
 }
@@ -225,6 +228,7 @@ enum Load {
 /// A single isolated tab. Dropping it releases its document, VM and in-memory session.
 pub struct Browser {
     network: Arc<Network>,
+    validation: Option<Box<crate::network::StoredDocument>>,
     javascript: bool,
     stores: Arc<Mutex<Stores>>,
     page: Option<Page>,
@@ -240,6 +244,7 @@ impl Browser {
     fn with_network(network: Network) -> Self {
         Self {
             network: Arc::new(network),
+            validation: None,
             javascript: true,
             stores: Arc::default(),
             page: None,
@@ -270,6 +275,21 @@ impl Browser {
         options: NavigationOptions,
     ) -> Result<PageSnapshot, BrowserError> {
         self.load(Request::get(address), None, Load::Navigate(options))
+            .await
+    }
+
+    /// Explicit static GET with conditional validation of the last eligible
+    /// public document in this tab. Reusing a stored body requires a round trip.
+    pub async fn navigate_static_revalidated(
+        &mut self,
+        address: &str,
+        language: &str,
+    ) -> Result<PageSnapshot, BrowserError> {
+        let options = NavigationOptions {
+            language: language.to_owned(),
+            javascript: false,
+        };
+        self.load(Request::get(address), None, Load::Revalidate(options))
             .await
     }
 
@@ -374,12 +394,13 @@ impl Browser {
     ) -> Result<PageSnapshot, BrowserError> {
         let same_settings = match &load {
             Load::Follow => true,
-            Load::Navigate(options) => {
+            Load::Navigate(options) | Load::Revalidate(options) => {
                 options.javascript == self.javascript && options.language == self.network.language
             }
             Load::History(..) => false,
         };
         if same_settings && !request.form && !request.post && request.url.contains('#') {
+            self.validation = None;
             if let (Some(page), Ok(target)) = (&self.page, Url::parse(&request.url)) {
                 let revision = page.state.read(|dom| {
                     (target[..url::Position::AfterQuery] == dom.url[..url::Position::AfterQuery])
@@ -403,8 +424,11 @@ impl Browser {
         source: Option<Url>,
         load: Load,
     ) -> Result<PageSnapshot, BrowserError> {
+        // Take the slot before the first await. Cancellation, ordinary navigation,
+        // form submission, history traversal or any failure discards the entry.
+        let mut entry = self.validation.take();
         let (network, javascript) = match &load {
-            Load::Navigate(options) => {
+            Load::Navigate(options) | Load::Revalidate(options) => {
                 let network = if options.language == self.network.language {
                     self.network.clone()
                 } else {
@@ -419,9 +443,22 @@ impl Browser {
         } else {
             Destination::Document
         };
-        let response = network.fetch_for(request, source.as_ref(), kind).await?;
-        self.install_document(network, javascript, response, load)
-            .await
+        let eligible = matches!(&load, Load::Revalidate(_))
+            && !javascript
+            && source.is_none()
+            && self.page.as_ref().is_none_or(|page| page.script.is_none());
+        let response = if eligible {
+            network.revalidate_document(request, &mut entry).await?
+        } else {
+            network.fetch_for(request, source.as_ref(), kind).await?
+        };
+        let page = self
+            .install_document(network, javascript, response, load)
+            .await?;
+        if eligible {
+            self.validation = entry;
+        }
+        Ok(page)
     }
 
     // Crawls have already scheduled the document GET and every redirect.
@@ -1168,6 +1205,7 @@ impl Browser {
     }
 
     pub fn clear(&mut self) {
+        self.validation = None;
         if let Some(page) = self.page.take() {
             self.closed_history = page.state.history().0;
         }

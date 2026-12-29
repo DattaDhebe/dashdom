@@ -88,6 +88,10 @@ struct NavigateArgs {
         description = "Fetch and run page scripts. Defaults to true. Set false to use static HTML."
     )]
     javascript: Option<bool>,
+    /// Opt in to conditional GETs for consecutive public static documents.
+    /// Requires javascript=false and no frame_origin or idle_ms.
+    #[serde(default)]
+    revalidate: bool,
     /// After navigation, require a stable DOM with no pending requests or modules.
     #[schemars(range(min = 1, max = 5000))]
     idle_ms: Option<u64>,
@@ -420,6 +424,16 @@ impl Action {
                 );
             }
             Self::Navigate(args) => {
+                if args.revalidate
+                    && (args.javascript != Some(false)
+                        || args.frame_origin.is_some()
+                        || args.idle_ms.is_some())
+                {
+                    return Err(BrowserError::Document(
+                        "revalidate requires javascript=false without frame_origin or idle_ms"
+                            .into(),
+                    ));
+                }
                 if let Some(origin) = args.frame_origin.as_deref() {
                     browser.restrict_frame_origin(origin)?;
                 }
@@ -436,7 +450,13 @@ impl Action {
                     language: args.language.unwrap_or(defaults.language),
                     javascript: args.javascript.unwrap_or(defaults.javascript),
                 };
-                let mut page = browser.navigate_with_options(&args.url, options).await?;
+                let mut page = if args.revalidate {
+                    browser
+                        .navigate_static_revalidated(&args.url, &options.language)
+                        .await?
+                } else {
+                    browser.navigate_with_options(&args.url, options).await?
+                };
                 if let Some(idle) = args.idle_ms {
                     page = browser
                         .wait_for(
@@ -1062,6 +1082,25 @@ pub async fn serve_with_profile(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn revalidation_requires_an_explicit_static_document() {
+        let normal: NavigateArgs = serde_json::from_value(json!({"url": "invalid"})).unwrap();
+        assert!(!normal.revalidate);
+        let mut tab = Browser::new(NetworkPolicy::new(false));
+        for args in [
+            json!({"url": "invalid", "revalidate":true}),
+            json!({"url": "invalid", "revalidate":true, "javascript":true}),
+            json!({"url": "invalid", "revalidate":true, "javascript":false, "idle_ms":5}),
+            json!({"url": "invalid", "revalidate":true, "javascript":false, "frame_origin":"invalid"}),
+        ] {
+            let action = Action::Navigate(serde_json::from_value(args).unwrap());
+            assert!(matches!(
+                action.run(&mut tab).await,
+                Err(BrowserError::Document(message)) if message.starts_with("revalidate requires")
+            ));
+        }
+    }
 
     #[tokio::test]
     async fn mcp_sessions_are_isolated_and_reused_by_id() {

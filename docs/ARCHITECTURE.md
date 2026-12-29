@@ -111,7 +111,13 @@ Each tab or crawl has a bounded set of HTTP clients, with addresses pinned
 to the origin. A request for an existing client can proceed during another
 origin's DNS lookup. Requests for new clients serialize and recheck the
 capacity limit after waiting. Cancelling a lookup leaves the slot available.
-A connection can serve multiple requests. Responses are still read afresh.
+A connection can serve multiple requests. Each navigation fetches a fresh
+response by default. With [conditional static reads](SPEC.md#conditional-static-navigation-source-build)
+enabled, a tab can hold one public HTML response of at most 128 KiB.
+Only an exact URL and language match can send its strong ETag. A matching
+HTTP 304 with compatible headers creates a new document from the saved
+body. Redirects, cookie writes, cancellation and errors discard the entry.
+There is no stale fallback or sharing between tabs.
 
 Crawl selectors are compiled once per run and evaluated against each
 document revision. The text-only paths used by crawls, MCP extraction

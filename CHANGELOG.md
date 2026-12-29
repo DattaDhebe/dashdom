@@ -9,6 +9,9 @@
   and control fields when only text is requested.
 - Allow requests on a warm origin to proceed while a separate HTTP
   client is waiting for DNS resolution.
+- Opt in to [conditional static reads](docs/SPEC.md#conditional-static-navigation-source-build)
+  in the same tab. Reuse an explicitly public document only after the
+  server confirms its strong ETag.
 - Classify a robots denial on the initial URL even when the worker returns
   before starting JavaScript. Keep denied tasks in the study denominator.
 
