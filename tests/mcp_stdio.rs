@@ -20,6 +20,8 @@ mod maps;
 mod modules;
 #[path = "mcp_stdio/multilingual.rs"]
 mod multilingual;
+#[path = "mcp_stdio/mutation_observers.rs"]
+mod mutation_observers;
 #[path = "mcp_stdio/select.rs"]
 mod select;
 #[path = "mcp_stdio/shadow.rs"]

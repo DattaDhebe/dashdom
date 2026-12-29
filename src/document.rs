@@ -732,6 +732,37 @@ impl Dom {
         let id = *self.nodes.get(index as usize).ok_or("unknown node")?;
         let current = self.html.tree.get(id).unwrap();
         match op {
+            // Observation follows the actual tree. Do not cross a shadow root
+            // or template fragment into its host. Document uses handle -1.
+            "mutationPath" => {
+                let mut path = vec![index];
+                for (depth, ancestor) in current.ancestors().enumerate() {
+                    if depth >= 1024 {
+                        return Err("mutation observation depth limit exceeded".into());
+                    }
+                    if ancestor.value().is_document() {
+                        path.push(-1);
+                    } else if let Some(handle) = self.indices.get(&ancestor.id()) {
+                        path.push(*handle as i32);
+                    }
+                }
+                return Ok(json!(path));
+            }
+            "mutationOld" => {
+                let old = match current.value() {
+                    Node::Text(text) => Some(text.text.as_ref()),
+                    Node::Comment(comment) => Some(comment.comment.as_ref()),
+                    Node::Element(element) => element.attr(key),
+                    _ => return Err("invalid observation target".into()),
+                };
+                if value == "exists" {
+                    return Ok(json!(old.is_some()));
+                }
+                if old.is_some_and(|s| s.len() > 64 * 1024) {
+                    return Err("mutation old value limit exceeded".into());
+                }
+                return Ok(json!(old));
+            }
             "parent" => {
                 let parent = current
                     .parent()
@@ -799,8 +830,20 @@ impl Dom {
                 let child = target.filter(|n| !n.value().is_doctype()).map(|n| n.id());
                 return Ok(json!(child.map(|id| self.node_handle(id))));
             }
-            "childNodes" => {
-                let children: Vec<_> = current.children().map(|n| n.id()).collect();
+            "childNodes" | "mutationChildren" => {
+                let limit = if op == "mutationChildren" {
+                    4096
+                } else {
+                    usize::MAX
+                };
+                let children: Vec<_> = current
+                    .children()
+                    .take(limit.saturating_add(1))
+                    .map(|n| n.id())
+                    .collect();
+                if children.len() > limit {
+                    return Err("mutation child list limit exceeded".into());
+                }
                 return Ok(json!(children
                     .into_iter()
                     .map(|id| self.node_handle(id))
@@ -846,6 +889,12 @@ impl Dom {
             "fields" => return Ok(json!(self.forms().fields(index as usize)?)),
             "resetForm" => return Ok(json!(self.reset_form(index as usize)?)),
             "fieldValue" => return Ok(json!(self.field_value(el))),
+            "reflectsValue" => {
+                return Ok(json!(
+                    el.value().name() == "input"
+                        && forms::reflects_value(el.attr("type").unwrap_or(""))
+                ))
+            }
             "setFieldValue" => {
                 if el.value().name() == "input"
                     && forms::reflects_value(el.attr("type").unwrap_or(""))

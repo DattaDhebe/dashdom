@@ -982,6 +982,17 @@ the complete example with different catalogs and both response orders.
   for route chunks. `--no-js` or
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
+- **Fetch responses.** Page `fetch` resolves to a buffered `Response` with
+  read-only `url`, `status`, `ok` and `bodyUsed`. Call `clone()` before
+  `text()` or `json()` for an independent reader of the same response.
+  A read claims the non-null body immediately, even if parsing fails.
+  Reading or cloning it again raises `TypeError`. A null body, including
+  HTTP 204, stays reusable. An empty text body is consumed normally.
+  Page code can construct local responses with `new Response(body, {status})`
+  using text, `URLSearchParams` or null, and `Response.json(value, {status})`
+  serializes a local JSON value. The existing same-origin, cancellation,
+  size and execution limits still apply. Streams, raw binary readers,
+  response headers, status text, type and redirect metadata are unavailable.
 - **Document lifecycle.** `document.readyState` starts at `loading` and
   changes to `interactive` before `DOMContentLoaded`. Each state change
   dispatches `readystatechange`. After microtasks and pending dynamic
@@ -1028,6 +1039,51 @@ the complete example with different catalogs and both response orders.
   select state, timers and web storage. Large frameworks and pages that
   require unsupported script APIs can fail. Use an explicit scripts-off load
   for server-rendered content. There is no automatic fallback.
+
+### Mutation observers
+
+Page scripts can use `MutationObserver` with `observe`, `takeRecords` and
+`disconnect`. The observer batches records in a microtask. Edits made
+inside a callback can schedule another delivery. Calling `takeRecords()`
+returns and drains that observer's current queue.
+
+```js
+const feed = document.querySelector("main");
+const observer = new MutationObserver(records => {
+    for (const record of records) {
+        if (record.type === "childList" && record.addedNodes.length) {
+            observer.disconnect();
+            document.querySelector("output").textContent = "Updated";
+            break;
+        }
+    }
+});
+observer.observe(feed, {childList: true, subtree: true});
+```
+
+Supported changes include child insertion, removal and replacement,
+HTML insertion, reflected attributes, text and comment data. Use
+`attributeFilter`, `attributeOldValue` or `characterDataOldValue` to
+narrow the records or preserve previous values. Subtree matching follows
+the current DOM. Observe shadow roots and template contents directly.
+Node collections on a record are frozen arrays with an `item()` method.
+
+Each document permits 128 observer-target registrations. Each attribute
+filter accepts up to 64 names of at most 256 UTF-16 code units each.
+The shared queue holds up to 1,024 records, 8,192 added or removed node
+references and 262,144 UTF-16 code units of old text. Each individual
+old value is limited to 64 KiB of UTF-8. Observation checks at most
+1,024 ancestors and captures at most 4,096 children per list.
+These limits raise an error. A replacement or HTML insertion can have
+already changed the tree when its resulting child list exceeds a limit.
+
+Current coverage excludes transient observation of removed subtrees,
+namespace-aware attributes, native NodeList branding, and exact browser
+record ordering for overlapping bulk moves. Observers use the existing
+page execution and cancellation budgets.
+
+See the [local observer and response cases](../benchmarks/compat/WEB_API.md)
+for checks against Chrome, Edge and Firefox.
 
 ### Document content policy
 

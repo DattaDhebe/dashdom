@@ -4,9 +4,16 @@
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
     let address = parse(locationJSON);
+    const mutationTargets = new Map();
+    const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
+        "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "") {
-        const reply = parse(host(op, index, String(key), String(value)));
+        key = String(key);
+        value = String(value);
+        const commit = mutationTargets.size && mutationOps.has(op) && planMutation(op, index, key, value);
+        const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw new Error(reply.error);
+        if (commit) commit();
         return reply.result;
     }
 
@@ -508,6 +515,240 @@
             throw new TypeError("Expected a node");
         return child[nodeId];
     }
+
+    // Registrations and records belong to this page. Native edits still run
+    // synchronously. The existing job queue delivers only successful edits.
+    const observerStates = new WeakMap(), pendingObservers = new Set();
+    let registrations = 0, childListeners = 0, deliveryQueued = false;
+    let queuedRecords = 0, queuedNodes = 0, queuedText = 0;
+    function mutationList(nodes) {
+        Object.defineProperty(nodes, "item", {value(i) { return this[i >>> 0] ?? null; }});
+        return Object.freeze(nodes);
+    }
+    const emptyNodes = mutationList([]);
+    class MutationRecord {
+        constructor(token, fields) {
+            if (token !== observerStates) throw new TypeError("Illegal constructor");
+            Object.assign(this, {addedNodes:emptyNodes, removedNodes:emptyNodes,
+                previousSibling:null, nextSibling:null, attributeName:null, attributeNamespace:null,
+                oldValue:null}, fields);
+            Object.freeze(this);
+        }
+    }
+    function takeMutationRecords(state) {
+        const records = state.records;
+        state.records = [];
+        queuedRecords -= records.length;
+        for (const record of records) {
+            queuedNodes -= record.addedNodes.length + record.removedNodes.length;
+            queuedText -= record.oldValue?.length ?? 0;
+        }
+        return records;
+    }
+    function deliverMutations() {
+        deliveryQueued = false;
+        const batch = [...pendingObservers];
+        pendingObservers.clear();
+        for (const state of batch) {
+            const records = takeMutationRecords(state);
+            if (records.length) {
+                // An ordinary callback error must not suppress other observers.
+                try { state.callback.call(state.observer, records, state.observer); }
+                catch (error) { if (error?.name === "InternalError") throw error; }
+            }
+        }
+    }
+    class MutationObserver {
+        constructor(callback) {
+            if (typeof callback !== "function") throw new TypeError("Expected a callback");
+            observerStates.set(this, {observer:this, callback, records:[]});
+        }
+        observe(target, options = {}) {
+            const state = observerStates.get(this);
+            if (!state) throw new TypeError("Invalid observer");
+            const id = target === document ? -1 : childHandle(target);
+            const {childList, subtree, attributeOldValue, characterDataOldValue, attributeFilter,
+                attributes = attributeOldValue !== undefined || attributeFilter !== undefined,
+                characterData = characterDataOldValue !== undefined} = options;
+            if (!(childList || attributes || characterData) ||
+                (!attributes && (attributeOldValue || attributeFilter !== undefined)) ||
+                (!characterData && characterDataOldValue)) throw new TypeError("Invalid observation options");
+            let filter = null;
+            if (attributeFilter !== undefined) {
+                if (!attributeFilter || typeof attributeFilter !== "object")
+                    throw new TypeError("Expected an attribute name list");
+                filter = new Set();
+                let count = 0;
+                for (const entry of attributeFilter) {
+                    const name = String(entry);
+                    if (++count > 64 || name.length > 256) throw new RangeError("attribute filter limit exceeded");
+                    filter.add(name);
+                }
+            }
+            const listeners = mutationTargets.get(id) || new Map();
+            if (!listeners.has(state)) {
+                if (registrations >= 128) throw new RangeError("mutation registration limit exceeded");
+                registrations++;
+            }
+            if (listeners.get(state)?.childList) childListeners--;
+            if (childList) childListeners++;
+            listeners.set(state, {childList:!!childList, subtree:!!subtree, attributes:!!attributes,
+                characterData:!!characterData, attributeOldValue:!!attributeOldValue,
+                characterDataOldValue:!!characterDataOldValue, filter});
+            mutationTargets.set(id, listeners);
+        }
+        disconnect() {
+            const state = observerStates.get(this);
+            for (const [id, listeners] of mutationTargets) {
+                if (listeners.get(state)?.childList) childListeners--;
+                if (listeners.delete(state)) registrations--;
+                if (!listeners.size) mutationTargets.delete(id);
+            }
+            pendingObservers.delete(state);
+            takeMutationRecords(state);
+        }
+        takeRecords() { return takeMutationRecords(observerStates.get(this)); }
+    }
+    function interested(target, type, name) {
+        const matches = new Map();
+        if (!target || target === document) return matches;
+        const index = target[nodeId];
+        for (const id of invoke("mutationPath", index)) {
+            const listeners = mutationTargets.get(id);
+            if (!listeners) continue;
+            for (const [state, options] of listeners) {
+                if (!options[type] || (index !== id && !options.subtree)) continue;
+                if (type === "attributes" && options.filter && !options.filter.has(name)) continue;
+                const old = type === "attributes" ? options.attributeOldValue :
+                    type === "characterData" && options.characterDataOldValue;
+                matches.set(state, matches.get(state) || old);
+            }
+        }
+        return matches;
+    }
+    function prepareRecords(changes) {
+        const additions = [];
+        let count = queuedRecords, refs = queuedNodes, text = queuedText;
+        for (const {matches, fields, old} of changes) {
+            for (const [state, wantsOld] of matches) {
+                const oldValue = wantsOld ? old : null;
+                refs += (fields.addedNodes?.length ?? 0) + (fields.removedNodes?.length ?? 0);
+                text += oldValue?.length ?? 0;
+                if (++count > 1024 || refs > 8192 || text > 262144)
+                    throw new RangeError("mutation queue limit exceeded");
+                additions.push([state, new MutationRecord(observerStates, {...fields, oldValue})]);
+            }
+        }
+        return () => {
+            for (const [state, record] of additions) {
+                state.records.push(record);
+                pendingObservers.add(state);
+            }
+            queuedRecords = count;
+            queuedNodes = refs;
+            queuedText = text;
+            if (additions.length && !deliveryQueued) {
+                deliveryQueued = true;
+                queueMicrotask(deliverMutations);
+            }
+        };
+    }
+    function mutationChildren(parent) { return invoke("mutationChildren", parent[nodeId]).map(node); }
+    function planMutation(op, index, key, value) {
+        let target = nodes.get(index);
+        if (!target) return;
+        if (op === "setFieldValue") {
+            if (!invoke("reflectsValue", index)) return;
+            key = "value";
+            op = "set";
+        }
+        if (op === "set" || op === "unset" || op === "setData") {
+            const type = op === "setData" ? "characterData" : "attributes";
+            const attributeName = type === "attributes" ? key : null;
+            const matches = interested(target, type, attributeName);
+            if (!matches.size) return;
+            if (op === "unset" && !invoke("mutationOld", index, key, "exists")) return;
+            const old = [...matches.values()].some(Boolean) ?
+                invoke("mutationOld", index, attributeName || "") : null;
+            return prepareRecords([{matches, old, fields:{target, type, attributeName}}]);
+        }
+        if (!childListeners) return;
+        const changes = [];
+        let planned = queuedRecords;
+        function change(parent, matches, added, removed, previousSibling = null, nextSibling = null) {
+            if (!matches.size || !(added.length || removed.length)) return;
+            planned += matches.size;
+            if (planned > 1024) throw new RangeError("mutation queue limit exceeded");
+            changes.push({matches, fields:{target:parent, type:"childList", previousSibling, nextSibling,
+                addedNodes:mutationList(added), removedNodes:mutationList(removed)}});
+        }
+        if (op === "remove") {
+            const parent = target.parentNode;
+            if (!parent) return;
+            change(parent, interested(parent, "childList"), [], [target], target.previousSibling, target.nextSibling);
+            return prepareRecords(changes);
+        }
+        if (op === "setText" || op === "setHtml" || op === "adjacent") {
+            if (op === "setHtml" && target instanceof HTMLTemplateElement) target = target.content;
+            const anchor = target;
+            if (op === "adjacent" && (key === "beforebegin" || key === "afterend")) target = anchor.parentNode;
+            const matches = interested(target, "childList");
+            if (!matches.size) return;
+            const removed = op === "adjacent" ? [] : mutationChildren(target);
+            let prev = null, next = null;
+            if (op === "adjacent") {
+                if (key === "afterbegin") next = target.firstChild;
+                if (key === "beforeend") prev = target.lastChild;
+                if (key === "beforebegin") { prev = anchor.previousSibling; next = anchor; }
+                if (key === "afterend") { prev = anchor; next = anchor.nextSibling; }
+            }
+            return () => {
+                const all = mutationChildren(target);
+                change(target, matches, all.slice(prev ? all.indexOf(prev) + 1 : 0,
+                    next ? all.indexOf(next) : all.length), removed, prev, next);
+                prepareRecords(changes)();
+            };
+        }
+        const action = op === "editChildren" ? key : op;
+        const incoming = (op === "editChildren" ? parse(value) : [Number(key)]).map(id => nodes.get(id));
+        const anchor = action === "before" || action === "replaceChild" ? nodes.get(Number(value)) : null;
+        if (anchor && incoming[0] === anchor) return;
+        const matches = interested(target, "childList");
+        const moved = new Set(), fragments = new Set();
+        for (const child of incoming) {
+            if (child instanceof DocumentFragment) {
+                if (fragments.has(child)) continue;
+                fragments.add(child);
+                const members = mutationChildren(child).filter(member => !moved.has(member));
+                change(child, interested(child, "childList"), [], members);
+                for (const member of members) moved.add(member);
+            } else if (moved.delete(child)) {
+                moved.add(child);
+            } else {
+                const parent = child.parentNode;
+                if (parent && !(action === "replace" && parent === target && incoming.length === 1)) {
+                    let prev = child.previousSibling, next = child.nextSibling;
+                    while (prev && moved.has(prev)) prev = prev.previousSibling;
+                    while (next && moved.has(next)) next = next.nextSibling;
+                    change(parent, interested(parent, "childList"), [], [child], prev, next);
+                }
+                moved.add(child);
+            }
+            if (moved.size > 4096) throw new RangeError("mutation child limit exceeded");
+        }
+        if (matches.size) {
+            const removed = action === "replaceChild" ? [anchor] : action === "replace" ?
+                mutationChildren(target).filter(n => incoming.length === 1 || !moved.has(n)) : [];
+            let prev = action === "append" ? target.lastChild : anchor?.previousSibling;
+            let next = action === "prepend" ? target.firstChild :
+                action === "before" ? anchor : anchor?.nextSibling;
+            while (prev && moved.has(prev)) prev = prev.previousSibling;
+            while (next && moved.has(next)) next = next.nextSibling;
+            change(target, matches, [...moved], removed, prev, next);
+        }
+        return prepareRecords(changes);
+    }
+
     function insertNodes(parent, operation, key, value) {
         try {
             invoke(operation, parent[nodeId], key, value);
@@ -1491,6 +1732,66 @@
         id = Number(id);
         if (idleCallbacks.delete(id)) cancelTask(id);
     }
+    // The host already supplies bounded UTF-8 text. A clone shares only
+    // immutable data and cancellation, never the consumed flag.
+    const responses = new WeakMap();
+    function initResponse(target, status, body, url = "", signal = null) {
+        responses.set(target, {status, body, url, signal, used:false});
+        return target;
+    }
+    function nullBody(status) {
+        return status === 101 || status === 103 || status === 204 || status === 205 || status === 304;
+    }
+    function readResponse(target) {
+        const state = responses.get(target);
+        if (state.used) throw new TypeError("response body already used");
+        const {body, signal} = state;
+        if (body === null) return "";
+        // Claim the body before parsing or settling the promise, including
+        // when JSON parsing fails. Release our reference to the buffer.
+        state.used = true;
+        state.body = state.signal = null;
+        if (signal?.reason !== undefined) throw signal.reason;
+        return body.startsWith("\uFEFF") ? body.slice(1) : body;
+    }
+    class Response {
+        constructor(body = null, init = {}) {
+            if (init != null && typeof init !== "object" && typeof init !== "function")
+                throw new TypeError("expected response options");
+            if (init?.headers !== undefined || init?.statusText !== undefined)
+                throw new TypeError("response headers and status text unavailable");
+            const value = init?.status;
+            const status = value === undefined ? 200 : (+value & 0xffff);
+            if (status < 200 || status > 599) throw new RangeError("invalid response status");
+            if (body !== null) {
+                if (nullBody(status)) throw new TypeError("status cannot have a body");
+                if (typeof body !== "string" && !(body instanceof URLSearchParams))
+                    throw new TypeError("expected a string or URLSearchParams");
+                body = String(body).replace(/[\uD800-\uDFFF]/gu, "\uFFFD");
+            }
+            initResponse(this, status, body);
+        }
+        static json(value, init) {
+            const body = stringify(value);
+            if (body === undefined) throw new TypeError("expected a JSON value");
+            return new Response(body, init);
+        }
+        get [Symbol.toStringTag]() { return "Response"; }
+        get url() { return responses.get(this).url; }
+        get status() { return responses.get(this).status; }
+        get ok() {
+            const {status} = responses.get(this);
+            return status >= 200 && status < 300;
+        }
+        get bodyUsed() { return responses.get(this).used; }
+        clone() {
+            const state = responses.get(this);
+            if (state.used) throw new TypeError("response body already used");
+            return initResponse(Object.create(Response.prototype), state.status, state.body, state.url, state.signal);
+        }
+        async text() { return readResponse(this); }
+        async json() { return parse(readResponse(this)); }
+    }
     function fetch(url, options = {}) {
         return requestResource(url, options ?? {}, false);
     }
@@ -1513,12 +1814,8 @@
                 if (result.error) return reject(new TypeError(result.error));
                 const {url, status, body} = result;
                 if (xhr) return resolve({status, body});
-                const read = () => {
-                    if (signal?.reason !== undefined) throw signal.reason;
-                    return body;
-                };
-                resolve({url, status, ok:status >= 200 && status < 300,
-                    text:async () => read(), json:async () => parse(read())});
+                resolve(initResponse(Object.create(Response.prototype), status,
+                    nullBody(status) ? null : body, url.split("#", 1)[0], signal));
             });
             signal?.algorithms.add(cancel);
         });
@@ -1831,6 +2128,7 @@
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, open:openWindow, opener:null,
+        MutationObserver, MutationRecord,
         document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
@@ -1839,7 +2137,7 @@
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){},
-        localStorage:storage(0), sessionStorage:storage(1), fetch, XMLHttpRequest, FormData, URL, URLSearchParams,
+        localStorage:storage(0), sessionStorage:storage(1), fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         IdleDeadline, PageTransitionEvent,
         console:{log(){},warn(){},error(){},info(){},debug(){}}

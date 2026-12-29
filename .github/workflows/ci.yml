@@ -65,6 +65,7 @@ jobs:
           python -B scripts/replay_windows_build.py docs/results/engine-1638528 --readme README.md
           python -B scripts/check_crawl_reports.py docs/results/engine-1638528
           python -B benchmarks/compat/test_interactions.py -v
+          python -B benchmarks/compat/test_web_api.py
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q
@@ -109,6 +110,7 @@ jobs:
           python -B benchmarks/compat/test_soak.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
       - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
         run: |

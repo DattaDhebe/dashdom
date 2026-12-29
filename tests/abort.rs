@@ -22,9 +22,13 @@ async fn accept(listener: &TcpListener, path: &str) -> TcpStream {
     .expect("expected HTTP request")
 }
 
-async fn reply(mut socket: TcpStream, body: &str) {
+async fn reply(socket: TcpStream, body: &str) {
+    reply_status(socket, "200 OK", body).await;
+}
+
+async fn reply_status(mut socket: TcpStream, status: &str, body: &str) {
     let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     socket.write_all(response.as_bytes()).await.unwrap();
@@ -221,4 +225,112 @@ async fn timeout_and_abort_before_reading_a_buffered_response() {
     .await;
     reply(accept(&listener, "/body").await, "42").await;
     settled(&tab, "no longer needed:TimeoutError:23").await;
+}
+
+#[tokio::test]
+async fn fetch_clones_share_one_network_result_and_consume_independently() {
+    let (tab, listener) = page(
+        r#"
+        fetch('/records#view').then(async response => {
+            const copy = response.clone(), first = response.json();
+            const log = [response instanceof Response, Object.prototype.toString.call(copy),
+                copy.status, copy.ok, copy.url === response.url && copy.url.endsWith('/records'),
+                response.bodyUsed, copy.bodyUsed];
+            try { response.clone(); } catch (e) { log.push(e.name); }
+            log.push(await response.text().catch(e => e.name), (await first).value,
+                await copy.text(), copy.bodyUsed);
+            output.textContent = log.join('|');
+        });
+        "#,
+    )
+    .await;
+    reply_status(
+        accept(&listener, "/records").await,
+        "404 Not Found",
+        "\u{feff}{\"value\":\"north\"}",
+    )
+    .await;
+    settled(
+        &tab,
+        r#"true|[object Response]|404|false|true|true|false|TypeError|TypeError|north|{"value":"north"}|true"#,
+    )
+    .await;
+    assert!(timeout(Duration::from_millis(50), listener.accept())
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn null_body_is_reusable_but_an_empty_document_is_consumed() {
+    let (tab, listener) = page(
+        r#"
+        (async () => {
+            const none = await fetch('/none');
+            const log = [none.status, none.ok, await none.text() === '',
+                await none.json().catch(e => e.name), none.bodyUsed, none.clone().bodyUsed];
+            const empty = await fetch('/empty');
+            log.push(await empty.text() === '', empty.bodyUsed, await empty.text().catch(e => e.name));
+            output.textContent = log.join('|');
+        })();
+        "#,
+    )
+    .await;
+    reply_status(accept(&listener, "/none").await, "204 No Content", "").await;
+    reply(accept(&listener, "/empty").await, "").await;
+    settled(
+        &tab,
+        "204|true|true|SyntaxError|false|false|true|true|TypeError",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn local_response_construction_and_failed_json_preserve_consumption_rules() {
+    let (tab, _) = page(
+        r#"
+        (async () => {
+            const local = Response.json({count:7}, {status:201});
+            const broken = new Response('invalid json'), copy = broken.clone();
+            const params = new URLSearchParams([['key','north gate'], ['key','2']]);
+            const encoded = new Response(params);
+            params.delete('key');
+            const log = [local.status, local.ok, local.url === '', (await local.json()).count,
+                await broken.json().catch(e => e.name), broken.bodyUsed,
+                await broken.text().catch(e => e.name), await copy.text(), await encoded.text(),
+                await new Response('\uD800').text() === '\uFFFD'];
+            for (const bad of [() => new Response(null, {status:600}),
+                               () => new Response('', {status:204}),
+                               () => Response.json(undefined)]) {
+                try { bad(); } catch (e) { log.push(e.name); }
+            }
+            output.textContent = log.join('|');
+        })();
+        "#,
+    )
+    .await;
+    settled(
+        &tab,
+        "201|true|true|7|SyntaxError|true|TypeError|invalid json|key=north+gate&key=2|true|RangeError|TypeError|TypeError",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn abort_before_reading_propagates_to_each_buffered_clone() {
+    let (tab, listener) = page(
+        r#"
+        const ctrl = new AbortController(), reason = {superseded:true};
+        fetch('/data', {signal:ctrl.signal}).then(async response => {
+            const copy = response.clone();
+            ctrl.abort(reason);
+            const fromSignal = error => error === reason;
+            const log = [await response.text().catch(fromSignal), await copy.json().catch(fromSignal),
+                response.bodyUsed, copy.bodyUsed];
+            output.textContent = log.join('|');
+        });
+        "#,
+    )
+    .await;
+    reply(accept(&listener, "/data").await, "42").await;
+    settled(&tab, "true|true|true|true").await;
 }
