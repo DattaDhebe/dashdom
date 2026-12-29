@@ -7,7 +7,7 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Benchmarks](#benchmarks) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -17,13 +17,16 @@ On Windows 11, **DashDOM v1.0.0** completed 20 local automation tasks in
 **81.1 ms** at the median. Chrome for Testing took **903.6 ms**. Each
 browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on one round of 20 local tasks. 11.1× versus Chrome for Testing, 14.7× versus Edge, 14.9× versus Brave, 17.2× versus Playwright Firefox and 10.3× versus Playwright WebKit.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
+[![Replay the median time for 20 local tasks. DashDOM speedups were 11.1× versus Chrome for Testing, 14.7× versus Edge, 14.9× versus Brave, 17.2× versus Playwright Firefox and 10.3× versus Playwright WebKit.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
+
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html)
+· Pause at any time, drag the clock or switch between median and P95.
 
 DashDOM used the Windows GNU build over MCP. Playwright drove the other
 browsers. These speedups compare warm rounds with startup excluded.
 Times varied substantially between [the two trials](docs/BENCHMARKS.md#browser-comparison-on-windows).
 
-[Explore by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html) · [How we measured speedup](#measured-performance) · [MCP reply sizes](#compact-mcp-replies)
+[How we measured speedup](#measured-performance) · [MCP reply sizes](#compact-mcp-replies) · [Raw timings](docs/results/desktop-windows/raw.jsonl.gz)
 
 <details>
 <summary>Chrome memory comparison and startup on Linux, macOS and Windows</summary>
@@ -50,9 +53,10 @@ no page loaded. Windows ARM64 was tested in CI only.
 
 [![How DashDOM routes CLI, MCP and Playwright requests to the Rust browser engine](assets/architecture.svg)](docs/ARCHITECTURE.md)
 
-The [architecture guide](docs/ARCHITECTURE.md) follows a field edit from
-the locator to the live DOM. It explains which state belongs to a tab,
-how revisions prevent stale actions and where OS restrictions apply.
+The animation traces each request from the client to the Rust engine and
+back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
+edit, explains how revisions prevent stale actions and shows where OS
+restrictions apply.
 
 ## New in v1.0.0
 
@@ -486,6 +490,9 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 ### Chrome, Edge and other browsers
 
 Each row of the [Windows chart](#benchmarks) summarizes 80 warm rounds.
+The animation plays the measured medians at one-fifth speed. With reduced
+motion enabled, the chart shows time bars and the [interactive replay](https://dattadhebe.github.io/dashdom/browsers.html)
+lets you step through the finishes.
 The speedup divides each browser’s median time by DashDOM’s median before
 rounding. P95 is the time within which 95% of rounds finished.
 DashDOM used MCP. Playwright drove the other browsers,

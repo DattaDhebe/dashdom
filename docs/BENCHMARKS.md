@@ -18,7 +18,7 @@ below remain specific to their recorded builds and environments.
 
 ## Browser comparison on Windows
 
-[Explore the interactive chart](https://dattadhebe.github.io/dashdom/browsers.html) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)
+[Replay the benchmark](https://dattadhebe.github.io/dashdom/browsers.html) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)
 
 **2026-12-29 UTC · Windows 11 x64 · Playwright 1.66.1 · Python 3.13.11**
 
@@ -34,6 +34,13 @@ Each trial column gives the median of 40 rounds. Median and P95 pool all
 80 rounds. The final column divides each browser’s unrounded median by
 DashDOM’s unrounded median (81.05005 ms). A larger multiple means a
 greater speedup for DashDOM.
+
+The [README replay](../README.md#benchmarks) starts the six browser
+icons together and multiplies each median duration by five. The interactive
+page scales the longest selected time to eight seconds. Each icon travels
+at constant speed until its finish time. The motion illustrates the
+reported statistics. We measured each browser separately. With reduced
+motion enabled, use **Next** to inspect each finish or drag the clock.
 
 | Browser | Version | Correct tasks | Trial 1 | Trial 2 | Median | P95 | DashDOM speedup |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |

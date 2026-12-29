@@ -27,6 +27,8 @@ LABELS = {
 INK, PAPER, FADED = "#082f35", "#fffaeb", "#b5d2ca"
 ORANGE, MINT = "#ff9a54", "#77dacc"
 LEFT, WIDTH = 315, 395
+COURSE = 365
+SLOWDOWN = 5
 
 
 def panel(title, subtitle, values, unit, difference):
@@ -40,6 +42,16 @@ def panel(title, subtitle, values, unit, difference):
         'role="img" aria-labelledby="title desc">',
         f'<title id="title">{title} · DashDOM {difference}</title>',
         f'<desc id="desc">{subtitle}. {desc}.</desc>',
+        """<style>
+@media screen and (prefers-reduced-motion:no-preference) {
+  .sweep{animation:measure 5.5s ease-in-out infinite}
+  @keyframes measure{
+    0%,9%{transform:scaleX(0)}
+    36%,80%{transform:scaleX(1);opacity:1}
+    95%,100%{transform:scaleX(1);opacity:0}
+  }
+}
+</style>""",
         f'<rect width="560" height="230" rx="18" fill="{INK}"/>',
         '<g font-family="Arial, Liberation Sans, sans-serif">',
         f'<text x="24" y="48" fill="{PAPER}" font-size="29" font-weight="700">{title}</text>',
@@ -59,7 +71,9 @@ def panel(title, subtitle, values, unit, difference):
             render_benchmark.icon(key, 21, y - 15, 30),
             f'<text x="60" y="{y+7}" fill="{PAPER}" font-size="19" '
             f'font-weight="700">{LABELS[key]}</text>',
-            f'<path d="M{left} {y}h{values[key] * scale:.2f}" stroke="{color}" stroke-width="16"/>',
+            f'<g transform="translate({left} {y-8})" fill="{color}">'
+            f'<rect width="{values[key] * scale:.2f}" height="16" opacity=".44"/>'
+            f'<rect class="sweep" width="{values[key] * scale:.2f}" height="16"/></g>',
             f'<text x="536" y="{y+7}" fill="{color}" font-size="21" font-weight="700" '
             f'text-anchor="end">{values[key]:,.1f} {unit}</text>',
         ])
@@ -79,6 +93,35 @@ def highlights(report, memory):
     }
 
 
+def race_styles(rows):
+    """Keep a common start, fixed clock scale and a short hold after the final arrival."""
+    lead_ms = 750
+    times = {k: stats["block"]["median_ms"] * SLOWDOWN for k, stats in rows.items()}
+    cycle_ms = math.ceil(lead_ms + max(times.values()) + 2300)
+    start = 100 * lead_ms / cycle_ms
+    css = [
+        '<style>@media screen and (prefers-reduced-motion:no-preference) {',
+        '.still{display:none}.race{display:inline}',
+        f'.lane{{animation:reset {cycle_ms}ms linear infinite}}',
+        '@keyframes reset{0%,92%{opacity:1}97%,99%{opacity:0}100%{opacity:1}}',
+        '.trail{animation:trail 2.1s linear infinite}',
+        '@keyframes trail{to{stroke-dashoffset:-52}}',
+        '.plane{animation:glide 4s ease-in-out infinite}',
+        '@keyframes glide{50%{transform:translate(-12px,7px)}}',
+    ]
+    for key in LABELS:
+        end = start + 100 * times[key] / cycle_ms
+        css += [
+            f'.run-{key}{{animation:run-{key} {cycle_ms}ms linear infinite}}',
+            f'@keyframes run-{key}{{0%,{start:.5f}%{{transform:translateX(0)}}'
+            f'{end:.5f}%,100%{{transform:translateX({COURSE}px)}}}}',
+            f'.arrive-{key}{{animation:arrive-{key} {cycle_ms}ms ease-out infinite}}',
+            f'@keyframes arrive-{key}{{0%,{end:.5f}%{{opacity:0;transform:scale(.6)}}'
+            f'{end+1.4:.5f}%{{opacity:.75}}{end+8:.5f}%,100%{{opacity:0;transform:scale(1.4)}}}}',
+        ]
+    return "\n".join([*css, "}</style>"])
+
+
 def render(report):
     rows = report["results"]
     baseline = rows["dashdom"]["block"]["median_ms"]
@@ -88,17 +131,34 @@ def render(report):
     peak = max(r["block"]["p95_ms"] for r in rows.values())
     unit = 10 ** math.floor(math.log10(peak / 4))
     tick = math.ceil(peak / 4 / unit * 4) / 4 * unit
-    title = f"Time for {tasks} local browser tasks"
+    title = f"Six browsers, {tasks} local tasks"
     desc = "Median and 95th percentile in milliseconds per warm round on Windows. " + ". ".join(
         f'{LABELS[key]} {rows[key]["block"]["median_ms"]:.1f} and {rows[key]["block"]["p95_ms"]:.1f}, '
         f'DashDOM speedup {rows[key]["block"]["median_ms"] / baseline:.1f}×'
         for key in order
-    ) + ". DashDOM used MCP and the other browsers used Playwright. Lower is faster."
+    ) + f". The replay stretches each median by a factor of {SLOWDOWN}. DashDOM used MCP and the other browsers used Playwright."
     parts = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 732" role="img" aria-labelledby="title desc">',
         f'<title id="title">{title}</title>',
         f'<desc id="desc">{escape(desc)}</desc>',
+        race_styles(rows),
+        f"""<defs>
+<linearGradient id="sunrise">
+  <stop stop-color="#10444a"/><stop offset="1" stop-color="{INK}"/>
+</linearGradient>
+<linearGradient id="wake">
+  <stop stop-color="{MINT}" stop-opacity=".14"/><stop offset="1" stop-color="{MINT}"/>
+</linearGradient>
+<linearGradient id="swift">
+  <stop stop-color="{ORANGE}" stop-opacity=".33"/><stop offset="1" stop-color="{ORANGE}"/>
+</linearGradient>
+<clipPath id="track"><rect width="{COURSE}" height="8" y="-4"/></clipPath>
+<pattern id="flag" width="14" height="14" patternUnits="userSpaceOnUse">
+  <path d="M0 0h7v7H0zM7 7h7v7H7z" fill="{FADED}"/>
+</pattern>
+</defs>""",
         f'<rect width="1200" height="732" rx="24" fill="{INK}"/>',
+        '<path d="M0 24Q0 0 24 0H1176Q1200 0 1200 24V171H0Z" fill="url(#sunrise)"/>',
         '<g font-family="Arial, Liberation Sans, sans-serif">',
     ]
     add = parts.append
@@ -114,33 +174,49 @@ def render(report):
         add(f'<circle cx="{x:.2f}" cy="{y}" r="{radius}" fill="{fill}" stroke="{stroke}" stroke-width="3"/>')
 
     # A folded paper swift at the end of a short flight path.
-    add('<path d="M880 87c63 9 84-65 109-38s-40 53-33 20 70 31 118-7" '
+    add('<path class="trail" d="M880 87c63 9 84-65 109-38s-40 53-33 20 70 31 118-7" '
         'fill="none" stroke="#88c8bd" stroke-width="2" stroke-dasharray="6 7"/>')
-    add('<path fill="#ffbb77" d="M1049 24l93 25-53 8z"/>'
+    add('<g class="plane"><path fill="#ffbb77" d="M1049 24l93 25-53 8z"/>'
         '<path fill="#ff8c45" d="M1090 56l63-24-85 68z"/>'
         '<path fill="#ffedb9" d="M1090 56l-34 12 14-14 72-5z"/>'
-        '<path fill="#d86234" d="M1090 56l-22 44 4-38z"/>')
+        '<path fill="#d86234" d="M1090 56l-22 44 4-38z"/></g>')
     version = report["browsers"]["dashdom"]["version"]
     date = report["host"]["recorded_utc"][:10]
     text(44, 45, f"DASHDOM {version}    /    WINDOWS 11    /    {date}",
          18, MINT, 700, spacing=2.5)
     text(42, 101, title, 47, weight=700, spacing=-1.5)
-    text(44, 143, f"{rounds} warm rounds per browser   ·   Local pages   ·   Shorter bars mean less time", 24, FADED)
+    add('<g class="still">')
+    text(44, 143, f"{rounds} warm rounds per browser   ·   Shorter bars mean less time", 24, FADED)
+    add('</g><g class="race" display="none">')
+    text(44, 143, f"Median finish times at {1 / SLOWDOWN:g}× speed   ·   {rounds} warm rounds per browser", 24, FADED)
+    text(LEFT, 209, "Start", 21, FADED, 700, "middle")
+    text(LEFT + COURSE, 209, "Finish", 21, FADED, 700, "middle")
+    add(f'<rect x="{LEFT + COURSE - 7}" y="227" width="14" height="362" fill="url(#flag)" opacity=".45"/>')
+    text(44, 616, "P95 is the time by which 95% of rounds finished.", 21, FADED)
+    add('</g>')
 
     line(44, 171, 1156, 171, "#38565b", 2)
     text(44, 209, "Browser", 21, weight=700)
+    add('<g class="still">')
     text(LEFT, 209, "Elapsed time in milliseconds", 21, weight=700)
     line(741, 202, 760, 202, MINT, 11)
-    text(842, 209, "Median", 21, weight=700, anchor="end")
     dot(891, 202, INK, MINT, 6)
+    add('</g><g class="race" display="none">')
+    text(842, 209, "Median (ms)", 18, weight=700, anchor="end")
+    text(956, 209, "P95 (ms)", 18, weight=700, anchor="end")
+    add('</g><g class="still">')
+    text(842, 209, "Median", 21, weight=700, anchor="end")
     text(956, 209, "P95", 21, weight=700, anchor="end")
+    add('</g>')
     add('<rect x="975" y="181" width="200" height="410" rx="15" fill="#153f41"/>')
     text(1075, 209, "DashDOM speedup", 20, ORANGE, 700, "middle")
 
+    add('<g class="still">')
     for i in range(5):
         x = LEFT + i * WIDTH / 4
         line(x, 230, x, 589, "#547a7a", 1.5, 'stroke-dasharray="3 5"' if i else "")
         text(x, 616, f"{tick * i:,.0f}", 20, FADED, anchor="middle")
+    add('</g>')
     for i, key in enumerate(order):
         y = 257 + i * 61
         stats = rows[key]["block"]
@@ -149,11 +225,25 @@ def render(report):
         mid, tail = stats["median_ms"], stats["p95_ms"]
         m = LEFT + WIDTH * mid / (4 * tick)
         p = LEFT + WIDTH * tail / (4 * tick)
-        add(render_benchmark.icon(key, 38, y - 19, 38))
+        # The same logo anchors a static time plot or travels on a shared course.
+        add(f'<defs><g id="logo-{key}">{render_benchmark.icon(key, -20, -20, 40)}</g></defs>')
+        add('<g class="still">')
+        add(f'<use href="#logo-{key}" x="58" y="{y}"/>')
         text(87, y + 8, LABELS[key], 24, label, 700 if key == "dashdom" else 400, spacing=-.45)
         line(LEFT, y, m, y, color, 13)
         line(m, y, p, y, color, 2.5)
         dot(p, y, INK, color, 5)
+        add('</g><g class="race" display="none">')
+        text(44, y + 8, LABELS[key], 25, label, 700 if key == "dashdom" else 400, spacing=-.5)
+        gradient = "swift" if key == "dashdom" else "wake"
+        add(f'<g transform="translate({LEFT} {y})">'
+            f'<path d="M0 0h{COURSE}" fill="none" stroke="#507578" stroke-width="3" stroke-dasharray="4 8"/>'
+            '<g class="lane"><g clip-path="url(#track)">'
+            f'<rect class="run-{key}" x="-{COURSE}" y="-4" width="{COURSE}" height="8" fill="url(#{gradient})"/>'
+            f'</g><g class="run-{key}">'
+            f'<circle class="arrive-{key}" r="24" fill="none" stroke="{color}" stroke-width="3" opacity="0"/>'
+            f'<circle r="23" fill="{INK}"/><use href="#logo-{key}"/>'
+            '</g></g></g></g>')
         text(842, y + 9, f"{mid:,.1f}", 26, label, 700, "end")
         text(956, y + 9, f"{tail:,.1f}", 25, label, 400, "end")
         text(1075, y + 10, f"{mid / baseline:.1f}×", 32,

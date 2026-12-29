@@ -7,9 +7,20 @@
     .builds .chosen{fill:#fff9e7}
     .builds .out{fill:#786d5f;font-weight:400}
     .label{font-size:28px;font-weight:700}
-    @media (prefers-reduced-motion:no-preference) {
+    @media screen and (prefers-reduced-motion:no-preference) {
       .flow{animation:flow 4s linear infinite}
       @keyframes flow{to{stroke-dashoffset:-100}}
+      .response{animation:route 5s linear infinite}
+      .match{animation:match 5s ease-in-out infinite}
+      @keyframes route {
+        0%,6%{stroke-dashoffset:40;opacity:0}
+        9%,75%{opacity:1}
+        79%,100%{stroke-dashoffset:-735;opacity:0}
+      }
+      @keyframes match {
+        0%,43%,98%,100%{opacity:0}
+        54%,84%{opacity:1}
+      }
     }
   </style>
   <defs>
@@ -44,9 +55,15 @@
     <g stroke="#fff9ea" stroke-width="3" stroke-dasharray="8 17" opacity=".87" class="flow">
       <use href="#branch"/><use href="#branch" transform="translate(0 360) scale(1 -1)"/>
     </g>
+    <g class="response" opacity="0" stroke="#073d43" stroke-width="10" stroke-linecap="round" stroke-dasharray="28 850">
+      <use href="#branch"/><use href="#branch" transform="translate(0 360) scale(1 -1)"/>
+    </g>
   </g>
   <use href="#station" x="237" y="180"/>
   <use href="#stops" stroke="#db6329"/><use href="#stops" stroke="#08796d" transform="translate(0 150)"/>
+  <g class="match" fill="none" stroke="#08796d" stroke-width="3" opacity="0">
+    <circle cx="621" cy="105" r="39"/><circle cx="621" cy="255" r="39"/>
+  </g>
   <g class="builds">
     <text x="389" y="115">7</text><text x="505" y="115">8</text><text class="chosen" x="621" y="115">10</text><text class="out" x="741" y="115">16</text>
     <text x="389" y="265">7</text><text x="505" y="265">8</text><text class="chosen" x="621" y="265">10</text><text class="out" x="741" y="265">13</text>

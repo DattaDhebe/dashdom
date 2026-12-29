@@ -1,6 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-labelledby="title desc">
 <title id="title">DashDOM time relative to Lightpanda</title>
 <desc id="desc">20 local MCP tasks in a Linux VM  ·  Each dot is one of 40 paired blocks per trial. Stars mark median elapsed times of 36.0% and 39.7% of Lightpanda 1.0.11 on a common scale from 0% to 100%. The corresponding DashDOM speedups were 2.8× and 2.5×.</desc>
+<style>
+@media screen and (prefers-reduced-motion:no-preference) {
+  .trace{animation:trace 7s ease-in-out infinite}
+  .second{animation-delay:2.25s}
+  @keyframes trace{
+    0%{stroke-dashoffset:1;opacity:0}
+    6%{opacity:.85}
+    24%,36%{stroke-dashoffset:0;opacity:.85}
+    50%,100%{stroke-dashoffset:0;opacity:0}
+  }
+}
+</style>
 <rect width="1200" height="600" fill="#072c36"/>
 <path fill="#10424b" d="M0 485l44 49 17-16 36 30 32-16 52 42 46-6 89 24 72-21 58 12 68-24 145 39 88-29 78 14 80-34 23 13 34-17 25 16 54-43 48 32 34-14 31 12 46-57v109H0Z"/>
 <path fill="#051f2a" d="M0 532l70 40 65-17 43 20 55-6 100 31H0ZM820 600l137-40 48 13 46-17 67 19 82-46v71Z"/>
@@ -33,6 +45,7 @@
 <text x="53" y="261" font-size="66" font-weight="700" fill="#ff9650" text-anchor="start" letter-spacing="-2">36.0%</text>
 <text x="56" y="300" font-size="27" font-weight="700" fill="#ff9650" text-anchor="start" letter-spacing="0">2.8× speedup</text>
 <path d="M290 235h825" stroke="#fff2d2" stroke-opacity=".28" stroke-dasharray="3 6" stroke-width="2"/>
+<path class="trace" d="M1115 235H586.74" pathLength="1" opacity="0" stroke="#ff9650" stroke-width="4" stroke-dasharray="1 1"/>
 <path d="M586.74 165v144" stroke="#fff2d2" stroke-width="2"/>
 <path transform="translate(586.74 157) scale(1.45)" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z"/>
 <g fill="#ff9650" stroke="#072c36" stroke-width="2">
@@ -81,6 +94,7 @@
 <text x="53" y="446" font-size="66" font-weight="700" fill="#67e4cf" text-anchor="start" letter-spacing="-2">39.7%</text>
 <text x="56" y="485" font-size="27" font-weight="700" fill="#67e4cf" text-anchor="start" letter-spacing="0">2.5× speedup</text>
 <path d="M290 420h825" stroke="#fff2d2" stroke-opacity=".28" stroke-dasharray="3 6" stroke-width="2"/>
+<path class="trace second" d="M1115 420H617.12" pathLength="1" opacity="0" stroke="#67e4cf" stroke-width="4" stroke-dasharray="1 1"/>
 <path d="M617.12 350v144" stroke="#fff2d2" stroke-width="2"/>
 <path transform="translate(617.12 342) scale(1.45)" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z"/>
 <g fill="#67e4cf" stroke="#072c36" stroke-width="2">

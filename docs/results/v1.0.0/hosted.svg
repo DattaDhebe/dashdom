@@ -9,6 +9,16 @@
     .num{font-weight:bold;text-anchor:end}
     .tick{font-size:17px;text-anchor:middle;fill:#4d7173}
     .note{font-size:19px;fill:#41666b}
+    @media screen and (prefers-reduced-motion:no-preference) {
+      .clock { animation: clock 7s linear infinite }
+      @keyframes clock {
+        0% {opacity:0}
+        6% {opacity:1}
+        0%,6% {transform:translateX(0)}
+        83% {transform:translateX(460px);opacity:1}
+        90%,100% {transform:translateX(460px);opacity:0}
+      }
+    }
   </style>
   <rect width="1200" height="672" rx="24" fill="#fbf7ef"/>
   <path fill="#09383f" d="M0 24Q0 0 24 0H1176Q1200 0 1200 24V124H0Z"/>
@@ -36,6 +46,11 @@
   <path d="M544 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="544" y="194" class="tick">18</text>
   <path d="M636 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="636" y="194" class="tick">24</text>
   <path d="M728 206v372" stroke="#b9cec7" stroke-dasharray="4 4"/><text x="728" y="194" class="tick">30</text>
+  <g class="clock" opacity="0" aria-hidden="true">
+    <rect x="263" y="206" width="10" height="372" fill="#21a292" opacity=".12"/>
+    <path d="M268 206V578" stroke="#097665" stroke-width="2"/>
+    <path d="M262 202h12l-6 8Z" fill="#097665"/>
+  </g>
   <g transform="translate(0 237)">
     <text x="40" y="8">Linux x64</text>
     <path d="M309.24 0H315.13" stroke="#ba5c2d" stroke-width="2"/>

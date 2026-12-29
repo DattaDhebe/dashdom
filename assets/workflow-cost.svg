@@ -1,5 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1080 362">
 <title id="title">320 extractions with fewer round trips</title><desc id="desc">Compact navigation plus extraction compared with one-call workflows. Both modes returned the same answers. Bars start at zero within each measure.</desc>
+<style>
+@media screen and (prefers-reduced-motion:no-preference) {
+.measure { animation: measure 7.6s ease-in-out var(--delay) infinite }
+    .saving { animation: saving 7.6s ease-in-out var(--delay) infinite }
+    @keyframes measure {
+        0%, 6% { opacity:0; transform:translate(0,-15px) }
+        13% { opacity:1; transform:translate(0,0) }
+        32% { transform:translate(var(--distance),0) }
+        39%, 49% { opacity:1; transform:translate(var(--distance),15px) }
+        56%, 100% { opacity:0; transform:translate(var(--distance),15px) }
+    }
+    @keyframes saving {
+        0%, 13% { opacity:0; transform:scaleX(0) }
+        32%, 49% { opacity:1; transform:scaleX(1) }
+        60%, 100% { opacity:0; transform:scaleX(1) }
+    }
+}
+</style>
 <g font-family="Arial, Liberation Sans, sans-serif" style="font-variant-numeric:tabular-nums">
 <rect x="0" y="0" width="1080" height="362" rx="24" fill="#faf6eb"/>
 <rect x="36" y="31" width="12" height="12" rx="3" fill="#067164"/>
@@ -13,6 +31,18 @@
 <text x="36" y="250" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Workflow</text>
 <rect x="157" y="232" width="120" height="20" rx="4" fill="#067164"/>
 <text x="516" y="250" font-size="25" fill="#0b343a" text-anchor="end" font-weight="700">320</text>
+<g aria-hidden="true" transform="translate(397 217)"
+   style="--distance:-120px;--delay:0s">
+  <path d="M0 -11V0H-120V11" fill="none" stroke="#7b9894" stroke-width="2"/>
+  <g class="saving" opacity="0">
+    <path d="M0 0H-120" stroke="#faac60" stroke-width="13" opacity=".35"/>
+    <path d="M0 0H-120" stroke="#c16629" stroke-width="3"/>
+  </g>
+  <g class="measure" opacity="0">
+    <circle r="10" fill="#faac60" opacity=".32"/>
+    <circle r="5" fill="#faac60" stroke="#0b343a" stroke-width="2.5"/>
+  </g>
+</g>
 <text x="562" y="153" font-size="26" fill="#0b343a" text-anchor="start" font-weight="700">Reply bytes</text>
 <text x="1042" y="153" font-size="26" fill="#067164" text-anchor="end" font-weight="700">23.4% fewer</text>
 <text x="562" y="200" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Compact</text>
@@ -21,6 +51,18 @@
 <text x="562" y="250" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Workflow</text>
 <rect x="683" y="232" width="183.808" height="20" rx="4" fill="#067164"/>
 <text x="1042" y="250" font-size="25" fill="#0b343a" text-anchor="end" font-weight="700">226,144</text>
+<g aria-hidden="true" transform="translate(923 217)"
+   style="--distance:-56.1917px;--delay:1.2s">
+  <path d="M0 -11V0H-56.1917V11" fill="none" stroke="#7b9894" stroke-width="2"/>
+  <g class="saving" opacity="0">
+    <path d="M0 0H-56.1917" stroke="#faac60" stroke-width="13" opacity=".35"/>
+    <path d="M0 0H-56.1917" stroke="#c16629" stroke-width="3"/>
+  </g>
+  <g class="measure" opacity="0">
+    <circle r="10" fill="#faac60" opacity=".32"/>
+    <circle r="5" fill="#faac60" stroke="#0b343a" stroke-width="2.5"/>
+  </g>
+</g>
 <rect x="36" y="287" width="1008" height="2" rx="0" fill="#cdded7"/>
 <text x="36" y="330" font-size="24" fill="#436265" text-anchor="start" font-weight="400">The workflow loads the page and extracts the same answers in one call.</text>
 </g></svg>

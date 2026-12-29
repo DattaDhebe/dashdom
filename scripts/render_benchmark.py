@@ -62,6 +62,18 @@ def render(report):
         f'<desc id="desc">{subtitle}. Stars mark median elapsed times of {medians} '
         f'of Lightpanda {escape(version)} on a common scale from 0% to 100%. '
         f'The corresponding DashDOM speedups were {speedups}.</desc>',
+        """<style>
+@media screen and (prefers-reduced-motion:no-preference) {
+  .trace{animation:trace 7s ease-in-out infinite}
+  .second{animation-delay:2.25s}
+  @keyframes trace{
+    0%{stroke-dashoffset:1;opacity:0}
+    6%{opacity:.85}
+    24%,36%{stroke-dashoffset:0;opacity:.85}
+    50%,100%{stroke-dashoffset:0;opacity:0}
+  }
+}
+</style>""",
         f'<rect width="1200" height="600" fill="{SKY}"/>',
         '<path fill="#10424b" d="M0 485l44 49 17-16 36 30 32-16 52 42 46-6 89 24 '
         '72-21 58 12 68-24 145 39 88-29 78 14 80-34 23 13 34-17 25 16 54-43 '
@@ -109,6 +121,9 @@ def render(report):
         text(56, y + 65, f"{1 / ratio:.1f}× speedup", 27, 700, color=color)
         add(f'<path d="M{START} {y}h{SPAN}" stroke="{CREAM}" stroke-opacity=".28" '
             'stroke-dasharray="3 6" stroke-width="2"/>')
+        # Trace the measured median from the reference time, then hold it.
+        add(f'<path class="trace{" second" if i else ""}" d="M{START+SPAN} {y}H{median:.2f}" '
+            f'pathLength="1" opacity="0" stroke="{color}" stroke-width="4" stroke-dasharray="1 1"/>')
         add(f'<path d="M{median:.2f} {y-70}v144" stroke="{CREAM}" stroke-width="2"/>')
         star(median, y - 78, 1.45)
         add(f'<g fill="{color}" stroke="{SKY}" stroke-width="2">')

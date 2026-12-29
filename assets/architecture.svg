@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc"
+     font-family="Arial, Liberation Sans, sans-serif" font-size="22" fill="#fff8e8">
   <title id="title">How DashDOM processes a browser request</title>
   <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. Its optional Linux mode uses a fresh worker for each static HTTPS read. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy and HTML DOM. QuickJS runs where scripts are enabled. The caller receives structured results without pixels.</desc>
   <defs>
@@ -11,17 +12,49 @@
     <marker id="end" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="8" refY="5" orient="auto">
       <path d="M0 1 9 5 0 9Z" fill="#f9af61"/>
     </marker>
+    <!-- Trace each worker route below the labels. All three reach transport first. -->
+    <path id="direct" pathLength="100" d="M337 196H383Q395 196 395 208V218Q395 231 408 231H715Q728 231 728 218V208Q728 196 740 196H798"/>
+    <path id="session" pathLength="100" d="M337 313H383Q395 313 395 325V335Q395 348 408 348H715Q728 348 728 335V325Q728 313 740 313H744Q758 313 758 299V212Q758 196 774 196H798"/>
+    <path id="page" pathLength="100" d="M337 423H383Q395 423 395 435V445Q395 458 408 458H715Q728 458 728 445V435Q728 423 740 423H744Q758 423 758 409V212Q758 196 774 196H798"/>
+    <path id="engine" pathLength="100" d="M798 196H803Q814 196 814 185V179Q814 165 828 165H1132Q1146 165 1146 179V501Q1146 515 1132 515H994Q980 515 980 529V551"/>
+    <path id="reply" pathLength="100" d="M980 551V596Q980 614 962 614H72Q54 614 54 596V479"/>
     <style>
-      text{font-family:Arial,"Liberation Sans",sans-serif;fill:#fff8e8;font-size:22px}
-      .caps{font-size:16px;font-weight:bold;letter-spacing:2.5px;fill:#95d9cf}
-      .heading{font-size:34px;font-weight:bold;letter-spacing:-.4px}
-      .title{font-size:24px;font-weight:bold}
-      .note{font-size:19px;fill:#b2dbd6}
-      .line{fill:none;stroke:#f9af61;stroke-width:3;stroke-linejoin:round;marker-end:url(#end)}
-      .icon{fill:none;stroke:#f9af61;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-      .card{fill:#103c43;stroke:#367078;stroke-width:1.4}
-      .ink{fill:#0a3037}
-      .sub{font-size:19px;fill:#36565a}
+      @media screen and (prefers-reduced-motion: no-preference) {
+        /* Each route has a five-second turn on the shared engine and reply path. */
+        .send {animation:send 15s linear infinite}
+        .active {animation:active 15s ease-in-out infinite}
+        .second {animation-delay:5s}
+        .third {animation-delay:10s}
+        .compute {animation:compute 5s linear infinite}
+        .return {animation:return 5s linear infinite}
+        .stage {animation:stage 5s ease-in-out infinite}
+        .parse {animation-delay:.62s}
+        .read {animation-delay:1.10s}
+        @keyframes send {
+          0% {stroke-dashoffset:5;opacity:0}
+          1%,11.5% {opacity:1}
+          13%,100% {stroke-dashoffset:-101;opacity:0}
+        }
+        @keyframes active {
+          0%,14%,100% {opacity:0}
+          2%,10% {opacity:1}
+        }
+        @keyframes compute {
+          0%,36% {stroke-dashoffset:5;opacity:0}
+          40%,69% {opacity:1}
+          73%,100% {stroke-dashoffset:-101;opacity:0}
+        }
+        @keyframes stage {
+          0%,37%,57%,100% {opacity:0}
+          45%,49% {opacity:1}
+        }
+        @keyframes return {
+          0%,70% {stroke-dashoffset:5;opacity:0}
+          74%,96% {opacity:1}
+          100% {stroke-dashoffset:-101;opacity:0}
+        }
+      }
+      @media print { * {animation:none !important} }
     </style>
   </defs>
   <rect width="1200" height="632" rx="24" fill="url(#sea)"/>
@@ -30,66 +63,104 @@
     <path d="M0 6 32 16 66 0 38 25 24 22Z" fill="#ffb95d"/>
     <path d="M24 22 38 25 66 0 30 35Z" fill="#ed743a"/>
   </g>
-  <text class="heading" x="119" y="60">Inside DashDOM</text>
-  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   SOURCE BUILD</text>
+  <text font-size="34" font-weight="bold" letter-spacing="-.4" x="119" y="60">Inside DashDOM</text>
+  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   SOURCE BUILD</text>
   <path d="M36 85H1164" stroke="#428284"/>
-  <text class="caps" x="36" y="126">01   ENTRY POINT</text>
-  <text class="caps" x="402" y="126">02   PROCESS MODEL</text>
-  <text class="caps" x="805" y="126">03   RUST ENGINE</text>
+  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="36" y="126">01   ENTRY POINT</text>
+  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="402" y="126">02   PROCESS MODEL</text>
+  <text font-size="16" font-weight="bold" letter-spacing="2.5" fill="#95d9cf" x="805" y="126">03   RUST ENGINE</text>
   <g>
-    <rect class="card" x="36" y="150" width="301" height="92" rx="13"/>
-    <path class="icon" d="M57 186 68 196 57 206M73 206H87"/>
-    <text class="title" x="105" y="188">CLI, Rust or MCP</text>
-    <text class="note" x="105" y="216">JSON or library calls</text>
-    <path class="line" d="M337 196H387"/>
-    <rect class="card" x="393" y="150" width="337" height="92" rx="13"/>
-    <text class="title" x="417" y="188">One process</text>
-    <text class="note" x="417" y="216">22 MCP tools, shared process</text>
-    <path class="line" d="M730 196H792"/>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="150" width="301" height="92" rx="13"/>
+    <path fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M57 186 68 196 57 206M73 206H87"/>
+    <text font-size="24" font-weight="bold" x="105" y="188">CLI, Rust or MCP</text>
+    <text font-size="19" fill="#b2dbd6" x="105" y="216">JSON or library calls</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M337 196H387"/>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="393" y="150" width="337" height="92" rx="13"/>
+    <text font-size="24" font-weight="bold" x="417" y="188">One process</text>
+    <text font-size="19" fill="#b2dbd6" x="417" y="216">22 MCP tools, shared process</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M730 196H790"/>
   </g>
   <g>
-    <rect class="card" x="36" y="267" width="301" height="92" rx="13"/>
-    <path class="icon" d="M57 302H67V324H57M86 302H76V324H86M62 313H81"/>
-    <text class="title" x="105" y="305">Isolated MCP</text>
-    <text class="note" x="105" y="333">Local stdio broker</text>
-    <path class="line" d="M337 313H387"/>
-    <rect class="card" x="36" y="377" width="301" height="92" rx="13"/>
-    <g class="icon">
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="267" width="301" height="92" rx="13"/>
+    <path fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M57 302H67V324H57M86 302H76V324H86M62 313H81"/>
+    <text font-size="24" font-weight="bold" x="105" y="305">Isolated MCP</text>
+    <text font-size="19" fill="#b2dbd6" x="105" y="333">Local stdio broker</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M337 313H387"/>
+    <rect fill="#103c43" stroke="#367078" stroke-width="1.4" x="36" y="377" width="301" height="92" rx="13"/>
+    <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="71" cy="423" r="12"/><path d="M71 404V417M71 429V442M52 423H65M77 423H90"/>
     </g>
-    <text class="title" x="105" y="415">Playwright</text>
-    <text class="note" x="105" y="443">Local CDP bridge</text>
-    <path class="line" d="M337 423H387"/>
+    <text font-size="24" font-weight="bold" x="105" y="415">Playwright</text>
+    <text font-size="19" fill="#b2dbd6" x="105" y="443">Local CDP bridge</text>
+    <path fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" d="M337 423H387"/>
     <rect x="393" y="267" width="337" height="284" rx="13" fill="#0b494b" stroke="#67c4b5" stroke-width="1.7" stroke-dasharray="6 5"/>
-    <g class="icon">
+    <g fill="none" stroke="#f9af61" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <rect x="414" y="299" width="29" height="24" rx="4"/><path d="M420 293H449V317"/>
       <rect x="414" y="409" width="29" height="24" rx="4"/><path d="M420 403H449V427"/>
     </g>
-    <text class="title" x="465" y="305">Worker per tab</text>
-    <text class="note" x="465" y="333">Or per HTTPS read on Linux</text>
+    <text font-size="24" font-weight="bold" x="465" y="305">Worker per tab</text>
+    <text font-size="19" fill="#b2dbd6" x="465" y="333">Or per HTTPS read on Linux</text>
     <path d="M417 366H704" stroke="#4a938d"/>
-    <text class="title" x="465" y="415">Worker per page</text>
-    <text class="note" x="465" y="443">Independent page tasks</text>
+    <text font-size="24" font-weight="bold" x="465" y="415">Worker per page</text>
+    <text font-size="19" fill="#b2dbd6" x="465" y="443">Independent page tasks</text>
     <rect x="406" y="475" width="311" height="63" rx="8" fill="#06383e"/>
-    <text class="note" x="561" y="500" text-anchor="middle">Native, Linux sandbox,</text>
-    <text class="note" x="561" y="524" text-anchor="middle">Windows job or Docker</text>
-    <path class="line" d="M730 313H792"/>
-    <path class="line" d="M730 423H792"/>
+    <text font-size="19" fill="#b2dbd6" x="561" y="500" text-anchor="middle">Native, Linux sandbox,</text>
+    <text font-size="19" fill="#b2dbd6" x="561" y="524" text-anchor="middle">Windows job or Docker</text>
+    <path d="M730 313H744Q758 313 758 299M730 423H744Q758 423 758 409V212Q758 196 774 196"
+          stroke="#f9af61" stroke-width="3" fill="none"/>
+    <circle cx="758" cy="299" r="4.5" fill="#f9af61"/>
   </g>
   <g>
     <rect x="798" y="150" width="366" height="401" rx="15" fill="#fdf4de"/>
-    <text class="ink title" x="826" y="199">HTTP(S) transport</text>
-    <text class="sub" x="826" y="229">URL, DNS and redirect checks</text>
+    <g fill="#f6d29c" opacity=".58">
+      <rect class="stage" opacity="0" x="820" y="172" width="316" height="72" rx="9"/>
+      <rect class="stage parse" opacity="0" x="820" y="263" width="316" height="109" rx="9"/>
+      <rect class="stage read" opacity="0" x="820" y="393" width="316" height="106" rx="9"/>
+    </g>
+    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="199">HTTP(S) transport</text>
+    <text font-size="19" fill="#36565a" x="826" y="229">URL, DNS and redirect checks</text>
     <path d="M825 253H1137M825 383H1137" stroke="#c5bca7" stroke-width="1.5"/>
-    <text class="ink title" x="826" y="298">HTML DOM + QuickJS</text>
-    <text class="sub" x="826" y="328">Content policy, templates, forms</text>
-    <text class="sub" x="826" y="354">and navigation history</text>
-    <text class="ink title" x="826" y="428">Structured results</text>
-    <text class="sub" x="826" y="458">Text, data, references</text>
-    <text class="sub" x="826" y="483">and a page revision</text>
-    <path d="M826 515H1132" stroke="#de7338" stroke-width="5"/>
+    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="298">HTML DOM + QuickJS</text>
+    <text font-size="19" fill="#36565a" x="826" y="328">Content policy, templates, forms</text>
+    <text font-size="19" fill="#36565a" x="826" y="354">and navigation history</text>
+    <text font-size="24" font-weight="bold" fill="#0a3037" x="826" y="428">Structured results</text>
+    <text font-size="19" fill="#36565a" x="826" y="458">Text, data, references</text>
+    <text font-size="19" fill="#36565a" x="826" y="483">and a page revision</text>
+    <use href="#engine" fill="none" stroke="#88bcb1" stroke-width="2.5"/>
+    <g fill="#087467" stroke="#fdf4de" stroke-width="3">
+      <circle cx="1146" cy="191" r="7"/>
+      <circle cx="1146" cy="290" r="7"/>
+      <circle cx="1146" cy="420" r="7"/>
+    </g>
   </g>
-  <path class="line" d="M980 551V588H54V479"/>
-  <rect x="194" y="568" width="609" height="40" rx="20" fill="#0a393f"/>
-  <text x="499" y="595" text-anchor="middle" style="font-size:20px;fill:#ffe0b3">The client reads the result before taking the next action.</text>
+  <use fill="none" stroke="#f9af61" stroke-width="3" stroke-linejoin="round" marker-end="url(#end)" href="#reply"/>
+  <text x="507" y="592" text-anchor="middle" font-size="20" fill="#ffe0b3">The client reads the result before taking the next action.</text>
+  <!-- The complete unlit diagram is also the print and reduced-motion version. -->
+  <g fill="none" stroke="#7af3d5" stroke-width="3" aria-hidden="true">
+    <rect class="active" opacity="0" x="36" y="150" width="301" height="92" rx="13"/>
+    <rect class="active second" opacity="0" x="36" y="267" width="301" height="92" rx="13"/>
+    <rect class="active third" opacity="0" x="36" y="377" width="301" height="92" rx="13"/>
+  </g>
+  <g fill="none" stroke="#fffdd5" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 105" aria-hidden="true">
+    <g class="send" opacity="0">
+      <use href="#direct" stroke="#54f7d2" stroke-width="15" opacity=".49"/>
+      <use href="#direct"/>
+    </g>
+    <g class="send second" opacity="0">
+      <use href="#session" stroke="#54f7d2" stroke-width="15" opacity=".49"/>
+      <use href="#session"/>
+    </g>
+    <g class="send third" opacity="0">
+      <use href="#page" stroke="#54f7d2" stroke-width="15" opacity=".49"/>
+      <use href="#page"/>
+    </g>
+    <g class="compute" opacity="0">
+      <use href="#engine" stroke="#148879" stroke-width="14" opacity=".35"/>
+      <use href="#engine" stroke="#006457"/>
+    </g>
+    <g class="return" opacity="0">
+      <use href="#reply" stroke="#54f7d2" stroke-width="15" opacity=".49"/>
+      <use href="#reply"/>
+    </g>
+  </g>
 </svg>
