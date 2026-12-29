@@ -1,7 +1,7 @@
 # DashDOM measurements
 
-For v0.7.0, see the [startup and memory chart](results/v0.7.0/#hosted-process-measurements)
-and [all 30 launch samples](results/v0.7.0/hosted.json) from the release jobs.
+For v0.8.0, see the [startup and memory chart](results/v0.8.0/#hosted-process-measurements)
+and [all 30 launch samples](results/v0.8.0/hosted.json) from the release jobs.
 Those runs measure the DashDOM process alone. The browser comparisons below
 use earlier builds and different workloads.
 

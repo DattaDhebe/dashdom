@@ -25,3 +25,32 @@ The [public collection](../site-audit/v070.md) used the previous Windows
 release, with scripts disabled. Only 32 of 100 hosts provided usable
 documents on the first attempt. A follow-up covered 38 additional hosts.
 Neither run establishes 90% compatibility with live websites.
+
+## Hosted process measurements
+
+![DashDOM startup and memory across the six hosted runners](hosted.svg)
+
+The [release jobs](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646)
+each passed 20 automation tasks without retries. The five downloadable
+native executables have the same hashes as their measured builds.
+Windows ARM64 is tested from source. See the [complete data](hosted.json)
+for all 30 launch samples and each executable's digest.
+
+| Runner | Median startup | Median idle memory | Unpacked binary |
+| --- | ---: | ---: | ---: |
+| [Linux x64](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646/job/162214255110) | 2.98 ms | 9.06 MB | 10.46 MB |
+| [Linux ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646/job/162214255276) | 3.85 ms | 7.29 MB | 9.51 MB |
+| [Windows x64](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646/job/162214254719) | 8.94 ms | 7.65 MB | 10.50 MB |
+| [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646/job/162214255204) | 11.86 ms | 9.07 MB | 9.44 MB |
+| [Apple silicon](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646/job/162214255089) | 8.90 ms | 5.69 MB | 9.83 MB |
+| [Intel Mac](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646/job/162214255442) | 13.99 ms | 3.77 MB | 10.00 MB |
+
+[Startup](../../DEVELOPMENT.md#measure-the-engine) spans process launch,
+MCP initialization and tool discovery. Each job measures five fresh
+processes, sampling memory 200 ms after discovery with no open page.
+One MB is 1,000,000 bytes. Windows reports working set and other systems
+report resident set size. Linux and macOS also provide child CPU and
+peak memory for a separate launch through shutdown.
+
+The runners use shared hardware. The [dedicated Linux experiment](../../DEDICATED_LINUX.md)
+requires a reserved physical host and a separate paired workload.

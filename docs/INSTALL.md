@@ -161,8 +161,9 @@ The Playwright adapter supports a subset of browser operations.
   `--allow-private-network` for trusted local fixtures.
 - Standard MCP tabs have separate in-memory state and share a process.
   The executable has no built-in OS sandbox. The optional Python adapters
-  can start restricted workers on supported Linux hosts. Separate processes
-  alone do not isolate a shared OS account. Review the
+  support restricted Linux workers, Windows Job Objects and Docker.
+  Windows job limits retain the account's file and network permissions.
+  Review the
   [deployment limits](../SECURITY.md) before processing untrusted pages.
 
 Keep `LICENSE` and `THIRD-PARTY-NOTICES.txt` with redistributed copies.

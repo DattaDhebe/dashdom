@@ -65,6 +65,14 @@ and keeps the history position. It never resubmits a POST. A new document
 invalidates old element handles. Add the observed `revision` to reject
 actions on a changed page. The tool requires an open page.
 
+Scripts can use `new Option(text, value, defaultSelected, selected)`,
+`select.add(option, before)`, `select.remove(index)` and the live
+`select.options` collection. Its indexed reads, `item`, `namedItem`,
+`length`, `add` and `remove` follow DOM order. The list is bounded
+to 4,096 items. This subset omits indexed assignment and full browser
+collection semantics. Options participate in the same selection and
+form submission logic as options in the original HTML.
+
 A snapshot includes up to 100 controls, 4,000 body characters, 512 title
 characters and up to 20 enabled options per select. CSS extraction can also
 locate controls outside the snapshot. Keep each reference opaque. Node
@@ -710,8 +718,11 @@ The optional [worker integrations](../integrations/isolation/) run one
 process per MCP session or Playwright page. Native workers run with the
 launcher's OS permissions by default. On supported x86-64 Linux hosts,
 `--linux-sandbox` adds filesystem, system call and resource restrictions.
+On Windows, `--windows-job` sets process, user CPU and memory limits
+and stops the worker when the broker closes its last handle. The worker
+retains the account's file and network access.
 Alternatively, `--image` starts a restricted local container with networking
-off by default. Both options share the host kernel. They do not provide
+off by default. These modes share the host kernel. They do not provide
 full browser sandbox parity or a multi-user security boundary. See the
 [deployment guidance](../SECURITY.md) before choosing a worker mode.
 
