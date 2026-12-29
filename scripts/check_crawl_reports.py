@@ -39,8 +39,9 @@ def check_exports(report, incremental):
 def check_overlap(report):
     count = report["sessions"]
     rounds = report["rounds_passed"]
-    require(count == 100 and sum(report["sessions_per_worker"]) == count, "worker capacity")
-    require(report["clean_exit"] and report["peak_open_sessions"] == count
+    require(count == 100 and report["sessions_per_worker"] == [25] * 4, "worker capacity")
+    require(report["phase"] == "complete" and report["clean_exit"] is True
+            and report["peak_open_sessions"] == count
             and report["peak_pending_initial_requests"] == count, "missing simultaneous requests")
     require(rounds == report["rounds_started"] == report["requested_rounds"] and rounds > 0,
             "incomplete rounds")
@@ -50,8 +51,26 @@ def check_overlap(report):
     require(report["checks"] == {stage: n for stage in
             ("open", "interact", "revisit", "close", "reopen", "release")}, "session checks")
     rss = report["sampled_worker_rss_bytes"]
-    require(rss["samples"] > 0 and rss["unavailable"] == 0
+    require(rss["samples"] == 2 * rounds + 1 and rss["unavailable"] == 0
             and 0 < rss["peak"] <= report["rss_limit_mib"] * 2**20, "worker memory")
+
+
+def check_concurrency(folder, windows):
+    sessions = load(folder, "sessions-windows.json")
+    overlap = load(folder, "overlap-windows.json")
+    sockets = load(folder, "connections-windows.json")
+    for sample in (sessions, overlap, sockets):
+        require(sample["executable_sha256"] == windows and sample["status"] == "passed"
+                and sample["origin"] == "loopback", "mismatched or failed Windows check")
+    require(sessions["clean_exit"] is True and sessions["processes"] == 1
+            and sessions["sessions"] == sessions["peak_pending_initial_requests"] == 10
+            and sessions["requests"] == sessions["verified_requests"] == 30
+            and sessions["checks"] == {stage: 10 for stage in
+                ("open", "interact", "revisit", "close", "reopen", "release")}, "single worker")
+    check_overlap(overlap)
+    require(sockets["gets"] == 15 > sockets["connections"] == sockets["peer_eof_before_shutdown"]
+            and sockets["parallel_fetches"] == 4 and 1 <= sockets["idle_after_fetches"] <= 2,
+            "connection reuse and cleanup")
 
 
 def verify(folder):
@@ -77,20 +96,17 @@ def verify(folder):
     for name, key in (("playwright-linux", "binary_sha256"), ("local-actions", "dashdom_sha256"),
                       ("startup-linux", "executable_sha256")):
         require(load(folder, name + ".json")[key] == linux, f"{name} executable mismatch")
-    overlap = load(folder, "overlap-windows.json")
-    sockets = load(folder, "connections-windows.json")
-    for sample in (overlap, sockets):
-        require(sample["executable_sha256"] == windows and sample["status"] == "passed",
-                "mismatched or failed Windows check")
-    check_overlap(overlap)
-    require(sockets["gets"] > sockets["connections"] == sockets["peer_eof_before_shutdown"]
-            and sockets["parallel_fetches"] == 4 and 1 <= sockets["idle_after_fetches"] <= 2,
-            "connection reuse and cleanup")
+    check_concurrency(folder, windows)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--concurrency", action="store_true", help="check only the Windows session and socket trials")
     args = parser.parse_args()
-    verify(args.folder)
-    print("Verified six exports, three reference browsers, session overlap and socket cleanup")
+    if args.concurrency:
+        check_concurrency(args.folder, load(args.folder, "timing/report.json")["browsers"]["dashdom"]["sha256"])
+        print("Verified ten sessions, 100 overlapping sessions and socket cleanup")
+    else:
+        verify(args.folder)
+        print("Verified six exports, three reference browsers, session overlap and socket cleanup")

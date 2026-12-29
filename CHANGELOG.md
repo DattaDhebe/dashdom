@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check 100 simultaneous sessions with a [loopback endurance test](benchmarks/compat/SOAK.md).
+  Verify the duration, executable, peak memory, hourly release samples
+  and clean shutdown before counting a full day.
 - Run static crawls on [multiple HTTPS sites](integrations/clients/CRAWL_POOL.md)
   concurrently. Set limits per domain and across the batch, keep exports
   separate and resume unstarted work.

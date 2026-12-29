@@ -2,6 +2,20 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.5 in development
+
+The [shared Windows trial](docs/results/engine-5c0e7ed/) verified 9,600
+answers across six engines. DashDOM reached a median of 141.5 ms for
+20 tasks and 7.9 MiB of sampled private memory. The proposed latency,
+memory and speedup targets remain open. Ten rounds reached 100 concurrent
+sessions. The [24-hour test](benchmarks/compat/SOAK.md) and
+[300-workflow study](benchmarks/compat/ROSTER.md) need separate evidence.
+
+The [large static page](docs/results/cli-5c0e7ed/) used 18.6% less peak
+working memory at the median. The smaller page used 0.5% more.
+[Warm JavaScript initialization](docs/results/quickjs-installer/)
+took about 24% less time in two paired series.
+
 ## Version 1.4.0
 
 The [release checks](docs/results/v1.4.0/) cover 29 assets, all 22 MCP tools,

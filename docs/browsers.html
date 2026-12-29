@@ -212,7 +212,8 @@
         <a data-build="5fd2016" href="?build=5fd2016">v1.1 development</a> ·
         <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a> ·
         <a data-build="20b7a85" href="?build=20b7a85">v1.3 development</a> ·
-        <a data-build="1638528" href="?build=1638528">v1.4 development</a>
+        <a data-build="1638528" href="?build=1638528">v1.4 development</a> ·
+        <a data-build="5c0e7ed" href="?build=5c0e7ed">v1.5 development</a>
       </p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
@@ -311,7 +312,8 @@
   const count = n => n.toLocaleString('en-US');
 
   const selected = new URLSearchParams(location.search).get('build');
-  const development = ['5fd2016', 'cf23c3d', '20b7a85', '1638528'].includes(selected) ? selected : '';
+  const development = Array.from(byId('runs').querySelectorAll('a[data-build]'))
+    .find(item => item.dataset.build === selected)?.dataset.build || '';
   const link = byId('runs').querySelector('[data-build="' + development + '"]');
   link.setAttribute('aria-current', 'page');
   link.style.fontWeight = 'bold';
