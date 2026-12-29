@@ -17,6 +17,28 @@ def number(value, low, high):
     return value
 
 
+def release_means(memory, peak, rounds):
+    # Older v1 reports contain only the final release and the global peak.
+    if "release_hours" not in memory:
+        return []
+    buckets = memory["release_hours"]
+    require(isinstance(buckets, list) and len(buckets) == 24, "Missing hourly memory observations")
+    total_count = 0
+    means = []
+    for hour, bucket in enumerate(buckets, 1):
+        require(number(bucket["hour"], 1, 24) == hour, "Unordered memory observations")
+        count = number(bucket["count"], 1, rounds)
+        total_count += count
+        low = number(bucket["minimum"], 1, peak)
+        high = number(bucket["maximum"], low, peak)
+        # Both extrema must be observed at least once.
+        total = number(bucket["total"], low * (count - 1) + high, high * (count - 1) + low)
+        means.append(round(total / count))
+    require(total_count == rounds and low <= memory["last_release"] <= high,
+            "Inconsistent release memory observations")
+    return means
+
+
 def verify(data, digest, max_mib):
     require(data["schema"] == "dashdom-soak-v1" and data["origin"] == "loopback"
             and re.fullmatch("[0-9a-f]{64}", digest) and digest == data["executable_sha256"],
@@ -67,6 +89,7 @@ def verify(data, digest, max_mib):
         number(memory[key], 1, peak)
     return dict(sha256=digest, seconds=elapsed, active_ms=active, rounds=rounds, sessions_per_round=100,
                 samples=samples, requests=data["requests"], peak_sampled_bytes=peak,
+                hourly_mean_release_bytes=release_means(memory, peak, rounds),
                 final_release_bytes=memory["last_release"], max_gap_ms=gap)
 
 

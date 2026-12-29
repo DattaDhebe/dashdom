@@ -244,6 +244,21 @@ def memory(workers, report, stage, limit):
     info["samples"] += 1
     if limit and size > limit * 1024**2:
         raise MemoryError
+    if stage == "last_release":
+        record_release(info, report["_round_start"] - report["_start"], size)
+
+
+def record_release(info, start_seconds, size):
+    # At most 24 buckets even for a round that begins exactly at the deadline.
+    hour = min(24, 1 + int(start_seconds // 3600))
+    series = info.setdefault("release_hours", [])
+    if not series or series[-1]["hour"] != hour:
+        series.append(dict(hour=hour, count=0, minimum=size, maximum=size, total=0))
+    bucket = series[-1]
+    bucket["count"] += 1
+    bucket["minimum"] = min(bucket["minimum"], size)
+    bucket["maximum"] = max(bucket["maximum"], size)
+    bucket["total"] += size
 
 
 def snapshot(report, hist, start):
@@ -345,7 +360,7 @@ async def run(args):
                 raise ValueError
         report.update(version=versions[0], worker_startup_ms=millis(cold))
         memory(workers, report, "initial", args.max_rss_mib)
-        start = monotonic()
+        report["_start"] = start = monotonic()
         next_save = start
         previous = start
         report.update(max_start_gap_ms=0, active_ms=0)

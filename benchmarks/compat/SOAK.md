@@ -49,6 +49,14 @@ Shared pages can count multiple times and brief spikes can go unseen.
 Missing readings are counted. A configured memory limit stops the run on
 an unavailable or excessive reading. This check cannot enforce an OS limit.
 
+The driver groups release samples by elapsed hour at round start. The final
+round at the deadline joins hour 24. Each bucket records a count, minimum,
+maximum and sum in bytes across all workers. The checker reports the mean
+after tab closure for each hour. This series can reveal sustained growth
+even when the pool stays under budget. A rising working set alone cannot
+distinguish a leak from allocator reuse. Older reports lack the series and
+return an empty list of hourly means.
+
 ## Bounds and interruptions
 
 Choose 1–1000 rounds or 1–86400 seconds. Duration mode schedules rounds

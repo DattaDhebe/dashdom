@@ -70,6 +70,24 @@ class EnduranceChecks(unittest.TestCase):
             with self.subTest(field=field, key=key), self.assertRaises(ValueError):
                 verify(data, "a" * 64, 512)
 
+    def test_hourly_release_memory_retains_extrema_and_reconciles_with_rounds(self):
+        data = self.report()
+        mem = data["sampled_worker_rss_bytes"]
+        for i in range(data["rounds_passed"]):
+            soak.record_release(mem, i * 60, 100 if i % 2 else 200)
+        means = verify(data, "a" * 64, 512)["hourly_mean_release_bytes"]
+        self.assertEqual(means, [150] * 23 + [151])
+        bucket = mem["release_hours"][-1]
+        self.assertEqual(bucket, dict(hour=24, count=61, minimum=100, maximum=200, total=9200))
+        for key, value in [("count", 60), ("hour", 23), ("minimum", 0), ("maximum", 401),
+                           ("total", 12200), ("total", 6100)]:
+            mem["release_hours"][-1] = dict(bucket, **{key: value})
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(data, "a" * 64, 512)
+        mem["release_hours"].pop()
+        with self.assertRaises(ValueError):
+            verify(data, "a" * 64, 512)
+
 
 class UnitTests(unittest.TestCase):
     def test_layout_respects_worker_and_total_caps(self):
@@ -129,6 +147,9 @@ class TinyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(report["peak_pending_initial_requests"], 2)
             self.assertEqual(set(report["checks"].values()), {4})
             self.assertTrue(report["clean_exit"])
+            memory = report["sampled_worker_rss_bytes"]
+            if not memory["unavailable"]:
+                self.assertEqual(memory["release_hours"][0]["count"], 2)
             with self.assertRaises(FileExistsError):
                 await soak.run(args)
             raw = path.read_text(encoding="utf-8")
