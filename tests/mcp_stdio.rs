@@ -3,11 +3,17 @@
 mod content;
 #[path = "mcp_stdio/cors.rs"]
 mod cors;
+#[path = "mcp_stdio/dynamic_scripts.rs"]
+mod dynamic_scripts;
 mod fixtures;
+#[path = "mcp_stdio/forms.rs"]
+mod forms;
 #[path = "mcp_stdio/history.rs"]
 mod history;
 #[path = "mcp_stdio/keyboard.rs"]
 mod keyboard;
+#[path = "mcp_stdio/lifecycle.rs"]
+mod lifecycle;
 #[path = "mcp_stdio/maps.rs"]
 mod maps;
 #[path = "mcp_stdio/modules.rs"]
@@ -16,8 +22,12 @@ mod modules;
 mod multilingual;
 #[path = "mcp_stdio/select.rs"]
 mod select;
+#[path = "mcp_stdio/shadow.rs"]
+mod shadow;
 #[path = "mcp_stdio/text.rs"]
 mod text;
+#[path = "mcp_stdio/waits.rs"]
+mod waits;
 #[path = "mcp_stdio/workflow.rs"]
 mod workflow;
 

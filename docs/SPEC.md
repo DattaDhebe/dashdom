@@ -43,13 +43,13 @@ and discards a failed worker without automatically repeating the action.
 | `dashdom_controls` | Optional `role`, `name`, `limit`, `offset`, `revision` | Discover native controls by role and computed name with pagination |
 | `dashdom_changes` | `since` | Changed controls, removed references and changed text or title since a retained revision |
 | `dashdom_extract` | CSS `selector`, optional `limit` from 1 to 100, `text_only` or `locator`. [Locator mode](#locator-records) adds `offset` and `revision` | Source URL and ordered elements or strings. Default limit 20, or 100 for locator records |
-| `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `view` | Set a field or select an enabled option by value and dispatch input and change |
-| `dashdom_select` | `element_ref` or `target`, `values`, optional `revision`, `view` | Replace the selection of a native select by value, or clear a multi-select with an empty array |
-| `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
-| `dashdom_interact` | `action`, optional `element_ref` or `target`, `text`, `revision` and `view` | [Focus, blur, select or edit text](#focus-and-text-editing). Focus requires a target. Other actions default to the focused control |
-| `dashdom_click` | `element_ref` or `target`, optional `revision`, `view` | Dispatch click and run supported default actions including link or form navigation |
+| `dashdom_fill` | `element_ref` or `target`, `value`, optional `revision`, `wait_ms`, `view` | Set a field or select an enabled option by value and dispatch input and change |
+| `dashdom_select` | `element_ref` or `target`, `values`, optional `revision`, `wait_ms`, `view` | Replace the selection of a native select by value, or clear a multi-select with an empty array |
+| `dashdom_press` | `element_ref` or `target`, `key`, optional `revision`, `wait_ms`, `view` | Focus a control and press one key. May submit a form or navigate. Available since v0.4.0 |
+| `dashdom_interact` | `action`, optional `element_ref` or `target`, `text`, `revision`, `wait_ms` and `view` | [Focus, blur, select or edit text](#focus-and-text-editing). Focus requires a target. Other actions default to the focused control |
+| `dashdom_click` | `element_ref` or `target`, optional `revision`, `wait_ms`, `view` | Dispatch click and run supported default actions including link or form navigation |
 | `dashdom_click_link` | `element_ref` | Require a link before activation |
-| `dashdom_wait` | `selector` or `idle_ms` or both, optional `text`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Return the requested view when all conditions hold. Text requires a selector |
+| `dashdom_wait` | `selector` or `idle_ms` or both, optional `text`, `exact`, `view`, `timeout_ms` from 1 to 30000, default 5000 | Return the requested view when all conditions hold. Text requires a selector |
 | `dashdom_go_back`, `dashdom_go_forward` | None | Traverse a live route in place or reload a different document using GET |
 | `dashdom_history` | Optional `action`, `entry_id` for `go`, optional `revision` for `go` or `reload` | List redacted entries, traverse to an existing ID or reload the current document in place |
 | `dashdom_close_page` | None | Stop page work and invalidate references, retaining history and session data |
@@ -159,6 +159,34 @@ the selector must match through the quiet interval.
 after the initial load. If readiness times out, the loaded tab stays open.
 In Rust use `Browser::wait_for`. The original `wait` method still works.
 
+MCP actions resolve controls immediately by default. For a named `target`,
+set `wait_ms` to 1–30000 to wait for a unique enabled control before
+dispatch. Editing actions also wait for a writable control. Hidden or
+missing controls can appear during the wait. Multiple matches, invalid
+roles and expired revisions fail immediately. The action binds to the
+revision that satisfied the wait and runs at most once. The deadline only
+covers readiness before dispatch. Omit `wait_ms` with `element_ref` or
+implicit focus. A supplied `revision` remains a strict precondition even
+while waiting.
+
+By default, `dashdom_wait` accepts a substring in any matching element.
+Set `exact` to true to require a single element whose full text matches
+after whitespace normalization. Provide a selector and nonblank,
+case-sensitive `text` of at most 4000 characters. Add `idle_ms` when the
+answer can change while the page updates. Both checks share the same
+`timeout_ms` deadline. This example assumes an open pickup form.
+
+```json
+[
+  {"name":"dashdom_fill","arguments":{"target":{"role":"textbox","name":"Store"},"value":"Pune","wait_ms":4000,"view":"summary"}},
+  {"name":"dashdom_click","arguments":{"target":{"role":"button","name":"Reserve pickup"},"wait_ms":4000,"view":"summary"}},
+  {"name":"dashdom_wait","arguments":{"selector":"#receipt","text":"Pune · 16:00 · reservation 1","exact":true,"idle_ms":40,"timeout_ms":4000,"view":"text"}}
+]
+```
+
+To inspect the controls on a freshly loaded page, wait for a quiet
+interval and then request the Markdown view.
+
 ```json
 [
   {"name":"dashdom_navigate","arguments":{"url":"https://dattadhebe.github.io/dashdom/routes.html","idle_ms":100,"view":"overview"}},
@@ -195,6 +223,7 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--extract` | unset | CSS selector for the ordered per-page `texts` array |
 | `--limit` | 100 | 1–100 texts per page when extracting |
 | `--compare-static` | off | Requires `--extract` and `--javascript`. Adds a [same-response control](CRAWLING.md#javascript-and-extraction) |
+| `--recover-scripts` | off | Requires `--javascript`. Report [partial reads](CRAWLING.md#partial-reads) after recoverable classic script errors |
 
 The crawler first checks `/robots.txt`, following at most five same-origin
 redirects. It honors DashDOM or wildcard user-agent groups, allow and
@@ -532,6 +561,32 @@ Scripts cannot traverse into another document or reload with `go(0)`.
 Use the MCP history tools to cross documents. They issue a GET, so obtain
 fresh references after the load.
 
+### Dynamically inserted classic scripts
+
+A page can create a `script` element with `document.createElement`, set its
+`src` and insert it into the document. Setting `src` after insertion also
+works. A detached subtree or document fragment waits for connection. Up to
+64 detached script elements can wait with a source at once. DashDOM resolves
+the URL against the current base and schedules at most one fetch per element.
+Moving that element or changing its source after scheduling cannot run it
+again. Separate elements can fetch the same URL.
+
+Requests use GET and enforce the document's script policy, same-origin
+checks on every redirect, network restrictions and the shared page script,
+byte and task limits. A successful fetch runs in the page's QuickJS realm
+before the element receives `load`. A fetch failure fires the element's
+`error` event. An ordinary JavaScript exception during late execution
+reports a generic window `error` followed by the element's `load`. Startup
+script failures, VM errors and execution deadlines retain strict handling.
+
+This path supports external classic scripts with an empty type,
+`text/javascript` or `application/javascript`. Scripts parsed from
+`innerHTML`, dynamic inline code and `nomodule` elements stay inert.
+Nonempty integrity metadata fails closed because verification is unavailable.
+Execution order follows response completion. Explicit `async=false`
+ordering and dynamically inserted module script elements are unsupported.
+Use native `import()` for lazy modules.
+
 ### JavaScript modules
 
 Inline and external `<script type="module">` entries run after classic
@@ -609,9 +664,16 @@ python -B scripts/check_preact.py target/release/dashdom target/preact.tgz --dyn
 
 The test checks initial rendering, two selections, two Back steps and one
 Forward step with one HTML request and one module request. It covers a small
-HTML component tree. `childNodes` and `attributes` are snapshots, and
-`createElementNS` supports the HTML namespace only. Applications using SVG,
-MathML, layout or additional framework APIs may fail.
+HTML component tree. `childNodes` and `attributes` are snapshots.
+
+The development build supports unprefixed SVG and MathML element creation
+through `createElementNS` alongside HTML. An agent can read chart labels,
+clone a subtree and distinguish `viewBox` from `viewbox`. Prefix resolution,
+geometry and painting remain outside this subset. Element, text and comment
+nodes expose `previousElementSibling` and `nextElementSibling`, skipping text
+and comments. Synthetic keyboard events retain the supplied Ctrl, Shift,
+Alt, Meta, repeat, composition and location values. `getModifierState`
+recognizes Control, Shift, Alt and Meta.
 
 ### Editing a live element
 
@@ -630,6 +692,53 @@ the fragment moves its children in order and empties it. The
 each copy before insertion. The engine supports one document per page,
 snapshot collections and up to 4,096 nodes per insertion. It does not
 import nodes across frames or copy JavaScript listeners when cloning.
+
+### Shadow DOM in page scripts
+
+Use `element.attachShadow({mode: "open"})` on an eligible HTML host.
+For a closed root, retain the return value of `attachShadow` because
+`host.shadowRoot` returns `null`. Each root supports scoped selectors,
+`getElementById`, `innerHTML` and child edits. Ordinary parent traversal
+stops at the root. `getRootNode({composed: true})` follows the host chain,
+and removing a host disconnects its shadow descendants.
+
+Named and default slots expose `assignedNodes()`, `assignedElements()`
+and flattened fallback content. Light children keep their original parents.
+Composed events such as clicks cross the boundary and target the host
+for outside listeners. `composedPath()` hides closed segments from those
+listeners. Each tree reports its own `activeElement`.
+
+Document selectors, MCP references, snapshots and text extraction stay
+in the light DOM. Page scripts can expose results there for automation.
+Declarative shadow roots, custom element registration, manual assignment,
+`slotchange`, delegated focus and cloning or serializing shadow roots
+remain unsupported. See the [shadow tree tests](../tests/mcp_stdio/shadow.rs).
+
+### Form validation and submission
+
+Clicks, implicit submission and `form.requestSubmit(button)` check eligible
+fields unless the form has `novalidate` or the button has `formnovalidate`.
+Invalid controls receive cancelable, non-bubbling `invalid` events. Canceling
+one suppresses the default reporting behavior while the field still blocks
+submission. `checkValidity()` returns the result. `reportValidity()` can also
+focus the first unhandled invalid field. There is no graphical validation UI.
+
+Controls expose live `validity`, `willValidate`, `validationMessage` and
+`setCustomValidity(message)`. Pass an empty message to clear a custom error.
+Checks cover required values, grouped radios, checkboxes, select placeholders,
+email lists, absolute URLs, numeric bounds and steps, and text length after
+user edits. Patterns use JavaScript Unicode regular expressions with limits
+of 1,024 pattern and 8,192 value UTF-16 code units. Date and time constraints,
+localized error messages and full browser pattern syntax remain unsupported.
+
+A successful check dispatches a cancelable `submit` event with the
+`submitter`. The button can override the destination and HTTP method with
+`formaction` and `formmethod`. Calling `form.submit()` directly skips
+validation and the submit event. Both paths construct form data and run
+`formdata` listeners before encoding. `new FormData(form, button)` includes
+the named submitter and also fires `formdata`. Submissions use URL-encoded
+GET or POST under the same origin and content policies as other form
+requests. See the [form tests](../tests/mcp_stdio/forms.rs).
 
 ### Choose how much to return
 
@@ -707,14 +816,28 @@ the complete example with different catalogs and both response orders.
 - **JavaScript.** [rquickjs](https://docs.rs/rquickjs/) embeds QuickJS with a
   dedicated thread and fresh runtime per scripted page. The process reuses
   only the bytecode compiled from its own bundled browser API installer.
-  Inline and same-origin external classic
-  scripts execute in document order after parsing. The host drains promise
-  jobs, dispatches DOMContentLoaded and load, then services one-shot timers,
-  asynchronous GET/POST fetch and XHR, and client actions. Concurrent HTTP
-  responses reenter the page independently. Wait for the desired content,
-  since asynchronous work can continue after load. `--no-js` or
+  Inline and same-origin external classic scripts execute in document order
+  after parsing. The host drains promise jobs and `queueMicrotask` callbacks
+  and services one-shot timers, asynchronous GET/POST fetch and XHR, and
+  client actions. Concurrent HTTP responses reenter the page independently.
+  See [dynamically inserted scripts](#dynamically-inserted-classic-scripts)
+  for route chunks. `--no-js` or
   `javascript: false` skips page scripts. Static controls can still use the
   internal event and default-action code.
+- **Document lifecycle.** `document.readyState` starts at `loading` and
+  changes to `interactive` before `DOMContentLoaded`. Each state change
+  dispatches `readystatechange`. After microtasks and pending dynamic
+  classic scripts settle, the state becomes `complete`. The window receives
+  `load` with the document as target, then `pageshow` with `persisted` false.
+  The document reports `visible` throughout. There is no background-tab
+  simulation or page restoration from a back/forward cache.
+- **Idle work.** `requestIdleCallback` queues a cancellable task for the
+  next available turn. Its `IdleDeadline` reports up to 50 ms remaining,
+  or zero after the requested timeout. `cancelIdleCallback` can remove a
+  pending callback. Normal task and execution budgets still apply. Idle
+  work uses the non-graphical task loop and has no rendering or viewport
+  signal. Wait for the desired content before extracting it because timers,
+  fetches, imports and idle work can finish after `load`.
 - **Cancellation.** The source engine supports `AbortController`,
   `AbortSignal.abort()`, `any()`, `timeout()`, `throwIfAborted()` and listeners
   registered with a signal. Fetch accepts a signal. XHR supports asynchronous

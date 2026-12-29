@@ -75,6 +75,31 @@ class TestPublicReads(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_recovery_keeps_partial_results_out_of_strict_matches(self):
+        issues = {"blocked_sources": 2, "failed_sources": 1, "exceptions": 0}
+        self.page["script_issues"] = issues
+        partial = self.check()
+        self.assertEqual(partial["result"], "partial_match")
+        issues.update(blocked_sources=0, failed_sources=0)
+        complete = self.check()
+        summary = live.summarize([partial, complete])
+        self.assertEqual(summary["partial_matches"], 1)
+        self.assertEqual(summary["matched"], 1)
+        self.assertEqual(summary["appeared_after_scripts"], 1)
+        self.assertEqual(summary["planned"], 2)
+
+    def test_published_reports_reproduce_their_summaries(self):
+        for path in (live.ROOT / "docs/results/web-reads").glob("*.json"):
+            with self.subTest(name=path.name):
+                report = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(report["mode"], "public_js_read")
+                self.assertEqual(report["plan_sha256"], live.PLAN_SHA256)
+                for task, row in zip(live.plan(), report["cases"], strict=True):
+                    for key in ("id", "group", "language"):
+                        self.assertEqual(task[key], row[key])
+                    self.assertTrue(row.keys().isdisjoint({"texts", "url", "title", "html"}))
+                self.assertEqual(live.summarize(report["cases"]), report["summary"])
+
     @patch.object(live, "command")
     def test_timeout_and_unexpected_outputs_never_get_credit(self, command):
         command.side_effect = subprocess.TimeoutExpired("test", 1)

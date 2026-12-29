@@ -8,6 +8,37 @@ use tokio::{
 };
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn siblings_foreign_elements_and_keyboard_modifiers_keep_dom_semantics() {
+    let mut tab = Tab::open(r#"<dl><dt>A</dt> <!--gap--><dd>B</dd></dl><svg></svg>
+        <output id="log"></output><script>
+        const dt = document.querySelector("dt"), dd = document.querySelector("dd");
+        const svg = document.querySelector("svg");
+        const gradient = document.createElementNS(svg.namespaceURI, "linearGradient");
+        gradient.setAttribute("viewBox", "0 0 7 9");
+        svg.appendChild(gradient);
+        const copy = svg.cloneNode(true).firstElementChild;
+        const mi = document.createElementNS("http://www.w3.org/1998/Math/MathML", "mi");
+        const event = new KeyboardEvent("keydown", { key:"K", ctrlKey:true, metaKey:true, repeat:true });
+        let rejected = false;
+        try { document.createElementNS("unknown", "g"); } catch (_) { rejected = true; }
+        const flags = [
+            dt.nextElementSibling === dd && dd.previousElementSibling === dt,
+            dt.previousElementSibling === null && dd.nextElementSibling === null,
+            dt.nextSibling.nextElementSibling === dd && dd.previousSibling.previousElementSibling === dt,
+            gradient instanceof SVGElement && !(gradient instanceof HTMLElement),
+            copy.namespaceURI === svg.namespaceURI && copy.nodeName === "linearGradient",
+            copy.getAttribute("viewBox") === "0 0 7 9" && !copy.hasAttribute("viewbox"),
+            mi instanceof MathMLElement && mi.tagName === "mi" && dt.tagName === "DT",
+            event.ctrlKey && event.getModifierState("Control") && !event.altKey && event.repeat,
+            event.metaKey && !event.getModifierState("Shift") && rejected
+        ];
+        document.getElementById("log").textContent = flags.map(Number).join("");
+        </script>"#, true).await;
+    assert_eq!(tab.text(), "111111111");
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn only_inserted_template_controls_are_actionable() {
     let mut tab = Tab::open(include_str!("../fixtures/template-list.html"), true).await;
     let buttons = tab.client.call(

@@ -474,28 +474,52 @@ impl Browser {
                 .filter(|_| script.kind == Kind::Classic)
             {
                 // The base determines the destination, never the allowed origin.
-                let target = dom
-                    .resolve_url(src)
-                    .map_err(|_| BrowserError::InvalidNavigationTarget)?;
-                let ResponseBody {
-                    url: response_url,
-                    status,
-                    body: code,
-                    ..
-                } = network
-                    .fetch_for(
-                        Request::get(target.as_str()),
-                        Some(&url),
-                        Destination::Script,
-                    )
-                    .await?;
-                if !(200..300).contains(&status) {
-                    return Err(BrowserError::Script(format!(
-                        "script returned HTTP {status}"
-                    )));
+                let fetched = match dom.resolve_url(src) {
+                    Ok(target) => {
+                        network
+                            .fetch_for(
+                                Request::get(target.as_str()),
+                                Some(&url),
+                                Destination::Script,
+                            )
+                            .await
+                    }
+                    Err(_) => Err(BrowserError::InvalidNavigationTarget),
+                };
+                // A refused resource must never be retried with weaker policy.
+                // In a recovery crawl, leave an empty classic in its original
+                // position so module identifiers and ordering remain stable.
+                match fetched {
+                    Ok(asset) if (200..300).contains(&asset.status) => {
+                        script.code = asset.body;
+                        script.src = Some(asset.url.into());
+                    }
+                    Ok(asset) => {
+                        let Some(issues) = &network.script_issues else {
+                            return Err(BrowserError::Script(format!(
+                                "script returned HTTP {}",
+                                asset.status
+                            )));
+                        };
+                        issues.lock().unwrap().failed_sources += 1;
+                    }
+                    Err(error) => {
+                        let Some(issues) = &network.script_issues else {
+                            return Err(error);
+                        };
+                        let mut issues = issues.lock().unwrap();
+                        match error {
+                            BrowserError::CrossOrigin
+                            | BrowserError::ContentPolicy
+                            | BrowserError::InvalidNavigationTarget
+                            | BrowserError::UrlPolicy(_) => issues.blocked_sources += 1,
+                            BrowserError::Http(_) | BrowserError::Dns(_) => {
+                                issues.failed_sources += 1
+                            }
+                            _ => return Err(error),
+                        }
+                    }
                 }
-                script.code = code;
-                script.src = Some(response_url.into());
             }
             total += script.code.len();
             if total > MAX_RESPONSE_BYTES {
@@ -890,6 +914,41 @@ impl Browser {
         }
     }
 
+    /// Resolve a unique, enabled named control before dispatch. Bind the
+    /// result to this revision so a changed target cannot receive the action.
+    pub(crate) async fn wait_for_control(
+        &self,
+        role: &str,
+        name: &str,
+        editable: bool,
+        revision: Option<u64>,
+        timeout: Duration,
+    ) -> Result<u64, BrowserError> {
+        let state = self.state()?;
+        tokio::time::timeout(timeout, async {
+            loop {
+                let changed = state.changed.notified();
+                let ready = state.read(|dom| {
+                    if revision.is_some_and(|v| v != dom.revision) {
+                        return Err(BrowserError::UnknownRevision);
+                    }
+                    let control = dom
+                        .named_control(role, name)
+                        .map_err(BrowserError::Document)?;
+                    Ok(control
+                        .filter(|c| !c.disabled && !(editable && c.readonly))
+                        .map(|_| dom.revision))
+                })??;
+                if let Some(current) = ready {
+                    return Ok(current);
+                }
+                changed.await;
+            }
+        })
+        .await
+        .map_err(|_| BrowserError::Timeout)?
+    }
+
     /// Wait for a matching node, optionally containing normalized text.
     pub async fn wait(
         &self,
@@ -910,6 +969,28 @@ impl Browser {
         idle: Option<Duration>,
         timeout: Duration,
     ) -> Result<PageSnapshot, BrowserError> {
+        self.wait_for_match(css, text, false, idle, timeout).await
+    }
+
+    pub(crate) async fn wait_for_match(
+        &self,
+        css: Option<&str>,
+        text: Option<&str>,
+        exact: bool,
+        idle: Option<Duration>,
+        timeout: Duration,
+    ) -> Result<PageSnapshot, BrowserError> {
+        let expected = if exact {
+            let value = text.unwrap_or_default();
+            if css.is_none() || value.trim().is_empty() || value.chars().count() > 4000 {
+                return Err(BrowserError::Document(
+                    "exact requires a selector and 1 to 4000 nonblank text characters".into(),
+                ));
+            }
+            Some(value.split_whitespace().collect::<Vec<_>>().join(" "))
+        } else {
+            None
+        };
         if css.is_none() && (idle.is_none() || text.is_some()) {
             return Err(BrowserError::Document(
                 "provide a selector or idle_ms; text requires a selector".into(),
@@ -930,9 +1011,11 @@ impl Browser {
             loop {
                 let changed = state.changed.notified();
                 let ready = state.read_activity(|dom, epoch| {
-                    if selector.as_ref().is_some_and(|s| !dom.matches(s, text))
-                        || (idle.is_some() && epoch.is_none())
-                    {
+                    let matches = selector.as_ref().is_none_or(|s| match &expected {
+                        Some(value) => dom.matches_exact_text(s, value),
+                        None => dom.matches(s, text),
+                    });
+                    if !matches || (idle.is_some() && epoch.is_none()) {
                         quiet = None;
                         return None;
                     }

@@ -87,6 +87,9 @@ struct CrawlArgs {
     /// Also extract before scripts run, from the same document response.
     #[arg(long, requires_all = ["javascript", "extract"])]
     compare_static: bool,
+    /// Continue after individual classic script failures and report partial reads.
+    #[arg(long, requires = "javascript")]
+    recover_scripts: bool,
     /// Maximum script GETs across this invocation (0–128, default 32).
     #[arg(long, requires = "javascript")]
     max_subrequests: Option<usize>,
@@ -240,6 +243,7 @@ async fn main() {
             let settings = CrawlSettings {
                 overview: args.overview,
                 language: args.language,
+                recover_scripts: args.recover_scripts,
                 extract: args.extract.map(|selector| CrawlExtraction {
                     selector,
                     limit: args.limit.unwrap_or(100).into(),

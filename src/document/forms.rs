@@ -1,6 +1,7 @@
 //! Live form ownership and selection, shared by scripts and agent discovery.
-use super::{Dom, ElementRef, HashMap};
-use ego_tree::iter::Edge;
+use super::{select, semantics::Budget, Dom, ElementRef, HashMap, Node};
+use ego_tree::{iter::Edge, NodeRef};
+use std::collections::HashSet;
 
 /// Rebuilt lazily after mutation. Group IDs are the indices of the first
 /// members. An unnamed radio is its own group, even inside a form.
@@ -11,6 +12,7 @@ pub(super) struct Forms {
     groups: HashMap<usize, usize>,
     members: HashMap<usize, Vec<usize>>,
     selected: HashMap<usize, usize>,
+    required: HashSet<usize>,
 }
 
 impl Forms {
@@ -35,18 +37,26 @@ impl Forms {
     }
 
     fn build(dom: &Dom) -> Self {
-        let root = dom.html.root_element();
+        let mut forms = Self::default();
+        forms.index_tree(dom, dom.html.tree.root());
+        // Form IDs and radio groups never cross a shadow boundary.
+        for root in dom.shadows.roots() {
+            forms.index_tree(dom, dom.html.tree.get(root).unwrap());
+        }
+        forms
+    }
+
+    fn index_tree(&mut self, dom: &Dom, root: NodeRef<'_, Node>) {
         // An explicit form attribute uses the first element with that ID,
         // even when that element occurs after the control.
         let mut ids = HashMap::new();
-        for el in root.descendent_elements() {
+        for el in root.descendants().filter_map(ElementRef::wrap) {
             if let Some(id) = el.attr("id").filter(|id| !id.is_empty()) {
                 ids.entry(id).or_insert_with(|| {
                     (el.value().name() == "form").then(|| dom.indices[&el.id()])
                 });
             }
         }
-        let mut forms = Self::default();
         let mut ancestors = Vec::new();
         let mut names = HashMap::new();
         for edge in root.traverse() {
@@ -75,8 +85,8 @@ impl Forms {
                 None => ancestors.last().copied(),
             };
             if let Some(form) = owner {
-                forms.owners.insert(index, form);
-                forms.fields.entry(form).or_default().push(index);
+                self.owners.insert(index, form);
+                self.fields.entry(form).or_default().push(index);
             }
             if tag == "input"
                 && el
@@ -87,21 +97,46 @@ impl Forms {
                     None | Some("") => index,
                     Some(name) => *names.entry((owner, name)).or_insert(index),
                 };
-                forms.groups.insert(index, group);
-                forms.members.entry(group).or_default().push(index);
+                self.groups.insert(index, group);
+                self.members.entry(group).or_default().push(index);
+                if el.attr("required").is_some() {
+                    self.required.insert(group);
+                }
                 if dom.raw_checked(el) {
                     // For duplicate checked attributes the last one wins.
-                    forms.selected.insert(group, index);
+                    self.selected.insert(group, index);
                 }
             }
         }
-        forms
     }
 }
 
 impl Dom {
     pub(super) fn forms(&self) -> &Forms {
         self.forms.get_or_init(|| Forms::build(self))
+    }
+
+    pub(super) fn radio_missing(&self, el: ElementRef<'_>) -> bool {
+        let forms = self.forms();
+        let index = self.indices[&el.id()];
+        if let Some(group) = forms.group(index) {
+            return forms.required.contains(&group) && !forms.selected.contains_key(&group);
+        }
+        el.attr("required").is_some() && !self.raw_checked(el)
+    }
+
+    pub(super) fn select_missing(&self, el: ElementRef<'_>) -> Result<bool, String> {
+        let options = self.options(el, &mut Budget::default())?;
+        let Some(&first) = options.selected.first() else {
+            return Ok(true);
+        };
+        // An empty option is a placeholder only in a single-line select
+        // and only when the first option is a direct child of the control.
+        if first != 0 || select::listbox(el) {
+            return Ok(false);
+        }
+        let option = self.element(options.nodes[first])?;
+        Ok(option.parent().is_some_and(|n| n.id() == el.id()) && select::value(option).is_empty())
     }
 
     fn raw_checked(&self, el: ElementRef<'_>) -> bool {

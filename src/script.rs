@@ -169,6 +169,7 @@ struct Task {
     id: u32,
     delay: Option<u64>,
     request: Option<Request>,
+    classic: Option<String>,
     #[serde(default)]
     xhr: bool,
     #[serde(default)]
@@ -372,8 +373,12 @@ impl PageLoop {
                 if tasks.len() + requests.len() + result.tasks.len() > 32 {
                     return Err(String::from("too many pending tasks"));
                 }
-                let started =
-                    requests.len() + result.tasks.iter().filter(|t| t.request.is_some()).count();
+                let started = requests.len()
+                    + result
+                        .tasks
+                        .iter()
+                        .filter(|t| t.request.is_some() || t.classic.is_some())
+                        .count();
                 if started != 0 || completed {
                     activity.requests = activity
                         .requests
@@ -388,6 +393,13 @@ impl PageLoop {
                 }
                 for task in result.tasks {
                     let id = task.id;
+                    if let Some(src) = task.classic {
+                        if !self.javascript {
+                            return Err(String::from("page scripts disabled"));
+                        }
+                        modules.schedule_classic(id, src, tasks);
+                        continue;
+                    }
                     let request = task.request.is_some();
                     let cancellable = task.cancellable;
                     let job = task.run(self.network.clone(), url.clone());
@@ -445,8 +457,21 @@ impl PageLoop {
                             let _ = reply.send(result);
                         }
                     }
-                    Next::Task(Some(Ok(message))) => {
-                        turn(message, Vec::new(), &mut work, None)?;
+                    Next::Task(Some(Ok(mut message))) => {
+                        // Only the checked script fetcher can supply executable
+                        // source. Evaluate it in the page realm before load.
+                        let mut sources = Vec::new();
+                        if message["classic"].is_string() {
+                            let Value::String(code) = message["body"].take() else {
+                                return Err("invalid script response".into());
+                            };
+                            sources.push(Source {
+                                kind: Kind::Classic,
+                                src: message["classic"].as_str().map(str::to_owned),
+                                code,
+                            });
+                        }
+                        turn(message, sources, &mut work, None)?;
                     }
                     Next::Task(_) => return Err("page task failed".into()),
                 }
@@ -526,7 +551,7 @@ fn dispatch_turn<'js>(
     ctx: &Ctx<'js>,
     dispatch: &Function<'js>,
     sources: Vec<Source>,
-    event: Value,
+    mut event: Value,
     deadline: &Cell<Instant>,
     modules: &modules::Modules,
     pending: &mut Vec<Promise<'js>>,
@@ -551,13 +576,40 @@ fn dispatch_turn<'js>(
         let mut options = EvalOptions::default();
         options.strict = false;
         options.filename = Some(source.src.unwrap_or_else(|| "dashdom:classic".into()));
-        ctx.eval_with_options::<(), _>(source.code, options)
-            .map_err(|_| {
-                // Exception messages and stacks may echo credentials and source code.
-                let exception = ctx.catch();
-                let name = exception
-                    .as_object()
-                    .and_then(|e| e.get::<_, String>("name").ok());
+        if let Err(error) = ctx.eval_with_options::<(), _>(source.code, options) {
+            // Exception messages and stacks may echo credentials and source code.
+            let exception = ctx.catch();
+            let name = exception
+                .as_object()
+                .and_then(|e| e.get::<_, String>("name").ok());
+            // A late script's JS exception must not strand other elements
+            // waiting for load. Ordinary navigation and VM failures stay strict.
+            if event["classic"].is_string()
+                && error.is_exception()
+                && name.as_deref() != Some("InternalError")
+                && Instant::now() < deadline.get()
+            {
+                event["scriptError"] = Value::Bool(true);
+            } else if event["type"] == "ready"
+                && error.is_exception()
+                && matches!(
+                    name.as_deref(),
+                    Some(
+                        "Error"
+                            | "TypeError"
+                            | "ReferenceError"
+                            | "SyntaxError"
+                            | "RangeError"
+                            | "URIError"
+                            | "EvalError"
+                    )
+                )
+                && Instant::now() < deadline.get()
+                && modules.record_classic_exception()
+            {
+                // Only the read-only crawl opts in. Keep the normal job drain
+                // and remaining script order, even when this resource failed.
+            } else {
                 let category = match name.as_deref() {
                     Some("SyntaxError") => "syntax error",
                     Some("TypeError") => "type error or unsupported web API",
@@ -565,8 +617,9 @@ fn dispatch_turn<'js>(
                     Some("RangeError") => "range error",
                     _ => failure(),
                 };
-                format!("classic script {}: {category}", index + 1)
-            })?;
+                return Err(format!("classic script {}: {category}", index + 1));
+            }
+        }
         ctx.drain_jobs().map_err(|_| failure())?;
     }
     let message: String = dispatch.call((event.to_string(),)).map_err(|_| failure())?;
@@ -574,6 +627,14 @@ fn dispatch_turn<'js>(
         return Err(message);
     }
     ctx.drain_jobs().map_err(|_| failure())?;
+    // DOMContentLoaded and chunk handlers may insert further scripts in a
+    // microtask. Check load blockers only after running those jobs.
+    if event["type"] == "ready" || event.get("classic").is_some() {
+        dispatch
+            .call::<_, ()>((r#"{"type":"finishLoading"}"#,))
+            .map_err(|_| failure())?;
+        ctx.drain_jobs().map_err(|_| failure())?;
+    }
     // Top-level await may resume on a later fetch or timer turn.
     for index in (0..pending.len()).rev() {
         if let Some(result) = pending[index].result::<()>() {

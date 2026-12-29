@@ -68,6 +68,8 @@ pub struct CrawlSettings {
     pub language: Option<String>,
     /// Read ordered, bounded element texts in the same revision as the links.
     pub extract: Option<CrawlExtraction>,
+    /// Continue after recoverable classic script failures, with explicit counters.
+    pub recover_scripts: bool,
     /// Execute JS in a fresh, anonymous tab for each HTML document.
     pub javascript: Option<ScriptOptions>,
     /// Additional attempts per document URL on a transient GET failure (0–3).
@@ -96,6 +98,14 @@ impl CrawlExtraction {
             .map(|element| element.text)
             .collect())
     }
+}
+
+/// Incomplete classic script execution. No source URLs, text or stack traces.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct ScriptIssues {
+    pub blocked_sources: usize,
+    pub failed_sources: usize,
+    pub exceptions: usize,
 }
 
 /// A static control from the exact response used to create the live document.
@@ -182,6 +192,8 @@ pub struct CrawledPage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub control: Option<StaticControl>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub script_issues: Option<ScriptIssues>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<&'static str>,
 }
 
@@ -231,6 +243,7 @@ impl Pace {
 // Waiting for the next start holds a slot. Return it after the body is
 // consumed and *before* executing scripts, even at concurrency one.
 pub(crate) struct Access {
+    recover_scripts: bool,
     origin: url::Origin,
     overview: bool,
     extract: Option<CrawlExtraction>,
@@ -406,8 +419,13 @@ async fn visit(
                 initialized: false,
             });
         }
-        let tab = Browser::from_crawl(
-            network.for_crawl(access.clone()),
+        let mut page_network = network.for_crawl(access.clone());
+        let issues = access
+            .recover_scripts
+            .then(|| Arc::new(std::sync::Mutex::new(ScriptIssues::default())));
+        page_network.script_issues = issues.clone();
+        let loaded = Browser::from_crawl(
+            page_network,
             crate::network::ResponseBody {
                 url,
                 status: status.as_u16(),
@@ -415,7 +433,11 @@ async fn visit(
                 content,
             },
         )
-        .await?;
+        .await;
+        if let Some(counts) = issues {
+            page.script_issues = Some(counts.lock().unwrap().clone());
+        }
+        let tab = loaded?;
         if let Some(control) = &mut page.control {
             control.initialized = true;
         }
@@ -555,6 +577,9 @@ pub async fn crawl_with(
         }
         crate::document::selector(&extraction.selector).map_err(BrowserError::InvalidSelector)?;
     }
+    if settings.recover_scripts && settings.javascript.is_none() {
+        return Err(invalid("script recovery requires JavaScript"));
+    }
     let mut seed = policy.parse_url(seed)?;
     seed.set_fragment(None);
     if seed.as_str().len() > MAX_URL {
@@ -593,6 +618,7 @@ pub async fn crawl_with(
         return Ok(report);
     }
     let access = Arc::new(Access {
+        recover_scripts: settings.recover_scripts,
         origin: seed.origin(),
         overview: settings.overview,
         extract: settings.extract,
@@ -641,6 +667,7 @@ pub async fn crawl_with(
                     overview: None,
                     texts: None,
                     control: None,
+                    script_issues: None,
                     error: None,
                 };
                 let found = visit(

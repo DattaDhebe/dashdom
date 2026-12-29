@@ -11,6 +11,7 @@
     }
 
     const eventState = new WeakMap();
+    const shadowRoots = new WeakMap(), shadowData = new WeakMap();
     class Event {
         constructor(type, init = {}) {
             this.type = String(type);
@@ -22,7 +23,19 @@
             this.eventPhase = 0;
             eventState.set(this, {path:null, stopped:false, immediate:false, passive:false, canceled:false});
         }
-        composedPath() { return eventState.get(this).path?.slice() ?? []; }
+        composedPath() {
+            const {path, index} = eventState.get(this);
+            if (!path) return [];
+            const visible = [];
+            // A closed root hides its inner route from outside listeners.
+            // Light children entering via a slot remain visible outside it.
+            for (let i = path.length - 1; i >= 0; --i) {
+                const {closedStart, current} = path[i];
+                if (closedStart != null && (index < closedStart || index > i)) i = closedStart;
+                else visible.push(current);
+            }
+            return visible.reverse();
+        }
         get defaultPrevented() { return eventState.get(this).canceled; }
         get returnValue() { return !this.defaultPrevented; }
         set returnValue(value) { if (!value) this.preventDefault(); }
@@ -41,17 +54,56 @@
     for (const target of [Event, Event.prototype])
         for (const [key, value] of Object.entries({NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}))
             Object.defineProperty(target, key, {value, enumerable:true});
+    class CustomEvent extends Event {
+        constructor(type, init = {}) {
+            super(type, init);
+            this.detail = init.detail === undefined ? null : init.detail;
+        }
+    }
+    class PageTransitionEvent extends Event {
+        constructor(type, init = {}) {
+            super(type, init);
+            this.persisted = !!init.persisted;
+        }
+    }
     class KeyboardEvent extends Event {
         constructor(type, init = {}) {
             super(type, init);
             this.key = init.key ?? "";
             this.code = init.code ?? "";
             this.shiftKey = !!init.shiftKey;
-            this.altKey = this.ctrlKey = this.metaKey = this.repeat = false;
+            this.altKey = !!init.altKey;
+            this.ctrlKey = !!init.ctrlKey;
+            this.metaKey = !!init.metaKey;
+            this.repeat = !!init.repeat;
+            this.isComposing = !!init.isComposing;
+            this.location = Number(init.location) >>> 0;
             this.keyCode = this.which = init.keyCode ?? 0;
         }
+        getModifierState(key) {
+            switch (key) {
+                case "Control": return this.ctrlKey;
+                case "Shift": return this.shiftKey;
+                case "Alt": return this.altKey;
+                case "Meta": return this.metaKey;
+                default: return false;
+            }
+        }
     }
-    const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onfocus", "onblur",
+    class SubmitEvent extends Event {
+        constructor(type, init = {}) {
+            super(type, init);
+            this.submitter = init.submitter ?? null;
+        }
+    }
+    class FormDataEvent extends Event {
+        constructor(type, init = {}) {
+            super(type, init);
+            if (!(init.formData instanceof FormData)) throw new TypeError("expected form data");
+            this.formData = init.formData;
+        }
+    }
+    const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "oninvalid", "onformdata", "onfocus", "onblur",
         "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"];
     const listeners = new WeakMap();
     function captures(options) {
@@ -90,6 +142,49 @@
         list.delete(entry);
         entry.signal?.algorithms.delete(entry.remove);
     }
+    // Focus transitions use the same retargeting as their destination.
+    // A move between two descendants of one shadow tree ends at that root.
+    function relatedIn(related, tree) {
+        const views = new Map();
+        while (related) {
+            const root = related.getRootNode();
+            views.set(root, related);
+            related = shadowData.get(root)?.host;
+        }
+        while (tree && !views.has(tree)) tree = shadowData.get(tree)?.host.getRootNode();
+        return views.get(tree) || null;
+    }
+    function eventPath(start, event, state) {
+        const slots = [], path = state.path;
+        let target = start, related = state.related;
+        if (related) related = relatedIn(related, start.getRootNode());
+        for (let current = start; current;) {
+            if (target === related) break;
+            const entry = {current, target, related};
+            path.push(entry);
+            if (!(current instanceof Node)) break;
+            if (current === document) {
+                current = event.type === "load" ? null : globalThis;
+            } else if (shadowData.has(current)) {
+                const {host, mode} = shadowData.get(current);
+                const viaSlot = slots.pop();
+                if (mode === "closed") entry.closedStart = viaSlot ?? 0;
+                if (viaSlot === undefined) {
+                    if (!event.composed) break;
+                    target = host;
+                }
+                current = host;
+                if (state.related) related = relatedIn(state.related, host.getRootNode());
+            } else {
+                const parent = current.parentNode, slot = findSlot(current, parent, false);
+                if (slot) {
+                    slots.push(path.length);
+                    if (state.related) related = relatedIn(state.related, slot.getRootNode());
+                }
+                current = slot || parent;
+            }
+        }
+    }
     class EventTarget {
         constructor() { listeners.set(this, new Map()); }
         addEventListener(type, fn, options) {
@@ -119,23 +214,28 @@
             if (!state) throw new TypeError("expected Event");
             if (state.path) throw new Error("event already being dispatched");
             event.target = this === windowEvents ? globalThis : this;
-            // Capture the route before any listener can detach or move its target.
-            const path = state.path = [event.target];
+            const path = state.path = [];
+            function deliver(index, capture) {
+                const {current, target, related} = path[index];
+                state.index = index;
+                event.target = state.documentLoad ? document : target;
+                if (state.related) event.relatedTarget = related;
+                notify(current, event, capture, current === target ? 2 : capture ? 1 : 3, state);
+            }
             try {
-                for (let current = this; current instanceof Node;) {
-                    if (current === document) {
-                        path.push(globalThis);
-                        break;
-                    }
-                    current = current.parentNode;
-                    if (current) path.push(current);
-                }
+                // Capture the route before any listener can detach or move its target.
+                eventPath(event.target, event, state);
                 for (let i = path.length - 1; i >= 0 && !state.stopped; --i)
-                    notify(path[i], event, true, i ? 1 : 2, state);
-                for (let i = 0; i < path.length && !state.stopped && (!i || event.bubbles); ++i)
-                    notify(path[i], event, false, i ? 3 : 2, state);
+                    deliver(i, true);
+                for (let i = 0; i < path.length && !state.stopped; ++i)
+                    if (event.bubbles || path[i].current === path[i].target) deliver(i, false);
                 return !event.defaultPrevented;
             } finally {
+                const end = path.at(-1);
+                const clear = shadowData.has(end?.current);
+                event.target = state.documentLoad ? document : clear ? null : end?.target ?? null;
+                state.documentLoad = false;
+                if (state.related) event.relatedTarget = state.related = clear ? null : end?.related ?? null;
                 event.currentTarget = null;
                 event.eventPhase = 0;
                 state.path = null;
@@ -150,13 +250,13 @@
         }
         get code() {
             return this.name === "HierarchyRequestError" ? 3 : this.name === "NotFoundError" ? 8 :
-                this.name === "InvalidStateError" ? 11 : this.name === "AbortError" ? 20 :
+                this.name === "NotSupportedError" ? 9 : this.name === "InvalidStateError" ? 11 : this.name === "AbortError" ? 20 :
                 this.name === "TimeoutError" ? 23 : 0;
         }
     }
     for (const target of [DOMException, DOMException.prototype])
         for (const [key, value] of Object.entries({HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
-            INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}))
+            NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}))
             Object.defineProperty(target, key, {value, enumerable:true});
 
     // Cancellation runs before the abort event, independent of application
@@ -256,18 +356,26 @@
         selections.set(el, {start, end, direction});
     }
     // A host handle is stable even when an option's public index changes.
-    const nodeId = Symbol("nodeId"), localNames = new WeakMap();
+    const nodeId = Symbol("nodeId"), localNames = new WeakMap(), foreignNamespaces = new WeakMap();
     function node(handle) {
         const [index, kind] = Array.isArray(handle) ? handle : [handle, 1];
         if (index == null) return null;
         if (!nodes.has(index)) {
-            const tag = kind === 1 ? invoke("tag", index) : null;
+            const info = kind === 1 ? invoke("tagInfo", index) : null;
+            const tag = typeof info === "string" ? info : null;
             if (kind === 11) return new DocumentFragment(nodeId, index);
             const Wrapper = kind === 3 ? Text : kind === 8 ? Comment :
-                tag === "template" ? HTMLTemplateElement :
+                info?.[1] === "http://www.w3.org/2000/svg" ? SVGElement :
+                info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
+                tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
+                tag === "script" ? HTMLScriptElement :
                 tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
             const wrapper = new Wrapper(index);
             if (tag) localNames.set(wrapper, tag);
+            else if (info) {
+                localNames.set(wrapper, info[0]);
+                foreignNamespaces.set(wrapper, info[1]);
+            }
             nodes.set(index, wrapper);
         }
         return nodes.get(index);
@@ -278,20 +386,22 @@
         get ownerDocument() { return this === document ? null : document; }
         get isConnected() { return this === document || invoke("connected", this[nodeId]); }
         get parentNode() {
-            if (this === document) return null;
+            if (this === document || shadowData.has(this)) return null;
             return node(invoke("parent", this[nodeId])) || (this.isConnected ? document : null);
         }
         get parentElement() {
             const parent = this.parentNode;
             return parent instanceof Element ? parent : null;
         }
-        getRootNode() {
+        getRootNode(options) {
+            const composed = !!options?.composed;
             let root = this, parent;
-            while ((parent = root.parentNode)) root = parent;
+            while ((parent = root.parentNode || (composed && shadowData.get(root)?.host))) root = parent;
             return root;
         }
         cloneNode(deep = false) {
             if (this === document) throw new DOMException("Cannot clone document", "NotSupportedError");
+            if (shadowData.has(this)) throw new DOMException("Cannot clone shadow root", "NotSupportedError");
             return node(invoke("clone", childHandle(this), !!deep));
         }
         get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
@@ -308,6 +418,8 @@
             Object.defineProperty(target, key, {value, enumerable:true});
     }
     class CharacterData extends Node {
+        get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
+        get nextElementSibling() { return node(invoke("nextElementSibling", this[nodeId])); }
         get data() { return invoke("data", this[nodeId]); }
         set data(value) { invoke("setData", this[nodeId], value ?? ""); }
         get textContent() { return this.data; }
@@ -317,6 +429,7 @@
         remove() { invoke("remove", this[nodeId]); }
     }
     class Text extends CharacterData {
+        get assignedSlot() { return findSlot(this, this.parentNode, true); }
         get nodeType() { return 3; }
         get nodeName() { return "#text"; }
     }
@@ -405,6 +518,10 @@
                 throw new DOMException(error.message, "NotFoundError");
             throw error;
         }
+        // Inserting a subtree or fragment can connect any number of
+        // previously detached scripts. Parser and innerHTML nodes are inert.
+        if (detachedScripts.size)
+            for (const script of detachedScripts) prepareScript(script);
     }
     function editChildren(parent, operation, children) {
         if (children.length > 4096) throw new RangeError("too many children");
@@ -455,7 +572,56 @@
         get nodeName() { return "#document-fragment"; }
         getElementById(id) { return node(invoke("byId", this[nodeId], id)); }
     }
+    function activeIn(tree) {
+        for (let active = node(invoke("active")); active;) {
+            const root = active.getRootNode();
+            if (root === tree) return active;
+            active = shadowData.get(root)?.host;
+        }
+        return null;
+    }
+    class ShadowRoot extends DocumentFragment {
+        constructor(token, index, host, mode) {
+            if (token !== shadowData) throw new TypeError("Illegal constructor");
+            super(nodeId, index);
+            shadowData.set(this, {host, mode});
+            shadowRoots.set(host, this);
+        }
+        get host() { return shadowData.get(this).host; }
+        get mode() { return shadowData.get(this).mode; }
+        get slotAssignment() { return "named"; }
+        get activeElement() { return activeIn(this); }
+        get innerHTML() { return invoke("html", this[nodeId]); }
+        set innerHTML(value) { invoke("setHtml", this[nodeId], value === null ? "" : value); }
+    }
+    const shadowHosts = new Set(["article", "aside", "blockquote", "body", "div", "footer", "header",
+        "h1", "h2", "h3", "h4", "h5", "h6", "main", "nav", "p", "section", "span"]);
+    const reservedNames = new Set(["annotation-xml", "color-profile", "font-face", "font-face-src",
+        "font-face-uri", "font-face-format", "font-face-name", "missing-glyph"]);
+    function attributeName(element, key) {
+        return foreignNamespaces.has(element) ? String(key) : String(key).toLowerCase();
+    }
     class Element extends Container {
+        get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
+        get nextElementSibling() { return node(invoke("nextElementSibling", this[nodeId])); }
+        attachShadow(options) {
+            const mode = String(options?.mode);
+            if (mode !== "open" && mode !== "closed") throw new TypeError("Expected open or closed mode");
+            const assignment = options.slotAssignment === undefined ? "named" : String(options.slotAssignment);
+            if (assignment !== "named" && assignment !== "manual") throw new TypeError("Invalid slot assignment");
+            if (assignment !== "named" || options.delegatesFocus || options.clonable || options.serializable)
+                throw new DOMException("Unsupported shadow options", "NotSupportedError");
+            const tag = this.localName;
+            const custom = /^[a-z][a-z0-9_.-]*-[a-z0-9_.-]*$/.test(tag) && !reservedNames.has(tag);
+            if (!(this instanceof HTMLElement) || (!shadowHosts.has(tag) && !custom) || shadowRoots.has(this))
+                throw new DOMException("Cannot attach shadow root", "NotSupportedError");
+            return new ShadowRoot(shadowData, invoke("attachShadow", childHandle(this)), this, mode);
+        }
+        get shadowRoot() {
+            const root = shadowRoots.get(this);
+            return shadowData.get(root)?.mode === "open" ? root : null;
+        }
+        get assignedSlot() { return findSlot(this, this.parentNode, true); }
         // The engine has no layout viewport. A scroll request cannot move
         // an element or generate a scroll event.
         scrollIntoView() {}
@@ -475,10 +641,10 @@
         get style() { return inlineStyle(this); }
         set style(value) { this.setAttribute("style",value); }
         get localName() { return localNames.get(this) ?? invoke("tag", this[nodeId]); }
-        get tagName() { return this.localName.toUpperCase(); }
+        get tagName() { return foreignNamespaces.has(this) ? this.localName : this.localName.toUpperCase(); }
         get nodeName() { return this.tagName; }
         get nodeType() { return 1; }
-        get namespaceURI() { return invoke("namespace", this[nodeId]); }
+        get namespaceURI() { return foreignNamespaces.get(this) ?? "http://www.w3.org/1999/xhtml"; }
         get attributes() { return invoke("attributes", this[nodeId]).map(([name, value]) => ({name, value})); }
         get classList() { return new TokenList(this); }
         get dataset() {
@@ -507,12 +673,12 @@
         get outerHTML() { return invoke("outerHtml", this[nodeId]); }
         get innerHTML() { return invoke("html", this[nodeId]); }
         set innerHTML(value) { invoke("setHtml", this[nodeId], value); }
-        getAttribute(key) { return invoke("attr", this[nodeId], String(key).toLowerCase()); }
+        getAttribute(key) { return invoke("attr", this[nodeId], attributeName(this, key)); }
         hasAttribute(key) { return this.getAttribute(key) !== null; }
-        setAttribute(key, value) { invoke("set", this[nodeId], String(key).toLowerCase(), value); }
-        removeAttribute(key) { invoke("unset", this[nodeId], String(key).toLowerCase()); }
+        setAttribute(key, value) { invoke("set", this[nodeId], attributeName(this, key), value); }
+        removeAttribute(key) { invoke("unset", this[nodeId], attributeName(this, key)); }
         focus() { moveFocus(this); }
-        blur() { if (document.activeElement === this) moveFocus(null); }
+        blur() { if (activeIn(this.getRootNode()) === this) moveFocus(null); }
         insertAdjacentHTML(position, html) { invoke("adjacent", this[nodeId], String(position).toLowerCase(), html); }
         remove() { invoke("remove", this[nodeId]); }
         get selectedOptions() { if (this.tagName === "SELECT") return invoke("options", this[nodeId], "selected").map(node); }
@@ -529,6 +695,11 @@
             if (this.tagName === "SELECT") return invoke("options", this[nodeId], "value");
             if (this.tagName === "OPTION") return invoke("optionValue", this[nodeId]);
             const value = this.getAttribute("value");
+            if (value && this.tagName === "INPUT") {
+                const type = this.type.toLowerCase();
+                if (type === "number" && !Number.isFinite(numeric(value))) return "";
+                if (type === "email" || type === "url") return value.replace(/[\n\r]/g, "").trim();
+            }
             if (value != null) return value;
             if (this.tagName === "INPUT" && ["checkbox","radio"].includes(this.type.toLowerCase())) return "on";
             if (this.tagName === "TEXTAREA") return this.textContent;
@@ -538,7 +709,10 @@
             if (this.tagName === "SELECT") invoke("selectValue", this[nodeId], v);
             else {
                 const value = String(v), changed = textField(this) && value !== this.value;
+                if (this.tagName === "INPUT" && this.type.toLowerCase() === "number" && !numberBases.has(this))
+                    numberBases.set(this, numeric(this.getAttribute("value")));
                 this.setAttribute("value", value);
+                editedByUser.delete(this);
                 if (changed) selections.set(this, {start:value.length, end:value.length, direction:"none"});
             }
         }
@@ -555,6 +729,26 @@
             this.dispatchEvent(new Event("select", {bubbles:true}));
         }
         get form() { return node(invoke("form", this[nodeId])); }
+        get willValidate() { return candidate(this); }
+        get validity() {
+            if (!validityStates.has(this)) validityStates.set(this, new ValidityState(validityFields, this));
+            return validityStates.get(this);
+        }
+        get validationMessage() {
+            if (!candidate(this)) return "";
+            if (validationMessages.has(this)) return validationMessages.get(this);
+            const issues = validity(this);
+            return messages[Object.keys(messages).find(key => issues[key])] || "";
+        }
+        setCustomValidity(message) {
+            message = String(message);
+            if ((validationMessages.get(this) || "") === message) return;
+            invoke("customValidity", this[nodeId], message);
+            if (message) validationMessages.set(this, message);
+            else validationMessages.delete(this);
+        }
+        checkValidity() { return validate(this, false); }
+        reportValidity() { return validate(this, true); }
         get checked() { return invoke("checked", this[nodeId]); }
         set checked(value) { invoke("setChecked", this[nodeId], !!value); }
         click() {
@@ -567,7 +761,7 @@
             const changed = choice && (type === "checkbox" || !checked);
             // Click listeners observe the proposed state. Cancellation restores it.
             if (changed) this.checked = !checked;
-            if (!this.dispatchEvent(new Event("click", {bubbles:true, cancelable:true}))) {
+            if (!this.dispatchEvent(new Event("click", {bubbles:true, cancelable:true, composed:true}))) {
                 if (changed) {
                     this.checked = checked;
                     if (previous && previous.isConnected) previous.checked = true;
@@ -586,26 +780,24 @@
             if (changed) emitInput(this);
         }
         requestSubmit(submitter = null) {
-            if (submitting.has(this)) return;
-            submissions++;
+            checkSubmitter(this, submitter);
+            if (submitting.has(this) || constructingForms.has(this) || !this.isConnected) return;
+            const attempt = ++submissions;
             submitting.add(this);
-            const event = new Event("submit", {bubbles:true, cancelable:true});
-            event.submitter = submitter;
             try {
-                if (this.dispatchEvent(event) && this.isConnected) this.submit(submitter);
+                if (!this.noValidate && !submitter?.formNoValidate && !validate(this, true)) return;
+                const event = new SubmitEvent("submit", {bubbles:true, cancelable:true, submitter});
+                if (this.dispatchEvent(event) && submissions === attempt) submitForm(this, submitter);
             } finally { submitting.delete(this); }
         }
-        submit(submitter) {
-            const params = new URLSearchParams();
-            const normalize = s => s.replace(/\r\n?|\n/g, "\r\n");
-            for (const [key, value] of new FormData(this, submitter))
-                params.append(normalize(key), normalize(value));
-            const body = params.toString();
-            const action = invoke("resolveURL", -1, this.getAttribute("action") || address.href);
-            const post = this.getAttribute("method")?.toLowerCase() === "post";
-            navigation = {url:post ? action : action.split(/[?#]/)[0] + "?" + body,
-                          post, body:post ? body : "", content_type:"application/x-www-form-urlencoded", form:true};
-        }
+        // Direct submit bypasses interactive validation and the submit event.
+        submit() { submissions++; submitForm(this, null); }
+        get method() { return formMethod(this.getAttribute("method")); }
+        set method(value) { this.setAttribute("method", value); }
+        get formMethod() { return this.hasAttribute("formmethod") ? formMethod(this.getAttribute("formmethod")) : ""; }
+        set formMethod(value) { this.setAttribute("formmethod", value); }
+        get formAction() { return invoke("resolveURL", -1, this.getAttribute("formaction") || address.href); }
+        set formAction(value) { this.setAttribute("formaction", value); }
     }
     // Check the actual namespace and tag without a host round trip every
     // time a handle is wrapped. These interfaces describe existing nodes,
@@ -620,6 +812,103 @@
             return node instanceof HTMLElement && node.localName === "template";
         }
         get content() { return node(invoke("content", this[nodeId])); }
+    }
+    // Resolve current direct children without reparenting. Only the first
+    // slot with a matching name can receive a given child.
+    function slotName(child) {
+        return child instanceof Element ? child.slot : child instanceof Text ? "" : null;
+    }
+    function firstSlot(root, name) {
+        return root.querySelectorAll("slot").find(slot => slot instanceof HTMLSlotElement && slot.name === name) || null;
+    }
+    function findSlot(child, parent, openOnly) {
+        const root = shadowRoots.get(parent);
+        if (!root || (openOnly && shadowData.get(root).mode !== "open")) return null;
+        const name = slotName(child);
+        return name === null ? null : firstSlot(root, name);
+    }
+    function assigned(slot, fallback) {
+        const root = slot.getRootNode();
+        if (!shadowData.has(root)) return [];
+        const name = slot.name;
+        if (firstSlot(root, name) === slot) {
+            const children = root.host.childNodes.filter(child => slotName(child) === name);
+            if (children.length) return children;
+        }
+        return fallback ? slot.childNodes.filter(child => slotName(child) !== null) : [];
+    }
+    class HTMLSlotElement extends HTMLElement {
+        static [Symbol.hasInstance](node) {
+            return node instanceof HTMLElement && node.localName === "slot";
+        }
+        assignedNodes(options) {
+            if (!options?.flatten) return assigned(this, false);
+            const result = [], pending = assigned(this, true).reverse();
+            while (pending.length) {
+                const child = pending.pop();
+                if (child instanceof HTMLSlotElement && shadowData.has(child.getRootNode())) {
+                    for (const item of assigned(child, true).reverse()) pending.push(item);
+                } else result.push(child);
+            }
+            return result;
+        }
+        assignedElements(options) { return this.assignedNodes(options).filter(child => child instanceof Element); }
+    }
+    const freshScripts = new WeakSet(), detachedScripts = new Set();
+    let loadingScripts = 0;
+    function prepareScript(script) {
+        // Keep the insertion scan empty for ordinary DOM edits. Only newly
+        // created scripts with a source that are waiting to connect need it.
+        if (!script.isConnected || script.closest("template")) {
+            if (detachedScripts.size >= 64 && !detachedScripts.has(script))
+                throw new RangeError("too many detached scripts");
+            detachedScripts.add(script);
+            return;
+        }
+        detachedScripts.delete(script);
+        if (!script.hasAttribute("src")) return;
+        const type = script.type.trim().toLowerCase();
+        if (!["", "text/javascript", "application/javascript"].includes(type)) return;
+        // Snapshot the source once. A move or later src mutation must not
+        // schedule the same element twice, even before the first response.
+        freshScripts.delete(script);
+        if (script.noModule) return;
+        const src = script.getAttribute("src").trim();
+        let classic = "";
+        if (src && !script.integrity) {
+            try { classic = invoke("resolveURL", -1, src); }
+            catch { /* Invalid URLs fail asynchronously like fetch errors. */ }
+        }
+        enqueue({classic}, result => {
+            --loadingScripts;
+            // A script that threw was still fetched. Report its exception to
+            // the window without exposing the exception or page source.
+            if (result.scriptError) windowEvents.dispatchEvent(new Event("error", {cancelable:true}));
+            script.dispatchEvent(new Event(result.error ? "error" : "load"));
+        });
+        ++loadingScripts;
+    }
+    class HTMLScriptElement extends HTMLElement {
+        static [Symbol.hasInstance](node) {
+            return node instanceof HTMLElement && node.localName === "script";
+        }
+        get noModule() { return this.hasAttribute("nomodule"); }
+        set noModule(value) {
+            if (value) this.setAttribute("nomodule", "");
+            else this.removeAttribute("nomodule");
+        }
+        get integrity() { return this.getAttribute("integrity") ?? ""; }
+        set integrity(value) { this.setAttribute("integrity", value); }
+        setAttribute(key, value) {
+            key = String(key).toLowerCase();
+            super.setAttribute(key, value);
+            if (key === "src" && freshScripts.has(this)) prepareScript(this);
+        }
+        removeAttribute(key) {
+            key = String(key).toLowerCase();
+            super.removeAttribute(key);
+            if (key === "src") detachedScripts.delete(this);
+        }
     }
     class HTMLIFrameElement extends HTMLElement {
         static [Symbol.hasInstance](node) {
@@ -737,6 +1026,104 @@
     for (const name of handlerNames)
         Object.defineProperty(Element.prototype, name, {value:undefined, writable:true, configurable:true});
     // String entries only. Preserve duplicate fields and their document order.
+    const validationMessages = new WeakMap(), validityStates = new WeakMap(), validityFields = new WeakMap();
+    const editedByUser = new WeakSet(), numberBases = new WeakMap();
+    const messages = {
+        valueMissing:"Please fill out this field.",
+        typeMismatch:"Please enter a valid value.",
+        patternMismatch:"Please match the requested format.",
+        tooLong:"Please shorten this text.",
+        tooShort:"Please lengthen this text.",
+        rangeUnderflow:"The value is below the minimum.",
+        rangeOverflow:"The value is above the maximum.",
+        stepMismatch:"Please enter a value matching the allowed step.",
+        badInput:"Please enter a number."
+    };
+    function candidate(field) {
+        const tag = field.tagName, type = field.type.toLowerCase();
+        if (tag === "BUTTON" && !isSubmit(field)) return false;
+        if (tag === "INPUT" && ["hidden", "button", "reset", "image"].includes(type)) return false;
+        if ((tag === "INPUT" || tag === "TEXTAREA") && field.readOnly) return false;
+        return ["BUTTON","INPUT","SELECT","TEXTAREA"].includes(tag) &&
+            !invoke("fieldDisabled", field[nodeId]) && !field.closest("datalist");
+    }
+    function numeric(value) {
+        if (!/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(value)) return NaN;
+        const number = Number(value);
+        return Number.isFinite(number) ? number : NaN;
+    }
+    function numericIssues(field, value, issues) {
+        const n = numeric(value), min = numeric(field.min), max = numeric(field.max);
+        issues.rangeUnderflow = n < min;
+        issues.rangeOverflow = n > max;
+        if (field.step.toLowerCase() === "any") return;
+        const initial = numberBases.has(field) ? numberBases.get(field) : numeric(field.getAttribute("value"));
+        const base = Number.isFinite(min) ? min : Number.isFinite(initial) ? initial : 0;
+        const step = numeric(field.step), units = (n - base) / (step > 0 ? step : 1);
+        // Decimal steps such as 0.1 cannot be represented exactly.
+        issues.stepMismatch = Math.abs(units - Math.round(units)) > 1e-8;
+    }
+    const emailAddress = /^[a-z0-9.!#$%&'*+\/=?^_\x60{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+    function textIssues(field, type, value, issues) {
+        if (editedByUser.has(field)) {
+            const min = field.getAttribute("minlength"), max = field.getAttribute("maxlength");
+            issues.tooShort = /^\d+$/.test(min) && value.length < Number(min);
+            issues.tooLong = /^\d+$/.test(max) && value.length > Number(max);
+        }
+        if (field.tagName !== "INPUT") return;
+        const values = type === "email" && field.multiple ? value.split(",").map(v => v.trim()) : [value];
+        if (type === "email") issues.typeMismatch = values.some(v => !emailAddress.test(v));
+        if (type === "url") issues.typeMismatch = !URL.canParse(value);
+        const pattern = field.getAttribute("pattern");
+        if (pattern == null) return;
+        if (pattern.length > 1024 || value.length > 8192) throw new RangeError("form pattern limit exceeded");
+        let expression;
+        try { expression = new RegExp("^(?:" + pattern + ")$", "u"); }
+        catch { return; } // An invalid pattern imposes no constraint.
+        issues.patternMismatch = values.some(v => !expression.test(v));
+    }
+    function validity(field) {
+        const issues = {customError:validationMessages.has(field)};
+        const tag = field.tagName, type = field.type.toLowerCase();
+        if (tag === "INPUT" && type === "radio") {
+            issues.valueMissing = invoke("radioMissing", field[nodeId]);
+        } else if (tag === "SELECT") {
+            issues.valueMissing = field.required && invoke("selectMissing", field[nodeId]);
+        } else if (tag === "INPUT" && type === "checkbox") {
+            issues.valueMissing = field.required && !field.checked;
+        } else if (tag === "TEXTAREA" || (tag === "INPUT" && !["hidden","button","submit","reset","image","range","color"].includes(type))) {
+            const value = field.value;
+            issues.valueMissing = field.required && value === "" && candidate(field);
+            if (value && tag === "INPUT" && type === "number") numericIssues(field, value, issues);
+            else if (value && textField(field)) textIssues(field, type, value, issues);
+        }
+        issues.valid = !Object.values(issues).some(Boolean);
+        return issues;
+    }
+    class ValidityState {
+        constructor(token, field) {
+            if (token !== validityFields) throw new TypeError("Illegal constructor");
+            validityFields.set(this, field);
+        }
+    }
+    // Keep one live ValidityState per control, including after form edits.
+    for (const key of [...Object.keys(messages), "customError", "valid"])
+        Object.defineProperty(ValidityState.prototype, key, {
+            enumerable:true, get() { return !!validity(validityFields.get(this))[key]; }
+        });
+    function validate(subject, report) {
+        const form = subject.tagName === "FORM";
+        const fields = form ? invoke("fields", subject[nodeId]).map(node) : [subject];
+        let valid = true, focus = null;
+        for (const field of fields) {
+            if ((form && field.form !== subject) || !candidate(field) || validity(field).valid) continue;
+            valid = false;
+            const unhandled = field.dispatchEvent(new Event("invalid", {cancelable:true}));
+            if (report && unhandled && !focus && invoke("focusable", field[nodeId])) focus = field;
+        }
+        if (focus) focus.focus();
+        return valid;
+    }
     class Pairs {
         constructor() { this.pairs = []; }
         append(key, value) { this.pairs.push([String(key), String(value)]); }
@@ -757,21 +1144,59 @@
         [Symbol.iterator]() { return this.entries(); }
         forEach(fn, that) { for (const [k, v] of this.pairs) fn.call(that, v, k, this); }
     }
+    function checkSubmitter(form, submitter) {
+        if (!(form instanceof HTMLElement) || form.tagName !== "FORM") throw new TypeError("expected a form");
+        if (submitter == null) return;
+        if (!(submitter instanceof HTMLElement) || !isSubmit(submitter)) throw new TypeError("expected a submit button");
+        if (submitter.form !== form) throw new DOMException("Submitter belongs to another form", "NotFoundError");
+    }
+    function formMethod(raw) {
+        const method = raw?.toLowerCase();
+        return method === "post" || method === "dialog" ? method : "get";
+    }
+    function submitForm(form, submitter) {
+        if (!form.isConnected || constructingForms.has(form)) return;
+        const params = new URLSearchParams();
+        const normalize = s => s.replace(/\r\n?|\n/g, "\r\n");
+        for (const [key, value] of new FormData(form, submitter))
+            params.append(normalize(key), normalize(value));
+        const method = submitter?.formMethod || form.method;
+        if (!form.isConnected || method === "dialog") return;
+        const override = submitter?.getAttribute("formaction") ?? form.getAttribute("action");
+        const action = invoke("resolveURL", -1, override || address.href);
+        const post = method === "post", body = params.toString();
+        const hash = action.includes("#") ? action.slice(action.indexOf("#")) : "";
+        navigation = {url:post ? action : action.split(/[?#]/)[0] + "?" + body + hash,
+                      post, body:post ? body : "", content_type:"application/x-www-form-urlencoded", form:true};
+    }
+    const constructingForms = new WeakSet();
     class FormData extends Pairs {
         constructor(form, submitter) {
             super();
             if (form === undefined) return;
-            if (form.tagName !== "FORM") throw new TypeError("expected a form");
-            for (const field of invoke("fields", form[nodeId]).map(node)) {
-                const type = field.type.toLowerCase();
-                if (invoke("fieldDisabled", field[nodeId]) || !field.name || ["file","reset","button","image"].includes(type)) continue;
-                if ((field.tagName === "BUTTON" || type === "submit") && field !== submitter) continue;
-                if ((type === "checkbox" || type === "radio") && !field.checked) continue;
-                if (field.tagName === "SELECT") {
-                    for (const index of invoke("options", field[nodeId], "enabled"))
-                        this.append(field.name, node(index).value);
-                } else this.append(field.name, field.value);
-            }
+            checkSubmitter(form, submitter);
+            if (constructingForms.has(form)) throw new DOMException("Already constructing form data", "InvalidStateError");
+            constructingForms.add(form);
+            try {
+                for (const field of invoke("fields", form[nodeId]).map(node)) {
+                    const type = field.type.toLowerCase();
+                    if (invoke("fieldDisabled", field[nodeId]) || field.closest("datalist")) continue;
+                    if (field.tagName === "INPUT" && type === "image" && field === submitter) {
+                        const prefix = field.name ? field.name + "." : "";
+                        this.append(prefix + "x", "0");
+                        this.append(prefix + "y", "0");
+                        continue;
+                    }
+                    if (!field.name || ["file","reset","button","image"].includes(type)) continue;
+                    if ((field.tagName === "BUTTON" || type === "submit") && field !== submitter) continue;
+                    if ((type === "checkbox" || type === "radio") && !field.checked) continue;
+                    if (field.tagName === "SELECT") {
+                        for (const index of invoke("options", field[nodeId], "enabled"))
+                            this.append(field.name, node(index).value);
+                    } else this.append(field.name, field.value);
+                }
+                form.dispatchEvent(new FormDataEvent("formdata", {bubbles:true, formData:this}));
+            } finally { constructingForms.delete(form); }
         }
     }
     const urls = new WeakMap(), owners = new WeakMap();
@@ -873,30 +1298,39 @@
             }
         });
     }
-    for (const prop of ["id", "alt", "name", "type", "className", "lang", "dir", "title"]) {
+    for (const prop of ["id", "alt", "name", "type", "className", "lang", "dir", "title", "slot", "min", "max", "step", "pattern"]) {
         const attr = prop === "className" ? "class" : prop;
         Object.defineProperty(Element.prototype, prop, {
             get() { return this.getAttribute(attr) ?? ""; },
             set(v) { this.setAttribute(attr, v); }
         });
     }
-    for (const attr of ["disabled", "hidden", "multiple", "required"]) {
-        Object.defineProperty(Element.prototype, attr, {
+    for (const prop of ["disabled", "hidden", "multiple", "required", "readOnly", "noValidate", "formNoValidate"]) {
+        const attr = prop.toLowerCase();
+        Object.defineProperty(Element.prototype, prop, {
             get() { return this.hasAttribute(attr); },
             set(v) { if (v) this.setAttribute(attr,""); else this.removeAttribute(attr); }
         });
     }
     class Document extends Parent {
         get defaultView() { return globalThis; }
+        get readyState() { return readiness; }
+        get visibilityState() { return "visible"; }
+        get hidden() { return false; }
+        get prerendering() { return false; }
         get nodeType() { return 9; }
         get nodeName() { return "#document"; }
-        get activeElement() { return node(invoke("active")) || this.body; }
+        get activeElement() { return activeIn(this) || this.body; }
         get cookie() { return invoke("getCookie"); }
         set cookie(value) { invoke("setCookie", -1, value); }
-        createElement(name) { return node(invoke("create", -1, name)); }
+        createElement(name) {
+            const element = node(invoke("create", -1, name));
+            if (localNames.get(element) === "script") freshScripts.add(element);
+            return element;
+        }
         createElementNS(namespace, name) {
-            if (namespace !== "http://www.w3.org/1999/xhtml") throw new Error("unsupported element namespace");
-            return this.createElement(name);
+            if (namespace === "http://www.w3.org/1999/xhtml") return this.createElement(name);
+            return node(invoke("createNS", -1, name, namespace));
         }
         createDocumentFragment() { return new DocumentFragment(); }
         createComment(text) { return node(invoke("createComment", -1, String(text))); }
@@ -920,7 +1354,11 @@
         if (height !== undefined) image.setAttribute("height", height);
         return image;
     }
-    document.readyState = "loading";
+    let readiness = "loading";
+    function setReadiness(state) {
+        readiness = state;
+        document.dispatchEvent(new Event("readystatechange"));
+    }
     Object.defineProperty(document, "URL", {get: () => address.href});
     Object.defineProperty(document, "documentURI", {get: () => address.href});
     document.referrer = "";
@@ -957,6 +1395,36 @@
     function clearTimeout(id) {
         id = Number(id);
         if (pending.get(id)?.timer) cancelTask(id);
+    }
+    const resolved = Promise.resolve();
+    function queueMicrotask(callback) {
+        if (typeof callback !== "function") throw new TypeError("expected function");
+        resolved.then(() => callback());
+    }
+    const clock = Date.now, idleCallbacks = new Set();
+    class IdleDeadline {
+        constructor(timedOut) {
+            this.didTimeout = timedOut;
+            this.end = clock() + (timedOut ? 0 : 50);
+        }
+        timeRemaining() { return Math.max(0, Math.min(50, this.end - clock())); }
+    }
+    function requestIdleCallback(callback, options) {
+        if (typeof callback !== "function") throw new TypeError("expected function");
+        // Without a rendering loop, the next free task turn is the first
+        // opportunity to run idle work. Normal task and turn limits apply.
+        const timeout = Number(options?.timeout) >>> 0;
+        const start = clock();
+        const id = enqueue({delay:0, cancellable:true}, () => {
+            idleCallbacks.delete(id);
+            callback(new IdleDeadline(timeout > 0 && clock() - start >= timeout));
+        });
+        idleCallbacks.add(id);
+        return id;
+    }
+    function cancelIdleCallback(id) {
+        id = Number(id);
+        if (idleCallbacks.delete(id)) cancelTask(id);
     }
     function fetch(url, options = {}) {
         return requestResource(url, options ?? {}, false);
@@ -1052,14 +1520,14 @@
         for (const [key, value] of Object.entries({UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}))
             Object.defineProperty(target, key, {value, enumerable:true});
     function emitInput(el) {
-        for (const name of ["input","change"]) el.dispatchEvent(new Event(name, {bubbles:true}));
+        for (const name of ["input","change"]) el.dispatchEvent(new Event(name, {bubbles:true, composed:name === "input"}));
     }
     function moveFocus(next) {
         const old = node(invoke("active"));
         if (old === next || (next && !invoke("focusable", next[nodeId]))) return;
         function notify(el, type, relatedTarget, bubbles = false) {
-            const event = new Event(type, {bubbles});
-            event.relatedTarget = relatedTarget;
+            const event = new Event(type, {bubbles, composed:type !== "change"});
+            event.relatedTarget = eventState.get(event).related = relatedTarget;
             el.dispatchEvent(event);
         }
         if (old) {
@@ -1076,12 +1544,12 @@
         if (!next || invoke("active") != null || !invoke("focusable", next[nodeId])) return;
         invoke("focus", next[nodeId], true);
         notify(next, "focus", old);
-        if (document.activeElement === next) notify(next, "focusin", old, true);
+        if (node(invoke("active")) === next) notify(next, "focusin", old, true);
     }
     function isSubmit(el) {
         const type = el.type.toLowerCase();
         return (el.tagName === "BUTTON" && !["button", "reset"].includes(type)) ||
-            (el.tagName === "INPUT" && type === "submit");
+            (el.tagName === "INPUT" && (type === "submit" || type === "image"));
     }
     const blockingTypes = new Set(["", "text", "search", "url", "tel", "email", "password",
         "date", "month", "week", "time", "datetime-local", "number"]);
@@ -1133,6 +1601,7 @@
         if (next.length > 65536) throw Error("field length limit exceeded");
         if (!edited.has(el)) edited.set(el, value);
         el.value = next;
+        editedByUser.add(el);
         setRange(el, start + replacement.length, start + replacement.length);
         el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
     }
@@ -1278,25 +1747,32 @@
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
-        window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, KeyboardEvent, Image,
-        AbortController, AbortSignal, DOMException,
-        Document, DocumentFragment, HTMLElement, HTMLTemplateElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
+        window:globalThis, self:globalThis, document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
+        AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
+        Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){},
         localStorage:storage(0), sessionStorage:storage(1), fetch, XMLHttpRequest, FormData, URL, URLSearchParams,
-        setTimeout, clearTimeout,
+        setTimeout, clearTimeout, queueMicrotask, requestIdleCallback, cancelIdleCallback,
+        IdleDeadline, PageTransitionEvent,
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });
     return message => {
         const event = parse(message);
         if (event.type === "ready") {
-            document.readyState = "interactive";
+            setReadiness("interactive");
             document.dispatchEvent(new Event("DOMContentLoaded", {bubbles:true}));
-            document.readyState = "complete";
-            windowEvents.dispatchEvent(new Event("load"));
+        } else if (event.type === "finishLoading") {
+            if (readiness === "interactive" && !loadingScripts) {
+                setReadiness("complete");
+                const load = new Event("load");
+                eventState.get(load).documentLoad = true;
+                windowEvents.dispatchEvent(load);
+                windowEvents.dispatchEvent(new PageTransitionEvent("pageshow"));
+            }
         } else if (event.type === "traverse") {
             traverse(event.delta);
         } else if (event.type === "fragment") {
@@ -1335,6 +1811,7 @@
                 } else {
                     edited.delete(el);
                     el.value = event.value;
+                    editedByUser.add(el);
                     if (textField(el)) setRange(el, el.value.length, el.value.length);
                 }
                 emitInput(el);

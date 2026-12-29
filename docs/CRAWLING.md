@@ -30,6 +30,7 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--extract` | unset | Return the text of each CSS match in document order |
 | `--limit` | 100 | Return 1–100 matches per page. Requires `--extract` |
 | `--compare-static` | off | Add a before-script control. Requires `--extract` and `--javascript` |
+| `--recover-scripts` | off | Continue a partial read after certain classic scripts fail. Requires `--javascript` |
 | `--javascript` | off | Use a fresh JavaScript tab for every HTML page |
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5000 ms of DOM and network quiet. Requires `--javascript` |
@@ -49,6 +50,24 @@ The crawler honors the longer of the requested delay, applicable
 `Crawl-delay` and `Request-rate` intervals. For example, `Request-rate: 3/10`
 requires at least 3,334 ms between starts. An unsupported rate or one that
 requires more than 60 seconds between requests stops the crawl.
+
+### Partial reads
+
+Crawling normally stops processing a page when an initial script fails.
+If you need to read the rest of a document despite a missing or blocked
+classic script, opt in to recovery.
+
+```sh
+dashdom crawl https://example.org/ --javascript --extract h1 --compare-static --recover-scripts
+```
+
+Inspect `pages[].script_issues` before using a partial result. The
+`blocked_sources`, `failed_sources` and `exceptions` counters describe
+policy refusals, load errors and recoverable classic script exceptions
+during initialization. Check the page error, robots and request counters
+too. A recovered page can have stale or incomplete content. This option
+does not enable new origins, retry refused requests, expand budgets or
+ignore module and runtime failures. Normal navigation and MCP stay strict.
 
 The crawler passes each fetched document directly to the normal script loader.
 Script assets, module imports, fetch and XHR can make anonymous same-origin

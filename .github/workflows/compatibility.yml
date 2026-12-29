@@ -2,6 +2,11 @@ name: Public JavaScript read workflows
 
 on:
   workflow_dispatch:
+    inputs:
+      recover:
+        description: Continue after classic script failures and count partial reads separately
+        type: boolean
+        default: false
   push:
     branches: [codex/dashdom-v1-stability]
 
@@ -13,7 +18,8 @@ jobs:
     if: >-
       github.repository == 'DattaDhebe/dashdom' &&
       (github.event_name == 'workflow_dispatch' ||
-       contains(github.event.head_commit.message, '[live-compat]'))
+       contains(github.event.head_commit.message, '[live-compat]') ||
+       contains(github.event.head_commit.message, '[live-recover]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -31,7 +37,12 @@ jobs:
           cargo test --locked --release --lib crawl::
           cargo build --release --locked --bin dashdom
       - name: Read 100 sites in fresh confined processes
-        run: python -B benchmarks/compat/live_workflows.py --live --dashdom target/release/dashdom --output target/public-js-read.json
+        env:
+          RECOVER: ${{ inputs.recover || contains(github.event.head_commit.message, '[live-recover]') }}
+        run: |
+          args=()
+          if [[ "$RECOVER" == true ]]; then args+=(--recover-scripts); fi
+          python -B benchmarks/compat/live_workflows.py --live --dashdom target/release/dashdom --output target/public-js-read.json "${args[@]}"
       - name: Save classified outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

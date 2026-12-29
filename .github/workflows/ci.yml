@@ -44,6 +44,8 @@ jobs:
         run: |
           python -B benchmarks/compat/test_compat.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
+          python -B benchmarks/compat/test_interactions.py -v
+          python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q
           python -B benchmarks/compat/score.py docs/results/site-audit/paired.json
@@ -76,6 +78,11 @@ jobs:
         run: >-
           python -B benchmarks/compat/project_pages.py --current --dashdom
           ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
+      - name: Verify independent sessions and local JavaScript workflows
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python -B benchmarks/compat/sessions.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
       - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
         run: |

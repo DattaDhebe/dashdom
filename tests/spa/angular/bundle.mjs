@@ -7,7 +7,9 @@ import { build } from "esbuild";
 // libraries at build time so the browser doesn't need the JIT compiler.
 await build({
   entryPoints: ["angular/build/main.js"],
-  outfile: "angular/output/app.js",
+  outdir: "angular/output",
+  entryNames: "app",
+  splitting: true,
   bundle: true,
   minify: true,
   format: "esm",

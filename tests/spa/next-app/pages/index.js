@@ -12,6 +12,9 @@ export default function Departures() {
       <button onClick={() => router.push("/?train=G24", undefined, { shallow: true })}>
         Take G24
       </button>
+      {router.query.train === "G24" && (
+        <button onClick={() => router.push("/timetable?train=G24")}>View timetable</button>
+      )}
     </main>
   );
 }

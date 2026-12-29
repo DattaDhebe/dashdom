@@ -6,7 +6,7 @@ use tokio::{
     net::TcpListener,
 };
 
-async fn page(body: &str) -> Client {
+pub(super) async fn page(body: &str) -> Client {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let reply = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n<!doctype html><body><output id='log'></output>{body}");

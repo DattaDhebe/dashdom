@@ -1,4 +1,4 @@
-"""Check compiled Angular and Next.js navigation and Next.js history traversal."""
+"""Check real Angular and Next.js builds, lazy route chunks and history traversal."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
@@ -34,7 +34,9 @@ def build(names):
 def assets(name):
     if name == "angular":
         app = BUILD / "angular"
-        paths = {"/": app / "index.html", "/app.js": app / "output" / "app.js"}
+        paths = {"/": app / "index.html"}
+        for path in (app / "output").glob("*.js"):
+            paths["/" + path.name] = path
     else:
         app = BUILD / "next-app" / "out"
         paths = {"/": app / "index.html"}
@@ -45,7 +47,13 @@ def assets(name):
     return {route: (types[path.suffix], path.read_bytes()) for route, path in paths.items()}
 
 
-def check(binary, url, stage, steps):
+def expected_controls(title):
+    if title == "Departures for G24":
+        return ["Platform 9 at 10:25"]
+    return ["Take G24"] + (["View timetable"] if title == "Train G24" else [])
+
+
+def check(binary, url, stage, steps, verify_step):
     client = Worker("dashdom", binary, sys.stderr)
     try:
         client.deadline = perf_counter_ns() + 60_000_000_000
@@ -59,9 +67,10 @@ def check(binary, url, stage, steps):
             elif action:
                 client.call("dashdom_click", target={"role": "button", "name": action})
             client.call("dashdom_wait", selector="h1", text=title, timeout_ms=5000)
-            result = client.call("dashdom_extract", selector="h1, button", text_only=True)
-            if result["url"] != target or result["texts"] != [title, "Take G24"]:
+            result = client.call("dashdom_extract", selector="h1, button, main p, train-app p", text_only=True)
+            if result["url"] != target or result["texts"] != [title, *expected_controls(title)]:
                 raise RuntimeError(f"expected {target} and {title}, received {result}")
+            verify_step(None, action, title)
             if action:
                 stage[0] = "click propagation and recovery"
                 spa_events.check_trace(client)
@@ -99,16 +108,30 @@ def run(name, args):
         stage = ["startup"]
         try:
             selected = url + "?train=G24"
-            steps = [(None, url, "Choose a train"), ("Take G24", selected, "Train G24")]
-            # Angular's fixture uses a component signal with no popstate
-            # listener. Only the Next.js fixture owns a history-aware router.
-            if name == "next":
-                steps.extend([("back", url, "Choose a train"), ("forward", selected, "Train G24")])
-            spa_events.reference(args, name, url, requests, steps)
-            check(args.binary.resolve(strict=True), url, stage, steps)
+            timetable = url + "timetable?train=G24"
+            steps = [
+                (None, url, "Choose a train"),
+                ("Take G24", selected, "Train G24"),
+                ("View timetable", timetable, "Departures for G24"),
+                ("back", selected, "Train G24"),
+                ("back", url, "Choose a train"),
+                ("forward", selected, "Train G24"),
+                ("forward", timetable, "Departures for G24"),
+            ]
+
+            def verify_step(page, action, title):
+                chunks = [p for p in requests if "/timetable-" in p and p.endswith(".js")]
+                expected = 0 if action in (None, "Take G24") else 1
+                if len(chunks) != expected or "/timetable" in requests:
+                    raise RuntimeError(f"expected {expected} lazy route GETs without reload, got {requests}")
+                if page and page.locator("button, main p, train-app p").all_text_contents() != expected_controls(title):
+                    raise RuntimeError(f"unexpected route content after {action}")
+
+            spa_events.reference(args, name, url, requests, steps, verify_step)
+            check(args.binary.resolve(strict=True), url, stage, steps, verify_step)
             spa_events.verify_requests(requests)
-            navigation = "route, Back and Forward" if name == "next" else "route"
-            print(f"{name}: DashDOM passed mount, click propagation, lazy import recovery and {navigation} ({len(requests)} GETs).")
+            print(f"{name}: DashDOM passed mount, click propagation, lazy import recovery, "
+                  f"route chunk, Back and Forward ({len(requests)} GETs).")
             return True
         except (RuntimeError, TimeoutError, ValueError, KeyError) as error:
             print(f"{name}: failed at {stage[0]} after {len(requests)} GETs: {error}", file=sys.stderr)

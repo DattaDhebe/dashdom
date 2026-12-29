@@ -101,7 +101,8 @@ pub(crate) struct Dom {
     // Skip subtree scans on moves in documents that have never had a base.
     has_base_elements: bool,
     nodes: Vec<NodeId>,
-    templates: tree::Templates,
+    templates: tree::HostFragments,
+    shadows: tree::HostFragments,
     indices: HashMap<NodeId, usize>,
     pub(crate) generation: u64,
     pub revision: u64,
@@ -139,6 +140,7 @@ impl Dom {
             has_base_elements: false,
             nodes: Vec::new(),
             templates: Default::default(),
+            shadows: Default::default(),
             indices: HashMap::new(),
             generation,
             revision: generation.saturating_mul(1_000_000),
@@ -205,6 +207,11 @@ impl Dom {
 
     pub fn focus_reference(&self) -> Option<String> {
         self.active()
+            // MCP references belong to the document's own tree.
+            .filter(|&index| {
+                self.element(index)
+                    .is_ok_and(|el| el.ancestors().any(|n| n.value().is_document()))
+            })
             .map(|index| format!("g{}-e{}", self.generation, index))
     }
 
@@ -522,6 +529,19 @@ impl Dom {
             .any(|el| text.is_none_or(|t| visible_text(el, 4000).contains(t)))
     }
 
+    pub(crate) fn matches_exact_text(&self, selector: &Selector, text: &str) -> bool {
+        let mut matches = self
+            .html
+            .root_element()
+            .descendent_elements()
+            .filter(|el| selector.matches(el));
+        // Keep one character beyond the longest accepted expectation. A
+        // truncated prefix must never count as a complete answer.
+        matches
+            .next()
+            .is_some_and(|el| matches.next().is_none() && visible_text(el, 4001) == text)
+    }
+
     pub fn extract(&self, css: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
         let selector = selector(css)?;
         Ok(self
@@ -588,11 +608,22 @@ impl Dom {
                     .id();
                 return Ok(json!(self.node_handle(id)));
             }
-            "create" => {
-                if !valid_name(key) {
+            "create" | "createNS" => {
+                let html = op == "create";
+                let namespace = match (html, value) {
+                    (true, _) => html5ever::ns!(html),
+                    (false, "http://www.w3.org/2000/svg") => html5ever::ns!(svg),
+                    (false, "http://www.w3.org/1998/Math/MathML") => html5ever::ns!(mathml),
+                    _ => return Err("unsupported element namespace".into()),
+                };
+                if !valid_name(key)
+                    || (!html
+                        && (key.contains(':')
+                            || !matches!(key.as_bytes()[0], b'a'..=b'z' | b'A'..=b'Z' | b'_')))
+                {
                     return Err("invalid tag".into());
                 }
-                let extra = if key.eq_ignore_ascii_case("template") {
+                let extra = if html && key.eq_ignore_ascii_case("template") {
                     128
                 } else {
                     0
@@ -600,10 +631,14 @@ impl Dom {
                 self.charge(key.len() + extra)?;
                 let name = QualName::new(
                     None,
-                    html5ever::ns!(html),
-                    LocalName::from(key.to_ascii_lowercase()),
+                    namespace,
+                    if html {
+                        LocalName::from(key.to_ascii_lowercase())
+                    } else {
+                        LocalName::from(key)
+                    },
                 );
-                self.has_base_elements |= name.local.as_ref() == "base";
+                self.has_base_elements |= html && name.local.as_ref() == "base";
                 let id = self
                     .html
                     .tree
@@ -625,6 +660,13 @@ impl Dom {
                     .filter(|n| !n.value().is_document())
                     .map(|n| n.id());
                 return Ok(json!(parent.map(|id| self.node_handle(id))));
+            }
+            "attachShadow" => {
+                let root = self.attach_shadow(id)?;
+                return Ok(json!(self.node_handle(root).0));
+            }
+            "html" if current.value().is_fragment() => {
+                return self.serialize_shadow(id).map(Value::String);
             }
             "clone" => {
                 let copy = self.clone_node(id, key == "true")?;
@@ -657,12 +699,23 @@ impl Dom {
                 self.set_contents(id, op, key)?;
                 return Ok(Value::Null);
             }
-            "connected" => return Ok(json!(current.ancestors().any(|n| n.value().is_document()))),
-            "firstChild" | "lastChild" | "previousSibling" | "nextSibling" => {
+            "connected" => return Ok(json!(self.is_connected(id))),
+            "firstChild"
+            | "lastChild"
+            | "previousSibling"
+            | "nextSibling"
+            | "previousElementSibling"
+            | "nextElementSibling" => {
                 let target = match op {
                     "firstChild" => current.first_child(),
                     "lastChild" => current.last_child(),
                     "previousSibling" => current.prev_sibling(),
+                    "previousElementSibling" => {
+                        current.prev_siblings().find(|n| n.value().is_element())
+                    }
+                    "nextElementSibling" => {
+                        current.next_siblings().find(|n| n.value().is_element())
+                    }
                     _ => current.next_sibling(),
                 };
                 let child = target.filter(|n| !n.value().is_doctype()).map(|n| n.id());
@@ -716,6 +769,8 @@ impl Dom {
             "checked" => return Ok(json!(self.is_checked(el))),
             "setChecked" => self.set_checked(index as usize, key == "true")?,
             "checkedPeer" => return Ok(json!(self.forms().selected(index as usize))),
+            "radioMissing" => return Ok(json!(self.radio_missing(el))),
+            "selectMissing" => return Ok(json!(self.select_missing(el)?)),
             "optionValue" => return Ok(json!(select::value(el))),
             "selected" => return Ok(json!(self.option_selected(el)?)),
             "setSelected" => self.set_option_selected(index as usize, key == "true")?,
@@ -733,6 +788,7 @@ impl Dom {
             }
             "focusable" => return Ok(json!(self.can_focus(el))),
             "selectionChanged" => self.charge(0)?,
+            "customValidity" => self.charge(key.len())?,
             "fieldDisabled" => return Ok(json!(self.field_disabled(el)?)),
             "focus" => {
                 let next = (key == "true").then_some(index as usize);
@@ -771,6 +827,14 @@ impl Dom {
                 return Ok(match self.href_base(el).join(raw) {
                     Ok(url) => json!(url.as_str()),
                     Err(_) => json!(raw),
+                });
+            }
+            "tagInfo" => {
+                let name = &el.value().name;
+                return Ok(if name.ns == html5ever::ns!(html) {
+                    json!(name.local.as_ref())
+                } else {
+                    json!([name.local.as_ref(), name.ns.as_ref()])
                 });
             }
             "namespace" => return Ok(json!(el.value().name.ns.as_ref())),
@@ -824,17 +888,24 @@ impl Dom {
         let Some(index) = self.focused else {
             return;
         };
-        let focused = self.nodes[index];
-        if moved(focused)
-            || self
+        let mut current = self.nodes[index];
+        loop {
+            let parent = self
                 .html
                 .tree
-                .get(focused)
+                .get(current)
                 .unwrap()
-                .ancestors()
-                .any(|node| Some(node.id()) == replacing || moved(node.id()))
-        {
-            self.focused = None;
+                .parent()
+                .map(|n| n.id());
+            // Replacing a host's light children leaves its shadow tree intact.
+            if moved(current) || (parent.is_some() && parent == replacing) {
+                self.focused = None;
+                break;
+            }
+            let Some(next) = parent.or_else(|| self.shadows.host(current)) else {
+                break;
+            };
+            current = next;
         }
     }
 
@@ -978,6 +1049,34 @@ fn truncate(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shadow_cycle_preflight_preserves_earlier_children_and_revision() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org").unwrap(),
+            200,
+            "<div><input></div>",
+            7,
+        )
+        .unwrap();
+        let host = dom.call("query", -1, "div", "").unwrap().as_i64().unwrap() as i32;
+        let field = dom.call("query", -1, "input", "").unwrap();
+        let root = dom
+            .call("attachShadow", host, "", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        let revision = dom.revision;
+        let args = json!([field, host]).to_string();
+        assert_eq!(
+            dom.call("editChildren", root, "append", &args).unwrap_err(),
+            "invalid hierarchy"
+        );
+        assert_eq!(dom.revision, revision);
+        assert_eq!(dom.call("children", host, "", "").unwrap(), json!([field]));
+        assert_eq!(dom.call("children", root, "", "").unwrap(), json!([]));
+        assert_eq!(dom.call("connected", root, "", "").unwrap(), true);
+    }
 
     #[test]
     fn mixed_child_handles_survive_text_updates_removal_and_reinsertion() {

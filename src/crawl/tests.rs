@@ -79,6 +79,14 @@ impl Site {
                         "/allowed" => "301 Found\nLocation: /guide/final\n\n",
                         "/guide/final" => "200 OK\n\nFinal",
                         "/live" => "200 OK\n\n<title>Initial</title><body><script src='/load.js'></script>",
+                        "/partial" => r#"200 OK
+
+<main>Wait</main>
+<script src="https://example.org/blocked.js"></script>
+<script src="/private"></script>
+<script src="/missing"></script>
+<script>throw new Error("sensitive message")</script>
+<script>document.querySelector("main").textContent = "Ready"</script>"#,
                         "/compare" => r#"200 OK
 
 <main><p>Loading</p><p>Other</p></main>
@@ -156,6 +164,59 @@ fn options() -> CrawlOptions {
         delay_ms: 0,
         ..CrawlOptions::default()
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn partial_crawls_report_skipped_classics_without_replaying_blocked_requests() {
+    let site = Site::new("200 OK\n\nUser-agent: *\nDisallow: /private\n").await;
+    let seed = format!("{}/partial", site.origin);
+    let policy = NetworkPolicy::new(true);
+    let mut settings = CrawlSettings {
+        javascript: Some(ScriptOptions {
+            idle_ms: 5,
+            ..Default::default()
+        }),
+        extract: Some(CrawlExtraction {
+            selector: "main".into(),
+            limit: 1,
+            compare_static: true,
+        }),
+        ..Default::default()
+    };
+    let strict = crawl_with(&seed, policy, options(), settings.clone())
+        .await
+        .unwrap();
+    assert!(strict.pages[0].error.is_some());
+    assert!(strict.pages[0].script_issues.is_none());
+    assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/partial"]);
+    site.requests.lock().unwrap().clear();
+    settings.recover_scripts = true;
+    let result = crawl_with(&seed, policy, options(), settings.clone())
+        .await
+        .unwrap();
+    let page = &result.pages[0];
+    assert_eq!(page.error, None, "{page:?}");
+    let issues = page.script_issues.as_ref().unwrap();
+    assert_eq!(issues.blocked_sources, 2);
+    assert_eq!(issues.failed_sources, 1);
+    assert_eq!(issues.exceptions, 1);
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    assert_eq!(page.control.as_ref().unwrap().texts, ["Wait"]);
+    assert_eq!(result.javascript.as_ref().unwrap().blocked_by_robots, 1);
+    assert!(!serde_json::to_string(&result)
+        .unwrap()
+        .contains("sensitive message"));
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/robots.txt", "/partial", "/missing"]
+    );
+    site.requests.lock().unwrap().clear();
+    settings.javascript.as_mut().unwrap().max_subrequests = 0;
+    let result = crawl_with(&seed, policy, options(), settings)
+        .await
+        .unwrap();
+    assert_eq!(result.javascript.unwrap().over_budget, 1);
+    assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/partial"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

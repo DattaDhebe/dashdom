@@ -143,6 +143,8 @@ pub(crate) struct Network {
     pub(crate) content: ContentPolicy,
     policy: NetworkPolicy,
     crawl: Option<Arc<crate::crawl::Access>>,
+    /// Per-page diagnostics enabled only for opt-in, read-only crawls.
+    pub(crate) script_issues: Option<Arc<std::sync::Mutex<crate::crawl::ScriptIssues>>>,
     clients: Arc<Mutex<HashMap<String, Client>>>,
     pub(crate) cookie_jar: Arc<Cookies>,
     pub language: String,
@@ -193,6 +195,7 @@ impl Network {
             policy,
             content: ContentPolicy::default(),
             crawl: None,
+            script_issues: None,
             clients: Arc::default(),
             cookie_jar: Arc::default(),
             language: "en".to_owned(),

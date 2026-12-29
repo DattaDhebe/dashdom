@@ -365,7 +365,7 @@ impl Dom {
             && !el
                 .attr("type")
                 .is_some_and(|s| s.eq_ignore_ascii_case("hidden"))
-            && el.ancestors().any(|n| n.value().is_document())
+            && self.is_connected(el.id())
             && self
                 .check_control_state(self.indices[&el.id()], false)
                 .is_ok()
@@ -532,20 +532,26 @@ impl Dom {
         })
     }
 
+    pub(crate) fn named_control(&self, role: &str, name: &str) -> Result<Option<Control>, String> {
+        if name.trim().is_empty() {
+            return Err("control name must not be empty".into());
+        }
+        let mut page = self.controls(Some(role), Some(name), 0, 1)?;
+        if page.total > 1 {
+            return Err("ambiguous control".into());
+        }
+        Ok(page.controls.pop())
+    }
+
     pub(crate) fn resolve_control(
         &self,
         role: &str,
         name: &str,
         fill: bool,
     ) -> Result<usize, String> {
-        if name.trim().is_empty() {
-            return Err("control name must not be empty".into());
-        }
-        let page = self.controls(Some(role), Some(name), 0, 1)?;
-        if page.total > 1 {
-            return Err("ambiguous control".into());
-        }
-        let control = page.controls.first().ok_or("no matching control")?;
+        let control = self
+            .named_control(role, name)?
+            .ok_or("no matching control")?;
         let index = self.reference(&control.reference)?;
         self.check_control_state(index, fill)?;
         if fill && !matches!(control.role.as_str(), "textbox" | "combobox" | "listbox") {

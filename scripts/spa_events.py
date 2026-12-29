@@ -72,7 +72,7 @@ def add_reference_flags(parser):
     parser.add_argument("--chrome", type=Path, help="Chrome executable for --browser chrome")
 
 
-def reference(args, name, url, requests, steps):
+def reference(args, name, url, requests, steps, verify_step=None):
     """Replay the same user actions. Require the expected output independently."""
     if not args.browsers:
         return
@@ -102,6 +102,8 @@ def reference(args, name, url, requests, steps):
                     page.get_by_role("heading", name=title, exact=True).wait_for()
                     if page.url != target:
                         raise RuntimeError(f"{engine} expected {target}, got {page.url}")
+                    if verify_step:
+                        verify_step(page, action, title)
                     if action:
                         actual = page.locator(OUTPUT).text_content()
                         if actual != TRACE:

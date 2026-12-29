@@ -233,11 +233,44 @@ struct ActionArgs {
     target: Option<Locator>,
     /// Fail before dispatch if the page revision differs.
     revision: Option<u64>,
+    /// Wait for one enabled named target before dispatch. Omit for immediate
+    /// resolution. Cannot be used with element_ref or an implicit focus.
+    #[schemars(range(min = 1, max = 30000))]
+    wait_ms: Option<u64>,
     #[serde(default)]
     view: View,
 }
 
 impl ActionArgs {
+    async fn prepare(
+        &self,
+        browser: &Browser,
+        editable: bool,
+    ) -> Result<(ControlTarget<'_>, Option<u64>), BrowserError> {
+        let target = self.resolve()?;
+        let Some(ms) = self.wait_ms else {
+            return Ok((target, self.revision));
+        };
+        let ControlTarget::Named { role, name } = target else {
+            return Err(BrowserError::Document(
+                "wait_ms requires a named target".into(),
+            ));
+        };
+        if !(1..=30000).contains(&ms) {
+            return Err(BrowserError::Document("wait_ms must be 1 to 30000".into()));
+        }
+        let revision = browser
+            .wait_for_control(
+                role,
+                name,
+                editable,
+                self.revision,
+                Duration::from_millis(ms),
+            )
+            .await?;
+        Ok((target, Some(revision)))
+    }
+
     fn resolve(&self) -> Result<ControlTarget<'_>, BrowserError> {
         match (self.element_ref.as_deref(), self.target.as_ref()) {
             (Some(reference), None) => Ok(ControlTarget::Reference(reference)),
@@ -308,6 +341,10 @@ struct WaitArgs {
     /// May be omitted for an idle-only wait.
     selector: Option<String>,
     text: Option<String>,
+    /// Require exactly one matching element and its complete normalized text.
+    /// Combine with idle_ms to require a stable result. Defaults to false.
+    #[serde(default)]
+    exact: bool,
     /// Require a stable DOM and no pending network requests or module evaluations.
     #[schemars(range(min = 1, max = 5000))]
     idle_ms: Option<u64>,
@@ -444,36 +481,46 @@ impl Action {
                 }
                 return Ok(json!({"url":browser.source_url()?,"elements":elements}));
             }
-            Self::Fill(args, value) => (
-                browser
-                    .fill_target(args.resolve()?, &value, args.revision)
-                    .await?,
-                args.view,
-            ),
-            Self::Select(args, values) => (
-                browser
-                    .select(args.resolve()?, &values, args.revision)
-                    .await?,
-                args.view,
-            ),
-            Self::Click(args) => (
-                browser.click_target(args.resolve()?, args.revision).await?,
-                args.view,
-            ),
-            Self::Press(args, key) => (
-                browser.press(args.resolve()?, key, args.revision).await?,
-                args.view,
-            ),
+            Self::Fill(args, value) => {
+                let (target, revision) = args.prepare(browser, true).await?;
+                (
+                    browser.fill_target(target, &value, revision).await?,
+                    args.view,
+                )
+            }
+            Self::Select(args, values) => {
+                let (target, revision) = args.prepare(browser, true).await?;
+                (browser.select(target, &values, revision).await?, args.view)
+            }
+            Self::Click(args) => {
+                let (target, revision) = args.prepare(browser, false).await?;
+                (browser.click_target(target, revision).await?, args.view)
+            }
+            Self::Press(args, key) => {
+                let (target, revision) = args.prepare(browser, false).await?;
+                (browser.press(target, key, revision).await?, args.view)
+            }
             Self::Interact(args) => {
                 let control = args.control;
-                let target = if control.target.is_none() && control.element_ref.is_none() {
-                    None
+                let (target, revision) = if control.target.is_none()
+                    && control.element_ref.is_none()
+                    && control.wait_ms.is_none()
+                {
+                    (None, control.revision)
                 } else {
-                    Some(control.resolve()?)
+                    let editable = matches!(
+                        args.action,
+                        Interaction::Type
+                            | Interaction::InsertText
+                            | Interaction::Delete
+                            | Interaction::Backspace
+                    );
+                    let (target, revision) = control.prepare(browser, editable).await?;
+                    (Some(target), revision)
                 };
                 (
                     browser
-                        .interact(target, args.action, args.text.as_deref(), control.revision)
+                        .interact(target, args.action, args.text.as_deref(), revision)
                         .await?,
                     control.view,
                 )
@@ -488,9 +535,10 @@ impl Action {
                 }
                 (
                     browser
-                        .wait_for(
+                        .wait_for_match(
                             args.selector.as_deref(),
                             args.text.as_deref(),
+                            args.exact,
                             args.idle_ms.map(Duration::from_millis),
                             Duration::from_millis(ms),
                         )

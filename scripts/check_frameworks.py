@@ -59,6 +59,14 @@ main.textContent = tests.every(Boolean) ? "ready" : tests.join(",");
 # dispatch, state updates and keyed element moves for both implementations.
 VIEW = """
 history.replaceState({train: ""}, "", "/");
+const root = document.querySelector("main");
+const serverNodes = Array.from(root.querySelectorAll("section, h1, p, button"));
+function mounted() {
+    const nodes = Array.from(root.querySelectorAll("section, h1, p, button"));
+    const reused = serverNodes.length === nodes.length &&
+        serverNodes.every((node, i) => node === nodes[i]);
+    root.setAttribute("data-ready", reused ? "hydrated" : "mounted");
+}
 function view(h, train, update) {
     const platforms = {G24: "Platform 4", N80: "Platform 7", B51: "Platform 2"};
     const trains = Object.keys(platforms).filter(id => id !== train);
@@ -80,32 +88,45 @@ MOUNT = {
 function App() {
     const [train, update] = React.useState("");
     React.useLayoutEffect(() => {
+        mounted();
         const restore = event => update(event.state.train);
         window.addEventListener("popstate", restore);
         return () => window.removeEventListener("popstate", restore);
     }, []);
     return view(React.createElement, train, update);
 }
-ReactDOM.createRoot(document.querySelector("main")).render(React.createElement(App));
+if (serverNodes.length) {
+    ReactDOM.hydrateRoot(root, React.createElement(App), {
+        onRecoverableError: () => root.setAttribute("data-ready", "recovered")
+    });
+} else {
+    ReactDOM.createRoot(root).render(React.createElement(App));
+}
 """,
     "vue": """
-Vue.createApp({
+const create = serverNodes.length ? Vue.createSSRApp : Vue.createApp;
+create({
     setup() {
         const train = Vue.ref("");
         const update = id => train.value = id;
+        Vue.onMounted(mounted);
         window.addEventListener("popstate", event => update(event.state.train));
         return () => view(Vue.h, train.value, update);
     }
-}).mount(document.querySelector("main"));
+}).mount(root);
 """,
 }
 
 
-def routes_for(name, directory):
+def routes_for(name, directory, hydrate=False):
     routes = {"/": ("text/html", DOM)}
     if name == "dom":
         return routes
-    page = '<!doctype html><meta charset="utf-8"><main></main>'
+    # No indentation text nodes. The markup must match the runtime's initial
+    # view exactly so a fallback client render cannot pass as hydration.
+    server = ('<section data-train="home"><h1>Choose a train</h1><p>Departures</p>'
+              '<button>Take G24</button><button>Take N80</button><button>Take B51</button></section>')
+    page = '<!doctype html><meta charset="utf-8"><main>' + (server if hydrate else "") + '</main>'
     for filename, member, digest in RUNTIMES[name]:
         data = (directory / filename).read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
@@ -123,11 +144,13 @@ def routes_for(name, directory):
 HOME = ("home", "/", "Choose a train", "Departures", "G24", "N80", "B51")
 FIRST = ("G24", "/train/G24", "Train G24", "Platform 4", "N80", "B51", "G24")
 SECOND = ("N80", "/train/N80", "Train N80", "Platform 7", "G24", "B51", "N80")
+THIRD = ("B51", "/train/B51", "Train B51", "Platform 2", "G24", "N80", "B51")
 STEPS = [(None, HOME), ("Take G24", FIRST), ("Take N80", SECOND),
-         ("back", FIRST), ("back", HOME), ("forward", FIRST)]
+         ("back", FIRST), ("back", HOME), ("forward", FIRST),
+         ("Take B51", THIRD), ("back", FIRST), ("forward", THIRD)]
 
 
-def exercise(browser, base, name):
+def exercise(browser, base, name, ready):
     browser.call("dashdom_navigate", url=base + "/")
     if name == "dom":
         result = browser.call("dashdom_extract", selector="main", text_only=True)
@@ -135,6 +158,7 @@ def exercise(browser, base, name):
             raise RuntimeError(f"DOM interface checks failed: {result['texts']}")
         return
 
+    browser.call("dashdom_wait", selector=ready, timeout_ms=5000)
     refs = {}
 
     def check(train, path, title, info, *order):
@@ -158,8 +182,10 @@ def exercise(browser, base, name):
             spa_events.check_trace(browser)
 
 
-def run(args, name, routes):
+def run(args, name, routes, hydrate=False):
     requests = []
+    mode = "hydrated" if hydrate else "mounted"
+    ready = f'main[data-ready="{mode}"]'
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -182,9 +208,16 @@ def run(args, name, routes):
         try:
             base = f"http://127.0.0.1:{site.server_port}"
             if name != "dom":
-                spa_events.reference(args, name, base + "/", requests, [
+                def verify_step(page, action, title):
+                    page.locator(ready).wait_for()
+                    state = next(step for _, step in STEPS if step[2] == title)
+                    expected = [title, state[3], *("Take " + t for t in state[4:])]
+                    if page.locator("h1, p, button").all_text_contents() != expected:
+                        raise RuntimeError(f"{name} unexpected keyed update after {action}")
+
+                spa_events.reference(args, f"{name} {mode}", base + "/", requests, [
                     (action, base + state[1], state[2]) for action, state in STEPS
-                ])
+                ], verify_step)
             browser = Worker("dashdom", args.binary.resolve(), sys.stderr)
             try:
                 # A fresh debug executable can take over 15 seconds to start
@@ -192,7 +225,7 @@ def run(args, name, routes):
                 browser.deadline = perf_counter_ns() + 60_000_000_000
                 browser.handshake()
                 browser.deadline = perf_counter_ns() + 15_000_000_000
-                exercise(browser, base, name)
+                exercise(browser, base, name, ready)
             finally:
                 clean = browser.close()
         finally:
@@ -203,7 +236,7 @@ def run(args, name, routes):
     if not clean or [p for p in requests if p != spa_events.MISSING] != list(routes):
         raise RuntimeError(f"{name} unexpected requests or unclean shutdown, {requests!r}")
     check = ("element interfaces" if name == "dom" else
-             "mount, click propagation, lazy import recovery, two keyed updates, back twice and forward")
+             f"{mode}, click propagation, lazy import recovery, three keyed updates and history branching")
     print(f"{name} passed {check} ({len(requests)} GETs).")
 
 
@@ -221,6 +254,8 @@ def main():
     names = ["dom"] if args.dom_only else [args.framework] if args.framework else ["dom", *RUNTIMES]
     for name in names:
         run(args, name, routes_for(name, args.archives))
+        if name != "dom":
+            run(args, name, routes_for(name, args.archives, hydrate=True), hydrate=True)
 
 
 if __name__ == "__main__":

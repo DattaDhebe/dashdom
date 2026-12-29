@@ -1,28 +1,44 @@
 # Single-page app navigation and event checks
 
-This is a diagnostic suite. A failure is a compatibility result. Both
-checks require a real client-side mount, a click on **Take G24**, an
-updated heading and a URL ending in `/?train=G24` with no document reload.
+The [compiled application checks](../../scripts/check_spa_builds.py) open a
+departure board and click **Take G24**, then **View timetable**. They check
+the URL, heading and available controls at every step, including two Back
+and two Forward actions.
 
-- Angular 21.2.25 uses a standalone component, a signal and native history.
-  The Angular compiler and linker compile the application and libraries
-  ahead of time. esbuild produces a module for the browser.
+| Route | Expected heading | Content |
+| --- | --- | --- |
+| `/` | Choose a train | Take G24 |
+| `/?train=G24` | Train G24 | Take G24 and View timetable |
+| `/timetable?train=G24` | Departures for G24 | Platform 9 at 10:25 |
+
+The timetable chunk must first load on the second click. Returning to the
+page through history must reuse the chunk. The local server verifies a
+single document request and one timetable JavaScript request.
+
+- Angular 21.2.25 uses an ahead-of-time compiled standalone component.
+  Signals and a `popstate` listener restore the view from native history.
+  esbuild splits the timetable data into an ES module loaded by `import()`.
+  This fixture does not install Angular Router.
 - Next.js 16.5.3 uses the Pages Router, React 19.3.1 and a webpack static
   export. The initial document contains only a loading message. The button
   appears after hydration, then shallow routing updates the query string.
-  Back and Forward must restore both the heading and the URL. The test
-  checks this with the same document and no additional import requests.
+  The second click uses the Pages Router to load another page through
+  a dynamically inserted classic script. App Router, server components
+  and server-side navigation are outside this fixture.
 
 Next.js calls `window.scrollTo` while restoring a route. DashDOM accepts
 window and element scroll methods, including `scrollIntoView`, as no-ops.
 Without layout the scroll offsets stay at zero and no scroll event fires.
-Angular's signal in this sample does not observe history traversal, so
-its test ends after the initial route change.
 
-The [React and Vue exercises](../../scripts/check_frameworks.py) run the
-same event checks. Their navigation test includes two selections, Back
-twice and Forward once. DashDOM also checks keyed node identity after
-each update.
+The [React and Vue exercises](../../scripts/check_frameworks.py) run both a
+client mount and hydration over matching HTML. React 18.3.1 uses
+`createRoot` and `hydrateRoot`. Vue 3.5.13 uses `createApp` and
+`createSSRApp`. A hydration pass requires the original section, heading,
+paragraph and buttons to survive mounting. Each app selects G24 and N80,
+goes Back twice and Forward once, then selects B51 to branch history.
+Back and Forward must now restore G24 and B51. The components use native
+history and runtime state. DashDOM also checks that every keyed button
+keeps its original element reference through reordering.
 
 ## How the event checks work
 
@@ -40,8 +56,23 @@ window1 document1 capture2 target2 document3 window3 rejected recovered
 Phase 1 is capture, 2 is the button itself and 3 is bubbling. The test
 checks the visible trace, exact heading and URL, a single document load,
 one request for the missing module and one for its replacement, in order.
-It exercises native dynamic imports alongside framework navigation. The
-frameworks' own chunk loaders and error boundaries need separate coverage.
+This fallback is independent of the application route chunk. It checks
+recovery from a rejected native import. Framework error boundaries and
+general website compatibility require separate tests.
+
+## Script loading and lifecycle regressions
+
+Two additional [MCP integration tests](../mcp_stdio) use local HTTP servers
+and need no npm archives. The dynamic script case checks fragment insertion,
+source changes, duplicate prevention, CSP, scripts disabled, inert markup and
+load failures. The lifecycle case inserts a chunk in a microtask, exercises
+a thrown exception and a missing script, and extracts content fetched by an
+idle callback after `pageshow`. The [engine specification](../../docs/SPEC.md#engine-and-compatibility)
+describes the supported events and task limits.
+
+```sh
+cargo test --locked --test mcp_stdio -- dynamic_scripts:: lifecycle::
+```
 
 ## Run
 

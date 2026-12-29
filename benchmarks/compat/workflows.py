@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import time
 from urllib.parse import quote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -129,14 +130,40 @@ def dashdom_action(adapter, url, task, selector):
 
         same_page(tab.read(url, language=task["language"], javascript=True, view="summary"), url)
         check_before(task, read())
+        wait = {"wait_ms": task["wait_ms"]} if "wait_ms" in task else {}
         if "field" in task:
             field = task["field"]
             result = tab.call("dashdom_fill", target=dict(role="textbox", name=field["name"]),
-                              value=field["value"], view="summary")
+                              value=field["value"], view="summary", **wait)
             same_page(result, url)
-        same_page(tab.click("button", task["button"], view="summary"), url)
-        tab.wait(selector, text=task["after"], timeout_ms=4000, view="summary")
+        same_page(tab.click("button", task["button"], view="summary", **wait), url)
+        settle = dict(exact=True, idle_ms=task["settle_ms"]) if "settle_ms" in task else {}
+        tab.wait(selector, text=task["after"], timeout_ms=4000, view="summary", **settle)
         return read()
+
+
+def settled_text(adapter, page, matches, task):
+    """Require a complete answer before and after an uninterrupted quiet interval."""
+    deadline = time.monotonic() + 4
+    while (remaining := (deadline - time.monotonic()) * 1000) >= task["settle_ms"]:
+        if normalized(adapter.texts(matches)) != [task["after"]]:
+            page.wait_for_timeout(min(10, remaining))
+            continue
+        stable = page.evaluate("""ms => new Promise(resolve => {
+            const observer = new MutationObserver(() => finish(false));
+            const timer = setTimeout(() => finish(true), ms);
+            function finish(ok) {
+              observer.disconnect();
+              clearTimeout(timer);
+              resolve(ok);
+            }
+            observer.observe(document, {childList:true, subtree:true, attributes:true, characterData:true});
+        })""", task["settle_ms"])
+        if stable:
+            result = adapter.texts(matches)
+            if time.monotonic() <= deadline and normalized(result) == [task["after"]]:
+                return result
+    raise Unavailable("readiness_timeout")
 
 
 def reference_action(adapter, url, task, selector):
@@ -149,10 +176,14 @@ def reference_action(adapter, url, task, selector):
             if page.url != url:
                 raise Unavailable("unexpected_navigation")
         page.get_by_role("button", name=task["button"], exact=True).click()
-        matches.filter(has_text=task["after"]).first.wait_for(state="attached")
+        if "settle_ms" in task:
+            result = settled_text(adapter, page, matches, task)
+        else:
+            matches.filter(has_text=task["after"]).first.wait_for(state="attached")
+            result = adapter.texts(matches)
         if page.url != url:
             raise Unavailable("unexpected_navigation")
-        return adapter.texts(matches)
+        return result
 
 
 def attempt(server, adapter, name, task, html):

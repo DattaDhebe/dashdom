@@ -30,8 +30,14 @@ An initialization failure can retain a static match but earns no settled read.
 These are public information retrieval tasks. Even a successful scripted
 read does not establish that the site requires JavaScript, that all of its
 scripts succeeded or that its interactive features work. The corpus favors
-documentation and public information. Keep local action workflows,
+documentation and public information. Keep [local action workflows](INTERACTIONS.md),
 static replay and public reads separate.
+
+The optional `--recover-scripts` mode uses the same tasks and request
+budgets. If a classic script failed during initialization, a successful
+read is classified as `partial_match` and excluded from `matched`.
+The result keeps the before-script match and script issue counts. An
+unchanged text match alone cannot verify that an interaction worked.
 
 ## Static replay
 

@@ -4,19 +4,52 @@ use super::*;
 use std::collections::HashSet;
 
 #[derive(Default)]
-pub(super) struct Templates {
+pub(super) struct HostFragments {
     contents: HashMap<NodeId, NodeId>,
     hosts: HashMap<NodeId, NodeId>,
 }
 
-impl Templates {
+impl HostFragments {
     fn associate(&mut self, host: NodeId, fragment: NodeId) {
         self.contents.insert(host, fragment);
         self.hosts.insert(fragment, host);
     }
+
+    pub(super) fn host(&self, fragment: NodeId) -> Option<NodeId> {
+        self.hosts.get(&fragment).copied()
+    }
+
+    pub(super) fn roots(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.hosts.keys().copied()
+    }
 }
 
 impl Dom {
+    // Detached roots keep ordinary ancestry, selectors and serialization
+    // scoped to each tree. Only connectivity crosses the shadow host link.
+    pub(super) fn attach_shadow(&mut self, host: NodeId) -> Result<NodeId, String> {
+        if !self.html.tree.get(host).unwrap().value().is_element()
+            || self.shadows.contents.contains_key(&host)
+        {
+            return Err("invalid shadow host".into());
+        }
+        self.charge(0)?;
+        let root = self.html.tree.orphan(Node::Fragment).id();
+        self.shadows.associate(host, root);
+        Ok(root)
+    }
+
+    pub(crate) fn is_connected(&self, mut id: NodeId) -> bool {
+        loop {
+            let node = self.html.tree.get(id).unwrap();
+            let root = node.ancestors().last().unwrap_or(node);
+            let Some(host) = self.shadows.host(root.id()) else {
+                return root.value().is_document();
+            };
+            id = host;
+        }
+    }
+
     /// html5ever places the template's content fragment under its host.
     /// Detach it once, so document queries, event paths and controls cannot
     /// see inert descendants. Index every element before doing this.
@@ -108,7 +141,9 @@ impl Dom {
                 el.value().name() == "template" && el.value().name.ns == html5ever::ns!(html)
             }) {
             self.template_content(id)?
-        } else if node.value().is_element() || (op == "setText" && node.value().is_fragment()) {
+        } else if node.value().is_element()
+            || (node.value().is_fragment() && (op == "setText" || self.shadows.host(id).is_some()))
+        {
             id
         } else {
             return Err("invalid content target".into());
@@ -125,7 +160,8 @@ impl Dom {
         }
         if !text.is_empty() {
             if op == "setHtml" {
-                self.insert_fragment(id, dest, "beforeend", text)?;
+                let context = self.shadows.host(id).unwrap_or(id);
+                self.insert_fragment(context, dest, "beforeend", text)?;
             } else {
                 self.html
                     .tree
@@ -137,19 +173,28 @@ impl Dom {
         Ok(())
     }
 
-    // Build a temporary tree only for markup that includes templates. Serializing
-    // their contents must neither connect those nodes nor change revisions.
+    // Build a temporary tree for detached contents. Serialization must
+    // neither connect those nodes nor change revisions.
     pub(super) fn serialize_element(&self, el: ElementRef<'_>, outer: bool) -> String {
-        let serialize = |el: ElementRef<'_>| if outer { el.html() } else { el.inner_html() };
         if self.templates.contents.is_empty()
             || !el
                 .descendants()
                 .any(|n| self.templates.contents.contains_key(&n.id()))
         {
-            return serialize(el);
+            return if outer { el.html() } else { el.inner_html() };
         }
+        self.serialize_contents(el.id(), el, outer)
+    }
+
+    pub(super) fn serialize_shadow(&self, root: NodeId) -> Result<String, String> {
+        let host = self.shadows.host(root).ok_or("invalid shadow root")?;
+        let el = ElementRef::wrap(self.html.tree.get(host).unwrap()).unwrap();
+        Ok(self.serialize_contents(root, el, false))
+    }
+
+    fn serialize_contents(&self, source: NodeId, el: ElementRef<'_>, outer: bool) -> String {
         let mut tree = ego_tree::Tree::new(Node::Element(el.value().clone()));
-        let mut pending = vec![(el.id(), tree.root().id())];
+        let mut pending = vec![(source, tree.root().id())];
         while let Some((source, target)) = pending.pop() {
             let children = self
                 .templates
@@ -168,10 +213,18 @@ impl Dom {
                 }
             }
         }
-        serialize(ElementRef::wrap(tree.root()).unwrap())
+        let copy = ElementRef::wrap(tree.root()).unwrap();
+        if outer {
+            copy.html()
+        } else {
+            copy.inner_html()
+        }
     }
 
     pub(super) fn clone_node(&mut self, source: NodeId, deep: bool) -> Result<NodeId, String> {
+        if self.shadows.host(source).is_some() {
+            return Err("cannot clone a shadow root".into());
+        }
         // Plan iteratively, reserving the full cost before allocating nodes.
         // Parent indices refer to earlier entries, including template hosts.
         let mut plan = vec![(source, None)];
@@ -290,7 +343,8 @@ impl Dom {
                 .unwrap()
                 .parent()
                 .map(|n| n.id())
-                .or_else(|| self.templates.hosts.get(&node).copied());
+                .or_else(|| self.templates.host(node))
+                .or_else(|| self.shadows.host(node));
         }
         let mut expanded = Vec::new();
         let mut seen = HashSet::new();

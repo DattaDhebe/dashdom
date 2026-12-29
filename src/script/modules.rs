@@ -5,7 +5,7 @@ use super::{
     import_map::ImportMap, CancellationToken, Cell, Ctx, HashMap, Instant, JoinSet, Module,
     Network, Rc, Request, Runtime, Url, Value,
 };
-use crate::network::MAX_RESPONSE_BYTES;
+use crate::{content_policy::Destination, network::MAX_RESPONSE_BYTES};
 use rquickjs::{
     loader::{ImportAttributes, Loader, Resolver},
     Error, Promise, Result,
@@ -46,13 +46,17 @@ async fn fetch(network: &Network, document: &Url, name: &str, bytes: &AtomicUsiz
             "module returned HTTP {status}"
         )));
     }
+    charge(bytes, code.len())?;
+    Ok((url, code))
+}
+
+fn charge(bytes: &AtomicUsize, size: usize) -> std::result::Result<(), super::BrowserError> {
     bytes
         .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
-            used.checked_add(code.len())
-                .filter(|&n| n <= MAX_RESPONSE_BYTES)
+            used.checked_add(size).filter(|&n| n <= MAX_RESPONSE_BYTES)
         })
         .map_err(|_| super::BrowserError::Script("script size limit exceeded".into()))?;
-    Ok((url, code))
+    Ok(())
 }
 
 enum Entry {
@@ -79,6 +83,14 @@ struct Graph {
 }
 
 impl Modules {
+    pub(super) fn record_classic_exception(&self) -> bool {
+        let Some(issues) = &self.0.network.script_issues else {
+            return false;
+        };
+        issues.lock().unwrap().exceptions += 1;
+        true
+    }
+
     pub(super) fn install(
         vm: &Runtime,
         document: Url,
@@ -182,6 +194,39 @@ impl Modules {
     fn fail(&self, message: impl Into<String>) -> Error {
         *self.0.failure.borrow_mut() = Some(message.into());
         Error::new_loading("page module")
+    }
+
+    // A script element executes once per insertion candidate, independent
+    // of the module cache. Keep both kinds on the same page-wide budgets.
+    pub(super) fn schedule_classic(&self, id: u32, src: String, tasks: &mut JoinSet<Value>) {
+        let graph = &self.0;
+        let failed =
+            serde_json::json!({"type":"task","id":id,"classic":null,"error":"script load failed"});
+        if graph.count.get() >= 64 || src.is_empty() || src.len() > 16384 {
+            tasks.spawn(async move { failed });
+            return;
+        }
+        graph.count.set(graph.count.get() + 1);
+        let (network, document) = (graph.network.clone(), graph.document.clone());
+        let bytes = graph.bytes.clone();
+        tasks.spawn(async move {
+            let Ok(response) = network
+                .fetch_for(Request::get(&src), Some(&document), Destination::Script)
+                .await
+            else {
+                return failed;
+            };
+            if !(200..300).contains(&response.status)
+                || charge(&bytes, response.body.len()).is_err()
+            {
+                return failed;
+            }
+            let mut event = serde_json::json!({
+                "type":"task","id":id,"status":response.status,"classic":response.url.as_str()
+            });
+            event["body"] = Value::String(response.body);
+            event
+        });
     }
 
     // Each root is fetched on Tokio. A static dependency encountered while

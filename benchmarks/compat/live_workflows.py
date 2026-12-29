@@ -77,6 +77,9 @@ def classify(row, report):
     if not pages:
         return {**out, "result": "robots_denied" if report["blocked"] else "no_page"}
     page = pages[-1]
+    if "script_issues" in page:
+        for key in ("blocked_sources", "failed_sources", "exceptions"):
+            out[key] = count(page["script_issues"][key], 64)
     if page.get("status") is not None:
         out["http"] = count(page["status"], 599)
     if 300 <= out.get("http", 0) < 400 and not page.get("error"):
@@ -93,7 +96,8 @@ def classify(row, report):
         raise ValueError("Missing settled page control")
     texts = page["texts"]
     if matched(texts, row):
-        result = "matched"
+        partial = any(out.get(k) for k in ("blocked_sources", "failed_sources", "exceptions"))
+        result = "partial_match" if partial else "matched"
     elif out["static_match"]:
         result = "lost_match"
     else:
@@ -101,12 +105,12 @@ def classify(row, report):
     return {**out, "result": result, "matches": len(texts)}
 
 
-def run_one(binary, row):
+def run_one(binary, row, recover=False):
     identity = {"id": row["id"], "group": row["group"], "language": row["language"]}
     try:
         proc = command(binary, ["--json-errors", "crawl", row["url"],
                                 "--language", row["language"], "--extract", row["selector"],
-                                *OPTIONS])
+                                *OPTIONS, *(["--recover-scripts"] if recover else [])])
         if proc.returncode:
             # Robots lookup and policy errors precede the report. Never relay stderr.
             diagnostic = json.loads(proc.stderr)["diagnostic"]
@@ -115,7 +119,10 @@ def run_one(binary, row):
                 "network", "navigation", "policy", "request", "crawl", "input", "http"
             } else "access_error"
             return {**identity, "result": result}
-        return {**identity, **classify(row, json.loads(proc.stdout))}
+        record = classify(row, json.loads(proc.stdout))
+        if "static_match" in record and recover != ("exceptions" in record):
+            raise ValueError("Unexpected script mode")
+        return {**identity, **record}
     except subprocess.TimeoutExpired:
         return {**identity, "result": "worker_timeout"}
     except (ValueError, KeyError, IndexError, AttributeError, TypeError):
@@ -125,7 +132,7 @@ def run_one(binary, row):
 def summarize(cases):
     outcomes = Counter(row["result"] for row in cases)
     successful = [row for row in cases if row["result"] == "matched"]
-    return {
+    summary = {
         "planned": len(cases),
         "matched": len(successful),
         "already_in_html": sum(row["static_match"] for row in successful),
@@ -135,6 +142,11 @@ def summarize(cases):
         "with_script_candidates": sum(row.get("candidates", 0) > 0 for row in cases),
         "outcomes": dict(sorted(outcomes.items())),
     }
+    if any("exceptions" in row for row in cases):
+        partial = [row for row in cases if row["result"] == "partial_match"]
+        summary["partial_matches"] = len(partial)
+        summary["partial_already_in_html"] = sum(row["static_match"] for row in partial)
+    return summary
 
 
 def main():
@@ -142,6 +154,8 @@ def main():
     parser.add_argument("--live", action="store_true", help="contact all 100 public sites")
     parser.add_argument("--dashdom", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--recover-scripts", action="store_true",
+                        help="record partial reads separately when classic scripts fail")
     args = parser.parse_args()
     rows = plan()
     if digest(rows) != PLAN_SHA256:
@@ -161,6 +175,7 @@ def main():
         binary_sha256 = hashlib.file_digest(handle, "sha256").hexdigest()
     evidence = {
         "schema": 1, "mode": "public_js_read", "plan_sha256": PLAN_SHA256,
+        "script_policy": "recover" if args.recover_scripts else "strict",
         "version": version.stdout.decode().strip(),
         "binary_sha256": binary_sha256,
         "started": datetime.now(timezone.utc).isoformat(),
@@ -171,7 +186,7 @@ def main():
             evidence[key.lower()] = value
     with ThreadPoolExecutor(max_workers=4) as pool:
         cases = []
-        for case in pool.map(lambda row: run_one(binary, row), rows):
+        for case in pool.map(lambda row: run_one(binary, row, args.recover_scripts), rows):
             cases.append(case)
             print("SITE " + json.dumps(case, separators=(",", ":")), flush=True)
     evidence.update(finished=datetime.now(timezone.utc).isoformat(), summary=summarize(cases))
