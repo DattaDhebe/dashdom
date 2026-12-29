@@ -1,5 +1,10 @@
 # Ten independent MCP sessions
 
+For longer checks, the [concurrency driver](SOAK.md) uses up to 100
+sessions across four persistent processes. The [HTTP/1.1 check](CONNECTIONS.md)
+measures actual socket reuse and closure between sessions. Both use a
+local fixture and require a build that accepts `--allow-origin`.
+
 Run the [verification](sessions.py) with Python 3.11 or later and an
 existing DashDOM executable. It needs only the standard library. The test
 starts one MCP server with private network access for its temporary

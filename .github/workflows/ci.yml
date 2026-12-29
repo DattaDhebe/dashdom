@@ -96,6 +96,8 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         run: |
           python -B benchmarks/compat/sessions.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/test_soak.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/connections.py --dashdom target/release/dashdom
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
       - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
