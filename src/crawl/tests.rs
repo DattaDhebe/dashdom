@@ -6,6 +6,9 @@ use tokio::{
     sync::Barrier,
 };
 
+#[path = "fingerprint_tests.rs"]
+mod fingerprint_tests;
+
 struct Site {
     origin: String,
     requests: Arc<Mutex<Vec<String>>>,
@@ -57,6 +60,11 @@ impl Site {
                     }
                     let response = match path {
                         "/robots.txt" => robots,
+                        "/delta" if first => "200 OK\n\n<title>Index</title><a href='/post'>Story</a><a href='/gone'>Gone</a><a href='/q?token=private'>Skip</a>",
+                        "/delta" => "200 OK\n\n<title>Index</title><a href='/post'>Story</a><a href='/gone'>Gone</a><a href='/q?token=private'>Skip</a><a href='/copy'></a>",
+                        "/post" if first => "200 OK\n\n<p>Old text</p>",
+                        "/post" | "/copy" => "200 OK\n\n<p>New text</p>",
+                        "/scripted-delta" => "200 OK\n\n<p>Loading</p><script>document.querySelector('p').textContent = 'Ready'</script>",
                         "/" => {
                             r#"200 OK
 
@@ -969,6 +977,7 @@ async fn adaptive_cooldown_affects_other_documents_and_survives_restart() {
     let settings = CrawlSettings {
         checkpoint: Some(root.clone()),
         adaptive: true,
+        require_robots: true,
         ..Default::default()
     };
     let opts = CrawlOptions {
@@ -992,6 +1001,11 @@ async fn adaptive_cooldown_affects_other_documents_and_survives_restart() {
         .is_err());
     assert_eq!(site.requests.lock().unwrap().len(), 3);
     again.adaptive = true;
+    assert!(crawl_with(&seed, policy.clone(), opts, again.clone())
+        .await
+        .is_err());
+    assert_eq!(site.requests.lock().unwrap().len(), 3);
+    again.require_robots = true;
     let start = Instant::now();
     let resumed = crawl_with(&seed, policy.clone(), opts, again)
         .await
@@ -1024,7 +1038,10 @@ async fn adaptive_cooldown_affects_other_documents_and_survives_restart() {
 async fn adaptive_refuses_to_shorten_a_long_retry_after() {
     let site = Site::new("200 OK\n\nUser-agent: *\nAllow: /").await;
     let seed = format!("{}/over-limit", site.origin);
+    let root = site.checkpoint_dir();
     let settings = CrawlSettings {
+        export: Some(ExportFormat::Jsonl),
+        checkpoint: Some(root.clone()),
         adaptive: true,
         retries: 1,
         ..Default::default()
@@ -1033,6 +1050,12 @@ async fn adaptive_refuses_to_shorten_a_long_retry_after() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("Retry-After"));
+    assert_eq!(
+        std::fs::metadata(root.join("pages.jsonl")).unwrap().len(),
+        0
+    );
+    assert!(!root.join("batch-001.json").exists());
+    std::fs::remove_dir_all(root).unwrap();
     assert_eq!(
         *site.requests.lock().unwrap(),
         ["/robots.txt", "/over-limit"]

@@ -326,6 +326,17 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--max-pages` | 10 | 1–100 page requests including redirects and failures |
 | `--retries` | 0 | 0–3 additional attempts per document for [transient failures](CRAWLING.md). Each attempt consumes a page request. Available since v0.9.0 |
 | `--max-depth` | 2 | 0–10 link hops, with the seed at depth 0 |
+| `--deduplicate` | on | Explicitly request URL deduplication after fragment removal |
+| `--respect-robots` | on | Explicitly request the built-in rules. There is no bypass |
+| `--require-robots` | off | Stop for a missing robots file, including 404 and 410 |
+| `--adaptive` | off | Slow all subsequent requests after HTTP 429 or 503 |
+| `--structured` | off | Read articles, tables, JSON and JSON-LD from the current document |
+| `--schema` | unset | Validate the extracted object using one trusted local schema file. Requires `--structured` |
+| `--fingerprints` | off | Compare successfully extracted pages and save a manifest. Requires `--output` |
+| `--incremental PREVIOUS` | unset | Compare against a previous `fingerprints.json`. Implies `--fingerprints` |
+| `--changed-only` | off | Omit unchanged pages from the export. Requires `--incremental` |
+| `--checkpoint NEW_DIR` | unset | Save a query-free queue after each committed attempt. Use `--output` to include the page exports |
+| `--resume FILE` | unset | Continue a [trusted checkpoint](CRAWLING.md#save-work-and-continue) with matching settings |
 | `--sitemaps` | off | [Discover sitemap pages](CRAWLING.md#sitemap-discovery) at depth one with up to eight additional GETs including redirects |
 | `--pagination` | off | Prioritize [explicit next links](CRAWLING.md#pagination-and-canonical-links) from same-origin `link` and `a` elements |
 | `--canonical` | off | Append at most one [canonical destination](CRAWLING.md#pagination-and-canonical-links) per page without merging different URLs |
@@ -342,8 +353,8 @@ The Rust entry point is `dashdom::crawl::crawl`.
 The crawler first checks `/robots.txt`, following at most five same-origin
 redirects. It honors DashDOM or wildcard user-agent groups, allow and
 disallow patterns and the strictest applicable crawl delay or request rate.
-A missing file (404 or 410)
-allows traversal. Unavailable rules and unsupported delays above 60 seconds
+A missing file (404 or 410) allows traversal unless
+`--require-robots` is set. Unavailable rules and unsupported delays above 60 seconds
 stop the crawl. The rules lookup is separate from the page budget.
 Each HTML page contributes at most 256 candidate links. URLs are limited
 to 4096 bytes. The JSON report lists request outcomes, redacted URLs,

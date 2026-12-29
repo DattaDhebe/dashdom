@@ -63,6 +63,26 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
+## Crawling in the v1.4 development build
+
+Use the [source build](docs/DEVELOPMENT.md) to follow sitemap entries,
+pagination and canonical links on one origin. Compare two runs and
+keep changed records in JSONL, CSV or Markdown. The crawler can read
+JSON-LD, articles and tables and check the result against a local schema.
+
+```sh
+dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --fingerprints --output first
+dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --incremental first/fingerprints.json --changed-only --output second
+```
+
+[![A crawl resumes by rechecking robots.txt and requesting only the unfinished page](assets/crawl-recovery.svg)](docs/ARCHITECTURE.md#how-the-crawler-resumes)
+
+The [recovery test](scripts/check_crawl_exports.py) stops a running
+process and compares its resumed export with an uninterrupted crawl.
+Uncommitted requests may repeat. The [crawl guide](docs/CRAWLING.md)
+explains what the checkpoint stores, when query links are skipped and
+how changes are detected.
+
 ## New in v1.3.0
 
 Use the [source broker](integrations/isolation/) to restrict an agent to

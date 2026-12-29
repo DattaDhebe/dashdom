@@ -3,6 +3,7 @@ use dashdom::{
     browser::{Browser, BrowserError, NavigationOptions, StorageProfile},
     crawl::{
         crawl_with, CrawlExtraction, CrawlOptions, CrawlSettings, ExportFormat, ScriptOptions,
+        StructuredOptions,
     },
     mcp,
     security::NetworkPolicy,
@@ -81,6 +82,9 @@ struct CrawlArgs {
     /// Apply robots.txt rules, including on redirects and scripts (always on).
     #[arg(long)]
     respect_robots: bool,
+    /// Deduplicate eligible URLs after fragment removal (always on).
+    #[arg(long)]
+    deduplicate: bool,
     /// Stop even for a missing robots.txt (HTTP 404 or 410).
     #[arg(long)]
     require_robots: bool,
@@ -108,6 +112,12 @@ struct CrawlArgs {
     /// Include a structured overview for each HTML page.
     #[arg(long)]
     overview: bool,
+    /// Read bounded articles, tables, inline JSON and JSON-LD, and JSON responses.
+    #[arg(long)]
+    structured: bool,
+    /// Check the structured result against a local, bounded schema.
+    #[arg(long, requires = "structured", value_name = "FILE")]
+    schema: Option<std::path::PathBuf>,
     /// Set Accept-Language and navigator.language for all pages in this crawl.
     #[arg(long, value_name = "TAG")]
     language: Option<String>,
@@ -138,8 +148,22 @@ struct CrawlArgs {
     /// Write pages and immutable checkpoints into a new directory.
     #[arg(long, conflicts_with = "checkpoint", value_name = "NEW_DIR")]
     output: Option<std::path::PathBuf>,
+    /// Compare successful pages and save a fingerprint manifest on completion.
+    #[arg(long, requires = "output", conflicts_with = "checkpoint")]
+    fingerprints: bool,
+    /// Compare against a trusted fingerprints.json from an earlier complete crawl.
+    #[arg(
+        long,
+        requires = "output",
+        conflicts_with = "checkpoint",
+        value_name = "PREVIOUS"
+    )]
+    incremental: Option<std::path::PathBuf>,
+    /// Omit unchanged pages from the export. They are still fetched and followed.
+    #[arg(long, requires = "incremental", conflicts_with = "checkpoint")]
+    changed_only: bool,
     /// Output record format. Defaults to jsonl when --output is set.
-    #[arg(long, requires = "output", value_parser = ["jsonl", "csv", "markdown"])]
+    #[arg(long, requires = "output", conflicts_with = "checkpoint", value_parser = ["jsonl", "csv", "markdown"])]
     format: Option<String>,
     /// Resume a trusted queue with the same seed, depth, JavaScript mode and retries.
     #[arg(long, value_name = "FILE")]
@@ -298,10 +322,17 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let settings = CrawlSettings {
                 require_robots: args.require_robots,
                 adaptive: args.adaptive,
+                fingerprints: args.fingerprints,
+                incremental: args.incremental,
+                changed_only: args.changed_only,
                 sitemaps: args.sitemaps,
                 pagination: args.pagination,
                 canonical: args.canonical,
                 overview: args.overview,
+                structured: match args.schema {
+                    Some(path) => Some(StructuredOptions::with_schema(&path)?),
+                    None => args.structured.then(StructuredOptions::default),
+                },
                 language: args.language,
                 recover_scripts: args.recover_scripts,
                 extract: args.extract.map(|selector| CrawlExtraction {
@@ -361,6 +392,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn crawl_schema_requires_structured_output() {
+        let parse = |flags: &[&str]| {
+            Cli::try_parse_from(
+                ["dashdom", "crawl", "https://example.org"]
+                    .iter()
+                    .chain(flags),
+            )
+        };
+        assert!(parse(&["--schema", "schema.json"]).is_err());
+        for flags in [
+            &[][..],
+            &["--structured"],
+            &["--structured", "--schema", "rules.json"],
+        ] {
+            let Command::Crawl(args) = parse(flags).unwrap().command else {
+                unreachable!()
+            };
+            assert_eq!(args.structured, !flags.is_empty());
+            assert_eq!(args.schema.is_some(), flags.len() == 3);
+        }
+    }
+
+    #[test]
     fn crawl_relations_are_independent_opt_ins() {
         for flags in [
             vec![],
@@ -377,6 +431,42 @@ mod tests {
             assert_eq!(options.pagination, flags.contains(&"--pagination"));
             assert_eq!(options.canonical, flags.contains(&"--canonical"));
         }
+    }
+
+    #[test]
+    fn crawl_incremental_requires_output_and_changed_only_requires_a_baseline() {
+        let accepts = |flags: &[&str]| {
+            Cli::try_parse_from(
+                ["dashdom", "crawl", "https://example.org"]
+                    .into_iter()
+                    .chain(flags.iter().copied()),
+            )
+            .is_ok()
+        };
+        assert!(accepts(&["--output", "a", "--fingerprints"]));
+        assert!(accepts(&[
+            "--output",
+            "a",
+            "--incremental",
+            "old.json",
+            "--changed-only"
+        ]));
+        assert!(!accepts(&["--checkpoint", "a", "--fingerprints"]));
+        assert!(!accepts(&[
+            "--checkpoint",
+            "a",
+            "--incremental",
+            "old.json"
+        ]));
+        assert!(!accepts(&["--fingerprints"]));
+        assert!(!accepts(&["--incremental", "old.json"]));
+        assert!(!accepts(&[
+            "--output",
+            "a",
+            "--fingerprints",
+            "--changed-only"
+        ]));
+        assert!(!accepts(&["--checkpoint", "a", "--format", "csv"]));
     }
 
     #[test]

@@ -645,6 +645,18 @@ pub(crate) async fn read_bounded_body(
     mut response: reqwest::Response,
     document: bool,
 ) -> Result<String, BrowserError> {
+    let body = read_bounded_bytes(&mut response).await?;
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .map(|value| value.to_str().unwrap_or_default())
+        .unwrap_or("text/html");
+    decode_body(body, content_type, document)
+}
+
+pub(crate) async fn read_bounded_bytes(
+    response: &mut reqwest::Response,
+) -> Result<Vec<u8>, BrowserError> {
     let mut body = Vec::new();
     while let Some(chunk) = response
         .chunk()
@@ -656,12 +668,7 @@ pub(crate) async fn read_bounded_body(
         }
         body.extend_from_slice(&chunk);
     }
-    let content_type = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .map(|value| value.to_str().unwrap_or_default())
-        .unwrap_or("text/html");
-    decode_body(body, content_type, document)
+    Ok(body)
 }
 
 fn decode_body(

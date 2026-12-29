@@ -27,11 +27,14 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--pagination` | off | Prioritize explicit `rel=next` links from the same origin |
 | `--canonical` | off | Consider one unambiguous same-origin canonical URL after ordinary links |
 | `--concurrency` | 2 | 1–8 requests in flight, shared by documents and scripts |
+| `--deduplicate` | on | Explicitly request URL deduplication after fragment removal |
 | `--respect-robots` | on | Explicitly request the built-in rules. There is no bypass |
 | `--require-robots` | off | Stop for a missing robots file, including 404 and 410 |
 | `--adaptive` | off | Slow all subsequent requests after HTTP 429 or 503 |
 | `--delay-ms` | 500 | 0–60000 ms between starts, including script requests |
 | `--overview` | off | Add a bounded structured preview to each HTML result |
+| `--structured` | off | Read articles, tables, JSON and JSON-LD from the current document |
+| `--schema` | unset | Validate the extracted object using one trusted local schema file. Requires `--structured` |
 | `--language` | en | Use a language tag for requests and `navigator.language` |
 | `--extract` | unset | Return the text of each CSS match in document order |
 | `--limit` | 100 | Return 1–100 matches per page. Requires `--extract` |
@@ -41,10 +44,15 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5000 ms of DOM and network quiet. Requires `--javascript` |
 | `--wait-for` | unset | A CSS selector that must match on every HTML page. Requires `--javascript` |
-| `--output` | unset | New directory for page records and version 3 checkpoints. Replaces `--checkpoint` |
+| `--output` | unset | New directory for page records and version 3 or 4 checkpoints. Replaces `--checkpoint` |
 | `--format` | jsonl | `jsonl`, `csv` or `markdown`. Requires `--output` |
+| `--fingerprints` | off | Compare successfully extracted pages and save a manifest. Requires `--output` |
+| `--incremental PREVIOUS` | unset | Compare against a previous `fingerprints.json`. Implies `--fingerprints` |
+| `--changed-only` | off | Omit unchanged pages from the export. Requires `--incremental` |
 
 ## Export a resumable crawl
+
+[![The first two records survive an interruption and only the pending page needs a new document request](../assets/crawl-recovery.svg)](ARCHITECTURE.md#how-the-crawler-resumes)
 
 Choose a private directory that does not yet exist. The first command
 saves the seed outcome and its pending links. The second command copies
@@ -83,6 +91,63 @@ as in other resumable crawls. Keep page records private even when their
 URLs are redacted.
 Only use checkpoints you trust. A digest can detect accidental damage
 and cannot authenticate someone else's files.
+
+## Compare two crawls
+
+Use the same authorized seed and reading settings in each run. Start with a
+baseline and wait for `progress.pending` to reach zero. If a page budget
+interrupts the crawl, resume into a fresh directory first.
+
+```sh
+dashdom crawl https://example.org/ --output monday --fingerprints
+dashdom crawl https://example.org/ --output tuesday --incremental monday/fingerprints.json --changed-only
+```
+
+The crawler still fetches every eligible page and follows links from
+unchanged documents. An unchanged index can reveal a new destination.
+`--changed-only` filters just the output file. The ordinary JSON report
+keeps all outcomes for the invocation. Redirects and terminal errors remain
+in the file without fingerprints. A scheduled retry never contributes a
+fingerprint. The crawler makes no claim about pages that disappeared.
+
+Each successfully fingerprinted page includes `fingerprint.sha256` and
+`fingerprint.change`. A URL missing from the previous successful pages is
+`new`. A matching URL is `changed` or `unchanged`. `duplicate_of` identifies
+the first URL with matching content in this traversal, including a page
+omitted from the export. CSV adds `sha256`, `change` and `duplicate_of`.
+Markdown shows these details under each page. The top-level `fingerprints`
+counts cover the whole output, including a restored prefix. Duplicate
+counts overlap the change categories.
+
+For ordinary HTML the SHA-256 input is the snapshot title (up to 512 characters, prefixed
+with its UTF-8 byte length as an eight-byte big-endian integer) and the
+full normalized UTF-8 body used by the text reader. It covers changes past
+the 4,000-character preview and uses the ready DOM when scripts run.
+Markup, link targets, hidden body content and input values are excluded.
+Changes confined to metadata, CSS, attributes or extracted fields can
+therefore leave the fingerprint unchanged.
+
+When the queue empties, `fingerprints.json` stores hashes of the seed
+and reading settings, URLs and successful page content. This manifest is
+limited to 32 KiB and 100 distinct page entries. Completion applies to
+the bounded queue. Review `truncated` and errors before reusing a baseline.
+Keep manifests private and use only trusted files. Digests can reveal
+whether specific known content was present.
+
+Version 4 checkpoints retain the ordered fingerprints and the count of
+exported records separately. Repeat the same options on resume, including
+the original baseline bytes and `--changed-only` if used. Only the final
+output directory contains the completed manifest. To test interruptions
+locally, run `python -B scripts/check_crawl_exports.py target/release/dashdom --deltas`.
+
+### Combining incremental and structured reads
+
+When both are enabled, fingerprints include the sanitized structured
+data. A price change in JSON-LD can appear in a changed-only export
+without any change to the visible text. Plain JSON responses use the
+same projection without an HTML component. Truncated, malformed and
+schema-invalid structured results remain in the output and receive no
+digest. On resume, use the same schema file contents and extraction mode.
 
 ## Pagination and canonical links
 
@@ -210,6 +275,59 @@ no further links. A scripted run also reports `javascript.subrequests`
 (reservations, including those that time out), `javascript.blocked_by_robots`
 and `javascript.over_budget`. A page can catch a blocked request and continue.
 
+## Extract structured data
+
+Save a local rule as `article.json` to require an article and at least one
+Schema.org entry.
+
+```json
+{
+  "type": "object",
+  "required": ["article", "schema_org"],
+  "properties": {
+    "article": {"type": "object"},
+    "schema_org": {"type": "array", "minItems": 1}
+  }
+}
+```
+
+```sh
+dashdom crawl https://example.org/ --structured --schema article.json --output articles
+```
+
+For HTML, `pages[].structured` uses the same revision as link discovery.
+It includes up to 12 article blocks and six rows from each of the first
+three native tables. `data` contains ordered `{format, value}` records
+from inline `application/json` and `application/ld+json` scripts outside
+templates. External scripts are ignored. JSON responses with those media
+types must use UTF-8 and produce a record without HTML processing or script execution.
+Metadata never schedules a request. The `schema_org` index links type
+names, names, headlines and descriptions to a zero-based `data_index`.
+It recognizes explicit Schema.org type URLs, direct Schema.org contexts
+and `@vocab` in top-level objects, arrays and `@graph`. It performs no
+remote context resolution or vocabulary validation.
+
+Each page allows 16 JSON blocks, 64 KiB of JSON source, 1,024 retained
+values, 16 nesting levels, 128-byte keys and 2,048-byte strings. The index
+holds 32 entries with up to eight types each. Inspect `truncated`,
+`invalid_json` and `invalid_tables` for limits and skipped input. Sensitive
+field names are filtered recursively and URL credentials and recognized
+query secrets are redacted. Free text and unfamiliar fields can still
+contain personal data. Keep output private.
+
+The optional schema checks the redacted `structured` object before
+`schema_valid` is added. A mismatch sets that field to `false` and keeps
+the page. The supported JSON Schema subset requires a root object rule
+and an explicit `type` on each rule. Objects support `required` and
+`properties`. Arrays support `items`, `minItems` and `maxItems` from
+0 to 1,024. Other types are `string`, `boolean`, `integer`, `number` and
+`null`. Use up to 64 rules, 64 required names per object and 16 nesting
+levels in a regular local file of at most 8 KiB. Unsupported keywords
+such as `$ref` fail before network access. Resume requires the same mode
+and identical schema bytes. Checkpoints store only a fingerprint of the
+extraction settings. JSONL retains the full projection, CSV adds one
+`structured` column, and Markdown escapes page-supplied content.
+
 ## Retry transient document failures
 
 ```sh
@@ -254,10 +372,12 @@ leaves earlier files intact. Concurrent results are saved in discovery order.
 If the first page finishes while the second is loading, its progress is
 already saved. Uncommitted GETs may repeat, including a page that finished
 before an earlier sibling. A resumed retry waits its full delay again.
-No file is written if the seed is denied or no work remains on entry.
+No new batch checkpoint is written if the seed is denied or no work
+remains. The output directory can still contain an empty export, a header
+or the restored prefix. A completed queue can write its fingerprint manifest.
 
-Keep the seed, depth, pagination, canonical links, JavaScript mode and retry
-limit the same. Every resume reads robots rules again. It skips completed
+Keep the seed, depth, pagination, canonical links, JavaScript mode, adaptive pacing and retry
+limit the same. Repeat `--require-robots` if set. Every resume reads robots rules again. It skips completed
 destinations, including final
 failures. Retry counts survive a restart. Version 1 files use the default
 of zero retries. The combined queue holds at most 100 distinct URLs across all
@@ -275,6 +395,19 @@ URLs with queries are skipped. Review `progress.skipped_queries`. Ordinary
 crawls without checkpoints can follow query links.
 
 ## Verify on a local site
+
+Compare static and scripted text and the order of eight local pages with
+Chrome, Edge and Firefox. Use Python 3.11 or newer, Playwright 1.66.1
+and the matching browsers. Pass `--chrome PATH` to use a local Chrome binary.
+
+```sh
+python -B scripts/check_crawl_reference.py target/release/dashdom --browser chrome --browser edge --browser firefox --output paired.json
+```
+
+Each browser resolves the links in its live DOM. The test harness applies
+the same discovery order and robots rules to those links. The checker
+compares every client with a fixed expected result. Only the native run
+checks DashDOM's redacted URLs. Omit the browser flags for a native check.
 
 Run `python -B scripts/check_crawl.py target/release/dashdom` after building.
 The test starts an isolated server, compares a static page to its scripted

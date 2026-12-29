@@ -27,7 +27,8 @@ pub(super) fn reply(path: &str) -> String {
         "/rel/denied" => "<link rel='canonical' href='blocked'>".into(),
         "/rel/late" => format!("{}<a rel='next' href='one'>Next</a>", "<a href='ordinary'>Other</a>".repeat(257)),
         "/rel/many" => format!("<link rel='canonical' href='third'>{}", "<link rel=next href='one'>".repeat(16)),
-        "/rel/dynamic" => "<link id='route' rel='next' href='before'><script>document.getElementById('route').setAttribute('href','after')</script>".into(),
+        "/rel/dynamic" => "<link id='route' rel='next' href='before'><script>document.getElementById('route').setAttribute('href','after'); document.documentElement.setAttribute('data-ready','yes')</script>".into(),
+        "/rel/after" => "<p data-ready>Done</p>".into(),
         "/rel/query" => r#"<link rel=next href="part?token=sample-a&amp;page=2">
             <link rel=canonical href="identity?token=sample-b"><a href="ordinary">Other</a>"#.into(),
         _ => "<p>Done</p>".into(),
@@ -177,11 +178,16 @@ async fn pagination_uses_ready_dom_and_exact_unredacted_request_targets() {
         pagination: true,
         javascript: Some(ScriptOptions {
             idle_ms: 5,
+            wait_for: Some("[data-ready]".into()),
             ..Default::default()
         }),
         ..Default::default()
     };
-    run(&site, "dynamic", options(), live).await;
+    let results = run(&site, "dynamic", options(), live).await;
+    assert!(
+        results.pages.iter().all(|p| p.error.is_none()),
+        "{results:?}"
+    );
     assert_eq!(site.take(), ["/robots.txt", "/rel/dynamic", "/rel/after"]);
     let page = run(&site, "query", options(), hints()).await;
     assert_eq!(

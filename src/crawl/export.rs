@@ -24,12 +24,27 @@ impl ExportFormat {
 }
 
 /// Start a new stream. A resumed stream with a committed header skips this call.
-pub fn write_header(writer: &mut impl Write, format: ExportFormat) -> io::Result<()> {
+pub fn write_header(
+    writer: &mut impl Write,
+    format: ExportFormat,
+    fingerprints: bool,
+    structured: bool,
+) -> io::Result<()> {
     match format {
         ExportFormat::Jsonl => Ok(()),
-        ExportFormat::Csv => writer.write_all(
-            b"url,depth,attempt,status,title,text,overview,texts,control,script_issues,error\r\n",
-        ),
+        ExportFormat::Csv => {
+            writer.write_all(
+                b"url,depth,attempt,status,title,text,overview,texts,control,script_issues",
+            )?;
+            if structured {
+                writer.write_all(b",structured")?;
+            }
+            writer.write_all(b",error")?;
+            if fingerprints {
+                writer.write_all(b",sha256,change,duplicate_of")?;
+            }
+            writer.write_all(b"\r\n")
+        }
         ExportFormat::Markdown => writer.write_all(b"# Crawl report\n\n"),
     }
 }
@@ -41,13 +56,15 @@ pub fn write_page(
     writer: &mut impl Write,
     format: ExportFormat,
     page: &CrawledPage,
+    fingerprints: bool,
+    structured: bool,
 ) -> io::Result<()> {
     match format {
         ExportFormat::Jsonl => {
             serde_json::to_writer(&mut *writer, page)?;
             writer.write_all(b"\n")
         }
-        ExportFormat::Csv => csv_page(writer, page),
+        ExportFormat::Csv => csv_page(writer, page, fingerprints, structured),
         ExportFormat::Markdown => markdown_page(writer, page),
     }
 }
@@ -125,7 +142,12 @@ fn csv_json<T: Serialize>(out: &mut impl Write, value: Option<&T>) -> io::Result
     Ok(())
 }
 
-fn csv_page(out: &mut impl Write, page: &CrawledPage) -> io::Result<()> {
+fn csv_page(
+    out: &mut impl Write,
+    page: &CrawledPage,
+    fingerprints: bool,
+    structured: bool,
+) -> io::Result<()> {
     csv_text(out, &page.url)?;
     write!(out, ",{},{},", page.depth, page.attempt)?;
     if let Some(status) = page.status {
@@ -139,9 +161,22 @@ fn csv_page(out: &mut impl Write, page: &CrawledPage) -> io::Result<()> {
     csv_json(out, page.texts.as_ref())?;
     csv_json(out, page.control.as_ref())?;
     csv_json(out, page.script_issues.as_ref())?;
+    if structured {
+        csv_json(out, page.structured.as_ref())?;
+    }
     out.write_all(b",")?;
     if let Some(error) = page.error {
         csv_text(out, error)?;
+    }
+    if fingerprints {
+        if let Some(id) = &page.fingerprint {
+            write!(out, ",{},{},", id.sha256, id.change.label())?;
+            if let Some(url) = &id.duplicate_of {
+                csv_text(out, url)?;
+            }
+        } else {
+            out.write_all(b",,,")?;
+        }
     }
     out.write_all(b"\r\n")
 }
@@ -223,6 +258,13 @@ fn markdown_page(out: &mut impl Write, page: &CrawledPage) -> io::Result<()> {
     if let Some(error) = page.error {
         field(out, "Error", error)?;
     }
+    if let Some(id) = &page.fingerprint {
+        field(out, "Change", id.change.label())?;
+        field(out, "SHA-256", &id.sha256)?;
+        if let Some(url) = &id.duplicate_of {
+            field(out, "Duplicate of", url)?;
+        }
+    }
     if !page.text.is_empty() {
         field(out, "Preview", &page.text)?;
     }
@@ -248,6 +290,45 @@ fn markdown_page(out: &mut impl Write, page: &CrawledPage) -> io::Result<()> {
             "**Script candidates** {} · {state}\n",
             control.script_candidates
         )?;
+    }
+    if let Some(data) = &page.structured {
+        out.write_all(b"### Structured data\n\n")?;
+        writeln!(
+            out,
+            "Invalid JSON {} / Invalid tables {} / Truncated {}\n",
+            data.invalid_json, data.invalid_tables, data.truncated
+        )?;
+        if let Some(valid) = data.schema_valid {
+            field(out, "Schema", if valid { "Valid" } else { "Invalid" })?;
+        }
+        if let Some(article) = &data.article {
+            for block in &article.blocks {
+                field(out, "Article", &block.text)?;
+                for link in &block.links {
+                    field(out, "Link", &link.href)?;
+                }
+            }
+        }
+        for table in &data.tables {
+            writeln!(out, "#### Table {}\n", table.index + 1)?;
+            if !table.caption.is_empty() {
+                field(out, "Caption", &table.caption)?;
+            }
+            field(out, "Columns", &table.columns.join(" | "))?;
+            for row in &table.rows {
+                field(out, "Row", &row.join(" | "))?;
+            }
+        }
+        for item in &data.schema_org {
+            field(out, "Schema.org", &item.types.join(", "))?;
+        }
+        for block in &data.data {
+            let label = match block.format {
+                super::DataFormat::Json => "JSON",
+                super::DataFormat::JsonLd => "JSON-LD",
+            };
+            field(out, label, &block.value.to_string())?;
+        }
     }
     if let Some(overview) = &page.overview {
         out.write_all(b"### Overview\n\n")?;
@@ -298,6 +379,7 @@ mod tests {
 
     fn page() -> CrawledPage {
         CrawledPage {
+            fingerprint: None,
             url: "https://example.org/stops".into(),
             depth: 2,
             attempt: 1,
@@ -305,6 +387,7 @@ mod tests {
             title: "Kyoto".into(),
             text: "Track 6".into(),
             overview: None,
+            structured: None,
             texts: None,
             control: None,
             script_issues: None,
@@ -337,7 +420,7 @@ mod tests {
 
     fn record(format: ExportFormat, page: &CrawledPage) -> String {
         let mut out = Vec::new();
-        write_page(&mut out, format, page).unwrap();
+        write_page(&mut out, format, page, false, false).unwrap();
         String::from_utf8(out).unwrap()
     }
 
@@ -354,7 +437,7 @@ mod tests {
             assert_eq!(encoded, format!("\"{name}\""));
             assert_eq!(serde_json::from_str::<ExportFormat>(&encoded).unwrap(), format);
             let mut header = Vec::new();
-            write_header(&mut header, format).unwrap();
+            write_header(&mut header, format, false, false).unwrap();
             assert_eq!(header, expected.as_bytes());
         }
         assert!(serde_json::from_str::<ExportFormat>("\"xml\"").is_err());
@@ -371,9 +454,9 @@ mod tests {
             ..page()
         };
         let mut bytes = Vec::new();
-        write_header(&mut bytes, ExportFormat::Jsonl).unwrap();
-        write_page(&mut bytes, ExportFormat::Jsonl, &first).unwrap();
-        write_page(&mut bytes, ExportFormat::Jsonl, &last).unwrap();
+        write_header(&mut bytes, ExportFormat::Jsonl, false, false).unwrap();
+        write_page(&mut bytes, ExportFormat::Jsonl, &first, false, false).unwrap();
+        write_page(&mut bytes, ExportFormat::Jsonl, &last, false, false).unwrap();
         assert_eq!(bytes.last(), Some(&b'\n'));
         let parsed: Vec<serde_json::Value> = bytes
             .split(|b| *b == b'\n')
@@ -493,9 +576,9 @@ mod tests {
         for format in FORMATS {
             let mut storage = [0; 24];
             let mut sink = &mut storage[..];
-            assert!(write_page(&mut sink, format, &page).is_err());
+            assert!(write_page(&mut sink, format, &page, false, false).is_err());
             if format != ExportFormat::Jsonl {
-                assert!(write_header(&mut &mut storage[..2], format).is_err());
+                assert!(write_header(&mut &mut storage[..2], format, false, false).is_err());
             }
         }
     }
@@ -523,14 +606,14 @@ mod tests {
         };
         for format in FORMATS {
             let mut expected = Vec::new();
-            write_header(&mut expected, format).unwrap();
-            write_page(&mut expected, format, &first).unwrap();
-            write_page(&mut expected, format, &last).unwrap();
+            write_header(&mut expected, format, false, false).unwrap();
+            write_page(&mut expected, format, &first, false, false).unwrap();
+            write_page(&mut expected, format, &last, false, false).unwrap();
             let mut start = Short::default();
-            write_header(&mut start, format).unwrap();
-            write_page(&mut start, format, &first).unwrap();
+            write_header(&mut start, format, false, false).unwrap();
+            write_page(&mut start, format, &first, false, false).unwrap();
             let mut tail = Short::default();
-            write_page(&mut tail, format, &last).unwrap();
+            write_page(&mut tail, format, &last, false, false).unwrap();
             start.0.extend_from_slice(&tail.0);
             assert_eq!(start.0, expected);
         }
@@ -558,7 +641,7 @@ mod tests {
         item.texts = Some(vec!["x".repeat(1000); 100]);
         for format in FORMATS {
             let mut sink = Counts::default();
-            write_page(&mut sink, format, &item).unwrap();
+            write_page(&mut sink, format, &item, false, false).unwrap();
             assert!(sink.total >= 100_000);
             assert!(sink.largest <= 1_000);
         }

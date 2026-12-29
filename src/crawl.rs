@@ -2,8 +2,10 @@
 //! share the crawler's request limits, never its neighbors' browser state.
 mod checkpoint;
 mod export;
+mod fingerprints;
 mod journal;
 pub use export::ExportFormat;
+pub use fingerprints::{Change, Fingerprint, FingerprintReport};
 #[cfg(test)]
 mod map_tests;
 mod maps;
@@ -12,7 +14,9 @@ use pacing::Pace;
 pub use pacing::PacingStats;
 mod robots;
 mod sitemap;
+mod structured;
 pub use maps::SitemapStats;
+pub use structured::{DataBlock, DataFormat, SchemaOrg, StructuredOptions, StructuredPage};
 #[cfg(test)]
 mod tests;
 
@@ -86,6 +90,8 @@ pub struct CrawlSettings {
     pub canonical: bool,
     /// Include the engine's bounded, structured preview for each HTML page.
     pub overview: bool,
+    /// Read article, tables and JSON metadata. No metadata requests are made.
+    pub structured: Option<StructuredOptions>,
     /// Accept-Language for documents and scripts, also used by navigator.language.
     pub language: Option<String>,
     /// Read ordered, bounded element texts in the same revision as the links.
@@ -101,6 +107,12 @@ pub struct CrawlSettings {
     pub checkpoint: Option<PathBuf>,
     /// Stream committed records beside the checkpoint. Requires a new directory.
     pub export: Option<ExportFormat>,
+    /// Hash successful HTML documents and save the completed manifest alongside the export.
+    pub fingerprints: bool,
+    /// Compare against a trusted prior manifest. Implies fingerprints.
+    pub incremental: Option<PathBuf>,
+    /// Omit unchanged documents from the export only.
+    pub changed_only: bool,
     /// Read one trusted queue file from an earlier invocation.
     pub resume: Option<PathBuf>,
 }
@@ -113,6 +125,10 @@ struct Relations {
 }
 
 impl CrawlSettings {
+    fn track_content(&self) -> bool {
+        self.fingerprints || self.incremental.is_some()
+    }
+
     fn relations(&self) -> Option<Relations> {
         (self.pagination || self.canonical).then_some(Relations {
             pagination: self.pagination,
@@ -197,6 +213,8 @@ pub struct Progress {
 pub struct CrawlReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pacing: Option<PacingStats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fingerprints: Option<FingerprintReport>,
     pub robots_status: u16,
     pub delay_ms: u64,
     /// Number of candidates skipped by robots.txt.
@@ -219,6 +237,8 @@ pub struct CrawlReport {
 
 #[derive(Debug, Serialize)]
 pub struct CrawledPage {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<Fingerprint>,
     pub url: String,
     pub depth: usize,
     /// One-based attempt number for this URL, retained across checkpoints.
@@ -232,6 +252,8 @@ pub struct CrawledPage {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub overview: Option<Overview>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub structured: Option<StructuredPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub texts: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -273,10 +295,12 @@ fn redirect(response: &Response) -> Result<Url, BrowserError> {
 // Waiting for the next start holds a slot. Return it after the body is
 // consumed and *before* executing scripts, even at concurrency one.
 pub(crate) struct Access {
+    track_content: bool,
     relations: Option<Relations>,
     recover_scripts: bool,
     origin: url::Origin,
     overview: bool,
+    structured: Option<StructuredOptions>,
     extract: Option<CrawlExtraction>,
     rules: Robots,
     pace: AsyncMutex<Pace>,
@@ -375,7 +399,9 @@ async fn permissions(
 
 #[derive(Default)]
 struct Discovery {
+    fingerprint: Option<String>,
     links: Vec<Url>,
+    html: bool,
     redirect: bool,
     truncated: bool,
     retry_after_ms: Option<u64>,
@@ -407,7 +433,7 @@ async fn visit(
     page: &mut CrawledPage,
     follow_links: bool,
 ) -> Result<Discovery, BrowserError> {
-    let response = match network.crawl_get(&access.origin, &url).await {
+    let mut response = match network.crawl_get(&access.origin, &url).await {
         Err(BrowserError::Timeout) => {
             // Only timeouts before the document headers. Never replay script
             // execution, subrequests or a readiness wait that timed out.
@@ -444,6 +470,12 @@ async fn visit(
             .next()
             .unwrap_or_default()
             .trim();
+        if let (Some(options), Some(format)) = (&access.structured, DataFormat::parse(media)) {
+            let body = crate::network::read_bounded_bytes(&mut response).await?;
+            drop(permit);
+            page.structured = Some(options.document(format, &body));
+            return Ok(Discovery::default());
+        }
         if !media.eq_ignore_ascii_case("text/html")
             && !media.eq_ignore_ascii_case("application/xhtml+xml")
         {
@@ -508,7 +540,8 @@ async fn visit(
             if access.overview {
                 page.overview = Some(dom.overview()?);
             }
-            Ok(discover(dom, access, follow_links))
+            page.structured = access.structured.as_ref().map(|mode| mode.html(dom));
+            Ok(discover(dom, access, follow_links, &page.title))
         });
     }
     let mut dom = Dom::new(url, status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
@@ -522,11 +555,18 @@ async fn visit(
     if access.overview {
         page.overview = Some(dom.overview().map_err(BrowserError::Document)?);
     }
-    Ok(discover(&dom, access, follow_links))
+    page.structured = access.structured.as_ref().map(|mode| mode.html(&dom));
+    Ok(discover(&dom, access, follow_links, &page.title))
 }
 
-fn discover(dom: &Dom, access: &Access, follow_links: bool) -> Discovery {
-    let mut found = Discovery::default();
+fn discover(dom: &Dom, access: &Access, follow_links: bool, title: &str) -> Discovery {
+    let mut found = Discovery {
+        html: true,
+        fingerprint: access
+            .track_content
+            .then(|| fingerprints::content(dom, title)),
+        ..Discovery::default()
+    };
     if !follow_links {
         return found;
     }
@@ -714,6 +754,7 @@ pub async fn crawl_with(
     let (robots_status, rules) = permissions(&network, &seed, &mut pace, &settings).await?;
     let mut report = CrawlReport {
         pacing: None,
+        fingerprints: None,
         robots_status,
         delay_ms: pace.delay.as_millis() as u64,
         blocked: 0,
@@ -729,10 +770,12 @@ pub async fn crawl_with(
         return Ok(report);
     }
     let access = Arc::new(Access {
+        track_content: settings.track_content(),
         relations: settings.relations(),
         recover_scripts: settings.recover_scripts,
         origin: seed.origin(),
         overview: settings.overview,
+        structured: settings.structured,
         extract: settings.extract,
         rules,
         pace: AsyncMutex::new(pace),
@@ -772,6 +815,7 @@ pub async fn crawl_with(
                 }
                 let permit = access.start().await?;
                 let mut page = CrawledPage {
+                    fingerprint: None,
                     url: redact_url(&job.url),
                     depth,
                     attempt: job.attempt,
@@ -779,6 +823,7 @@ pub async fn crawl_with(
                     title: String::new(),
                     text: String::new(),
                     overview: None,
+                    structured: None,
                     texts: None,
                     control: None,
                     script_issues: None,
@@ -816,20 +861,25 @@ pub async fn crawl_with(
             let (index, job, page, found) =
                 result.map_err(|_| invalid("crawl worker failed"))??;
             ready.insert(index, (job, page, found));
-            while let Some((job, page, found)) = ready.remove(&next) {
+            while let Some((job, mut page, mut found)) = ready.remove(&next) {
                 next += 1;
                 frontier.queue.retain(|entry| entry.url != job.url);
                 if let Some(delay) = found
                     .retry_after_ms
                     .filter(|_| job.attempt <= settings.retries)
                 {
+                    frontier.delay = access.pace.lock().await.save()?;
                     frontier.reschedule(job, delay);
                     report.retry_failures.push(page);
                 } else {
-                    let discover_maps =
-                        maps_pending && depth == 0 && !found.redirect && page.error.is_none();
-                    frontier.record(&page)?;
-                    report.pages.push(page);
+                    let discover_maps = maps_pending && depth == 0 && found.html;
+                    if access.track_content && page.error.is_none() {
+                        if let Some(data) = &page.structured {
+                            found.fingerprint =
+                                fingerprints::projection(found.fingerprint.as_deref(), data)?;
+                        }
+                    }
+                    let digest = found.fingerprint.take();
                     enqueue_links(found, depth, &access.rules, &mut frontier, &mut report);
                     if discover_maps {
                         maps_pending = false;
@@ -839,8 +889,12 @@ pub async fn crawl_with(
                         report.truncated |= stats.truncated;
                         report.sitemaps = Some(stats);
                     }
+                    // A page, script or map can request a pause beyond our cap.
+                    // Refuse that result before making a new export row visible.
+                    frontier.delay = access.pace.lock().await.save()?;
+                    frontier.record(&mut page, digest)?;
+                    report.pages.push(page);
                 }
-                frontier.delay = access.pace.lock().await.save()?;
                 frontier.save()?;
             }
         }
@@ -855,6 +909,7 @@ pub async fn crawl_with(
         });
     }
     report.pacing = access.pace.lock().await.stats.take();
+    report.fingerprints = frontier.finish_fingerprints()?;
     report.progress = frontier.progress();
     Ok(report)
 }

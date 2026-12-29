@@ -105,6 +105,7 @@ class Document:
         self.opener_id = None
         self.popup_load = None
         self.gesture_load = None
+        self.navigation_load = None
         self.document_id = None
         self.history_ids = {}
         self.next_history_id = 1
@@ -140,6 +141,9 @@ class Document:
                     command = await self.commands.get()
                 try:
                     await self.browser.execute(*command)
+                    if self.navigation_load is not None:
+                        target, self.navigation_load = self.navigation_load, None
+                        await target.finish_load()
                     if self.gesture_load is not None:
                         target, load, retired = self.gesture_load
                         self.gesture_load = None
@@ -278,7 +282,7 @@ class Document:
             await self.tree.refresh(self)
         return result
 
-    async def navigate(self, params):
+    async def navigate(self, params, *, reply_at_commit=False):
         require(params.keys() <= {"url", "frameId", "referrer", "referrerPolicy"})
         require(bridge.valid_url(params.get("url")) and not params.get("referrer"))
         require(params.get("frameId", self.target) == self.target)
@@ -295,10 +299,11 @@ class Document:
             if data["document_id"] == self.document_id:
                 await self.update_url(data["url"], force=True)
                 return dict(frameId=self.target)
-        await self.commit_load(data, started, wall_time)
+        await self.commit_load(data, started, wall_time, reply_at_commit=reply_at_commit)
         return dict(frameId=self.target, loaderId=self.loader)
 
-    async def commit_load(self, data, started, wall_time, *, network=True, retired=()):
+    async def commit_load(self, data, started, wall_time, *, network=True, retired=(),
+                          reply_at_commit=False):
         await self.tree.before_load(self)
         self.document_id = data.get("document_id")
         self.cursor = 0
@@ -335,7 +340,18 @@ class Document:
         # slots. A disconnect closes the owning worker and all its sessions.
         for tab in retired:
             await asyncio.to_thread(tab.close)
+        if reply_at_commit:
+            # Page.navigate acknowledges the committed loader. Finish on this
+            # same FIFO after the reply, before any subsequent page command.
+            # Child discovery has no CDP caller and must finish inline.
+            self.tree.root.navigation_load = self
+            return
+        await self.finish_load()
+
+    async def finish_load(self):
         await self.tree.refresh(self)
+        if self.poll_network:
+            await self.network_events()
         for name in ("DOMContentLoaded", "load"):
             await self.emit("Page.lifecycleEvent", name=name, frameId=self.target,
                             loaderId=self.loader, timestamp=time.monotonic())
@@ -424,7 +440,7 @@ class Document:
         if method == "Page.getFrameTree":
             return dict(frameTree=self.frame_tree())
         if method == "Page.navigate":
-            return await self.navigate(params)
+            return await self.navigate(params, reply_at_commit=True)
         if method in ("Page.getNavigationHistory", "Page.navigateToHistoryEntry", "Page.reload"):
             return await self.history(method, params)
         if method == "Emulation.setScriptExecutionDisabled":

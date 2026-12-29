@@ -1,6 +1,8 @@
 //! Loopback request traces exercise the real anonymous transport and queue.
 #[path = "relation_tests.rs"]
 mod relations;
+#[path = "structured_tests.rs"]
+mod structured_tests;
 
 use super::*;
 use std::sync::Mutex;
@@ -34,6 +36,7 @@ fn reply(path: &str, robots: &str) -> String {
         }
         "/seed-redirect" => redirect("/"),
         path if path.starts_with("/rel/") => relations::reply(path),
+        path if path.starts_with("/structured/") => structured_tests::reply(path),
         "/order" => "200 OK\r\nContent-Type: text/html\r\n\r\n<a href='/jump'>Jump</a><a href='/anchor'>Peer</a>".into(),
         "/jump" => redirect("/mapped"),
         "/child" => "200 OK\r\nContent-Type: text/html\r\n\r\nChild".into(),

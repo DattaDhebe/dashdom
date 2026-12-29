@@ -76,6 +76,12 @@ for the outstanding independent assessment.
 
 ## v1.4.0 · Crawling and extraction
 
+The [source guide](CRAWLING.md) includes the options, schema limits
+and recovery examples. The [reference test](../scripts/check_crawl_reference.py)
+compares eight local pages and one robots denial with browser DOMs.
+The [interruption test](../scripts/check_crawl_exports.py) checks all
+three formats with full and changed-only output.
+
 1. Discover sitemaps, sitemap indexes and pagination. Resolve canonical
    links within configured domain and depth boundaries. Respect robots
    rules, adapt pacing and deduplicate URLs conservatively.

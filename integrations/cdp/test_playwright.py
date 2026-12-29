@@ -81,7 +81,9 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                 await writer.drain()
                 writer.close()
                 return
-            if path == b"/timer":
+            if path == b"/with-child":
+                page = b'<title>Parent</title><iframe name="child" src="/slow"></iframe>'
+            elif path == b"/timer":
                 page = b"""<button onclick="setTimeout(() => history.pushState({}, '', '/late'), 80)">Next</button>"""
             elif path == b"/events":
                 page = b"""<!doctype html><title>Events</title>
@@ -154,6 +156,42 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
             await page.wait_for_url(self.url + "late", timeout=3000)
             self.assertEqual(events, [self.url + "late"])
             self.assertEqual(self.requests, [b"/timer"])
+
+    async def test_commit_reply_precedes_child_completion_and_load(self):
+        async with self.browser(local=True) as browser:
+            page = await browser.contexts[0].new_page()
+            page.set_default_timeout(6000)
+            await page.goto(self.url + "static")
+            await page.wait_for_load_state("load")
+            loads = []
+            page.on("load", lambda _: loads.append(page.url))
+            parent = self.url + "with-child"
+            waiting = asyncio.Event()
+
+            async def wait_for_load():
+                waiting.set()
+                await page.wait_for_load_state("load")
+
+            # Install a listener before navigation and a state wait after
+            # commit. Only this test can release the outstanding child GET.
+            async with page.expect_event("load") as loaded:
+                try:
+                    response = await page.goto(parent, wait_until="commit")
+                    await asyncio.wait_for(self.arrived.wait(), 6)
+                    self.assertEqual((response.url, response.status), (parent, 200))
+                    self.assertEqual(loads, [])
+                    pending = asyncio.create_task(wait_for_load())
+                    await waiting.wait()
+                    self.assertFalse(pending.done())
+                finally:
+                    self.release.set()
+            await pending
+            self.assertIs(await loaded.value, page)
+            # Rechecking an already reached state needs no new event.
+            await page.wait_for_load_state("load")
+            self.assertEqual(loads, [parent])
+            self.assertEqual(await page.frame(name="child").title(), "Timetable")
+            self.assertEqual(self.requests, [b"/static", b"/with-child", b"/slow"])
 
     async def test_tab_progress_and_same_target_order(self):
         async with self.browser(local=True) as browser:

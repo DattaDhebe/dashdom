@@ -3,7 +3,8 @@
 //! belong to a later checkpoint or to an interrupted write.
 use super::{
     export::{write_header, write_page, ExportFormat},
-    invalid, BrowserError, CrawlSettings, CrawledPage,
+    fingerprints::{FingerprintReport, Saved, Tracker},
+    invalid, BrowserError, CrawlSettings, CrawledPage, Url,
 };
 use ring::digest::{Context, SHA256};
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,8 @@ const MAX_RECORD: u64 = 8 * 1024 * 1024;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Prefix {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fingerprints: Option<Saved>,
     format: ExportFormat,
     settings_sha256: [u8; 32],
     records: usize,
@@ -28,7 +31,9 @@ pub(super) struct Prefix {
 }
 
 pub(super) struct Journal {
+    tracker: Option<Tracker>,
     file: BufWriter<File>,
+    structured: bool,
     format: ExportFormat,
     settings_sha256: [u8; 32],
     records: usize,
@@ -63,6 +68,9 @@ fn settings_id(settings: &CrawlSettings) -> [u8; 32] {
     ]);
     let mut hash = Context::new(&SHA256);
     hash.update(values.to_string().as_bytes());
+    if let Some(mode) = &settings.structured {
+        hash.update(&mode.fingerprint());
+    }
     digest(hash)
 }
 
@@ -81,19 +89,37 @@ fn filename(format: ExportFormat) -> String {
 impl Journal {
     pub(super) fn open(
         directory: &Path,
+        seed: &Url,
         settings: &CrawlSettings,
         format: ExportFormat,
-        prefix: Option<(Prefix, usize)>,
+        prefix: Option<(Prefix, Vec<String>)>,
     ) -> Result<Self, BrowserError> {
         let expected = settings_id(settings);
+        let mut tracker = settings
+            .track_content()
+            .then(|| Tracker::open(seed, settings, &expected))
+            .transpose()?;
         let resume = match (prefix, settings.resume.as_ref()) {
             (None, None) => None,
-            (Some((p, completed)), Some(checkpoint))
-                if p.format == format
-                    && p.settings_sha256 == expected
-                    && p.bytes <= MAX_OUTPUT
-                    && p.records.checked_add(p.skipped_by_robots) == Some(completed) =>
+            (Some((mut p, completed)), Some(checkpoint))
+                if p.format == format && p.settings_sha256 == expected && p.bytes <= MAX_OUTPUT =>
             {
+                match (&mut tracker, p.fingerprints.take()) {
+                    (Some(live), Some(saved)) => live.restore(saved, &completed)?,
+                    (None, None) => {}
+                    _ => return Err(invalid_export()),
+                }
+                let omitted = tracker.as_ref().map_or(0, Tracker::omitted);
+                if p.records
+                    .checked_add(p.skipped_by_robots)
+                    .and_then(|n| n.checked_add(omitted))
+                    != Some(completed.len())
+                    || tracker
+                        .as_ref()
+                        .is_some_and(|t| t.recorded() > p.records + omitted)
+                {
+                    return Err(invalid_export());
+                }
                 let file = checkpoint
                     .parent()
                     .ok_or_else(invalid_export)?
@@ -121,7 +147,9 @@ impl Journal {
         }
         let file = options.open(&temporary).map_err(|_| write_error())?;
         let mut journal = Self {
+            tracker,
             file: BufWriter::new(file),
+            structured: settings.structured.is_some(),
             format,
             settings_sha256: expected,
             records: 0,
@@ -138,7 +166,13 @@ impl Journal {
             journal.records = p.records;
             journal.skipped_by_robots = p.skipped_by_robots;
         } else {
-            write_header(&mut journal, format).map_err(|_| write_error())?;
+            write_header(
+                &mut journal,
+                format,
+                settings.track_content(),
+                settings.structured.is_some(),
+            )
+            .map_err(|_| write_error())?;
         }
         journal.sync()?;
         std::fs::rename(&temporary, directory.join(filename(format))).map_err(|_| write_error())?;
@@ -149,8 +183,37 @@ impl Journal {
         self.skipped_by_robots += count;
     }
 
-    pub(super) fn append(&mut self, page: &CrawledPage) -> Result<(), BrowserError> {
+    pub(super) fn tracks_content(&self) -> bool {
+        self.tracker.is_some()
+    }
+
+    pub(super) fn finish_fingerprints(
+        &mut self,
+        directory: &Path,
+        complete: bool,
+    ) -> Result<Option<FingerprintReport>, BrowserError> {
+        self.tracker
+            .take()
+            .map(|tracker| tracker.finish(directory, complete))
+            .transpose()
+    }
+
+    pub(super) fn append(
+        &mut self,
+        page: &mut CrawledPage,
+        digest: Option<String>,
+    ) -> Result<(), BrowserError> {
+        if let (Some(tracker), Some(sha)) = (&mut self.tracker, digest) {
+            let fingerprint = tracker.record(&page.url, sha);
+            let skip = tracker.omit(&fingerprint);
+            page.fingerprint = Some(fingerprint);
+            if skip {
+                return Ok(());
+            }
+        }
+        let fingerprints = self.tracks_content();
         let format = self.format;
+        let structured = self.structured;
         let first = self.bytes;
         // Bound a record while writing it. Never commit a queue file if a
         // partial record was written or the underlying flush failed.
@@ -158,7 +221,8 @@ impl Journal {
             journal: self,
             start: first,
         };
-        write_page(&mut bounded, format, page).map_err(|_| write_error())?;
+        write_page(&mut bounded, format, page, fingerprints, structured)
+            .map_err(|_| write_error())?;
         self.sync()?;
         self.records += 1;
         Ok(())
@@ -172,10 +236,15 @@ impl Journal {
     }
 
     pub(super) fn prefix(&self, completed: usize) -> Result<Prefix, BrowserError> {
-        if completed != self.records + self.skipped_by_robots {
+        if completed
+            != self.records
+                + self.skipped_by_robots
+                + self.tracker.as_ref().map_or(0, Tracker::omitted)
+        {
             return Err(invalid_export());
         }
         Ok(Prefix {
+            fingerprints: self.tracker.as_ref().map(Tracker::snapshot),
             format: self.format,
             records: self.records,
             skipped_by_robots: self.skipped_by_robots,

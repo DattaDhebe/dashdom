@@ -6,6 +6,24 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 
 ![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
 
+## How the crawler resumes
+
+![A crawl saves two pages in discovery order, then rechecks robots.txt and fetches the pending page](../assets/crawl-recovery.svg)
+
+The [crawler](../src/crawl.rs) shares a request limit and a start clock
+across one origin. The [clock](../src/crawl/pacing.rs) can slow down
+future requests when the site is busy. Each scripted page has its own
+anonymous browser state. Workers can finish out of order. Only the
+next contiguous group of completed pages can enter the output.
+
+The [journal](../src/crawl/journal.rs) writes records before the
+[checkpoint](../src/crawl/checkpoint.rs) saves the committed byte count,
+digest and pending queue. On restart DashDOM copies that prefix to a
+fresh directory, checks robots rules again and continues. An unfinished
+GET can repeat. The [interruption test](../scripts/check_crawl_exports.py)
+compares every recovered file with an uninterrupted crawl. See the
+[crawl guide](CRAWLING.md) for the options and limits.
+
 ## How the compatibility runner reads a page
 
 The development [public read suite](../benchmarks/compat/live_workflows.py)

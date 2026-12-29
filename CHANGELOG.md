@@ -1,5 +1,22 @@
 # DashDOM releases
 
+## Unreleased
+
+- Follow [sitemaps, pagination and canonical hints](docs/CRAWLING.md)
+  within a single origin. Require an explicit robots response on request.
+  Slow future requests after HTTP 429 and 503 with `--adaptive`.
+- Export a crawl in order to JSONL, CSV or Markdown. Resume in a new
+  directory after checking the saved output prefix and current robots rules.
+  Query URLs are excluded from resumable crawls.
+- Extract articles, tables, JSON and JSON-LD. Validate a bounded subset
+  of JSON Schema locally. No remote context resolution is performed.
+- Compare fingerprints with a previous crawl, identify duplicate content
+  and optionally omit unchanged records. Eligible pages are still fetched
+  to discover links. A missing page does not establish deletion.
+- Report an explicit CDP navigation commit before child-frame completion
+  and load events. The native page still runs initial scripts before the
+  bridge receives the committed document.
+
 ## [1.3.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.3.0) · 2026-12-30
 
 - Limit HTTP(S) destinations with repeatable `--allow-origin` options for

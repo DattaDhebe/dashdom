@@ -430,7 +430,15 @@ impl Dom {
         })
     }
 
-    fn crawl_elements(&self, include_links: bool) -> impl Iterator<Item = ElementRef<'_>> {
+    pub(crate) fn crawl_data_scripts(&self) -> impl Iterator<Item = ElementRef<'_>> {
+        self.crawl_nodes().filter(|el| {
+            el.value().name() == "script"
+                && el.value().name.ns == html5ever::ns!(html)
+                && el.attr("src").is_none()
+        })
+    }
+
+    fn crawl_nodes(&self) -> impl Iterator<Item = ElementRef<'_>> {
         use ego_tree::iter::Edge;
         let mut template = None;
         self.html.root_element().traverse().filter_map(move |edge| {
@@ -448,17 +456,17 @@ impl Dom {
             if el.value().name() == "template" {
                 template = Some(node.id());
             }
-            let tag = el.value().name();
-            let candidate = tag == "a" || (include_links && tag == "link");
-            if !candidate
-                || el.attr("rel").is_some_and(|rel| {
+            Some(el)
+        })
+    }
+
+    fn crawl_elements(&self, include_links: bool) -> impl Iterator<Item = ElementRef<'_>> {
+        self.crawl_nodes().filter(move |el| {
+            (el.value().name() == "a" || (include_links && el.value().name() == "link"))
+                && !el.attr("rel").is_some_and(|rel| {
                     rel.split_ascii_whitespace()
                         .any(|s| s.eq_ignore_ascii_case("nofollow"))
                 })
-            {
-                return None;
-            }
-            Some(el)
         })
     }
 

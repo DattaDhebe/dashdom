@@ -21,11 +21,15 @@ const MAX_FILE: u64 = 512 * 1024;
 struct QueueFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     delay: Option<SavedDelay>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    require_robots: bool,
     version: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     export: Option<Prefix>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     relations: Option<Relations>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    structured_sha256: Option<[u8; 32]>,
     seed: String,
     max_depth: usize,
     javascript: bool,
@@ -112,6 +116,7 @@ fn load(path: &Path) -> Result<QueueFile, BrowserError> {
 
 pub(super) struct Frontier {
     pub delay: Option<SavedDelay>,
+    require_robots: bool,
     pub seen: HashSet<Url>,
     pub queue: VecDeque<Job>,
     pub limit: usize,
@@ -125,6 +130,7 @@ pub(super) struct Frontier {
     last_checkpoint: Option<String>,
     journal: Option<Journal>,
     relations: Option<Relations>,
+    structured_sha256: Option<[u8; 32]>,
 }
 
 pub(super) fn create_directory(dir: &Path) -> Result<(), BrowserError> {
@@ -155,6 +161,7 @@ impl Frontier {
         }
         let mut frontier = Self {
             delay: settings.adaptive.then(SavedDelay::default),
+            require_robots: settings.require_robots,
             seen: HashSet::new(),
             queue: VecDeque::new(),
             limit: if enabled {
@@ -175,20 +182,28 @@ impl Frontier {
             last_checkpoint: None,
             journal: None,
             relations: settings.relations(),
+            structured_sha256: settings.structured.as_ref().map(|s| s.fingerprint()),
         };
         if settings.export.is_some() && settings.checkpoint.is_none() {
             return Err(invalid("crawl exports require a new output directory"));
         }
+        if settings.track_content() && settings.export.is_none() {
+            return Err(invalid("fingerprints require a crawl export"));
+        }
+        if settings.changed_only && settings.incremental.is_none() {
+            return Err(invalid("changed-only requires a previous manifest"));
+        }
         let prefix = if let Some(file) = &settings.resume {
             let mut saved = load(file)?;
-            if (saved.version == 3) != saved.export.is_some()
+            if matches!(saved.version, 3 | 4) != saved.export.is_some()
                 || saved.export.is_some() != settings.export.is_some()
+                || (saved.version == 4) != settings.track_content()
             {
                 return Err(bad_queue());
             }
-            let prefix = saved.export.take().map(|p| (p, saved.completed.len()));
-            // v3 retains the exact v1/v2 traversal and retry invariants.
-            if saved.version == 3 {
+            let prefix = saved.export.take().map(|p| (p, saved.completed.clone()));
+            // v3/v4 retain the exact v1/v2 traversal and retry invariants.
+            if matches!(saved.version, 3 | 4) {
                 saved.version = if saved.retry.is_some() { 2 } else { 1 };
             }
             frontier.restore(saved)?;
@@ -207,7 +222,7 @@ impl Frontier {
         };
         if let Some(dir) = &frontier.directory {
             if let Some(format) = settings.export {
-                frontier.journal = Some(Journal::open(dir, settings, format, prefix)?);
+                frontier.journal = Some(Journal::open(dir, seed, settings, format, prefix)?);
             } else {
                 create_directory(dir)?;
             }
@@ -221,7 +236,9 @@ impl Frontier {
         }
         self.delay = file.delay;
         if file.seed != self.seed.as_str()
+            || (file.require_robots && !self.require_robots)
             || file.relations != self.relations
+            || file.structured_sha256 != self.structured_sha256
             || file.javascript != self.javascript
             || file.max_depth != self.max_depth
             || file.completed.len() + file.pending.len() > MAX_PAGES
@@ -306,9 +323,22 @@ impl Frontier {
         }
     }
 
-    pub fn record(&mut self, page: &super::CrawledPage) -> Result<(), BrowserError> {
+    pub fn finish_fingerprints(
+        &mut self,
+    ) -> Result<Option<super::FingerprintReport>, BrowserError> {
+        if let (Some(dir), Some(journal)) = (&self.directory, &mut self.journal) {
+            return journal.finish_fingerprints(dir, self.queue.is_empty());
+        }
+        Ok(None)
+    }
+
+    pub fn record(
+        &mut self,
+        page: &mut super::CrawledPage,
+        digest: Option<String>,
+    ) -> Result<(), BrowserError> {
         if let Some(journal) = &mut self.journal {
-            journal.append(page)?;
+            journal.append(page, digest)?;
         }
         Ok(())
     }
@@ -328,7 +358,9 @@ impl Frontier {
         let sequence = completed.len() + self.retry.map_or(0, |state| state.requeued);
         let name = format!("batch-{sequence:03}.json");
         let file = QueueFile {
-            version: if self.journal.is_some() {
+            version: if self.journal.as_ref().is_some_and(Journal::tracks_content) {
+                4
+            } else if self.journal.is_some() {
                 3
             } else if self.retry.is_some() {
                 2
@@ -342,7 +374,9 @@ impl Frontier {
                 .transpose()?,
             retry: self.retry,
             delay: self.delay,
+            require_robots: self.require_robots,
             relations: self.relations,
+            structured_sha256: self.structured_sha256,
             seed: self.seed.to_string(),
             javascript: self.javascript,
             max_depth: self.max_depth,

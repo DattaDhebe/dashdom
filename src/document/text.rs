@@ -25,7 +25,7 @@ fn normalized<'a>(parts: impl Iterator<Item = &'a str> + 'a) -> impl Iterator<It
 }
 
 impl Dom {
-    fn body_chars(&self) -> impl Iterator<Item = char> + '_ {
+    pub(crate) fn body_chars(&self) -> impl Iterator<Item = char> + '_ {
         let mut skip = None;
         let body = self
             .html
