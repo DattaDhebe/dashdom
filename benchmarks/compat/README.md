@@ -6,6 +6,8 @@ published 100-read baseline and its denominator remain unchanged.
 
 Use the [local web API comparison](WEB_API.md) for MutationObserver and
 Response behavior. These 16 cases have separate before and after reports.
+The [module test](IMPORT_META.md) separately checks import maps, redirect
+targets and the absence of extra requests during resolution.
 
 ## Public reads with JavaScript
 

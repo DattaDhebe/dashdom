@@ -7,8 +7,9 @@ use super::{
 };
 use crate::{content_policy::Destination, network::MAX_RESPONSE_BYTES};
 use rquickjs::{
+    function::Opt,
     loader::{ImportAttributes, Loader, Resolver},
-    Error, Promise, Result,
+    Coerced, Error, Exception, Function, Promise, Result,
 };
 use std::{
     cell::RefCell,
@@ -18,6 +19,8 @@ use std::{
     },
 };
 use tokio::sync::oneshot;
+
+const MAX_SPECIFIER_BYTES: usize = 16 * 1024;
 
 #[derive(PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -70,7 +73,7 @@ struct Graph {
     // that enforces network policy and supplies the CORS Origin header.
     document: Url,
     script_base: Url,
-    imports: ImportMap,
+    imports: Rc<ImportMap>,
     network: Arc<Network>,
     cancel: CancellationToken,
     deadline: Rc<Cell<Instant>>,
@@ -80,6 +83,30 @@ struct Graph {
     failure: RefCell<Option<String>>,
     // Relative imports and import.meta.url use the final response URL.
     redirects: RefCell<HashMap<String, Url>>,
+}
+
+// Resolve a name synchronously against this module's captured URL. The
+// detached function shares only the immutable map. It cannot fetch, reserve
+// a script slot or change the loader's pending error.
+fn install_meta<'js>(module: &Module<'js>, base: Url, imports: Rc<ImportMap>) -> Result<()> {
+    let meta = module.meta()?;
+    meta.set("url", base.as_str())?;
+    let resolve = Function::new(
+        module.ctx().clone(),
+        move |ctx: Ctx<'js>, Opt(arg): Opt<Coerced<String>>| -> Result<String> {
+            let name = arg.as_ref().map_or("undefined", |s| s.as_str());
+            if name.len() > MAX_SPECIFIER_BYTES {
+                return Err(Exception::throw_type(&ctx, "module specifier too long"));
+            }
+            imports
+                .resolve(&base, name)
+                .map(String::from)
+                .map_err(|_| Exception::throw_type(&ctx, "cannot resolve module specifier"))
+        },
+    )?
+    .with_name("resolve")?
+    .with_length(1)?;
+    meta.set("resolve", resolve)
 }
 
 impl Modules {
@@ -111,7 +138,7 @@ impl Modules {
         let loader = Self(Rc::new(Graph {
             document,
             script_base,
-            imports,
+            imports: Rc::new(imports),
             network,
             cancel,
             deadline,
@@ -133,7 +160,7 @@ impl Modules {
     ) -> std::result::Result<Promise<'js>, String> {
         let graph = &self.0;
         let (id, source) = if let Some(src) = script.src {
-            if src.trim().is_empty() || src.len() > 16384 {
+            if src.trim().is_empty() || src.len() > MAX_SPECIFIER_BYTES {
                 return Err("invalid module URL".into());
             }
             let target = graph
@@ -151,7 +178,7 @@ impl Modules {
         graph.failure.take();
         Module::declare(ctx.clone(), id, source)
             .and_then(|module| {
-                module.meta()?.set("url", graph.script_base.as_str())?;
+                install_meta(&module, graph.script_base.clone(), graph.imports.clone())?;
                 module.eval().map(|(_, promise)| promise)
             })
             .map_err(|_| {
@@ -165,7 +192,7 @@ impl Modules {
 
     pub(super) fn target(&self, base: &str, name: &str) -> std::result::Result<String, String> {
         let graph = &self.0;
-        if name.len() > 16384 {
+        if name.len() > MAX_SPECIFIER_BYTES {
             return Err("module specifier too long".into());
         }
         let target = if base.starts_with("dashdom:external/") || base == "dashdom:resolved" {
@@ -202,7 +229,7 @@ impl Modules {
         let graph = &self.0;
         let failed =
             serde_json::json!({"type":"task","id":id,"classic":null,"error":"script load failed"});
-        if graph.count.get() >= 64 || src.is_empty() || src.len() > 16384 {
+        if graph.count.get() >= 64 || src.is_empty() || src.len() > MAX_SPECIFIER_BYTES {
             tasks.spawn(async move { failed });
             return;
         }
@@ -310,7 +337,7 @@ impl Modules {
                 .insert(name.to_owned(), url.clone());
         }
         let module = Module::declare(ctx.clone(), name, code)?;
-        module.meta()?.set("url", url.as_str())?;
+        install_meta(&module, url, graph.imports.clone())?;
         graph
             .entries
             .borrow_mut()

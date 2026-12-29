@@ -41,13 +41,13 @@ impl Site {
                     "text/html"
                 };
                 let body = route(path);
-                let status = if body.is_empty() {
-                    "404 Not Found"
-                } else {
-                    "200 OK"
+                let (status, extra) = match path {
+                    "/meta/go.js" => ("302 Found", "Location: /final/start.js\r\n"),
+                    _ if body.is_empty() => ("404 Not Found", ""),
+                    _ => ("200 OK", ""),
                 };
                 let response = format!(
-                    "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    "HTTP/1.1 {status}\r\n{extra}Content-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
                 );
                 reader
@@ -67,6 +67,56 @@ impl Site {
 
 fn route(path: &str) -> &'static str {
     match path {
+        "/meta/inline" => {
+            r#"<base href="/reader/"><output>pending</output>
+            <script type=importmap>{
+                "imports":{"entry":"./global.js","pkg/":"./lib/","42":"./number.js",
+                           "undefined":"./missing.js","denied":"./never.js"},
+                "scopes":{"./":{"entry":"./scoped.js","denied":null}}
+            }</script>
+            <script type=module>
+                const resolve = import.meta.resolve, base = import.meta.url;
+                import.meta.url = "/ignored/";
+                document.querySelector("base").setAttribute("href", "/changed/");
+                let calls = 0;
+                const key = {toString() { calls++; return "pkg/a/../x.js"; }};
+                const bad = ["unmapped", "denied", "pkg/../outside.js", Symbol(),
+                    "./".repeat(8193), "./" + "語".repeat(1900)];
+                const errors = bad.map(name => {
+                    try { resolve(name); return false; }
+                    catch (e) { return e instanceof TypeError; }
+                });
+                const marker = {};
+                let propagated = false;
+                try { resolve({toString() { throw marker; }}); }
+                catch (e) { propagated = e === marker; }
+                const output = document.querySelector("output");
+                output.textContent = [resolve.name, resolve.length, base, resolve("entry"),
+                    resolve.call({url:"/wrong/"}, "./leaf.js?rev=2#top"),
+                    resolve(key), calls, resolve(42), resolve(), resolve("./".repeat(8192)) === base,
+                    resolve("https://assets.example.invalid/lib.js"), errors.every(Boolean),
+                    propagated].join("|");
+                output.id = "done";
+            </script>"#
+        }
+        "/meta/redirect" => {
+            r#"<output>pending</output>
+            <script type=importmap>{
+                "imports":{"entry":"/global.js"},
+                "scopes":{"/meta/":{"entry":"/wrong.js"},"/final/":{"entry":"/scoped.js"}}
+            }</script>
+            <script type=module src="/meta/go.js"></script>"#
+        }
+        "/final/start.js" => {
+            r#"const resolve = import.meta.resolve;
+            for (let i = 0; i < 70; ++i) resolve("./unused-" + i + ".js");
+            const dep = await import("./live.js");
+            const output = document.querySelector("output");
+            output.textContent = [import.meta.url, resolve("entry"), resolve("./peer.js"),
+                dep.default].join("|");
+            output.id = "done";"#
+        }
+        "/final/live.js" => "export default 'loaded';",
         "/pages/start" => {
             r#"<base href="../shop/"><output>pending</output>
             <script type=importmap>{"imports":{"title":"./global.js"}}</script>
@@ -153,6 +203,60 @@ fn route(path: &str) -> &'static str {
         }
         _ => "",
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn import_meta_resolve_captures_inline_base_and_never_fetches() {
+    let site = Site::start().await;
+    let origin = &site.origin;
+    let mut client = Client::start_with_args(true, &["--allow-origin", origin]);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{origin}/meta/inline")}),
+    );
+    let page = client.call(
+        "dashdom_wait",
+        json!({"selector":"#done","timeout_ms":3000}),
+    );
+    assert_eq!(
+        page["text"],
+        format!(
+            "resolve|1|{origin}/reader/|{origin}/reader/scoped.js|{origin}/reader/leaf.js?rev=2#top|\
+             {origin}/reader/lib/x.js|1|{origin}/reader/number.js|{origin}/reader/missing.js|true|\
+             https://assets.example.invalid/lib.js|true|true"
+        )
+    );
+    client.finish();
+    assert_eq!(*site.requests.lock().unwrap(), ["/meta/inline"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn import_meta_resolve_uses_the_final_module_url_and_preserves_loader_budget() {
+    let site = Site::start().await;
+    let origin = &site.origin;
+    let mut client = Client::start_with_args(true, &["--allow-origin", origin]);
+    client.call(
+        "dashdom_navigate",
+        json!({"url":format!("{origin}/meta/redirect")}),
+    );
+    let page = client.call(
+        "dashdom_wait",
+        json!({"selector":"#done","timeout_ms":3000}),
+    );
+    assert_eq!(
+        page["text"],
+        format!("{origin}/final/start.js|{origin}/scoped.js|{origin}/final/peer.js|loaded")
+    );
+    client.finish();
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        [
+            "/meta/redirect",
+            "/meta/go.js",
+            "/final/start.js",
+            "/final/live.js"
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

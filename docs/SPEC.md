@@ -770,6 +770,22 @@ scripts use the document's base URL. External modules must return a successful
 response and a JavaScript media type. `import.meta.url` exposes the final URL
 for external modules and the captured base for inline modules.
 
+Within a module, [`import.meta.resolve(specifier)`](https://html.spec.whatwg.org/multipage/webappapis.html#hostgetimportmetaproperties)
+returns a URL string synchronously. It uses the module's original base
+and the document's import map, even when called later as a detached
+function. Redirected modules resolve names from their final URL.
+
+```js
+const resolve = import.meta.resolve
+const iconURL = resolve("./icons/arrow.svg")
+```
+
+No resource is fetched and no script slot is consumed by resolution.
+Actual imports still check network permissions. Unmapped bare names,
+blocked targets and specifiers or resolved URLs above 16 KiB throw
+`TypeError`. See the [local comparison](../benchmarks/compat/IMPORT_META.md)
+for the expected request sequence.
+
 Place inline maps before the first module script. `imports` supports exact
 keys and slash-terminated prefixes. `scopes` selects mappings by importer
 URL, trying more specific matches first. Earlier maps keep their entries.

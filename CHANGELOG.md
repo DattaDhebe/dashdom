@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Use [`import.meta.resolve()`](docs/SPEC.md#javascript-modules) to
+  resolve module names without downloading code. Relative and scoped
+  imports use the final URL of a redirected module.
+
 - Observe DOM edits with [MutationObserver](docs/SPEC.md#mutation-observers).
   Read attribute and character data changes, drain pending records or
   disconnect an observer. Delivery uses the existing page microtask queue.
