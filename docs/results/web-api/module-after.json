@@ -1,0 +1,94 @@
+{
+  "format": "dashdom-local-module-resolution-v1",
+  "public_corpus_credit": 0,
+  "fixture_sha256": "99cf9a95238ac3828679579240b509aa050fdb3dc54bffd4912f395d30a1104b",
+  "dashdom_sha256": "8045b6452cd100aabbf4a1c030abec07d71ae29aedda853c860d41df5e456668",
+  "expected": {
+    "inline_url": "/app/index.html",
+    "global": "/default.js",
+    "entry_before_redirect": "/entry.js",
+    "inline_detached": "/app/peer.js",
+    "longest_prefix": "/app/widgets/menu.js",
+    "missing_bare": "TypeError",
+    "redirected_url": "/pkg/nested/main.js",
+    "nested_scope": "/nested.js",
+    "parent_scope": "/app/shared.js",
+    "global_prefix": "/icons/star.svg",
+    "redirected_detached": "/pkg/nested/peer.js?lang=en#top"
+  },
+  "engines": {
+    "dashdom": {
+      "version": "dashdom 1.4.0",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/app/index.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/app/index.html",
+          "/entry.js",
+          "/pkg/nested/main.js"
+        ]
+      },
+      "passed": true
+    },
+    "chrome": {
+      "version": "159.0.8154.112",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/app/index.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/app/index.html",
+          "/entry.js",
+          "/pkg/nested/main.js"
+        ]
+      },
+      "passed": true
+    },
+    "edge": {
+      "version": "159.0.4402.78",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/app/index.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/app/index.html",
+          "/entry.js",
+          "/pkg/nested/main.js"
+        ]
+      },
+      "passed": true
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/app/index.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/app/index.html",
+          "/entry.js",
+          "/pkg/nested/main.js"
+        ]
+      },
+      "passed": true
+    }
+  },
+  "verified_by_all": true
+}
