@@ -1,0 +1,70 @@
+{
+  "source": "1638528941de2e101a2ecbb27db304dc50ff9514",
+  "workflow": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078",
+  "platforms": [
+    {
+      "job": "test (ubuntu-24.04)",
+      "source": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078/job/162821757254",
+      "passed": [
+        "test_cpu_limit_stops_child",
+        "test_cross_port_navigation_and_redirect_do_not_reach_the_other_site",
+        "test_no_reused_cookies_storage_or_process_and_single_workflow_post",
+        "test_linux_and_isolated_read",
+        "test_worker_exec_inherits_limits_and_filters"
+      ]
+    },
+    {
+      "job": "test (macos-15)",
+      "source": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078/job/162821757091",
+      "passed": [
+        "test_cpu_limit_stops_child",
+        "test_cross_port_navigation_and_redirect_do_not_reach_the_other_site",
+        "test_no_reused_cookies_storage_or_process_and_single_workflow_post",
+        "test_macos_limits"
+      ]
+    },
+    {
+      "job": "test (macos-15-intel)",
+      "source": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078/job/162821757351",
+      "passed": [
+        "test_cpu_limit_stops_child",
+        "test_cross_port_navigation_and_redirect_do_not_reach_the_other_site",
+        "test_no_reused_cookies_storage_or_process_and_single_workflow_post",
+        "test_macos_limits"
+      ]
+    },
+    {
+      "job": "test (windows-latest)",
+      "source": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078/job/162821757290",
+      "passed": [
+        "test_cpu_limit_stops_child",
+        "test_cross_port_navigation_and_redirect_do_not_reach_the_other_site",
+        "test_no_reused_cookies_storage_or_process_and_single_workflow_post",
+        "test_lost_cpu_accounting_discards_tab_without_replay",
+        "test_windows_job"
+      ]
+    },
+    {
+      "job": "test (ubuntu-24.04-arm)",
+      "source": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078/job/162821757173",
+      "passed": [
+        "test_cpu_limit_stops_child",
+        "test_cross_port_navigation_and_redirect_do_not_reach_the_other_site",
+        "test_no_reused_cookies_storage_or_process_and_single_workflow_post",
+        "test_linux_and_isolated_read",
+        "test_worker_exec_inherits_limits_and_filters"
+      ]
+    },
+    {
+      "job": "windows-arm",
+      "source": "https://github.com/DattaDhebe/dashdom/actions/runs/52617077078/job/162821756819",
+      "passed": [
+        "test_cpu_limit_stops_child",
+        "test_cross_port_navigation_and_redirect_do_not_reach_the_other_site",
+        "test_no_reused_cookies_storage_or_process_and_single_workflow_post",
+        "test_lost_cpu_accounting_discards_tab_without_replay",
+        "test_windows_job"
+      ]
+    }
+  ]
+}

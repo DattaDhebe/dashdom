@@ -10,6 +10,7 @@ pub use fingerprints::{Change, Fingerprint, FingerprintReport};
 mod map_tests;
 mod maps;
 mod pacing;
+mod paths;
 use pacing::Pace;
 pub use pacing::PacingStats;
 mod robots;
@@ -78,6 +79,8 @@ impl Default for CrawlOptions {
 /// Optional features for [crawl_with]. Without these the crawl stays static.
 #[derive(Clone, Debug, Default)]
 pub struct CrawlSettings {
+    /// Restrict all requests after the initial robots lookup to a path subtree.
+    pub path_prefix: Option<String>,
     /// Require an explicit successful robots response even when the file is absent.
     pub require_robots: bool,
     /// Slow all requests to this origin on a 429 or 503 response.
@@ -219,6 +222,9 @@ pub struct CrawlReport {
     pub delay_ms: u64,
     /// Number of candidates skipped by robots.txt.
     pub blocked: usize,
+    /// Same-origin document, sitemap and script candidates outside the path scope.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skipped_by_prefix: Option<usize>,
     /// A page or per-document link limit cut short discovery.
     pub truncated: bool,
     /// Final outcomes, at most one per distinct destination.
@@ -299,6 +305,8 @@ pub(crate) struct Access {
     relations: Option<Relations>,
     recover_scripts: bool,
     origin: url::Origin,
+    path_prefix: Option<String>,
+    outside: AtomicUsize,
     overview: bool,
     structured: Option<StructuredOptions>,
     extract: Option<CrawlExtraction>,
@@ -312,6 +320,14 @@ pub(crate) struct Access {
 }
 
 impl Access {
+    fn allows_path(&self, url: &Url) -> bool {
+        if paths::allows(self.path_prefix.as_deref(), url) {
+            return true;
+        }
+        self.outside.fetch_add(1, Ordering::Relaxed);
+        false
+    }
+
     pub(crate) async fn observe(&self, response: &Response) {
         self.pace.lock().await.observe(response);
     }
@@ -335,7 +351,7 @@ impl Access {
     }
 
     pub(crate) async fn subrequest(&self, url: &Url) -> Result<OwnedSemaphorePermit, BrowserError> {
-        if url.origin() != self.origin || url.as_str().len() > MAX_URL {
+        if url.origin() != self.origin || url.as_str().len() > MAX_URL || !self.allows_path(url) {
             return Err(BrowserError::InvalidNavigationTarget);
         }
         if !self.rules.allows(url) {
@@ -374,6 +390,9 @@ async fn permissions(
         let status = response.status();
         if is_redirect(status) {
             url = redirect(&response)?;
+            if !paths::allows(settings.path_prefix.as_deref(), &url) {
+                return Err(invalid("robots.txt redirect outside crawl path prefix"));
+            }
             continue;
         }
         let rules = match status {
@@ -634,23 +653,54 @@ fn eligible(url: &Url, origin: &url::Origin) -> bool {
         && url.as_str().len() <= MAX_URL
 }
 
+fn queue_redirect(frontier: &mut Frontier, job: Job) {
+    // A checkpoint can end with a redirect while a sibling is in flight.
+    // Resumable queues keep those peers ahead of the redirect destination.
+    let at = if frontier.resumable() {
+        frontier
+            .queue
+            .iter()
+            .take_while(|peer| peer.depth == job.depth)
+            .count()
+    } else {
+        0
+    };
+    frontier.queue.insert(at, job);
+}
+
 fn enqueue_links(
     found: Discovery,
     depth: usize,
-    rules: &Robots,
+    access: &Access,
     frontier: &mut Frontier,
     report: &mut CrawlReport,
 ) -> bool {
     let mut truncated = found.truncated;
     for link in found.links {
+        if !access.allows_path(&link) {
+            continue;
+        }
         if frontier.seen.contains(&link) {
+            // An earlier sibling may have linked to the same destination one
+            // level deeper. Move only an unattempted job, even at capacity.
+            if found.redirect {
+                if let Some(index) = frontier
+                    .queue
+                    .iter()
+                    .position(|job| job.depth > depth && job.attempt == 1 && job.url == link)
+                {
+                    let mut job = frontier.queue.remove(index).expect("queued destination");
+                    job.depth = depth;
+                    queue_redirect(frontier, job);
+                }
+            }
             continue;
         }
         if frontier.seen.len() >= frontier.limit {
             truncated = true;
             break;
         }
-        if !rules.allows(&link) {
+        if !access.rules.allows(&link) {
             report.blocked += 1;
             continue;
         }
@@ -661,19 +711,7 @@ fn enqueue_links(
         }
         frontier.seen.insert(link.clone());
         if found.redirect {
-            // The committed prefix can end with a redirect while a sibling
-            // is still in flight. Keep those peers ahead of the new job in
-            // resumable queues, regardless of batch size or remaining budget.
-            let at = if frontier.resumable() {
-                frontier
-                    .queue
-                    .iter()
-                    .take_while(|job| job.depth == depth)
-                    .count()
-            } else {
-                0
-            };
-            frontier.queue.insert(at, Job::first(link, depth));
+            queue_redirect(frontier, Job::first(link, depth));
         } else {
             frontier.queue.push_back(Job::first(link, depth + 1));
         }
@@ -701,7 +739,7 @@ pub async fn crawl_with(
     seed: &str,
     policy: NetworkPolicy,
     options: CrawlOptions,
-    settings: CrawlSettings,
+    mut settings: CrawlSettings,
 ) -> Result<CrawlReport, BrowserError> {
     if !(1..=MAX_PAGES).contains(&options.max_pages)
         || options.max_depth > 10
@@ -737,6 +775,12 @@ pub async fn crawl_with(
     if seed.as_str().len() > MAX_URL {
         return Err(BrowserError::InvalidNavigationTarget);
     }
+    if let Some(prefix) = &mut settings.path_prefix {
+        *prefix = paths::normalize(prefix).ok_or_else(|| invalid("invalid crawl path prefix"))?;
+        if !paths::allows(Some(prefix), &seed) {
+            return Err(invalid("seed outside crawl path prefix"));
+        }
+    }
     if let Some(js) = &settings.javascript {
         if js.max_subrequests > 128 || !(1..=5000).contains(&js.idle_ms) {
             return Err(invalid(
@@ -758,6 +802,7 @@ pub async fn crawl_with(
         robots_status,
         delay_ms: pace.delay.as_millis() as u64,
         blocked: 0,
+        skipped_by_prefix: settings.path_prefix.as_ref().map(|_| 0),
         truncated: false,
         pages: Vec::new(),
         retry_failures: Vec::new(),
@@ -774,6 +819,8 @@ pub async fn crawl_with(
         relations: settings.relations(),
         recover_scripts: settings.recover_scripts,
         origin: seed.origin(),
+        path_prefix: settings.path_prefix,
+        outside: AtomicUsize::new(0),
         overview: settings.overview,
         structured: settings.structured,
         extract: settings.extract,
@@ -880,7 +927,7 @@ pub async fn crawl_with(
                         }
                     }
                     let digest = found.fingerprint.take();
-                    enqueue_links(found, depth, &access.rules, &mut frontier, &mut report);
+                    enqueue_links(found, depth, &access, &mut frontier, &mut report);
                     if discover_maps {
                         maps_pending = false;
                         // Save ordinary links and the extra destinations in one ordered commit.
@@ -907,6 +954,9 @@ pub async fn crawl_with(
             blocked_by_robots: access.denied.load(Ordering::Relaxed),
             over_budget,
         });
+    }
+    if let Some(count) = &mut report.skipped_by_prefix {
+        *count = access.outside.load(Ordering::Relaxed);
     }
     report.pacing = access.pace.lock().await.stats.take();
     report.fingerprints = frontier.finish_fingerprints()?;

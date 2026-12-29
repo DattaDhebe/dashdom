@@ -16,7 +16,7 @@ steps, tests and proposed targets for every release. Compare the
 | **v1.1.0** | Make page reads, hydration and actions reliable | [100 public reads](benchmarks/compat/#public-reads-with-javascript), 57 local workflows, 987 URL cases |
 | **v1.2.0** | Expand Playwright and CDP | [v1.2.1 shipped](docs/results/v1.2.1/). [115/117 paired checks](docs/results/playwright/dashdom-cf23c3d.json) on a development build. The [new bridge](docs/results/playwright/) passes 116/117. The protected attribute restriction remains. |
 | **v1.3.0** | Confine untrusted work per site | [v1.3.0 shipped](docs/results/v1.3.0/). [Platform restrictions](integrations/isolation/) vary. [Independent review](integrations/isolation/REVIEW.md) is pending. |
-| v1.4.0 | Crawl and extract structured data | Resume an interrupted run and verify its exports |
+| **v1.4.0** | Crawl and extract structured data | [All six interrupted exports](docs/results/engine-1638528/#recovering-a-crawl) matched a clean run. [Crawl guide](docs/CRAWLING.md) |
 | v1.5.0 | Reduce memory and scale concurrent work | Matched browser benchmarks, 100 sessions and a 24-hour run |
 | v1.6.0 | Expand JavaScript and web APIs | Pinned web tests and framework applications |
 | v1.7.0 | Integrate agents and SDKs | Installation, discovery, consent and replay tests |

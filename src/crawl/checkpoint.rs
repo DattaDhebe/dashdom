@@ -30,6 +30,8 @@ struct QueueFile {
     relations: Option<Relations>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     structured_sha256: Option<[u8; 32]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    path_prefix: Option<String>,
     seed: String,
     max_depth: usize,
     javascript: bool,
@@ -83,12 +85,13 @@ fn bad_queue() -> BrowserError {
     invalid("incompatible or invalid crawl checkpoint")
 }
 
-fn parse_url(value: &str, seed: &Url) -> Result<Url, BrowserError> {
+fn parse_url(value: &str, seed: &Url, prefix: Option<&str>) -> Result<Url, BrowserError> {
     let url = Url::parse(value).map_err(|_| bad_queue())?;
     if value.len() > MAX_URL
         || url.as_str() != value
         || url.scheme() != seed.scheme()
         || url.origin() != seed.origin()
+        || !super::paths::allows(prefix, &url)
         || url.query().is_some()
         || url.fragment().is_some()
         || !url.username().is_empty()
@@ -131,6 +134,7 @@ pub(super) struct Frontier {
     journal: Option<Journal>,
     relations: Option<Relations>,
     structured_sha256: Option<[u8; 32]>,
+    path_prefix: Option<String>,
 }
 
 pub(super) fn create_directory(dir: &Path) -> Result<(), BrowserError> {
@@ -183,6 +187,7 @@ impl Frontier {
             journal: None,
             relations: settings.relations(),
             structured_sha256: settings.structured.as_ref().map(|s| s.fingerprint()),
+            path_prefix: settings.path_prefix.clone(),
         };
         if settings.export.is_some() && settings.checkpoint.is_none() {
             return Err(invalid("crawl exports require a new output directory"));
@@ -239,6 +244,7 @@ impl Frontier {
             || (file.require_robots && !self.require_robots)
             || file.relations != self.relations
             || file.structured_sha256 != self.structured_sha256
+            || file.path_prefix != self.path_prefix
             || file.javascript != self.javascript
             || file.max_depth != self.max_depth
             || file.completed.len() + file.pending.len() > MAX_PAGES
@@ -255,7 +261,10 @@ impl Frontier {
         };
         let completed = file.completed.len();
         for value in file.completed {
-            if !self.seen.insert(parse_url(&value, &self.seed)?) {
+            if !self
+                .seen
+                .insert(parse_url(&value, &self.seed, self.path_prefix.as_deref())?)
+            {
                 return Err(bad_queue());
             }
         }
@@ -274,7 +283,7 @@ impl Frontier {
                     (value, depth, attempt, wait_ms)
                 }
             };
-            let url = parse_url(&value, &self.seed)?;
+            let url = parse_url(&value, &self.seed, self.path_prefix.as_deref())?;
             if depth > self.max_depth
                 || (url == self.seed
                     && (depth != 0 || attempt == 1 || completed != 0 || !self.queue.is_empty()))
@@ -377,6 +386,7 @@ impl Frontier {
             require_robots: self.require_robots,
             relations: self.relations,
             structured_sha256: self.structured_sha256,
+            path_prefix: self.path_prefix.clone(),
             seed: self.seed.to_string(),
             javascript: self.javascript,
             max_depth: self.max_depth,

@@ -1,0 +1,25 @@
+{
+  "schema": "dashdom-sessions-v1",
+  "status": "passed",
+  "phase": "complete",
+  "started_utc": "2026-12-29T21:59:53.305251+00:00",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "processes": 1,
+  "sessions": 10,
+  "origin": "loopback",
+  "checks": {
+    "open": 10,
+    "interact": 10,
+    "revisit": 10,
+    "close": 10,
+    "reopen": 10,
+    "release": 10
+  },
+  "executable_sha256": "2e15a28f9903f08c028fe3d96fe83246150c8a6bf5a4c37d783380c25a31f749",
+  "version": "1.3.0",
+  "clean_exit": true,
+  "peak_pending_initial_requests": 10,
+  "requests": 30,
+  "verified_requests": 30
+}

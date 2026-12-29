@@ -1,0 +1,331 @@
+{
+  "schema": 1,
+  "scope": "local crawl fixture",
+  "query_redacted": true,
+  "fixture_sha256": "77c6e3a99341ce0e9f05453bec8def8755e18ba50d5143786ee8fa3b9aaf6b2d",
+  "engine_sha256": "2e15a28f9903f08c028fe3d96fe83246150c8a6bf5a4c37d783380c25a31f749",
+  "dashdom": {
+    "paths": [
+      "/start",
+      "/news/updates",
+      "/news/archive",
+      "/news/edition",
+      "/news/details",
+      "/news/more",
+      "/news/author",
+      "/news/print"
+    ],
+    "depths": [
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2
+    ],
+    "texts": [
+      [
+        "Daily news"
+      ],
+      [
+        "Headlines",
+        "Ready"
+      ],
+      [
+        "Archive"
+      ],
+      [
+        "Edition"
+      ],
+      [
+        "Full story"
+      ],
+      [
+        "More news"
+      ],
+      [
+        "Author"
+      ],
+      [
+        "Print"
+      ]
+    ],
+    "before": [
+      [
+        "Daily news"
+      ],
+      [
+        "Headlines",
+        "Loading"
+      ],
+      [
+        "Archive"
+      ],
+      [
+        "Edition"
+      ],
+      [
+        "Full story"
+      ],
+      [
+        "More news"
+      ],
+      [
+        "Author"
+      ],
+      [
+        "Print"
+      ]
+    ],
+    "blocked": 1,
+    "exact_query": true
+  },
+  "references": {
+    "chrome": {
+      "version": "159.0.8154.112",
+      "observed": {
+        "paths": [
+          "/start",
+          "/news/updates",
+          "/news/archive",
+          "/news/edition",
+          "/news/details",
+          "/news/more",
+          "/news/author",
+          "/news/print"
+        ],
+        "depths": [
+          0,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2
+        ],
+        "texts": [
+          [
+            "Daily news"
+          ],
+          [
+            "Headlines",
+            "Ready"
+          ],
+          [
+            "Archive"
+          ],
+          [
+            "Edition"
+          ],
+          [
+            "Full story"
+          ],
+          [
+            "More news"
+          ],
+          [
+            "Author"
+          ],
+          [
+            "Print"
+          ]
+        ],
+        "before": [
+          [
+            "Daily news"
+          ],
+          [
+            "Headlines",
+            "Loading"
+          ],
+          [
+            "Archive"
+          ],
+          [
+            "Edition"
+          ],
+          [
+            "Full story"
+          ],
+          [
+            "More news"
+          ],
+          [
+            "Author"
+          ],
+          [
+            "Print"
+          ]
+        ],
+        "blocked": 1,
+        "exact_query": true
+      }
+    },
+    "edge": {
+      "version": "159.0.4402.78",
+      "observed": {
+        "paths": [
+          "/start",
+          "/news/updates",
+          "/news/archive",
+          "/news/edition",
+          "/news/details",
+          "/news/more",
+          "/news/author",
+          "/news/print"
+        ],
+        "depths": [
+          0,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2
+        ],
+        "texts": [
+          [
+            "Daily news"
+          ],
+          [
+            "Headlines",
+            "Ready"
+          ],
+          [
+            "Archive"
+          ],
+          [
+            "Edition"
+          ],
+          [
+            "Full story"
+          ],
+          [
+            "More news"
+          ],
+          [
+            "Author"
+          ],
+          [
+            "Print"
+          ]
+        ],
+        "before": [
+          [
+            "Daily news"
+          ],
+          [
+            "Headlines",
+            "Loading"
+          ],
+          [
+            "Archive"
+          ],
+          [
+            "Edition"
+          ],
+          [
+            "Full story"
+          ],
+          [
+            "More news"
+          ],
+          [
+            "Author"
+          ],
+          [
+            "Print"
+          ]
+        ],
+        "blocked": 1,
+        "exact_query": true
+      }
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "observed": {
+        "paths": [
+          "/start",
+          "/news/updates",
+          "/news/archive",
+          "/news/edition",
+          "/news/details",
+          "/news/more",
+          "/news/author",
+          "/news/print"
+        ],
+        "depths": [
+          0,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          2
+        ],
+        "texts": [
+          [
+            "Daily news"
+          ],
+          [
+            "Headlines",
+            "Ready"
+          ],
+          [
+            "Archive"
+          ],
+          [
+            "Edition"
+          ],
+          [
+            "Full story"
+          ],
+          [
+            "More news"
+          ],
+          [
+            "Author"
+          ],
+          [
+            "Print"
+          ]
+        ],
+        "before": [
+          [
+            "Daily news"
+          ],
+          [
+            "Headlines",
+            "Loading"
+          ],
+          [
+            "Archive"
+          ],
+          [
+            "Edition"
+          ],
+          [
+            "Full story"
+          ],
+          [
+            "More news"
+          ],
+          [
+            "Author"
+          ],
+          [
+            "Print"
+          ]
+        ],
+        "blocked": 1,
+        "exact_query": true
+      }
+    }
+  },
+  "playwright": "1.66.1"
+}

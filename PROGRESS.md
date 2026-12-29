@@ -2,6 +2,19 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.4.0
+
+The [development checks](docs/results/engine-1638528/) cover discovery,
+extraction and recovery. The [crawl guide](docs/CRAWLING.md) documents
+single-origin discovery, optional structured fields and how to resume
+with a verified output prefix. Both [Playwright clients](docs/results/playwright/)
+passed 116 of 117 checks. The protected attribute remains restricted.
+
+The [reference browsers](docs/results/engine-1638528/#matching-browser-observations)
+agreed with DashDOM on the eight local pages. The [short concurrency run](docs/results/engine-1638528/#concurrent-sessions-and-connections)
+verified 100 overlapping sessions in four processes. Long-term stability
+and compatibility on a broader public website sample remain open.
+
 ## Version 1.3.0
 
 The [release checks](docs/results/v1.3.0/) cover 29 assets, all 22 MCP tools,

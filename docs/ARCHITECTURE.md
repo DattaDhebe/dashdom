@@ -82,7 +82,7 @@ the commands to build and run optional worker environments.
 
 ## Playwright frames and popups
 
-The v1.3.0 source bridge maps each CDP execution context and handle to
+The v1.4.0 source bridge maps each CDP execution context and handle to
 one document. The bridge interprets supported operations without running
 client-supplied function bodies. A frame has a separate session in its
 parent's worker. A popup opened by a permitted click starts a fresh worker.
@@ -107,6 +107,13 @@ Child documents keep their own storage and JavaScript state. The
 and starts per top-level load. Session separation within a worker
 provides no additional operating system isolation. The
 [test matrix](results/playwright/) records both client outcomes.
+
+For an explicit navigation the bridge replies to `Page.navigate` after the
+new document commits. It then completes child frames and sends the load
+event. Commands for the page keep their queue order. Initial page scripts
+still run in the native worker before the bridge receives the document.
+The [paired load check](results/playwright/) exercises this distinction
+from Python and Node.js.
 
 ## Follow a form edit
 

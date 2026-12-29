@@ -1,4 +1,6 @@
 //! Loopback request traces exercise the real anonymous transport and queue.
+#[path = "path_tests.rs"]
+mod path_tests;
 #[path = "relation_tests.rs"]
 mod relations;
 #[path = "structured_tests.rs"]
@@ -35,11 +37,23 @@ fn reply(path: &str, robots: &str) -> String {
             "200 OK\r\nContent-Type: text/html\r\n\r\n<a href='/child'>Next</a>".into()
         }
         "/seed-redirect" => redirect("/"),
+        "/docs/start" => "200 OK\r\nContent-Type: text/html\r\n\r\n<link rel=next href='../outside'>
+            <link rel=canonical href='/other'><a href='/docs-neighbor'>Skip</a>
+            <a href='$OTHER/docs'>Other</a><a href='?chapter=2'>Two</a>
+            <a href='private'>Blocked</a><a href='jump'>Jump</a>".into(),
+        "/docs/jump" | "/docs/map-jump" | "/docs/script.js" => redirect("/outside"),
+        "/docs/scripts" => "200 OK\r\nContent-Type: text/html\r\n\r\n<script src='/outside.js'></script><script src='/docs/script.js'></script>".into(),
+        "/docs/map" => xml("<urlset><url><loc>$SITE/outside</loc></url><url><loc>$SITE/docs</loc></url></urlset>"),
+        "/docs" | "/docs/start?chapter=2" => "200 OK\r\nContent-Type: text/html\r\n\r\nDone".into(),
         path if path.starts_with("/rel/") => relations::reply(path),
         path if path.starts_with("/structured/") => structured_tests::reply(path),
         "/order" => "200 OK\r\nContent-Type: text/html\r\n\r\n<a href='/jump'>Jump</a><a href='/anchor'>Peer</a>".into(),
-        "/jump" => redirect("/mapped"),
-        "/child" => "200 OK\r\nContent-Type: text/html\r\n\r\nChild".into(),
+        "/shorter" => "200 OK\r\nContent-Type: text/html\r\n\r\n<a href='/listing'>List</a>
+            <a href='/jump'>Jump</a><a href='/repeat'>Repeat</a>".into(),
+        "/listing" => "200 OK\r\nContent-Type: text/html\r\n\r\n<a href='/later'>Later</a>
+            <a href='/mapped'>Story</a>".into(),
+        "/jump" | "/repeat" => redirect("/mapped"),
+        "/child" | "/later" => "200 OK\r\nContent-Type: text/html\r\n\r\nChild".into(),
         "/index.xml" => xml(
             r#"<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
             <sitemap><loc>$SITE/index.xml</loc></sitemap>
@@ -379,6 +393,85 @@ async fn redirect_checkpoint_replays_the_clean_batch_order() {
         fs::read(root.join("clean/pages.jsonl")).unwrap(),
         fs::read(root.join("resumed/pages.jsonl")).unwrap()
     );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn shorter_redirect_promotes_a_pending_link_and_preserves_resumed_order() {
+    use std::fs;
+
+    let site = Site::start("").await;
+    let seed = format!("{}/shorter", site.origin);
+    let policy = NetworkPolicy::new(true);
+    let serial = CrawlOptions {
+        max_depth: 2,
+        ..options()
+    };
+    // /listing first queues /mapped at depth two. /jump shortens that path
+    // so /child is reachable. /repeat must not fetch /mapped a second time.
+    let plain = crawl(&seed, policy.clone(), serial).await.unwrap();
+    assert_eq!(
+        site.take(),
+        [
+            "/robots.txt",
+            "/shorter",
+            "/listing",
+            "/jump",
+            "/mapped",
+            "/repeat",
+            "/later",
+            "/child"
+        ]
+    );
+    assert_eq!(plain.pages[3].depth, 1);
+    assert_eq!(plain.pages[6].depth, 2);
+
+    let root = std::env::temp_dir().join(format!(
+        "dashdom-shorter-{}-{}",
+        std::process::id(),
+        site.origin.rsplit(':').next().unwrap()
+    ));
+    fs::create_dir(&root).unwrap();
+    let export = |name: &str, resume: Option<PathBuf>| CrawlSettings {
+        checkpoint: Some(root.join(name)),
+        export: Some(ExportFormat::Jsonl),
+        resume,
+        ..Default::default()
+    };
+    let parallel = CrawlOptions {
+        concurrency: 3,
+        ..serial
+    };
+    let clean = crawl_with(&seed, policy.clone(), parallel, export("clean", None))
+        .await
+        .unwrap();
+    assert_eq!(
+        clean.pages.iter().map(|p| p.depth).collect::<Vec<_>>(),
+        [0, 1, 1, 1, 1, 2, 2]
+    );
+    assert!(clean.pages[4].url.ends_with("/mapped"));
+    assert!(clean.pages[6].url.ends_with("/child"));
+    assert_eq!(site.take().len(), 8);
+    let expected = fs::read(root.join("clean/pages.jsonl")).unwrap();
+
+    // Resume on either side of the promotion. The queued peer still goes first.
+    for (name, batch) in [("before", 2), ("after", 3)] {
+        let prefix = root.join(format!("clean/batch-{batch:03}.json"));
+        let resumed = crawl_with(&seed, policy.clone(), serial, export(name, Some(prefix)))
+            .await
+            .unwrap();
+        assert_eq!(resumed.progress.unwrap().pending, 0);
+        let mut requests = vec!["/robots.txt"];
+        if batch == 2 {
+            requests.push("/jump");
+        }
+        requests.extend(["/repeat", "/mapped", "/later", "/child"]);
+        assert_eq!(site.take(), requests);
+        assert_eq!(
+            fs::read(root.join(name).join("pages.jsonl")).unwrap(),
+            expected
+        );
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

@@ -1,0 +1,119 @@
+{
+  "exports": [
+    {
+      "bytes": 1434,
+      "committed_before_interrupt": 2,
+      "format": "jsonl",
+      "gets": {
+        "baseline": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "clean": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "interrupt": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "resume": {
+          "/pending": 1,
+          "/robots.txt": 1
+        }
+      },
+      "identical_bytes": true,
+      "pages": 3,
+      "records_before_interrupt": 1,
+      "replayed_uncommitted_gets": {
+        "/pending": 1
+      }
+    },
+    {
+      "bytes": 1512,
+      "committed_before_interrupt": 2,
+      "format": "csv",
+      "gets": {
+        "baseline": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "clean": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "interrupt": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "resume": {
+          "/pending": 1,
+          "/robots.txt": 1
+        }
+      },
+      "identical_bytes": true,
+      "pages": 3,
+      "records_before_interrupt": 1,
+      "replayed_uncommitted_gets": {
+        "/pending": 1
+      }
+    },
+    {
+      "bytes": 1013,
+      "committed_before_interrupt": 2,
+      "format": "markdown",
+      "gets": {
+        "baseline": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "clean": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "interrupt": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "resume": {
+          "/pending": 1,
+          "/robots.txt": 1
+        }
+      },
+      "identical_bytes": true,
+      "pages": 3,
+      "records_before_interrupt": 1,
+      "replayed_uncommitted_gets": {
+        "/pending": 1
+      }
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "scope": "local crawl fixture",
+  "query_redacted": true,
+  "fixture_sha256": "30bf66ccfd11f0aab0ab2a567c3e29350ad89eb871d69a0db219704e16b8e5c9",
+  "engine_sha256": "4b5977f8115115680261d1ae140663ce0030db752b886509003da2ee75fae085",
+  "dashdom": {
+    "paths": [
+      "/start",
+      "/news/updates",
+      "/news/archive",
+      "/news/edition",
+      "/news/details",
+      "/news/more",
+      "/news/author",
+      "/news/print"
+    ],
+    "depths": [
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2
+    ],
+    "texts": [
+      [
+        "Daily news"
+      ],
+      [
+        "Headlines",
+        "Ready"
+      ],
+      [
+        "Archive"
+      ],
+      [
+        "Edition"
+      ],
+      [
+        "Full story"
+      ],
+      [
+        "More news"
+      ],
+      [
+        "Author"
+      ],
+      [
+        "Print"
+      ]
+    ],
+    "before": [
+      [
+        "Daily news"
+      ],
+      [
+        "Headlines",
+        "Loading"
+      ],
+      [
+        "Archive"
+      ],
+      [
+        "Edition"
+      ],
+      [
+        "Full story"
+      ],
+      [
+        "More news"
+      ],
+      [
+        "Author"
+      ],
+      [
+        "Print"
+      ]
+    ],
+    "blocked": 1,
+    "exact_query": true
+  },
+  "references": {}
+}

@@ -1,5 +1,5 @@
 //! Small local JSON Schema subset. No references, regular expressions or I/O.
-use super::bounded_depth;
+use super::bounded_json;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -65,7 +65,7 @@ fn item_rule<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Box<Rule>>, D::Er
 
 impl Rule {
     pub(super) fn parse(bytes: &[u8]) -> Option<Self> {
-        if !bounded_depth(bytes) {
+        if !bounded_json(bytes) {
             return None;
         }
         let rule: Self = serde_json::from_slice(bytes).ok()?;

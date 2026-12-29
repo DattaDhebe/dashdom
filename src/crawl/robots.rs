@@ -105,7 +105,7 @@ impl Robots {
 
 // Normalize escaped unreserved octets, keeping an escaped slash distinct
 // from a path separator. Encode non-ASCII rules like the serialized URL.
-fn normalize(s: &str) -> String {
+pub(super) fn normalize(s: &str) -> String {
     use std::fmt::Write;
     let mut out = String::with_capacity(s.len());
     let mut bytes = s.as_bytes();

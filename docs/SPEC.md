@@ -1,4 +1,4 @@
-# DashDOM v1.3.0 reference
+# DashDOM v1.4.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -326,6 +326,7 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--max-pages` | 10 | 1–100 page requests including redirects and failures |
 | `--retries` | 0 | 0–3 additional attempts per document for [transient failures](CRAWLING.md). Each attempt consumes a page request. Available since v0.9.0 |
 | `--max-depth` | 2 | 0–10 link hops, with the seed at depth 0 |
+| `--path-prefix PATH` | unset | Restrict [requests to one path](CRAWLING.md#limit-requests-to-one-path) and its descendants on the seed origin. The first `/robots.txt` lookup is exempt |
 | `--deduplicate` | on | Explicitly request URL deduplication after fragment removal |
 | `--respect-robots` | on | Explicitly request the built-in rules. There is no bypass |
 | `--require-robots` | off | Stop for a missing robots file, including 404 and 410 |

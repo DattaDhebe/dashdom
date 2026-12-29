@@ -204,7 +204,7 @@ pub struct SchemaOrg {
 
 impl StructuredPage {
     fn push(&mut self, format: DataFormat, source: &str, remaining: &mut usize) {
-        if !bounded_depth(source.as_bytes()) {
+        if !bounded_json(source.as_bytes()) {
             self.truncated = true;
             return;
         }
@@ -294,15 +294,72 @@ fn schema_context(value: &Value) -> bool {
     )
 }
 
-// Bound recursion before entering serde, including for a malformed document.
+// Compare decimal values without expanding exponents or rounding through
+// another float. Only called on valid JSON numbers from the same input cap.
+fn decimal_key(token: &str) -> Option<(String, i64)> {
+    let (mantissa, exponent) = match token.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.parse::<i32>().ok()? as i64),
+        None => (token, 0),
+    };
+    let scale = mantissa.split_once('.').map_or(0, |(_, f)| f.len());
+    let digits = mantissa.trim_start_matches('-').replace('.', "");
+    let trimmed = digits.trim_end_matches('0');
+    if trimmed.is_empty() {
+        return Some((String::new(), 0));
+    }
+    let mut significant = trimmed.trim_start_matches('0').to_owned();
+    if token.starts_with('-') {
+        significant.insert(0, '-');
+    }
+    Some((
+        significant,
+        exponent - scale as i64 + (digits.len() - trimmed.len()) as i64,
+    ))
+}
+
+fn preserved_number(raw: &[u8]) -> bool {
+    // Leave malformed input to the ordinary JSON parser. Small integers
+    // never need a float or a second parse.
+    if raw.len() < 19 && raw.iter().all(u8::is_ascii_digit) {
+        return true;
+    }
+    let Ok(number) = serde_json::from_slice::<serde_json::Number>(raw) else {
+        return true;
+    };
+    if !number.is_f64() {
+        return true;
+    }
+    let token = std::str::from_utf8(raw).expect("ASCII number");
+    decimal_key(token).is_some_and(|key| Some(key) == decimal_key(&number.to_string()))
+}
+
+// Bound recursion before entering serde. Omit a whole block if JSON
+// serialization would silently change a number used in a fingerprint.
 // Syntax validation (including matching delimiters) stays with serde_json.
-fn bounded_depth(bytes: &[u8]) -> bool {
+fn bounded_json(bytes: &[u8]) -> bool {
     let (mut depth, mut quoted, mut escape) = (0usize, false, false);
-    for &byte in bytes {
+    let mut number = None;
+    // A sentinel terminates a top-level number at end of input.
+    for (i, byte) in bytes
+        .iter()
+        .copied()
+        .chain(std::iter::once(b' '))
+        .enumerate()
+    {
+        if let Some(start) = number {
+            if matches!(byte, b'0'..=b'9' | b'.' | b'+' | b'-' | b'e' | b'E') {
+                continue;
+            }
+            if !preserved_number(&bytes[start..i]) {
+                return false;
+            }
+            number = None;
+        }
         match byte {
             _ if escape => escape = false,
             b'\\' if quoted => escape = true,
             b'"' => quoted = !quoted,
+            b'-' | b'0'..=b'9' if !quoted => number = Some(i),
             b'[' | b'{' if !quoted => {
                 depth += 1;
                 if depth > MAX_DEPTH {

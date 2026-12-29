@@ -946,6 +946,30 @@ async fn export_omits_requeued_attempts_and_rejects_an_incompatible_resume() {
 }
 
 #[tokio::test]
+async fn path_scope_checks_the_seed_before_robots_and_requires_in_scope_robots_redirects() {
+    let site = Site::new("302 Found\nLocation: /outside\n\n").await;
+    for (path, prefix) in [
+        ("/guide/final", "/guide/.."),
+        ("/other", "/guide"),
+        ("/guide/final", "/guide"),
+    ] {
+        let settings = CrawlSettings {
+            path_prefix: Some(prefix.into()),
+            ..Default::default()
+        };
+        assert!(crawl_with(
+            &format!("{}{path}", site.origin),
+            NetworkPolicy::new(true),
+            options(),
+            settings
+        )
+        .await
+        .is_err());
+    }
+    assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt"]);
+}
+
+#[tokio::test]
 async fn require_robots_rejects_missing_files_without_contacting_the_seed() {
     for response in ["404 Not Found\n\n", "410 Gone\n\n"] {
         let site = Site::new(response).await;

@@ -77,6 +77,8 @@ for the outstanding independent assessment.
 
 ## v1.4.0 · Crawling and extraction
 
+The [development measurements](results/engine-1638528/) include interrupted
+exports, browser comparisons and native checks.
 The [navigation update](results/playwright/) raised the paired score to 116/117.
 The [source guide](CRAWLING.md) includes the options, schema limits
 and recovery examples. The [reference test](../scripts/check_crawl_reference.py)

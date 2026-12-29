@@ -70,6 +70,9 @@ struct CrawlArgs {
     #[command(flatten)]
     origins: OriginArgs,
     url: String,
+    /// Keep requests under this same-origin path except the initial /robots.txt.
+    #[arg(long, value_name = "PATH")]
+    path_prefix: Option<String>,
     /// Maximum page requests including redirects (1–100).
     #[arg(long, default_value_t = 10)]
     max_pages: usize,
@@ -320,6 +323,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 delay_ms: args.delay_ms,
             };
             let settings = CrawlSettings {
+                path_prefix: args.path_prefix,
                 require_robots: args.require_robots,
                 adaptive: args.adaptive,
                 fingerprints: args.fingerprints,
@@ -467,6 +471,22 @@ mod tests {
             "--changed-only"
         ]));
         assert!(!accepts(&["--checkpoint", "a", "--format", "csv"]));
+    }
+
+    #[test]
+    fn crawl_path_prefix_is_an_explicit_option() {
+        let args = [
+            "dashdom",
+            "crawl",
+            "https://example.org/docs",
+            "--path-prefix",
+            "/docs",
+        ];
+        let Command::Crawl(crawl) = Cli::try_parse_from(args).unwrap().command else {
+            panic!("expected crawl");
+        };
+        assert_eq!(crawl.path_prefix.as_deref(), Some("/docs"));
+        assert!(Cli::try_parse_from(["dashdom", "mcp", "--path-prefix", "/docs"]).is_err());
     }
 
     #[test]

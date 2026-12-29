@@ -138,7 +138,7 @@ impl Pending<'_> {
     }
 
     fn enqueue(&mut self, url: Url, depth: usize, redirect: bool) {
-        if self.seen.contains(&url) {
+        if self.seen.contains(&url) || !self.access.allows_path(&url) {
             return;
         }
         if !self.access.rules.allows(&url) {
@@ -208,7 +208,7 @@ pub(super) async fn discover(
                         ..Discovery::default()
                     },
                     0,
-                    &access.rules,
+                    access,
                     frontier,
                     report,
                 );

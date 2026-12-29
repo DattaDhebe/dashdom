@@ -26,6 +26,7 @@
   .intro {margin:clamp(1rem,2.5vw,1.55rem) 0; flex-wrap:wrap}
   h1 {font-size:clamp(1.85rem,4.5vw,3.25rem); line-height:1.06; letter-spacing:-.055em; font-weight:780; margin-bottom:.45rem}
   .intro p,.notes p {color:var(--secondary)}
+  #runs a {white-space:nowrap}
   #verified {border-left:2px solid #df6926; padding-left:1rem; font-size:.9rem}
   #verified strong {display:block; font-size:1.32rem; letter-spacing:-.035em; color:var(--ink)}
   .panel {
@@ -210,7 +211,8 @@
         <a data-build="" href="browsers.html">v1.0.0</a> ·
         <a data-build="5fd2016" href="?build=5fd2016">v1.1 development</a> ·
         <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a> ·
-        <a data-build="20b7a85" href="?build=20b7a85">v1.3 development</a>
+        <a data-build="20b7a85" href="?build=20b7a85">v1.3 development</a> ·
+        <a data-build="1638528" href="?build=1638528">v1.4 development</a>
       </p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
@@ -309,7 +311,7 @@
   const count = n => n.toLocaleString('en-US');
 
   const selected = new URLSearchParams(location.search).get('build');
-  const development = ['5fd2016', 'cf23c3d', '20b7a85'].includes(selected) ? selected : '';
+  const development = ['5fd2016', 'cf23c3d', '20b7a85', '1638528'].includes(selected) ? selected : '';
   const link = byId('runs').querySelector('[data-build="' + development + '"]');
   link.setAttribute('aria-current', 'page');
   link.style.fontWeight = 'bold';

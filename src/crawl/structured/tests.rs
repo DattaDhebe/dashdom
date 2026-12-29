@@ -40,6 +40,51 @@ fn fingerprints_ignore_source_locations_but_keep_link_targets_and_json_fields() 
 }
 
 #[test]
+fn inexact_numbers_never_merge_distinct_structured_records() {
+    let options = StructuredOptions::default();
+    for token in [
+        "18446744073709551616",
+        "18446744073709551617",
+        "-9223372036854775809",
+        "12.300000000000000001",
+        "12.300000000000000002",
+        "1e-500",
+    ] {
+        for text in [token.to_owned(), format!(r#"{{"items":[1,{token}]}}"#)] {
+            let page = options.document(DataFormat::Json, text.as_bytes());
+            assert!(page.truncated, "{text}");
+            assert!(page.data.is_empty());
+            assert!(crate::crawl::fingerprints::projection(None, &page)
+                .unwrap()
+                .is_none());
+        }
+    }
+    let page = html(
+        r#"<script type="application/ld+json">{"@type":"https://schema.org/Product","price":12.300000000000000001}</script>
+        <script type="application/json">{"name":"\"18446744073709551617","ok":true}</script>"#,
+    );
+    assert!(page.truncated);
+    assert!(page.schema_org.is_empty());
+    assert_eq!(page.data.len(), 1);
+    assert_eq!(page.data[0].value["ok"], true);
+}
+
+#[test]
+fn exact_integers_and_equivalent_decimal_notations_are_retained() {
+    let text = br#"[18446744073709551615,-9223372036854775808,12.300,1.23e1,0.0000123E+6,-0,0e-9]"#;
+    let page = StructuredOptions::default().document(DataFormat::Json, text);
+    assert!(!page.truncated);
+    let values = page.data[0].value.as_array().unwrap();
+    assert_eq!(values[0].as_u64(), Some(u64::MAX));
+    assert_eq!(values[1].as_i64(), Some(i64::MIN));
+    for n in &values[2..5] {
+        assert_eq!(n.as_f64(), Some(12.3));
+    }
+    assert_eq!(values[5].as_f64(), Some(0.0));
+    assert_eq!(values[6].as_f64(), Some(0.0));
+}
+
+#[test]
 fn malformed_json_bytes_are_never_fingerprinted_as_replacement_text() {
     let options = StructuredOptions::default();
     let malformed = options.document(DataFormat::Json, b"{\"name\":\"\xff\"}");

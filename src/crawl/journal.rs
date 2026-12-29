@@ -71,6 +71,10 @@ fn settings_id(settings: &CrawlSettings) -> [u8; 32] {
     if let Some(mode) = &settings.structured {
         hash.update(&mode.fingerprint());
     }
+    if let Some(prefix) = &settings.path_prefix {
+        hash.update(b"path-prefix-v1\0");
+        hash.update(prefix.as_bytes());
+    }
     digest(hash)
 }
 

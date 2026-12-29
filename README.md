@@ -13,22 +13,23 @@ MCP. One executable runs without a separate browser, model account or API key.
 
 ## Benchmarks
 
-On Windows 11, the [v1.3 development build](docs/results/engine-20b7a85/) took
-**106.2 ms** for 20 local tasks at the median. Chrome for Testing took
-**9.8×** as long, Edge **12.9×** and Playwright Firefox **16.6×**.
+On Windows 11, the [v1.4 development build](docs/results/engine-1638528/) took
+**190.5 ms** for 20 local tasks at the median. Chrome for Testing took
+**10.3×** as long, Edge **12.3×** and Playwright Firefox **23.7×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 9.8×, Edge 12.9×, Brave 12.3×, Playwright Firefox 16.6× and Playwright WebKit 8.4×.](docs/results/engine-20b7a85/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85)
+[![DashDOM speedup on this workload. Chrome 10.3×, Edge 12.3×, Brave 12.6×, Playwright Firefox 23.7× and Playwright WebKit 9.7×.](docs/results/engine-1638528/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=1638528)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85) ·
-[Timings and methodology](docs/results/engine-20b7a85/#windows-timing-and-memory) ·
-[Raw samples](docs/results/engine-20b7a85/timing/raw.jsonl.gz)
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=1638528) ·
+[Timings and methodology](docs/results/engine-1638528/#windows-timing-and-memory) ·
+[Raw samples](docs/results/engine-1638528/timing/raw.jsonl.gz)
 
-The test used optimized Windows GNU build `20b7a85` over MCP and Playwright
+The test used optimized Windows GNU build `1638528` over MCP and Playwright
 for the other browsers. The 80 rounds exclude startup. In a separate run,
-the highest sampled private memory was **7.9 MiB** for DashDOM and
-**665.1 MiB** for Chrome, including child processes. Short peaks can go
-unobserved. These measurements apply to this workload and machine.
+the highest sampled private memory was **7.7 MiB** for DashDOM and
+**634.3 MiB** for Chrome, including child processes. Brief peaks may be
+higher. A session endurance test ran every minute on this workstation.
+The results describe this local workload under shared load.
 
 <details>
 <summary>Earlier v1.0.0 desktop study and hosted startup measurements</summary>
@@ -63,12 +64,14 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## Crawling in the v1.4 development build
+## New in v1.4.0
 
-Use the [source build](docs/DEVELOPMENT.md) to follow sitemap entries,
+Use the [crawler](docs/CRAWLING.md) to follow sitemap entries,
 pagination and canonical links on one origin. Compare two runs and
 keep changed records in JSONL, CSV or Markdown. The crawler can read
 JSON-LD, articles and tables and check the result against a local schema.
+Use [`--path-prefix /docs`](docs/CRAWLING.md#limit-requests-to-one-path)
+to limit a documentation crawl to one part of the site.
 
 ```sh
 dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --fingerprints --output first
@@ -77,9 +80,9 @@ dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structur
 
 [![A crawl resumes by rechecking robots.txt and requesting only the unfinished page](assets/crawl-recovery.svg)](docs/ARCHITECTURE.md#how-the-crawler-resumes)
 
-The [recovery test](scripts/check_crawl_exports.py) stops a running
-process and compares its resumed export with an uninterrupted crawl.
-Uncommitted requests may repeat. The [crawl guide](docs/CRAWLING.md)
+The [six recovery checks](docs/results/engine-1638528/#recovering-a-crawl)
+matched the uninterrupted exports byte for byte after the test stopped a
+running process. Uncommitted requests may repeat. The [crawl guide](docs/CRAWLING.md)
 explains what the checkpoint stores, when query links are skipped and
 how changes are detected.
 
@@ -88,7 +91,7 @@ operations in both Python and Node.js. The [load check](docs/results/playwright/
 now distinguishes frame commit from the later load event. One check
 requires a protected attribute. [Browse the matrix](https://dattadhebe.github.io/dashdom/playwright.html).
 
-## New in v1.3.0
+## Earlier v1.3.0 checks
 
 The [release checks](docs/results/v1.3.0/) cover all 29 assets and
 the v1.2.1 upgrade. Median startup through tool discovery ranged from

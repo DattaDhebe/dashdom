@@ -1,6 +1,7 @@
 # Crawl one site
 
-Use a [source build](DEVELOPMENT.md). Choose an origin you are allowed to crawl.
+Use DashDOM v1.4.0 or a [source build](DEVELOPMENT.md) for all the options
+below. Choose an origin you are allowed to crawl.
 The first command reads static HTML. The second runs page scripts and
 collects the links they add.
 
@@ -23,6 +24,7 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--max-pages` | 10 | 1–100 document attempts per run, including redirects, failures and retries |
 | `--retries` | 0 | 0–3 extra attempts per document URL for transient GET failures |
 | `--max-depth` | 2 | 0–10 link hops from the seed. Redirects keep their depth |
+| `--path-prefix PATH` | unset | Limit requests to a case-sensitive path and its descendants |
 | `--sitemaps` | off | Discover depth-one pages from robots.txt. Requires depth 1 or greater and permits up to eight extra sitemap GETs |
 | `--pagination` | off | Prioritize explicit `rel=next` links from the same origin |
 | `--canonical` | off | Consider one unambiguous same-origin canonical URL after ordinary links |
@@ -49,6 +51,32 @@ See [crawler rules](SPEC.md#static-crawling-source-build) for robots behavior.
 | `--fingerprints` | off | Compare successfully extracted pages and save a manifest. Requires `--output` |
 | `--incremental PREVIOUS` | unset | Compare against a previous `fingerprints.json`. Implies `--fingerprints` |
 | `--changed-only` | off | Omit unchanged pages from the export. Requires `--incremental` |
+
+## Limit requests to one path
+
+```sh
+dashdom crawl https://example.org/docs/start --path-prefix /docs --max-pages 5
+```
+
+`/docs` and `/docs/` both include `/docs`, `/docs/guide` and `/docs?page=2`.
+They exclude `/docs2` and `/Docs`. DashDOM resolves URLs before comparing path
+segments. Queries do not affect this comparison. Resumable crawls still
+skip URLs with queries. Use an absolute path without a query, fragment,
+dot segments or repeated slashes. Escaped unreserved bytes match literal
+characters. Paths with malformed escapes, encoded slashes, backslashes
+or encoded percent signs are excluded.
+
+The seed must match before any request. The initial `/robots.txt` GET is
+the sole exception. A robots redirect outside the path stops the crawl.
+Document and script requests, sitemap files and all redirects stay within
+the path and the original scheme, host and port. Existing robots rules
+still apply. `skipped_by_prefix` counts excluded same-origin candidates
+separately from robots denials. Repeat the same normalized prefix when
+resuming or comparing fingerprints.
+
+The prefix applies to the resolved URL path that DashDOM sends. A server
+can still rewrite that path internally. Keep the same origin and prefix
+when comparing runs.
 
 ## Export a resumable crawl
 
@@ -315,6 +343,13 @@ field names are filtered recursively and URL credentials and recognized
 query secrets are redacted. Free text and unfamiliar fields can still
 contain personal data. Keep output private.
 
+DashDOM checks whether a JSON number would change its decimal value
+when written back to the export. If it would, the whole data block is
+omitted and `structured.truncated` is set. The page stays visible in
+changed-only exports without a fingerprint. For example, send identifiers
+larger than a 64-bit integer as quoted strings when you control the source.
+Ordinary decimal prices such as `12.30` can be written as `12.3`.
+
 The optional schema checks the redacted `structured` object before
 `schema_valid` is added. A mismatch sets that field to `false` and keeps
 the page. The supported JSON Schema subset requires a root object rule
@@ -395,6 +430,11 @@ URLs with queries are skipped. Review `progress.skipped_queries`. Ordinary
 crawls without checkpoints can follow query links.
 
 ## Verify on a local site
+
+The [v1.4 development checks](results/engine-1638528/) record the page
+order and text seen by each client, plus the request counts for each
+interrupted export. Check the saved reports locally with
+`python -B scripts/check_crawl_reports.py docs/results/engine-1638528`.
 
 Compare static and scripted text and the order of eight local pages with
 Chrome, Edge and Firefox. Use Python 3.11 or newer, Playwright 1.66.1

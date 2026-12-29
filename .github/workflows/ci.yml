@@ -54,7 +54,9 @@ jobs:
           python -B integrations/cdp/matrix/render.py --check
           python -B scripts/replay_windows_build.py docs/results/engine-5fd2016
           python -B scripts/replay_windows_build.py docs/results/engine-cf23c3d
-          python -B scripts/replay_windows_build.py docs/results/engine-20b7a85 --readme README.md
+          python -B scripts/replay_windows_build.py docs/results/engine-20b7a85
+          python -B scripts/replay_windows_build.py docs/results/engine-1638528 --readme README.md
+          python -B scripts/check_crawl_reports.py docs/results/engine-1638528
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
@@ -418,20 +420,18 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.3.0
+          ## New in 1.4.0
 
-          * Limit native requests with `--allow-origin`. Restrict persistent tabs to individual sites or run one workflow per fresh worker with the [MCP broker](https://github.com/DattaDhebe/dashdom/tree/v1.3.0/integrations/isolation).
-          * Select permitted tools and audit permission decisions without recording arguments. Check [OS resource limits](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/integrations/isolation/REPORT.md) before deployment.
-          * Check script and connection paths against document policy and honor `nosniff` for classic JavaScript. Keep browser API initialization separate from the 300 ms page script budget.
-          * Review the [platform checks and browser comparison](https://github.com/DattaDhebe/dashdom/tree/v1.3.0/docs/results/engine-20b7a85). The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
+          * Follow same-origin sitemaps, pagination and canonical links. Limit crawls with `--path-prefix`, choose stricter robots rules or slow down after HTTP 429 and 503. See the [crawl guide](https://github.com/DattaDhebe/dashdom/blob/v1.4.0/docs/CRAWLING.md).
+          * Extract articles, tables, JSON and JSON-LD. Check the result against a local schema, compare content with a prior crawl and export changed records in JSONL, CSV or Markdown.
+          * Resume in a fresh directory after an interruption. The [six recovery checks](https://github.com/DattaDhebe/dashdom/tree/v1.4.0/docs/results/engine-1638528#recovering-a-crawl) matched the uninterrupted files byte for byte.
+          * Distinguish navigation commit from load in the source CDP bridge. Both [Playwright clients](https://github.com/DattaDhebe/dashdom/tree/v1.4.0/docs/results/playwright) passed 116 of 117 checks. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.4.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
 
           ## Known limitations
 
-          * The [independent assessment](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/integrations/isolation/REVIEW.md) is pending. These optional worker policies differ by OS. The macOS mode lacks memory and filesystem confinement. Use a separate deployment per trusted client.
-          * The Rust library's `NetworkPolicy` now uses explicit cloning when a caller reuses it.
-
-          * The [paired checks](https://github.com/DattaDhebe/dashdom/tree/v1.2.1/docs/results/playwright) still flag a protected attribute and early load notification. Some frames and popups are intentionally blocked. The bridge does not provide full Playwright compatibility.
-          * The [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remains unmet. The local API score measures a different workload.
+          * Resumable crawls exclude URLs with queries. Uncommitted requests may repeat. Changed-only exports still fetch eligible pages. Schema support is a bounded subset with no remote resolution.
+          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.4.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
+          * One paired check reads a protected attribute. Full Playwright compatibility and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
 
           ## Install
 

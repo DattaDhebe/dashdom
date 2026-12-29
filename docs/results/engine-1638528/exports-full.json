@@ -1,0 +1,98 @@
+{
+  "exports": [
+    {
+      "bytes": 363,
+      "committed_before_interrupt": 2,
+      "format": "jsonl",
+      "gets": {
+        "clean": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "interrupt": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "resume": {
+          "/pending": 1,
+          "/robots.txt": 1
+        }
+      },
+      "identical_bytes": true,
+      "pages": 3,
+      "records_before_interrupt": 2,
+      "replayed_uncommitted_gets": {
+        "/pending": 1
+      }
+    },
+    {
+      "bytes": 335,
+      "committed_before_interrupt": 2,
+      "format": "csv",
+      "gets": {
+        "clean": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "interrupt": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "resume": {
+          "/pending": 1,
+          "/robots.txt": 1
+        }
+      },
+      "identical_bytes": true,
+      "pages": 3,
+      "records_before_interrupt": 2,
+      "replayed_uncommitted_gets": {
+        "/pending": 1
+      }
+    },
+    {
+      "bytes": 471,
+      "committed_before_interrupt": 2,
+      "format": "markdown",
+      "gets": {
+        "clean": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "interrupt": {
+          "/first": 1,
+          "/map.xml": 1,
+          "/pending": 1,
+          "/robots.txt": 1,
+          "/seed": 1
+        },
+        "resume": {
+          "/pending": 1,
+          "/robots.txt": 1
+        }
+      },
+      "identical_bytes": true,
+      "pages": 3,
+      "records_before_interrupt": 2,
+      "replayed_uncommitted_gets": {
+        "/pending": 1
+      }
+    }
+  ],
+  "passed": true
+}

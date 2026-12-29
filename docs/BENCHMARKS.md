@@ -9,13 +9,15 @@ all three parts of each study. The downloadable Windows build uses MSVC.
 
 | Development build | Median | Highest sampled private memory | All six browsers |
 | --- | ---: | ---: | --- |
+| [v1.4 · 1638528](results/engine-1638528/) | 190.5 ms | 7.7 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=1638528) |
 | [v1.3 · 20b7a85](results/engine-20b7a85/) | 106.2 ms | 7.9 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85) |
 | [v1.2 · cf23c3d](results/engine-cf23c3d/) | 163.4 ms | 7.8 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=cf23c3d) |
 | [v1.1 · 5fd2016](results/engine-5fd2016/) | 142.9 ms | 8.4 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=5fd2016) |
 
 Machine load varied. These cross-run differences cannot isolate an engine
-change. In the latest run, 95% of DashDOM rounds finished within 425.7 ms.
-The [report](results/engine-20b7a85/timing/report.json) includes the
+change. A separate endurance test ran at one-minute intervals during
+the latest study. The 95th percentile for DashDOM was 415.4 ms.
+The [report](results/engine-1638528/timing/report.json) includes the
 distribution for every browser. Speedups compare medians within one run.
 
 ## Release studies
