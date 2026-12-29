@@ -1,0 +1,70 @@
+{
+  "format": "dashdom-site-workflows-v1",
+  "mode": "project_demo",
+  "started_utc": "2026-12-29T16:22:20.091949+00:00",
+  "dashdom_sha256": "06af51ea1bb815cc83190f86c58c3ad22c231761ea8e0776c160b592f14c10ac",
+  "broader_website_compatibility": "not_measured",
+  "public_corpus_credit": 0,
+  "cases": [
+    {
+      "id": "booking.html",
+      "sha256": "84eb40a31bf8b61f22b084ee6c134caaf064c11fcc4a5b537a7f175eb52c86cf",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "challenges.html",
+      "sha256": "733de29f82a732af25f71263aa0ca9ac80842d9f8057edcd175652d847f10744",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "template-list.html",
+      "sha256": "aff374c94df6d10ca8c8e41284e0e7b5efde6ce7f574392069286e06d0bbe796",
+      "engines": {
+        "dashdom": "action_failed",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ],
+  "versions": {
+    "dashdom": "dashdom 1.0.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "summary": {
+    "selected": 3,
+    "available": 3,
+    "unavailable": {},
+    "results": {
+      "dashdom": {
+        "pass": 2,
+        "action_failed": 1
+      },
+      "chrome": {
+        "pass": 3
+      },
+      "edge": {
+        "pass": 3
+      },
+      "firefox": {
+        "pass": 3
+      }
+    },
+    "verified_by_all": 2,
+    "verified_site_copies": 0,
+    "remaining_to_90": null,
+    "at_least_90_verified_copies": false
+  }
+}

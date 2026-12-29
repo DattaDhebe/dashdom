@@ -2,6 +2,20 @@
 
 Updated 2026-12-29. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Development after v1.0.0
+
+The [three local interactions](docs/results/interactions/) now pass in
+DashDOM, Chrome, Edge and Firefox. DashDOM v1.0.0 missed the template
+case. The source build supports cloning detached fragments and limits
+document locators to inserted nodes in document order. The Playwright
+bridge also supports [text and position selectors](integrations/cdp/SELECTORS.md).
+
+The [stateless read launcher](integrations/isolation/#isolated-reads-on-linux)
+starts a fresh Linux worker per tool call on x64 and ARM64. It restricts
+reads to public HTTPS and disables page scripts. The standard CLI and MCP
+server retain the host account's permissions. These changes leave the
+[1.x interface commitment](docs/STABILITY.md) unchanged.
+
 ## Version 1.0.0
 
 The [stable CLI and MCP interfaces](docs/STABILITY.md) have an executable
@@ -12,6 +26,11 @@ The project challenge page now renders its results with `replaceChildren()`.
 Three local JavaScript pages pass with script-off controls. Broader
 Playwright support, sandboxing and representative site testing remain
 on the [roadmap](ROADMAP.md).
+
+The [100-site v1.0.0 replay](docs/results/v1.0.0/#public-static-extraction)
+recorded 63 original passes and 73 reviewed passes in each of four
+browsers. Twenty-six sites were unavailable. The [visual comparison](assets/public-pages.svg)
+keeps those sources in the total.
 
 ## Version 0.9.0
 

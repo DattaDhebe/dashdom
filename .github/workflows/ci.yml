@@ -50,8 +50,10 @@ jobs:
           python -B integrations/local-api/test_server.py -v
       - name: Check agent installation manifests and the published MCP catalog
         run: python -B scripts/check_integrations.py
-      - name: Replay the Windows browser comparison and verify the README chart
-        run: python -B scripts/render_browsers.py --check
+      - name: Replay the Windows browser comparison and verify README charts
+        run: |
+          python -B scripts/render_browsers.py --check
+          python -B scripts/render_evidence.py --check
       - name: Check compact reply accounting and replay saved MCP conversations
         run: |
           python -B scripts/test_measure_replies.py -v

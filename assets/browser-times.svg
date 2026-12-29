@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 732" role="img" aria-labelledby="title desc">
-<title id="title">Time to finish 20 browser tasks</title>
+<title id="title">Time for 20 local browser tasks</title>
 <desc id="desc">Median and 95th percentile in milliseconds per warm round on Windows. DashDOM 81.1 and 151.7, DashDOM speedup 1.0×. WebKit (Playwright) 837.1 and 1203.1, DashDOM speedup 10.3×. Chrome for Testing 903.6 and 1469.5, DashDOM speedup 11.1×. Microsoft Edge 1195.0 and 1935.3, DashDOM speedup 14.7×. Brave 1210.9 and 1938.8, DashDOM speedup 14.9×. Firefox (Playwright) 1395.8 and 2679.2, DashDOM speedup 17.2×. DashDOM used MCP and the other browsers used Playwright. Lower is faster.</desc>
 <rect width="1200" height="732" rx="24" fill="#082f35"/>
 <g font-family="Arial, Liberation Sans, sans-serif">
 <path d="M880 87c63 9 84-65 109-38s-40 53-33 20 70 31 118-7" fill="none" stroke="#88c8bd" stroke-width="2" stroke-dasharray="6 7"/>
 <path fill="#ffbb77" d="M1049 24l93 25-53 8z"/><path fill="#ff8c45" d="M1090 56l63-24-85 68z"/><path fill="#ffedb9" d="M1090 56l-34 12 14-14 72-5z"/><path fill="#d86234" d="M1090 56l-22 44 4-38z"/>
-<text x="44" y="45" font-size="18" fill="#77dacc" font-weight="700" text-anchor="start" letter-spacing="2.5">DASHDOM 1.0.0    /    WINDOWS 11    /    HEADLESS AUTOMATION</text>
-<text x="42" y="101" font-size="47" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="-1.5">Time to finish 20 browser tasks</text>
+<text x="44" y="45" font-size="18" fill="#77dacc" font-weight="700" text-anchor="start" letter-spacing="2.5">DASHDOM 1.0.0    /    WINDOWS 11    /    2026-12-29</text>
+<text x="42" y="101" font-size="47" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="-1.5">Time for 20 local browser tasks</text>
 <text x="44" y="143" font-size="24" fill="#b5d2ca" font-weight="400" text-anchor="start" letter-spacing="0">80 warm rounds per browser   ·   Local pages   ·   Shorter bars mean less time</text>
 <path d="M44.00 171L1156.00 171" stroke="#38565b" stroke-width="2" />
 <text x="44" y="209" font-size="21" fill="#fffaeb" font-weight="700" text-anchor="start" letter-spacing="0">Browser</text>

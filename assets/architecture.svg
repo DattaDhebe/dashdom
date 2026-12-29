@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="632" viewBox="0 0 1200 632" role="img" aria-labelledby="title desc">
   <title id="title">How DashDOM processes a browser request</title>
-  <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy, HTML DOM and optional QuickJS runtime. A worker can run natively, under Linux restrictions, in a Windows job or inside Docker. The caller receives structured results without pixels.</desc>
+  <desc id="desc">Direct clients use their own process or run one MCP server. The isolated MCP broker starts one worker per session. Its optional Linux mode uses a fresh worker for each static HTTPS read. The Playwright CDP bridge starts one worker per page. Every route uses the same Rust engine, network policy and HTML DOM. QuickJS runs where scripts are enabled. The caller receives structured results without pixels.</desc>
   <defs>
     <linearGradient id="sea" x2="1" y2="1">
       <stop stop-color="#062d36"/><stop offset="1" stop-color="#0b4247"/>
@@ -31,7 +31,7 @@
     <path d="M24 22 38 25 66 0 30 35Z" fill="#ed743a"/>
   </g>
   <text class="heading" x="119" y="60">Inside DashDOM</text>
-  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   1.0</text>
+  <text class="caps" x="1162" y="54" text-anchor="end">BROWSER ARCHITECTURE   /   SOURCE BUILD</text>
   <path d="M36 85H1164" stroke="#428284"/>
   <text class="caps" x="36" y="126">01   ENTRY POINT</text>
   <text class="caps" x="402" y="126">02   PROCESS MODEL</text>
@@ -66,7 +66,7 @@
       <rect x="414" y="409" width="29" height="24" rx="4"/><path d="M420 403H449V427"/>
     </g>
     <text class="title" x="465" y="305">Worker per tab</text>
-    <text class="note" x="465" y="333">One named session</text>
+    <text class="note" x="465" y="333">Or per HTTPS read on Linux</text>
     <path d="M417 366H704" stroke="#4a938d"/>
     <text class="title" x="465" y="415">Worker per page</text>
     <text class="note" x="465" y="443">Independent page tasks</text>
@@ -82,7 +82,7 @@
     <text class="sub" x="826" y="229">URL, DNS and redirect checks</text>
     <path d="M825 253H1137M825 383H1137" stroke="#c5bca7" stroke-width="1.5"/>
     <text class="ink title" x="826" y="298">HTML DOM + QuickJS</text>
-    <text class="sub" x="826" y="328">Content policy, scripts, forms</text>
+    <text class="sub" x="826" y="328">Content policy, templates, forms</text>
     <text class="sub" x="826" y="354">and navigation history</text>
     <text class="ink title" x="826" y="428">Structured results</text>
     <text class="sub" x="826" y="458">Text, data, references</text>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1080 362">
+<title id="title">320 extractions with fewer round trips</title><desc id="desc">Compact navigation plus extraction compared with one-call workflows. Both modes returned the same answers. Bars start at zero within each measure.</desc>
+<g font-family="Arial, Liberation Sans, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="0" y="0" width="1080" height="362" rx="24" fill="#faf6eb"/>
+<rect x="36" y="31" width="12" height="12" rx="3" fill="#067164"/>
+<text x="60" y="44" font-size="19" fill="#067164" text-anchor="start" font-weight="700">DASHDOM 1.0.0    /    WINDOWS    /    MCP</text>
+<text x="34" y="96" font-size="39" fill="#0b343a" text-anchor="start" font-weight="700">320 extractions with fewer round trips</text>
+<text x="36" y="153" font-size="26" fill="#0b343a" text-anchor="start" font-weight="700">Tool calls</text>
+<text x="516" y="153" font-size="26" fill="#067164" text-anchor="end" font-weight="700">50% fewer</text>
+<text x="36" y="200" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Compact</text>
+<rect x="157" y="182" width="240" height="20" rx="4" fill="#436265"/>
+<text x="516" y="200" font-size="25" fill="#0b343a" text-anchor="end" font-weight="700">640</text>
+<text x="36" y="250" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Workflow</text>
+<rect x="157" y="232" width="120" height="20" rx="4" fill="#067164"/>
+<text x="516" y="250" font-size="25" fill="#0b343a" text-anchor="end" font-weight="700">320</text>
+<text x="562" y="153" font-size="26" fill="#0b343a" text-anchor="start" font-weight="700">Reply bytes</text>
+<text x="1042" y="153" font-size="26" fill="#067164" text-anchor="end" font-weight="700">23.4% fewer</text>
+<text x="562" y="200" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Compact</text>
+<rect x="683" y="182" width="240" height="20" rx="4" fill="#436265"/>
+<text x="1042" y="200" font-size="25" fill="#0b343a" text-anchor="end" font-weight="700">295,278</text>
+<text x="562" y="250" font-size="23" fill="#0b343a" text-anchor="start" font-weight="400">Workflow</text>
+<rect x="683" y="232" width="183.808" height="20" rx="4" fill="#067164"/>
+<text x="1042" y="250" font-size="25" fill="#0b343a" text-anchor="end" font-weight="700">226,144</text>
+<rect x="36" y="287" width="1008" height="2" rx="0" fill="#cdded7"/>
+<text x="36" y="330" font-size="24" fill="#436265" text-anchor="start" font-weight="400">The workflow loads the page and extracts the same answers in one call.</text>
+</g></svg>

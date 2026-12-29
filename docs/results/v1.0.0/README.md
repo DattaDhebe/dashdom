@@ -54,7 +54,43 @@ The table below covers the local GNU build.
 | [Workflow replies](workflow.json) | 320 correct extractions per mode. The workflow used 320 calls and 226,144 bytes. Compact navigation plus extraction used 640 calls and 295,278 bytes. |
 
 These local documents contribute no credit toward the 90% website goal.
-The [most recent public check](../v0.9.0/#public-static-extraction) used
-v0.9.0 on static HTML. The [Playwright bridge](../../../integrations/cdp/PLAYWRIGHT.md)
+The [Playwright bridge](../../../integrations/cdp/PLAYWRIGHT.md)
 still lacks layout, frames and other browser features. The standard
 binary has no built-in OS sandbox.
+
+## Public static extraction
+
+On 29 December 2026, the [first-attempt audit](first.json) used the
+optimized GNU executable above and attempted all 100 hosts in the
+[public list](../../../benchmarks/compat/sites.csv). No earlier results
+were reused. For each available document all four browsers processed
+the same HTML locally with scripts off. The report stores results and
+digests without the public page bodies.
+
+| Browser | Original expectations | Previously reviewed expectations |
+| --- | ---: | ---: |
+| DashDOM 1.0.0 | 63/100 | 73/100 |
+| Chrome for Testing 159.0.8154.112 | 63/100 | 73/100 |
+| Edge 159.0.4402.78 | 63/100 | 73/100 |
+| Playwright Firefox 162.0.1 | 63/100 | 73/100 |
+
+![Static checks for v0.9.0 and v1.0.0. Unavailable sources rose from 24 to 26. Each run had 11 original misses and one reviewed miss.](../../../assets/public-pages.svg)
+
+All four engines missed the same 11 original expectations. The
+[previously reviewed checks](../site-audit/) left one shared mismatch
+on `www.nasa.gov`. Ordered text agreed across all four browsers for
+72 of 74 available pages. The exceptions were Open Library and the WTO.
+
+Of the 26 unavailable sources, 11 involved robots rules or responses,
+seven returned document redirects or forbidden responses, and eight had
+connection, certificate or DNS errors. They receive no credit.
+Compared with [v0.9.0](../v0.9.0/#public-static-extraction), DNS failed
+for `go.dev` and the connection reset for `www.unesco.org`. Both had
+previously passed. For the 74 hosts available in both runs, 41 pages
+had identical digests and all 74 retained their pass or miss status.
+
+This audit checks one static extraction per host. It cannot establish
+the broader 90% target for live scripted sites. The browser adapters
+time different operations, so these durations cannot measure speedup.
+To verify the results offline from the project root, run
+`python -B benchmarks/compat/score.py docs/results/v1.0.0/first.json`.

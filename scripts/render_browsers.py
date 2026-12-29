@@ -88,7 +88,7 @@ def render(report):
     peak = max(r["block"]["p95_ms"] for r in rows.values())
     unit = 10 ** math.floor(math.log10(peak / 4))
     tick = math.ceil(peak / 4 / unit * 4) / 4 * unit
-    title = f"Time to finish {tasks} browser tasks"
+    title = f"Time for {tasks} local browser tasks"
     desc = "Median and 95th percentile in milliseconds per warm round on Windows. " + ". ".join(
         f'{LABELS[key]} {rows[key]["block"]["median_ms"]:.1f} and {rows[key]["block"]["p95_ms"]:.1f}, '
         f'DashDOM speedup {rows[key]["block"]["median_ms"] / baseline:.1f}×'
@@ -121,7 +121,8 @@ def render(report):
         '<path fill="#ffedb9" d="M1090 56l-34 12 14-14 72-5z"/>'
         '<path fill="#d86234" d="M1090 56l-22 44 4-38z"/>')
     version = report["browsers"]["dashdom"]["version"]
-    text(44, 45, f"DASHDOM {version}    /    WINDOWS 11    /    HEADLESS AUTOMATION",
+    date = report["host"]["recorded_utc"][:10]
+    text(44, 45, f"DASHDOM {version}    /    WINDOWS 11    /    {date}",
          18, MINT, 700, spacing=2.5)
     text(42, 101, title, 47, weight=700, spacing=-1.5)
     text(44, 143, f"{rounds} warm rounds per browser   ·   Local pages   ·   Shorter bars mean less time", 24, FADED)

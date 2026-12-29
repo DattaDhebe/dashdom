@@ -7,44 +7,44 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Browser benchmarks](#benchmarks) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [Benchmarks](#benchmarks) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
 ## Benchmarks
 
-The **DashDOM v1.0.0** Windows GNU build completed a 20-task round
-**11.1× as fast as Chrome for Testing**, **14.7× as fast as Edge**
-and **17.2× as fast as Playwright Firefox**, based on median times
-on Windows 11. Each browser completed all 1,600 measured tasks correctly.
-Times varied substantially between [the two trials](docs/BENCHMARKS.md#browser-comparison-on-windows).
+On Windows 11, **DashDOM v1.0.0** completed 20 local automation tasks in
+**81.1 ms** at the median. Chrome for Testing took **903.6 ms**. Each
+browser returned the expected answers on all 1,600 measured tasks.
 
 [![DashDOM speedup on one round of 20 local tasks. 11.1× versus Chrome for Testing, 14.7× versus Edge, 14.9× versus Brave, 17.2× versus Playwright Firefox and 10.3× versus Playwright WebKit.](assets/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html)
 
-[Explore by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html) · [How we measured speedup](#measured-performance) · [Versions and raw data](docs/BENCHMARKS.md#browser-comparison-on-windows)
+DashDOM used the Windows GNU build over MCP. Playwright drove the other
+browsers. These speedups compare warm rounds with startup excluded.
+Times varied substantially between [the two trials](docs/BENCHMARKS.md#browser-comparison-on-windows).
 
-### DashDOM and Chrome for Testing
+[Explore by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html) · [How we measured speedup](#measured-performance) · [MCP reply sizes](#compact-mcp-replies)
+
+<details>
+<summary>Chrome memory comparison and startup on Linux, macOS and Windows</summary>
 
 <p align="center">
   <a href="https://dattadhebe.github.io/dashdom/browsers.html"><img src="./assets/chrome-time.svg" width="390" alt="Median round time. DashDOM 81.1 ms and Chrome for Testing 903.6 ms. DashDOM speedup of 11.1×."></a>
   <a href="docs/BENCHMARKS.md#private-memory-on-windows"><img src="./assets/chrome-memory.svg" width="390" alt="Highest sampled private memory. DashDOM 7.2 MiB and Chrome for Testing 715.0 MiB. DashDOM used 99.0% less."></a>
 </p>
 
-| Metric | DashDOM | Chrome for Testing | Difference |
-| --- | ---: | ---: | ---: |
-| Median time per 20 tasks | 81.1 ms | 903.6 ms | 11.1× speedup |
-| Highest sampled private memory | 7.2 MiB | 715.0 MiB | 99.0% less |
+In a [separate Windows run](docs/BENCHMARKS.md#private-memory-on-windows),
+the highest sampled private memory was **7.2 MiB** for DashDOM and
+**715.0 MiB** for Chrome for Testing. Samples include child processes
+after each task. Brief peaks between samples could be higher.
 
-DashDOM used MCP and Chrome used Playwright. Both ran warm, with startup
-excluded. A [separate memory run](docs/BENCHMARKS.md#private-memory-on-windows)
-sampled private committed bytes for each browser and its child processes
-after every task. Brief peaks between samples could be higher.
+[![DashDOM v1.0.0 on six shared GitHub runners. Median startup ranged from 2.91 ms to 16.03 ms over five launches per runner.](docs/results/v1.0.0/hosted.svg)](docs/results/v1.0.0/#hosted-process-measurements)
 
-These charts describe the measured Windows build. The separate
-[v1.0.0 process measurements](docs/results/v1.0.0/#hosted-process-measurements)
-show startup and idle memory on six GitHub-hosted runners. The
-[dedicated Linux comparison](docs/DEDICATED_LINUX.md) is ready to run
-when a physical host is available. No dedicated-host result has been recorded.
+The [30 startup samples](docs/results/v1.0.0/hosted.json) include MCP
+initialization and tool discovery. Idle memory measures a process with
+no page loaded. Windows ARM64 was tested in CI only.
+
+</details>
 
 ## Browser architecture
 
@@ -86,12 +86,48 @@ includes the matching Python bridge and optional workers.
 | [Parse URLs](docs/results/v1.0.0/urls.json) | **987/987** pinned JavaScript URL constructor cases passed, up from 933. No cases were skipped. Network access stays limited to HTTP(S). |
 | [Run JavaScript workflows](docs/results/v1.0.0/) | Scripts can build live select controls with `new Option()` and `select.add()`. All four [setup-page tasks](docs/results/v1.0.0/project.json) passed in DashDOM, Chrome, Edge and Firefox. |
 
-**Broad website compatibility remains unverified.** In the latest
-[100-site static check](docs/results/v0.9.0/#public-static-extraction),
-DashDOM v0.9.0, Chrome, Edge and Firefox each passed 65 original and 75
-reviewed checks. All four received identical HTML with JavaScript off.
-The 24 unavailable sources count toward the total. Measuring the 90%
-goal also requires representative tasks on live, scripted sites.
+## Website compatibility
+
+### Static HTML from 100 public sites
+
+On 29 December 2026, DashDOM v1.0.0, Chrome, Edge and Firefox each passed
+**63 of 100** original checks and **73 of 100** using previously reviewed
+expectations. All four processed the same HTML with scripts disabled.
+The 26 unavailable sites stay in the total.
+
+[![Static extraction on 100 sites. v0.9.0 passed 65 original and 75 reviewed checks with 24 unavailable. v1.0.0 passed 63 and 73 with 26 unavailable. Both runs had 11 original misses and one reviewed miss.](assets/public-pages.svg)](docs/results/v1.0.0/#public-static-extraction)
+
+Two sites that passed in the [earlier run](docs/results/v0.9.0/#public-static-extraction)
+could not be collected this time. Results were unchanged on all 74 sites
+available in both runs. **The 90% website compatibility target remains
+unverified.** It requires representative tasks on sites that run JavaScript.
+
+[Read the audit](docs/results/v1.0.0/#public-static-extraction) · [Inspect the results](docs/results/v1.0.0/first.json) · [Reproduce the check](benchmarks/compat/)
+
+### JavaScript interactions
+
+The [development build](docs/results/interactions/) completed **3 of 3**
+local workflows. The v1.0.0 release completed **2 of 3**. The added case
+clones a train timetable from an HTML template, selects the 10:45 train
+and checks the receipt. These project pages count toward local tests only.
+
+[![DashDOM v1.0.0 passed the seat and challenge tasks but failed the template task. DashDOM source, Chrome, Edge and Firefox passed all three.](assets/interactions.svg)](docs/results/interactions/)
+
+### Available from source after v1.0.0
+
+Build the [current source](docs/DEVELOPMENT.md) and use the matching
+Python launchers for these changes.
+
+- **JavaScript** supports `template.content`, `DocumentFragment` and
+  `cloneNode(true)`. Detached controls stay out of document queries
+  until the page inserts them.
+- **Playwright** supports [additional selectors](integrations/cdp/SELECTORS.md)
+  including `:has-text()`, `:text()`, `:has()` and `:nth-match()`.
+  The bridge still lacks layout, frame control and full Playwright support.
+- **Linux x64 and ARM64** can run [one worker per read](integrations/isolation/#isolated-reads-on-linux).
+  The MCP launcher accepts `--isolated-reads` for static public HTTPS
+  reads on port 443. It disables JavaScript and discards each worker.
+  The standard executable has no built-in OS sandbox.
 
 ## Developer challenges
 
@@ -282,6 +318,7 @@ python -B integrations/isolation/serve.py --dashdom target/release/dashdom --max
 Use the [MCP configuration and isolation guide](integrations/isolation/)
 to run this server from an agent. Add `--linux-sandbox` to either Python
 launcher on compatible Linux x64 hosts or `--windows-job` on Windows.
+The [current source](#available-from-source-after-v100) also supports Linux ARM64.
 Windows jobs limit resources and process lifetime while retaining host file
 and network access. Missing requested protections stop worker
 startup. The ordinary `dashdom mcp` command keeps all sessions in one process.
@@ -460,17 +497,21 @@ are outside this comparison.
 
 ### Compact MCP replies
 
-On [320 matched extractions](docs/results/v1.0.0/workflow.json), v1.0.0
-used 320 workflow calls and 226,144 reply bytes. Compact navigation and
-extraction took 640 calls and 295,278 bytes. One-call workflows reduced
-reply bytes by **23.4%** on this workload.
+With [`dashdom_workflow`](docs/SPEC.md#one-call-workflows), an agent can
+load a page and extract the answer in a single call. Across 320 matched
+extractions, v1.0.0 used **50% fewer calls** and **23.4% fewer reply
+bytes** than compact navigation followed by extraction.
 
-An earlier Windows trial measured **53.8% fewer reply bytes** with
-compact replies on 20 local tasks. The number of calls stayed the same. [See the measurements and startup overhead](docs/BENCHMARKS.md#compact-mcp-replies-on-windows).
+[![Tool calls fell from 640 to 320. Reply bytes fell from 295,278 to 226,144 for the same answers.](assets/workflow-cost.svg)](docs/results/v1.0.0/workflow.json)
+
+[Matched results](docs/results/v1.0.0/workflow.json) · [Earlier compact and full reply comparison](docs/BENCHMARKS.md#compact-mcp-replies-on-windows)
 
 ### Lightpanda on Linux
 
-The earlier v1 build ran the same tasks in a Linux VM. Its median paired
+<details>
+<summary>Archived Linux VM comparison with Lightpanda</summary>
+
+An earlier DashDOM build ran the same tasks in a Linux VM. Its median paired
 time ratios correspond to **2.8× speedup** in trial 1 (64.0% less time)
 and **2.5× speedup** in trial 2 (60.3% less time).
 Both browsers completed **1,600 of 1,600** measured tasks correctly.
@@ -484,6 +525,8 @@ latency check. Other machines and live sites can give different results.
 
 [Method and limits](docs/BENCHMARKS.md) · [All timings](docs/results/linux-whpx/packaged/raw.jsonl) · [Full report](docs/results/linux-whpx/packaged/report.json)
 
+</details>
+
 ## Verify
 
 ```sh
@@ -493,6 +536,7 @@ cargo test --locked --all-targets
 cargo test --locked --doc
 python3 -B scripts/verify_results.py
 python3 -B scripts/render_browsers.py --check
+python3 -B scripts/render_evidence.py --check
 python3 -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
 ```
 
@@ -500,8 +544,9 @@ The independent Rust [MCP test](tests/mcp_stdio.rs) launches the executable
 and serves its own local applications. See [client checks](docs/CLIENTS.md#verify-a-build)
 for the optional SDK and host probes. These tools are development dependencies.
 
-The [benchmark graphic](scripts/render_benchmark.py) is generated from
-the saved report. See [the MCP tool reference](docs/SPEC.md),
+The [browser comparison](scripts/render_browsers.py) and
+[workflow and site charts](scripts/render_evidence.py) use saved reports.
+See [the MCP tool reference](docs/SPEC.md),
 [verification log](PROGRESS.md) and [roadmap](ROADMAP.md).
 
 ## Contribute and support

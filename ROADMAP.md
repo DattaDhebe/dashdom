@@ -16,7 +16,7 @@ isolated worker launchers ship in the matching source archive.
 | Crawling and data | [JavaScript crawling, queue checkpoints and structured results](docs/CRAWLING.md), Markdown and named client tabs | Longer jobs and recovery from worker failures |
 | Clients | Python, Node.js, loopback HTTP, [native Playwright locator subset](integrations/cdp/PLAYWRIGHT.md), [isolated workers](integrations/isolation/) and [selected Web Storage](docs/PROFILES.md) | Additional locator actions, assertions and browser events |
 | Worker isolation | Verified Windows job quotas, Linux x64 restrictions and Docker policy checks before requests | The source launcher adds Linux ARM64 and [one worker per read](integrations/isolation/#isolated-reads-on-linux). Per-site isolation and independent review remain open. |
-| Quality | [100-site static comparison](docs/results/v0.9.0/), [script-on and script-off controls](benchmarks/compat/), [release criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Representative scripted site and workflow samples for the 90% target |
+| Quality | [100-site static comparison](docs/results/v1.0.0/#public-static-extraction), [script-on and script-off controls](benchmarks/compat/), [release criteria](docs/DEVELOPMENT.md#release-criteria) and process measurements | Extend the [three local interactions](docs/results/interactions/) to representative scripted sites for the 90% target |
 
 ## Multilingual agent workflows
 

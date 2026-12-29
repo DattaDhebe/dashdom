@@ -13,6 +13,7 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 | [CLI and Rust](../src/lib.rs) | In the calling process. A crawl can keep a queue and run several bounded page loads. | At process exit or when the Rust browser is dropped. A saved queue can survive exit. |
 | [Native MCP](../src/mcp.rs) | Named sessions share a process. Each has its own page, cookies, storage and history. | Closing a page retains session state. Closing a session drops it. |
 | [Isolated MCP](../integrations/isolation/) | A Python stdio broker starts one worker per named session. Four workers are allowed by default. | Closing a session, a timeout or a lost worker discards that tab. Calls are serialized across the broker. |
+| [Isolated reads](../integrations/isolation/#isolated-reads-on-linux) | The source broker starts a fresh Linux worker for one static HTTPS read. Scripts are disabled. | The broker discards the worker before returning a result or an error. |
 | [Playwright](../integrations/cdp/PLAYWRIGHT.md) | The loopback CDP bridge assigns each page its own worker. Even pages in one context have separate browser state. | Closing the page stops its worker. Disconnecting closes all remaining pages. |
 
 The source bridge routes CDP commands into one ordered queue per page.
