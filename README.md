@@ -13,23 +13,27 @@ MCP. One executable runs without a separate browser, model account or API key.
 
 ## Benchmarks
 
-On Windows 11, the [v1.4 development build](docs/results/engine-1638528/) took
-**190.5 ms** for 20 local tasks at the median. Chrome for Testing took
-**10.3×** as long, Edge **12.3×** and Playwright Firefox **23.7×**.
+On Windows 11, the [v1.5 development build](docs/results/engine-5c0e7ed/) took
+**141.5 ms** for 20 local tasks at the median. Chrome for Testing took
+**11.2×** as long, Edge **13.5×** and Playwright Firefox **17.0×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 10.3×, Edge 12.3×, Brave 12.6×, Playwright Firefox 23.7× and Playwright WebKit 9.7×.](docs/results/engine-1638528/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=1638528)
+[![DashDOM speedup on this workload. Chrome 11.2×, Edge 13.5×, Brave 12.8×, Playwright Firefox 17.0× and Playwright WebKit 8.2×.](docs/results/engine-5c0e7ed/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=1638528) ·
-[Timings and methodology](docs/results/engine-1638528/#windows-timing-and-memory) ·
-[Raw samples](docs/results/engine-1638528/timing/raw.jsonl.gz)
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) ·
+[Timings and methodology](docs/results/engine-5c0e7ed/#windows-timing-and-memory) ·
+[Raw samples](docs/results/engine-5c0e7ed/timing/raw.jsonl.gz)
 
-The test used optimized Windows GNU build `1638528` over MCP and Playwright
+The test used optimized Windows GNU build `5c0e7ed` over MCP and Playwright
 for the other browsers. The 80 rounds exclude startup. In a separate run,
-the highest sampled private memory was **7.7 MiB** for DashDOM and
-**634.3 MiB** for Chrome, including child processes. Brief peaks may be
+the highest sampled private memory was **7.9 MiB** for DashDOM and
+**673.7 MiB** for Chrome, including child processes. Brief peaks may be
 higher. A session endurance test ran every minute on this workstation.
 The results describe this local workload under shared load.
+
+In a [separate concurrency trial](docs/results/engine-5c0e7ed/#concurrent-sessions-and-connections),
+four persistent workers handled 100 simultaneous sessions across ten rounds.
+All 1,000 samples passed. A 24-hour result is still pending.
 
 <details>
 <summary>Earlier v1.0.0 desktop study and hosted startup measurements</summary>

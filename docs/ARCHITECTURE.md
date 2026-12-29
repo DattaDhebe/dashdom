@@ -107,6 +107,19 @@ failed job. A process can exit on inactivity, its read count limit or a
 configured memory threshold. Native worker limits depend on the selected
 [operating system policy](#what-the-operating-system-enforces).
 
+The [batch crawler](../integrations/clients/CRAWL_POOL.md) starts a fresh
+native process for each eligible site. It schedules sites by declared
+domain. The single-origin crawler still owns pacing and recovery inside
+each site. Separate output directories keep the journal and checkpoint
+for one origin independent of failures on another.
+
+The [endurance driver](../benchmarks/compat/SOAK.md) exercises a separate
+topology. It holds four MCP processes open, with 25 sessions per worker.
+The loopback server waits for all 100 initial requests before answering.
+The driver samples working memory after opening and releasing tabs.
+Hourly release samples track memory retained across rounds. A report can
+only establish the duration and scope of its specific executable.
+
 Each tab or crawl has a bounded set of HTTP clients, with addresses pinned
 to the origin. A request for an existing client can proceed during another
 origin's DNS lookup. Requests for new clients serialize and recheck the

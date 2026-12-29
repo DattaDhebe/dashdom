@@ -1,0 +1,50 @@
+{
+  "status": "measured",
+  "started_utc": "2026-12-29T23:13:46.049162+00:00",
+  "system": "Linux",
+  "architecture": "x86_64",
+  "build_label": "release",
+  "version": "1.4.0",
+  "executable_sha256": "729518cef9fff04bf965eea249f3e1e7682baeb7aee32f6b71f3cec43a4eca9a",
+  "startup_scope": "process launch through MCP initialize and tools/list",
+  "idle_metric": "RSS",
+  "idle_delay_ms": 200,
+  "pages_loaded": 0,
+  "samples": [
+    {
+      "startup_ns": 2829471,
+      "idle_resident_bytes": 9412608
+    },
+    {
+      "startup_ns": 2630147,
+      "idle_resident_bytes": 9367552
+    },
+    {
+      "startup_ns": 2996038,
+      "idle_resident_bytes": 9297920
+    },
+    {
+      "startup_ns": 3010174,
+      "idle_resident_bytes": 9285632
+    },
+    {
+      "startup_ns": 2880040,
+      "idle_resident_bytes": 9236480
+    }
+  ],
+  "metrics": {
+    "startup_median_ms": 2.88004,
+    "idle_resident_median_bytes": 9297920,
+    "executable_bytes": 11137600
+  },
+  "targets_strictly_below": {
+    "startup_median_ms": 20,
+    "idle_resident_median_bytes": 20000000,
+    "executable_bytes": 15000000
+  },
+  "met": {
+    "startup_median_ms": true,
+    "idle_resident_median_bytes": true,
+    "executable_bytes": true
+  }
+}

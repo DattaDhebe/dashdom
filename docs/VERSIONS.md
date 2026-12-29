@@ -113,12 +113,17 @@ page used 0.5% more memory.
 
 The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
 reads with a per-origin limit. The [batch scheduler](../integrations/clients/CRAWL_POOL.md)
-limits parallel crawls by domain. The [short overlap trial](results/engine-1638528/#concurrent-sessions-and-connections)
+limits parallel crawls by domain. The [short overlap trial](results/engine-5c0e7ed/#concurrent-sessions-and-connections)
 used four persistent MCP processes and a separate driver. It checks 100
 simultaneous sessions on loopback. The 24-hour and 300-workflow targets
 still need independent results. The [offline registration tool](../benchmarks/compat/ROSTER.md)
 keeps the original 100 reads and reserves 200 places for scripted reads
 and interactions. Missing cases receive no credit.
+
+The [matched browser trial](results/engine-5c0e7ed/#windows-timing-and-memory)
+measured 141.5 ms and 7.9 MiB on shared Windows hardware. It missed the
+proposed time, memory and speedup targets. Verify the
+[full endurance report](../benchmarks/compat/SOAK.md) independently.
 
 1. Measure cold and warm execution separately. Profile JavaScript startup,
    DOM allocation and selectors, then evaluate streaming HTML parsing,
