@@ -4,6 +4,31 @@ Updated 2026-12-29. This development preview preserves the original MIT
 license. Generated browser packages and the original local v1 brief stay
 outside the source tree tracked by Git.
 
+## Version 0.8.0
+
+The [v0.8.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v0.8.0)
+adds `dashdom_history`, bringing the MCP server to 20 tools. Playwright
+and MCP use the same journal for traversal and reload. The
+[architecture guide](docs/ARCHITECTURE.md) shows per-page and per-session
+worker modes, including the optional Windows Job Object.
+
+| Check | Result |
+| --- | --- |
+| [Native release](https://github.com/DattaDhebe/dashdom/actions/runs/52438154646) | All six runners passed 20 tasks without retries. The five public executables match the hashes in the [hosted measurements](docs/results/v0.8.0/#hosted-process-measurements). |
+| [Engine and Playwright](docs/results/v0.8.0/) | 203 Rust tests passed. The Windows release also passed 34 Playwright and CDP tests, including ARIA assertions and repeated-URL history, and four document policy checks. |
+| [Worker isolation](integrations/isolation/) | Windows x64 and ARM64 checked the one-process quota and cleanup. Linux x64 exercised Landlock, seccomp and Docker. Windows job mode retains file and network access. Standard MCP sessions share a process. |
+| [Browser comparisons](docs/results/v0.8.0/) | 987/987 pinned URL cases passed. DashDOM, Chrome, Edge and Firefox each passed 15 local tasks plus four setup-page tasks on identical inputs. DashDOM previously passed two of the four setup tasks. |
+| [Public static replay](docs/results/site-audit/v070.md) | The v0.7.0 first attempt collected 32 of 100 documents. All four browsers passed 30 frozen checks. A separate follow-up collected 38 other pages. The 90% website goal remains open. |
+| [Dedicated benchmark](docs/DEDICATED_LINUX.md) | 19 offline tests cover build provenance, launch and evidence checks. A physical reservation is still needed. |
+
+The [installer](https://github.com/DattaDhebe/dashdom/actions/runs/52440140809),
+[Docker](https://github.com/DattaDhebe/dashdom/actions/runs/52440140758)
+and [public installation](https://github.com/DattaDhebe/dashdom/actions/runs/52440140795)
+jobs passed. All 29 release files matched their GitHub digests. The
+[MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/0.8.0)
+matched the released manifest. On Windows, the npm archive and Python
+wheel installed the same executable as the native ZIP.
+
 ## Version 0.7.0
 
 The [developer preview](https://github.com/DattaDhebe/dashdom/releases/tag/v0.7.0)
