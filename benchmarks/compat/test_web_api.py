@@ -1,0 +1,114 @@
+"""Check the local comparison protocol without opening sockets or starting browsers."""
+from contextlib import nullcontext
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+from threading import Lock
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import web_api
+
+
+class Simulated:
+    version = "simulated"
+
+    def __init__(self, server, mode=None):
+        self.server = server
+        self.mode = mode
+        self.phases = []
+
+    def read(self, url, task):
+        enabled = task["javascript"]
+        self.phases.append(enabled)
+        self.server.requests += 1
+        if self.mode == "static":
+            return ["Unexpected"]
+        if not enabled:
+            return []
+        if self.mode == "extra_get":
+            self.server.requests += 1
+        if self.mode == "error":
+            raise ValueError("internal diagnostic")
+        if self.mode == "wrong":
+            return ["a different answer"]
+        return [task["contains"]] * (2 if self.mode == "duplicate" else 1)
+
+
+class LocalAPI(unittest.TestCase):
+    def setUp(self):
+        self.server = SimpleNamespace(server_port=1, count_lock=Lock(), requests=0)
+
+    def test_fixtures_are_distinct_and_dynamic(self):
+        plan = list(web_api.cases())
+        self.assertEqual(len(plan), 16)
+        self.assertEqual(len({row["id"] for row, _ in plan}), 16)
+        self.assertEqual(len({html for _, html in plan}), 16)
+        for group in ("mutation", "response"):
+            self.assertEqual(sum(row["group"] == group for row, _ in plan), 8)
+        for row, html in plan:
+            self.assertIsInstance(json.loads(row["contains"]), list)
+            self.assertLess(len(row["contains"]), 1000)
+            self.assertTrue(row["exact"])
+            self.assertEqual(row["selector"], "output#done")
+            self.assertNotIn(b'id="done"', html)
+            self.assertNotIn(b"fetch(", html)
+            self.assertNotIn(b"src=", html)
+            self.assertNotIn(b"http:", html)
+            self.assertNotIn(b"https:", html)
+
+    def test_controls_counts_and_exact_observations(self):
+        task, html = next(web_api.cases())
+        for mode, result in [(None, "pass"), ("static", "already_present"),
+                             ("duplicate", "content_mismatch"), ("wrong", "content_mismatch"),
+                             ("extra_get", "request_count"), ("error", "adapter_error")]:
+            with self.subTest(mode=mode):
+                adapter = Simulated(self.server, mode)
+                self.assertEqual(web_api.attempt(self.server, adapter, task, html), result)
+                self.assertEqual(adapter.phases, [False] if mode == "static" else [False, True])
+
+    def test_reference_failures_stay_in_the_denominator(self):
+        args = SimpleNamespace(dashdom=Path(__file__))
+        adapters = {"dashdom": Simulated(self.server)}
+        with patch.object(web_api, "engines", return_value=adapters), \
+                patch.object(web_api, "replay", return_value=nullcontext(self.server)):
+            solo = web_api.run(args)
+            self.assertIsNone(solo["summary"]["verified_by_all"])
+            self.assertEqual(solo["public_corpus_credit"], 0)
+            adapters.update(chrome=Simulated(self.server), edge=None, firefox=Simulated(self.server))
+            report = web_api.run(args)
+        self.assertEqual(solo["suite_sha256"], report["suite_sha256"])
+        self.assertEqual(report["summary"]["verified_by_all_four"], 0)
+        self.assertFalse(report["summary"]["all_passed"])
+        self.assertEqual(report["summary"]["results"]["edge"], {"launch_failed": 16})
+        self.assertNotIn(str(args.dashdom), json.dumps(report))
+
+    def test_compare_requires_complete_matching_reference_evidence(self):
+        agents = {k: Simulated(self.server) for k in ("dashdom", *web_api.REFERENCES)}
+        with patch.object(web_api, "engines", return_value=agents), \
+                patch.object(web_api, "replay", return_value=nullcontext(self.server)):
+            after = web_api.run(SimpleNamespace(dashdom=Path(__file__)))
+        before = deepcopy(after)
+        before["dashdom_sha256"] = "a" * 64
+        change = before["cases"][0]
+        change["engines"]["dashdom"] = "content_mismatch"
+        before["summary"] = web_api.summarize(before["cases"], before["versions"])
+        self.assertEqual(web_api.compare(before, after)["gained"], [change["id"]])
+        self.assertEqual(web_api.compare(after, before)["lost"], [change["id"]])
+        for field, value in [("public_corpus_credit", 1), ("suite_sha256", "9" * 64),
+                             ("dashdom_sha256", after["dashdom_sha256"]), ("cases", before["cases"][1:]),
+                             ("versions", dict(before["versions"], chrome="changed")),
+                             ("summary", after["summary"])]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                web_api.compare(dict(before, **{field: value}), after)
+        change["engines"]["edge"] = "no_match"
+        before["summary"] = web_api.summarize(before["cases"], before["versions"])
+        with self.assertRaises(ValueError):
+            web_api.compare(before, after)
+
+
+if __name__ == "__main__":
+    unittest.main()

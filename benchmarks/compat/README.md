@@ -4,6 +4,9 @@ For the planned 300-workflow study, use the [offline registration
 and scoring guide](ROSTER.md). Its tests use synthetic inputs. The
 published 100-read baseline and its denominator remain unchanged.
 
+Use the [local web API comparison](WEB_API.md) for MutationObserver and
+Response behavior. These 16 cases have separate before and after reports.
+
 ## Public reads with JavaScript
 
 The [live runner](live_workflows.py) fixes 100 read tasks across ten groups
