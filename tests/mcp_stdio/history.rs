@@ -55,6 +55,27 @@ async fn fragments_move_children_atomically_and_keep_identity() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn adjacent_html_keeps_siblings_inside_a_fragment_in_source_order() {
+    let mut tab = Tab::open(
+        r#"<template><span>C</span></template><output id="log"></output><script>
+        const fragment = document.querySelector("template").content;
+        const anchor = fragment.firstChild;
+        anchor.insertAdjacentHTML("beforebegin", "A<b>B</b>");
+        anchor.insertAdjacentHTML("afterend", "<i>D</i>E");
+        if (anchor.parentNode === fragment && !document.querySelector("b, i")) {
+            const parent = document.createElement("div");
+            parent.append(fragment);
+            document.getElementById("log").textContent = parent.innerHTML;
+        }
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(tab.text(), "A<b>B</b><span>C</span><i>D</i>E");
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn template_contents_are_inert_scoped_and_independently_cloned() {
     let mut tab = Tab::open(r#"<output id="log"></output>
         <template id="t"><base href="/inert/"><b id="x">old</b><template><i>A</i></template><script>document.title="Bad"</script></template>

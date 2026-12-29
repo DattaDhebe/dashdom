@@ -847,20 +847,25 @@ impl Dom {
     ) -> Result<(), String> {
         use html5ever::tendril::TendrilSink;
 
-        // A fragment inherits the element it is being inserted into. A
-        // body context would discard table rows and parse textarea markup.
+        // Preserve element parsing contexts such as tables and textareas.
+        // Direct children of a DocumentFragment use a body context for
+        // sibling markup, but the actual insertion stays in the fragment.
         let target = self.html.tree.get(id).ok_or("invalid insertion target")?;
         let context = match position {
             "beforeend" | "afterbegin" => Some(target),
             "beforebegin" | "afterend" => target.parent(),
             _ => return Err("invalid insertion position".into()),
         }
-        .and_then(ElementRef::wrap)
         .ok_or("invalid insertion position")?;
+        let name = match context.value() {
+            Node::Element(el) => el.name.clone(),
+            Node::Fragment => QualName::new(None, html5ever::ns!(html), LocalName::from("body")),
+            _ => return Err("invalid insertion position".into()),
+        };
         let fragment = html5ever::parse_fragment(
             scraper::HtmlTreeSink::new(Html::new_fragment()),
             Default::default(),
-            context.value().name.clone(),
+            name,
             Vec::new(),
             false,
         )
