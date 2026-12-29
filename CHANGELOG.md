@@ -1,5 +1,17 @@
 # DashDOM releases
 
+## Unreleased
+
+- Schedule independent static or scripted reads in an optional
+  [Python worker pool](integrations/clients/READ_POOL.md). Limit queued
+  work and per-origin concurrency, close each tab and retire idle workers.
+- Reuse compiled selectors across pages in a crawl. Skip extra link
+  and control fields when only text is requested.
+- Allow requests on a warm origin to proceed while a separate HTTP
+  client is waiting for DNS resolution.
+- Classify a robots denial on the initial URL even when the worker returns
+  before starting JavaScript. Keep denied tasks in the study denominator.
+
 ## [1.4.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.4.0) · 2026-12-30
 
 - Follow [sitemaps, pagination and canonical hints](docs/CRAWLING.md)

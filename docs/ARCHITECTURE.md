@@ -80,6 +80,44 @@ as a standard MCP server. The [connection guide](CLIENTS.md) describes
 client setup and the [isolation guide](../integrations/isolation/) includes
 the commands to build and run optional worker environments.
 
+## Scheduling independent reads
+
+The optional [Python pool](../integrations/clients/READ_POOL.md) shares
+a bounded queue across workers. A busy origin leaves slots available for
+other sites. A worker can reuse a process only for the same exact origin.
+Each read starts with fresh tab state. The caller chooses static or scripted
+reads for the pool. Each job supplies a URL and an optional text selector.
+
+```mermaid
+flowchart LR
+    Queue[Pending jobs] --> Slot{Origin below limit?}
+    Slot -->|Yes| Dispatch[Choose worker]
+    Slot -->|No| Peer[Check next job]
+    Peer --> Slot
+    Dispatch -->|Same origin| Read[Navigate and extract]
+    Dispatch -->|New origin| Start[Start a dedicated process]
+    Start --> Read
+    Read --> Close{Session closed?}
+    Close -->|Yes| Publish[Return result]
+    Close -->|No| Retire[Discard worker and fail read]
+```
+
+A failed read also retires the worker. The scheduler never replays a
+failed job. A process can exit on inactivity, its read count limit or a
+configured memory threshold. Native worker limits depend on the selected
+[operating system policy](#what-the-operating-system-enforces).
+
+Each tab or crawl has a bounded set of HTTP clients, with addresses pinned
+to the origin. A request for an existing client can proceed during another
+origin's DNS lookup. Requests for new clients serialize and recheck the
+capacity limit after waiting. Cancelling a lookup leaves the slot available.
+A connection can serve multiple requests. Responses are still read afresh.
+
+Crawl selectors are compiled once per run and evaluated against each
+document revision. The text-only paths used by crawls, MCP extraction
+and one-call workflows skip building element references and resolving
+link destinations. Results remain in document order.
+
 ## Playwright frames and popups
 
 The v1.4.0 source bridge maps each CDP execution context and handle to

@@ -10,6 +10,10 @@ Each named tab has its own browsing session. Calls on the same name reuse
 that session. The Python client serializes requests. Node.js can dispatch
 separate tab calls concurrently. Private network access stays off by default.
 
+For independent reads, the optional [Python worker pool](READ_POOL.md)
+limits work per origin, resets each session and retires idle processes.
+It uses the matching source checkout and a local DashDOM executable.
+
 ## Read known fields in one call
 
 With the matching source build, Python accepts

@@ -37,8 +37,7 @@ pub(crate) struct CrawlRelation<'a> {
     pub canonical: bool,
 }
 
-// Only fixed browser queries are cached. Page-supplied selectors remain bounded
-// and are dropped after the request.
+// Only fixed browser queries are cached globally.
 static INTERACTIVE: LazyLock<Selector> = LazyLock::new(|| {
     Selector::parse("a[href],button,input:not([type=hidden]),textarea,select,[role=button]")
         .unwrap()
@@ -603,21 +602,35 @@ impl Dom {
             .is_some_and(|el| matches.next().is_none() && visible_text(el, 4001) == text)
     }
 
-    pub fn extract(&self, css: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
-        let selector = selector(css)?;
-        Ok(self
-            .html
+    fn extract_with<T>(
+        &self,
+        selector: &Selector,
+        limit: usize,
+        project: impl Fn(ElementRef<'_>, String) -> T,
+    ) -> Vec<T> {
+        self.html
             .root_element()
             .descendent_elements()
             .filter(|el| selector.matches(el))
             .take(limit.clamp(1, MAX_EXTRACTED_ELEMENTS))
-            .map(|el| ExtractedElement {
+            .map(|el| project(el, visible_text(el, 1000)))
+            .collect()
+    }
+
+    pub(crate) fn extract_texts(&self, selector: &Selector, limit: usize) -> Vec<String> {
+        self.extract_with(selector, limit, |_, text| text)
+    }
+
+    pub fn extract(&self, css: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
+        let selector = selector(css)?;
+        Ok(
+            self.extract_with(&selector, limit, |el, text| ExtractedElement {
                 tag: el.value().name().into(),
-                text: visible_text(el, 1000),
+                text,
                 reference: INTERACTIVE.matches(&el).then(|| self.id(el)),
                 href: self.href(el),
-            })
-            .collect())
+            }),
+        )
     }
 
     fn charge(&mut self, cost: usize) -> Result<(), String> {

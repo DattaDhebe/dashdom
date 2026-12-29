@@ -149,13 +149,17 @@ pub struct CrawlExtraction {
     pub compare_static: bool,
 }
 
-impl CrawlExtraction {
-    fn texts(&self, dom: &Dom) -> Result<Vec<String>, String> {
-        Ok(dom
-            .extract(&self.selector, self.limit)?
-            .into_iter()
-            .map(|element| element.text)
-            .collect())
+// Share only the compiled selector within this crawl. Every read still
+// traverses its own DOM, including the control and the ready revision.
+struct PreparedExtraction {
+    selector: scraper::Selector,
+    limit: usize,
+    compare_static: bool,
+}
+
+impl PreparedExtraction {
+    fn texts(&self, dom: &Dom) -> Vec<String> {
+        dom.extract_texts(&self.selector, self.limit)
     }
 }
 
@@ -309,7 +313,7 @@ pub(crate) struct Access {
     outside: AtomicUsize,
     overview: bool,
     structured: Option<StructuredOptions>,
-    extract: Option<CrawlExtraction>,
+    extract: Option<PreparedExtraction>,
     rules: Robots,
     pace: AsyncMutex<Pace>,
     slots: Arc<Semaphore>,
@@ -513,7 +517,7 @@ async fn visit(
                 Dom::new(url.clone(), status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
             dom.apply_policy(content.clone());
             page.control = Some(StaticControl {
-                texts: extraction.texts(&dom).map_err(BrowserError::Document)?,
+                texts: extraction.texts(&dom),
                 script_candidates: dom.scripts().len(),
                 initialized: false,
             });
@@ -554,7 +558,7 @@ async fn visit(
             page.title = ready.title;
             page.text = ready.text;
             if let Some(extraction) = &access.extract {
-                page.texts = Some(extraction.texts(dom)?);
+                page.texts = Some(extraction.texts(dom));
             }
             if access.overview {
                 page.overview = Some(dom.overview()?);
@@ -569,7 +573,7 @@ async fn visit(
     page.title = snapshot.title;
     page.text = snapshot.text;
     if let Some(extraction) = &access.extract {
-        page.texts = Some(extraction.texts(&dom).map_err(BrowserError::Document)?);
+        page.texts = Some(extraction.texts(&dom));
     }
     if access.overview {
         page.overview = Some(dom.overview().map_err(BrowserError::Document)?);
@@ -758,15 +762,22 @@ pub async fn crawl_with(
             "sitemap discovery requires a depth of at least one",
         ));
     }
-    if let Some(extraction) = &settings.extract {
+    let extract = if let Some(extraction) = &settings.extract {
         if !(1..=100).contains(&extraction.limit) {
             return Err(invalid("expected 1–100 extracted elements per page"));
         }
         if extraction.compare_static && settings.javascript.is_none() {
             return Err(invalid("static comparison requires JavaScript"));
         }
-        crate::document::selector(&extraction.selector).map_err(BrowserError::InvalidSelector)?;
-    }
+        Some(PreparedExtraction {
+            selector: crate::document::selector(&extraction.selector)
+                .map_err(BrowserError::InvalidSelector)?,
+            limit: extraction.limit,
+            compare_static: extraction.compare_static,
+        })
+    } else {
+        None
+    };
     if settings.recover_scripts && settings.javascript.is_none() {
         return Err(invalid("script recovery requires JavaScript"));
     }
@@ -823,7 +834,7 @@ pub async fn crawl_with(
         outside: AtomicUsize::new(0),
         overview: settings.overview,
         structured: settings.structured,
-        extract: settings.extract,
+        extract,
         rules,
         pace: AsyncMutex::new(pace),
         slots: Arc::new(Semaphore::new(options.concurrency)),

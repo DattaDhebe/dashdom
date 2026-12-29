@@ -703,7 +703,17 @@ async fn errors_are_explicit_and_the_server_remains_usable() {
         json!({"url":site.url("/sensitive?token=private-value")}),
     );
     let extracted = client.call("dashdom_extract", json!({"selector":"a"}));
-    for result in [sensitive, extracted] {
+    let compact = client.call("dashdom_extract", json!({"selector":"a","text_only":true}));
+    assert_eq!(compact["url"], extracted["url"]);
+    let texts: Vec<_> = extracted["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| &e["text"])
+        .collect();
+    assert_eq!(compact["texts"], json!(texts));
+    assert!(compact.get("elements").is_none());
+    for result in [sensitive, extracted, compact] {
         let output = result.to_string();
         assert!(!output.contains("private-value") && !output.contains("hidden-value"));
     }
@@ -716,7 +726,9 @@ async fn errors_are_explicit_and_the_server_remains_usable() {
         error.contains("404") && !error.contains("private-value"),
         "{error}"
     );
-    client.error("dashdom_extract", json!({"selector":"["}));
+    let full_error = client.error("dashdom_extract", json!({"selector":"["}));
+    let text_error = client.error("dashdom_extract", json!({"selector":"[","text_only":true}));
+    assert_eq!(text_error, full_error);
     let error = client.error("dashdom_wait", json!({"selector":"#never","timeout_ms":25}));
     assert!(
         error.contains("timeout") || error.contains("timed out"),

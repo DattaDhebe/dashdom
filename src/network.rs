@@ -139,6 +139,50 @@ impl CookieStore for Cookies {
     }
 }
 
+// Each tab (or crawl) owns one set of pinned clients. Never hold the map
+// lock across DNS, TLS client setup or any await.
+#[derive(Default)]
+struct OriginClients {
+    ready: StdMutex<HashMap<String, Client>>,
+    building: Mutex<()>,
+}
+
+impl OriginClients {
+    fn lookup(&self, key: &str) -> Result<Option<Client>, BrowserError> {
+        let ready = self.ready.lock().unwrap();
+        match ready.get(key) {
+            Some(client) => Ok(Some(client.clone())),
+            None if ready.len() >= MAX_CACHED_ORIGIN_CLIENTS => Err(BrowserError::TooManyOrigins),
+            None => Ok(None),
+        }
+    }
+
+    async fn get_or_build(
+        &self,
+        url: &Url,
+        build: impl std::future::Future<Output = Result<Client, BrowserError>>,
+    ) -> Result<Client, BrowserError> {
+        // The callers already validated this HTTP(S) URL. Its canonical
+        // authority includes nondefault ports and excludes the path/query.
+        let key = &url[..url::Position::BeforePath];
+        if let Some(client) = self.lookup(key)? {
+            return Ok(client);
+        }
+        // Only misses queue here. Recheck both the pin and the slot limit
+        // after waiting. A failed or cancelled build reserves no entry.
+        let _guard = self.building.lock().await;
+        if let Some(client) = self.lookup(key)? {
+            return Ok(client);
+        }
+        let client = build.await?;
+        self.ready
+            .lock()
+            .unwrap()
+            .insert(key.to_owned(), client.clone());
+        Ok(client)
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Network {
     pub(crate) events: RequestLog,
@@ -150,7 +194,7 @@ pub(crate) struct Network {
     crawl: Option<Arc<crate::crawl::Access>>,
     /// Per-page diagnostics enabled only for opt-in, read-only crawls.
     pub(crate) script_issues: Option<Arc<std::sync::Mutex<crate::crawl::ScriptIssues>>>,
-    clients: Arc<Mutex<HashMap<String, Client>>>,
+    clients: Arc<OriginClients>,
     pub(crate) cookie_jar: Arc<Cookies>,
     pub language: String,
 }
@@ -547,15 +591,12 @@ impl Network {
         let port = url
             .port_or_known_default()
             .ok_or(BrowserError::InvalidNavigationTarget)?;
-        let key = format!("{}://{}:{port}", url.scheme(), host);
-        let mut clients = self.clients.lock().await;
-        if let Some(client) = clients.get(&key) {
-            return Ok(client.clone());
-        }
-        if clients.len() >= MAX_CACHED_ORIGIN_CLIENTS {
-            return Err(BrowserError::TooManyOrigins);
-        }
+        self.clients
+            .get_or_build(url, self.build_client(host, port))
+            .await
+    }
 
+    async fn build_client(&self, host: Host<&str>, port: u16) -> Result<Client, BrowserError> {
         let mut resolved = match host {
             Host::Ipv4(address) => vec![SocketAddr::new(IpAddr::V4(address), port)],
             Host::Ipv6(address) => vec![SocketAddr::new(IpAddr::V6(address), port)],
@@ -587,11 +628,9 @@ impl Network {
         if let Host::Domain(domain) = host {
             builder = builder.resolve_to_addrs(domain, &resolved);
         }
-        let client = builder
+        builder
             .build()
-            .map_err(|error| BrowserError::Http(error.to_string()))?;
-        clients.insert(key, client.clone());
-        Ok(client)
+            .map_err(|error| BrowserError::Http(error.to_string()))
     }
 }
 
@@ -835,6 +874,100 @@ pub(crate) fn is_redirect(status: StatusCode) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{
+        future::{pending, ready, Future},
+        pin::Pin,
+        task::{Context, Poll, Waker},
+    };
+
+    // Drive a single step without relying on DNS, scheduler timing or sleeps.
+    fn step<F: Future>(future: Pin<&mut F>) -> Poll<F::Output> {
+        future.poll(&mut Context::from_waker(Waker::noop()))
+    }
+
+    #[tokio::test]
+    async fn origin_keys_reuse_only_the_same_normalized_authority() {
+        let network = Network::new(NetworkPolicy::new(true));
+        let other_language = network.for_language("fr").unwrap();
+        // IP literals exercise the real builder without a DNS lookup or GET.
+        for (input, expected) in [
+            ("http://127.0.0.1:80/first", 1),
+            ("http://127.0.0.1/next?q=1#view", 1),
+            ("http://127.0.0.1:8080/", 2),
+            ("https://127.0.0.1:8080/", 3),
+            ("https://[::1]:443/", 4),
+            ("https://[0:0:0:0:0:0:0:1]/", 4),
+        ] {
+            let url = network.policy.parse_url(input).unwrap();
+            other_language.client_for(&url).await.unwrap();
+            assert_eq!(network.clients.ready.lock().unwrap().len(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn cached_hit_progresses_during_a_miss_and_cancelled_lookups_leave_no_pin() {
+        let cache = OriginClients::default();
+        let policy = NetworkPolicy::new(false);
+        let warm = policy.parse_url("https://EXAMPLE.org:443/first").unwrap();
+        let same = policy.parse_url("https://example.org/next").unwrap();
+        let cold = policy.parse_url("https://other.example.org/").unwrap();
+        let client = Client::builder().no_proxy().build().unwrap();
+        cache
+            .get_or_build(&warm, ready(Ok(client.clone())))
+            .await
+            .unwrap();
+
+        {
+            let mut miss = std::pin::pin!(cache.get_or_build(&cold, pending()));
+            assert!(step(miss.as_mut()).is_pending());
+            let mut hit = std::pin::pin!(cache.get_or_build(&same, pending()));
+            assert!(matches!(step(hit.as_mut()), Poll::Ready(Ok(_))));
+        } // Dropping the uncompleted miss releases the builder permit.
+        assert_eq!(cache.ready.lock().unwrap().len(), 1);
+        let mut retry = std::pin::pin!(cache.get_or_build(&cold, ready(Ok(client))));
+        assert!(matches!(step(retry.as_mut()), Poll::Ready(Ok(_))));
+    }
+
+    #[tokio::test]
+    async fn queued_misses_recheck_the_last_slot_and_share_the_winning_pin() {
+        let cache = OriginClients::default();
+        let policy = NetworkPolicy::new(false);
+        let client = Client::builder().no_proxy().build().unwrap();
+        let last = policy.parse_url("https://last.example.org/").unwrap();
+        let extra = policy.parse_url("https://extra.example.org/").unwrap();
+        let denied = ready(Err(BrowserError::Dns("failed resolution".into())));
+        assert!(cache.get_or_build(&extra, denied).await.is_err());
+        for port in 8000..8031 {
+            let url = policy
+                .parse_url(&format!("https://example.org:{port}/"))
+                .unwrap();
+            cache
+                .get_or_build(&url, ready(Ok(client.clone())))
+                .await
+                .unwrap();
+        }
+
+        let (release, gate) = tokio::sync::oneshot::channel();
+        let mut first =
+            std::pin::pin!(cache.get_or_build(&last, async { Ok(gate.await.unwrap()) }));
+        let mut duplicate = std::pin::pin!(cache.get_or_build(&last, pending()));
+        let mut overflow = std::pin::pin!(cache.get_or_build(&extra, pending()));
+        for pending in [
+            step(first.as_mut()),
+            step(duplicate.as_mut()),
+            step(overflow.as_mut()),
+        ] {
+            assert!(pending.is_pending());
+        }
+        release.send(client).unwrap();
+        assert!(matches!(step(first.as_mut()), Poll::Ready(Ok(_))));
+        assert!(matches!(step(duplicate.as_mut()), Poll::Ready(Ok(_))));
+        assert!(matches!(
+            step(overflow.as_mut()),
+            Poll::Ready(Err(BrowserError::TooManyOrigins))
+        ));
+        assert_eq!(cache.ready.lock().unwrap().len(), 32);
+    }
 
     #[tokio::test]
     async fn frame_origin_never_relaxes_the_transport_policy_or_changes_origin() {

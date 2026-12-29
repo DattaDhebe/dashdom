@@ -703,6 +703,23 @@ impl Browser {
             .map_err(BrowserError::InvalidSelector)
     }
 
+    // A text-only reply needs neither references nor resolved link targets.
+    // Keep its URL and texts on the same document revision.
+    pub(crate) fn extract_texts(
+        &self,
+        css: &str,
+        limit: usize,
+    ) -> Result<(String, Vec<String>), BrowserError> {
+        let state = self.state()?;
+        let selector = crate::document::selector(css).map_err(BrowserError::InvalidSelector)?;
+        state.read(|dom| {
+            (
+                crate::security::redact_url(&dom.url),
+                dom.extract_texts(&selector, limit),
+            )
+        })
+    }
+
     pub fn source_url(&self) -> Result<String, BrowserError> {
         self.state()?
             .read(|dom| crate::security::redact_url(&dom.url))
@@ -1201,6 +1218,10 @@ mod tests {
         let browser = Browser::new(NetworkPolicy::new(false));
         assert!(matches!(
             browser.extract("h1", 10),
+            Err(BrowserError::NoCurrentPage)
+        ));
+        assert!(matches!(
+            browser.extract_texts("[", 10),
             Err(BrowserError::NoCurrentPage)
         ));
     }

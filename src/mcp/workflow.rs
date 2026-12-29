@@ -77,9 +77,10 @@ fn target(
 }
 
 impl WorkflowArgs {
-    fn validate(&self) -> Result<(), BrowserError> {
+    fn validate(&self) -> Result<scraper::Selector, BrowserError> {
         // Check even the last selector before performing any network I/O.
-        for css in Some(&self.selector).into_iter().chain(&self.wait_selector) {
+        let selector = document::selector(&self.selector).map_err(BrowserError::InvalidSelector)?;
+        if let Some(css) = &self.wait_selector {
             document::selector(css).map_err(BrowserError::InvalidSelector)?;
         }
         if self.limit.is_some_and(|v| !(1..=100).contains(&v)) {
@@ -112,11 +113,11 @@ impl WorkflowArgs {
         {
             return Err(invalid("invalid workflow wait or timeout"));
         }
-        Ok(())
+        Ok(selector)
     }
 
     pub(super) async fn run(self, browser: &mut Browser) -> Result<Value, BrowserError> {
-        self.validate()?;
+        let selector = self.validate()?;
         let origin = Url::parse(&self.url)
             .map_err(|_| BrowserError::InvalidNavigationTarget)?
             .origin();
@@ -166,11 +167,7 @@ impl WorkflowArgs {
                 .await?;
         }
         browser.read_page(0, Some(page.revision), |dom| {
-            let texts: Vec<_> = dom
-                .extract(&self.selector, self.limit.unwrap_or(20))?
-                .into_iter()
-                .map(|el| el.text)
-                .collect();
+            let texts = dom.extract_texts(&selector, self.limit.unwrap_or(20));
             Ok(json!({"url":redact_url(&dom.url),"revision":dom.revision,"texts":texts}))
         })
     }

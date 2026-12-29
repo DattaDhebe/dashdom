@@ -228,6 +228,53 @@ async fn partial_crawls_report_skipped_classics_without_replaying_blocked_reques
     assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/partial"]);
 }
 
+#[test]
+fn prepared_extraction_preserves_order_limits_and_current_dom_text() {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<PreparedExtraction>();
+    let css = "main > a[href], main > span, main > button";
+    let mut plan = PreparedExtraction {
+        selector: crate::document::selector(css).unwrap(),
+        limit: 100,
+        compare_static: true,
+    };
+    let url = Url::parse("https://example.org/").unwrap();
+    let mut dom = Dom::new(
+        url.clone(),
+        200,
+        "<template><main><span>Ignored</span></main></template>\
+         <main><button> A   B </button><span hidden>Hidden</span><a href='/link'>京都</a></main>",
+        1,
+    )
+    .unwrap();
+    let full = |dom: &Dom, limit| {
+        dom.extract(css, limit)
+            .unwrap()
+            .into_iter()
+            .map(|item| item.text)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(plan.texts(&dom), ["A B", "", "京都"]);
+    assert_eq!(plan.texts(&dom), full(&dom, plan.limit));
+    let main = dom.call("query", -1, "main", "").unwrap().as_i64().unwrap() as i32;
+    dom.call("setHtml", main, "<span>Ready</span>", "").unwrap();
+    assert_eq!(plan.texts(&dom), ["Ready"]);
+
+    let html = format!(
+        "<main><span>{}</span>{}</main>",
+        "語".repeat(1001),
+        "<span>More</span>".repeat(105)
+    );
+    let second = Dom::new(url, 200, &html, 2).unwrap();
+    for limit in [1, 3, 100] {
+        plan.limit = limit;
+        let texts = plan.texts(&second);
+        assert_eq!(texts.len(), limit);
+        assert_eq!(texts[0], format!("{}…", "語".repeat(1000)));
+        assert_eq!(texts, full(&second, limit));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn extraction_uses_one_response_and_the_ready_revision() {
     let site = Site::new("404 Not Found\n\n").await;

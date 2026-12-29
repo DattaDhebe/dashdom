@@ -35,6 +35,19 @@ class TestPublicReads(unittest.TestCase):
         rows[0]["selector"] = "body"
         self.assertNotEqual(live.PLAN_SHA256, live.digest(rows))
 
+    def test_denied_seed_has_no_script_counters_or_match_credit(self):
+        self.report = {"robots_status": 200, "blocked": 1, "pages": []}
+        denied = self.check()
+        self.assertEqual(denied, {"robots": 200, "subrequests": 0, "over_budget": 0,
+                                  "denied": 0, "result": "robots_denied"})
+        self.assertEqual(live.summarize([denied])["matched"], 0)
+        self.report["blocked"] = 0
+        with self.assertRaises(KeyError):
+            self.check()
+        self.report.update(blocked=1, pages=[self.page])
+        with self.assertRaises(KeyError):
+            self.check()
+
     def test_no_denominator_changes_or_static_credit_for_dynamic_result(self):
         added = self.check()
         self.page["control"]["texts"] = ["learn now"]

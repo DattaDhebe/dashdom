@@ -69,6 +69,11 @@ def matched(texts, row):
 def classify(row, report):
     """Copy only bounded counters and known categories from the worker."""
     pages = report["pages"]
+    # A denied seed returns before a tab or script counters exist. Only
+    # this exact early exit can legitimately omit the JavaScript report.
+    if pages == [] and "javascript" not in report and count(report["blocked"]) == 1:
+        return {"robots": count(report["robots_status"], 599), "subrequests": 0,
+                "denied": 0, "over_budget": 0, "result": "robots_denied"}
     stats = report["javascript"]
     out = {"robots": count(report["robots_status"], 599),
            "subrequests": count(stats["subrequests"], 8),

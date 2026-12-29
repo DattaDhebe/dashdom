@@ -100,6 +100,12 @@ three formats with full and changed-only output.
 
 ## v1.5.0 · Throughput and memory
 
+The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
+reads with a per-origin limit. The [short overlap trial](results/engine-1638528/#concurrent-sessions-and-connections)
+used four persistent MCP processes and a separate driver. It checks 100
+simultaneous sessions on loopback. The 24-hour and 300-workflow targets
+still need independent results.
+
 1. Measure cold and warm execution separately. Profile JavaScript startup,
    DOM allocation and selectors, then evaluate streaming HTML parsing,
    connection reuse, cache validation and DNS expiration.

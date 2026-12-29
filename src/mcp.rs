@@ -536,11 +536,11 @@ impl Action {
                 if !(1..=100).contains(&limit) {
                     return Err(BrowserError::Document("limit must be 1 to 100".into()));
                 }
-                let elements = browser.extract(&selector, limit)?;
                 if text_only {
-                    let texts: Vec<_> = elements.into_iter().map(|el| el.text).collect();
-                    return Ok(json!({"url":browser.source_url()?,"texts":texts}));
+                    let (url, texts) = browser.extract_texts(&selector, limit)?;
+                    return Ok(json!({"url":url,"texts":texts}));
                 }
+                let elements = browser.extract(&selector, limit)?;
                 return Ok(json!({"url":browser.source_url()?,"elements":elements}));
             }
             Self::Fill(args, value) => {
