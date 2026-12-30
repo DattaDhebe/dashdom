@@ -72,6 +72,7 @@ jobs:
           python -B scripts/test_verify_published.py
           python -B scripts/test_source_sbom.py
           python -B scripts/test_compare_rebuilds.py
+          python -B scripts/test_compare_startup.py
           python -B scripts/compare_rebuilds.py docs/results/rebuilds/v1.5.0/candidate.json docs/results/v1.5.0/hosted.json --check docs/results/rebuilds/v1.5.0/comparison.json
           python -B scripts/test_check_installed_sdk.py
           python -B scripts/test_sdk_upgrade.py
@@ -666,17 +667,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 2.0.1
+          ## New in 2.0.2
 
-          * With [partial reads](https://github.com/DattaDhebe/dashdom/blob/v2.0.1/docs/CRAWLING.md#partial-reads) enabled, a missing static import skips the dependent module. Independent modules can still fill the page.
-          * Keep later startup listeners running after an ordinary JavaScript error. Classic scripts and listeners share a limit of 64 recovered exceptions.
-          * Count failed dynamic classic scripts and late listener errors through the captured document revision. See the [upgrade notes](https://github.com/DattaDhebe/dashdom/blob/v2.0.1/docs/MIGRATION.md#upgrade-to-201).
+          * Concurrent first tabs share one successful compilation of the bundled browser APIs. Each tab keeps its own JavaScript runtime. See the [startup architecture](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/docs/ARCHITECTURE.md#javascript-startup).
+          * Scripted crawls skip an unused snapshot before the requested wait. Startup errors still stop strict crawls.
+          * The JavaScript bridge encodes DOM results directly without an intermediate copy. CLI and MCP calls stay the same. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/docs/MIGRATION.md#upgrade-to-202).
 
           ## Remaining limitations
 
           * Recovered text can be incomplete. Module syntax and evaluation errors, invalid MIME types and task failures can still stop a read. Default navigation and MCP stay strict.
           * The [public read study](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/web-reads) covers 100 read tasks. Success on 95% of 2,000 independent website workflows remains unverified.
-          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.1/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
+          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
 
           ## Install
 

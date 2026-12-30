@@ -9,6 +9,7 @@ mod modules;
 mod worker;
 pub(crate) use modules::{Kind, Source, SourceIssue};
 
+use once_cell::sync::OnceCell;
 use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -16,7 +17,7 @@ use std::{
     cell::Cell,
     collections::{HashMap, VecDeque},
     rc::Rc,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tokio::{
@@ -380,6 +381,22 @@ struct PageLoop {
     javascript: bool,
     receive: mpsc::Receiver<QueuedAction>,
     token: CancellationToken,
+}
+
+// Serialize the host envelope directly. Building a second serde_json::Value
+// here would walk and copy the entire DOM result before encoding it.
+fn host_reply(reply: Result<Value, String>) -> String {
+    #[derive(Serialize)]
+    #[serde(rename_all = "lowercase")]
+    enum Reply {
+        Result(Value),
+        Error(String),
+    }
+    let message = match reply {
+        Ok(value) => Reply::Result(value),
+        Err(message) => Reply::Error(message),
+    };
+    serde_json::to_string(&message).expect("JSON values and strings are serializable")
 }
 
 fn with_binding_budget<T>(
@@ -775,11 +792,7 @@ impl PageLoop {
                     }
                     _ => state.dom.lock().unwrap().call(&op, index, &key, &value),
                 };
-                match result {
-                    Ok(value) => json!({"result":value}),
-                    Err(error) => json!({"error":error}),
-                }
-                .to_string()
+                host_reply(result)
             },
         )?;
         // Only fixed method IDs and argument counts cross this binding.
@@ -855,13 +868,10 @@ fn browser_installer<'js>(
     ctx: &Ctx<'js>,
     stop: &CancellationToken,
 ) -> rquickjs::Result<Function<'js>> {
-    static BYTECODE: OnceLock<Vec<u8>> = OnceLock::new();
-    let bytes = if let Some(bytes) = BYTECODE.get() {
-        bytes
-    } else {
-        let bytes = compile_installer(stop.clone())?;
-        BYTECODE.get_or_init(|| bytes)
-    };
+    // Concurrent first pages share one compilation. A failed compiler
+    // leaves the cell empty so the next page can retry with its own token.
+    static BYTECODE: OnceCell<Vec<u8>> = OnceCell::new();
+    let bytes = BYTECODE.get_or_try_init(|| compile_installer(stop.clone()))?;
     // SAFETY: The only writer compiles the bundled source with this very
     // QuickJS build. The immutable bytes outlive every page. No file,
     // network or page-controlled data is loaded as bytecode.
@@ -1224,8 +1234,7 @@ mod tests {
                 throw new Error("lost module source");
             run();
         "#;
-        let mut tabs = Vec::new();
-        for generation in 1..=2 {
+        let start = |generation| async move {
             let url = Url::parse("https://example.org/").unwrap();
             let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
             let sources = [(Kind::Classic, CLASSIC), (Kind::Module, MODULE)]
@@ -1241,8 +1250,11 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(state.read(|dom| dom.snapshot().title).unwrap(), "active5");
-            tabs.push(page);
-        }
+            page
+        };
+        // Poll both starts before awaiting either page. Running this test
+        // alone also covers concurrent cold initialization of the installer.
+        let (_first, _second) = tokio::join!(start(1), start(2));
     }
 
     #[tokio::test]
@@ -1290,6 +1302,25 @@ mod tests {
             .await
             .unwrap();
         }
+    }
+
+    #[test]
+    fn host_reply_preserves_nested_values_and_error_text() {
+        let values = [
+            Value::Null,
+            json!(false),
+            json!(u64::MAX),
+            json!({"result": ["東京", {"error": "a\n\"b"}], "other": null}),
+        ];
+        for value in values {
+            let expected = json!({"result": value}).to_string();
+            assert_eq!(host_reply(Ok(value)), expected);
+        }
+        let message = "unknown key \"b\"\nनमस्ते";
+        assert_eq!(
+            host_reply(Err(message.into())),
+            json!({"error": message}).to_string()
+        );
     }
 
     #[test]

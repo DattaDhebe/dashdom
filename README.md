@@ -210,6 +210,11 @@ When a page has a missing module or a broken startup listener,
 independent scripts continue. Check `pages[].script_issues` before using
 the result. A late script failure can leave the text incomplete.
 
+For a page that fills in a result after a timer, use `--wait-for` with
+the result's selector. The [scripted crawler](docs/ARCHITECTURE.md#javascript-startup)
+waits before taking its first snapshot. A quiet network can precede a
+scheduled update.
+
 ```sh
 dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --fingerprints --output first
 dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --incremental first/fingerprints.json --changed-only --output second

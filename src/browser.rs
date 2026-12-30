@@ -468,22 +468,48 @@ impl Browser {
         response: ResponseBody,
     ) -> Result<Self, BrowserError> {
         let mut tab = Self::with_network(network);
-        tokio::time::timeout(
-            NAVIGATION_TIMEOUT,
-            tab.install_document(tab.network.clone(), true, response, Load::Follow),
-        )
+        tokio::time::timeout(NAVIGATION_TIMEOUT, async {
+            let (network, page) = tab
+                .prepare_document(tab.network.clone(), true, response, Load::Follow)
+                .await?;
+            // Keep the startup turn/error barrier. A crawl reads its first
+            // snapshot only after the requested selector and quiet interval.
+            page.state.read(|_| ())?;
+            tab.network = network;
+            tab.page = Some(page);
+            Ok(tab)
+        })
         .await
-        .map_err(|_| BrowserError::Timeout)??;
-        Ok(tab)
+        .map_err(|_| BrowserError::Timeout)?
     }
 
     async fn install_document(
         &mut self,
-        mut network: Arc<Network>,
+        network: Arc<Network>,
         javascript: bool,
         response: ResponseBody,
         load: Load,
     ) -> Result<PageSnapshot, BrowserError> {
+        let (network, page) = self
+            .prepare_document(network, javascript, response, load)
+            .await?;
+        // Commit settings, page and history together after successful initialization.
+        let snapshot = page.state.read(Dom::snapshot)?;
+        self.network = network;
+        self.javascript = javascript;
+        self.closed_history = document::History::default();
+        self.page = Some(page);
+        self.snapshots.lock().unwrap().clear();
+        Ok(self.remember(snapshot))
+    }
+
+    async fn prepare_document(
+        &self,
+        mut network: Arc<Network>,
+        javascript: bool,
+        response: ResponseBody,
+        load: Load,
+    ) -> Result<(Arc<Network>, Page), BrowserError> {
         let ResponseBody {
             url,
             status,
@@ -585,18 +611,14 @@ impl Browser {
                 .await?,
             )
         };
-        // Commit settings, page and history together after successful initialization.
-        let snapshot = state.read(Dom::snapshot)?;
-        self.network = network;
-        self.javascript = javascript;
-        self.closed_history = document::History::default();
-        self.page = Some(Page {
-            state,
-            script,
-            redirects,
-        });
-        self.snapshots.lock().unwrap().clear();
-        Ok(self.remember(snapshot))
+        Ok((
+            network,
+            Page {
+                state,
+                script,
+                redirects,
+            },
+        ))
     }
 
     fn state(&self) -> Result<&State, BrowserError> {
@@ -1346,6 +1368,58 @@ mod tests {
             assert_eq!(after.title, "Before!");
             assert_eq!(after.url, page.url);
         }
+    }
+
+    #[tokio::test]
+    async fn crawl_waits_for_the_selected_revision_before_retaining_a_snapshot() {
+        let response = |body: &str| ResponseBody {
+            url: Url::parse("https://example.org/read").unwrap(),
+            status: 200,
+            content: Default::default(),
+            redirects: Vec::new(),
+            body: body.to_owned(),
+        };
+        let network = || Network::new(NetworkPolicy::new(false));
+        let tab = Browser::from_crawl(
+            network(),
+            response(
+                r#"<title>Report</title><main>Pending</main>
+                <script>setTimeout(() => {
+                    const result = document.querySelector("main");
+                    result.textContent = "Published";
+                    result.id = "ready";
+                }, 5)</script>"#,
+            ),
+        )
+        .await
+        .unwrap();
+        assert!(tab.snapshots.lock().unwrap().is_empty());
+        let ready = tab
+            .wait_for(
+                Some("#ready"),
+                Some("Published"),
+                Some(Duration::from_millis(10)),
+                Duration::from_secs(3),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ready.text, "Published");
+        let seen = tab.snapshots.lock().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].revision, ready.revision);
+    }
+
+    #[tokio::test]
+    async fn crawl_still_reports_a_failed_startup_before_waiting() {
+        let response = ResponseBody {
+            url: Url::parse("https://example.org/read").unwrap(),
+            status: 200,
+            content: Default::default(),
+            redirects: Vec::new(),
+            body: "<main>Partial</main><script>throw new Error('failed')</script>".into(),
+        };
+        let tab = Browser::from_crawl(Network::new(NetworkPolicy::new(false)), response).await;
+        assert!(matches!(tab, Err(BrowserError::Script(_))));
     }
 
     #[tokio::test]

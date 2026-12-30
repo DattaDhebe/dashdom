@@ -276,7 +276,7 @@ dependencies = [
 
 [[package]]
 name = "dashdom"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -286,6 +286,7 @@ dependencies = [
  "futures-util",
  "html5ever",
  "icu_locale",
+ "once_cell",
  "reqwest",
  "ring",
  "rmcp",

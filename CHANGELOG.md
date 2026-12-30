@@ -1,5 +1,19 @@
 # DashDOM releases
 
+## [2.0.2](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.2) · 2026-12-30
+
+- Compile the bundled browser APIs once when multiple tabs start
+  together. If compilation fails, another tab can retry. Every page
+  keeps a separate QuickJS runtime and heap limit.
+- Skip the unused initial snapshot and history copy during scripted
+  crawls. Startup errors still reach the caller before the wait begins.
+- Encode DOM results and errors directly into the JavaScript response,
+  avoiding an intermediate copy of the full JSON tree.
+
+The [upgrade guide](docs/MIGRATION.md#upgrade-to-202) covers the unchanged
+CLI and MCP behavior. Full Playwright coverage, independent sandbox review,
+seven-day stability and the 2,000-workflow study remain open.
+
 ## [2.0.1](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.1) · 2026-12-30
 
 - Fix [partial reads](docs/CRAWLING.md#partial-reads) when a blocked

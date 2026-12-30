@@ -535,7 +535,31 @@ debug information from that bytecode, then each page loads the same
 installer into a fresh runtime. The compiler has a heap limit and a
 cancellation deadline. No page supplies bytecode.
 
-This changes how a built-in method looks to a script. Its
+When several tabs start together in one process, the first compiles the
+installer while the others wait for the same immutable bytes. A failed
+compilation leaves the cache empty so another tab can retry. Each tab
+installs its own functions, globals, module map and task queue. Calls from
+JavaScript to the Rust DOM encode a result or error directly into JSON.
+
+```mermaid
+flowchart LR
+    Source[Bundled browser APIs] --> Compiler[Temporary compiler]
+    Compiler -->|Success| Bytes[Process bytecode cache]
+    Bytes --> A[Fresh QuickJS runtime A]
+    Bytes --> B[Fresh QuickJS runtime B]
+    A --> Tab[Interactive tab]
+    Tab --> First[Snapshot at navigation]
+    B --> Crawl[Crawl startup checks]
+    Crawl --> Wait[Wait for selector and quiet interval]
+    Wait --> Ready[Snapshot at the settled revision]
+```
+
+The crawler checks the startup turn for errors before waiting. It skips
+the initial snapshot and its history copy because no caller reads them.
+Ordinary navigation still returns the initial snapshot. Both paths use
+the same response, script loader and document policy checks.
+
+Stripping the installer source changes how a built-in method looks to a script. Its
 `Function.prototype.toString` result contains `[native code]`, and its
 internal source locations are unavailable. Classic scripts and modules
 written by the page retain their source. The [paired experiment](results/quickjs-installer/)
