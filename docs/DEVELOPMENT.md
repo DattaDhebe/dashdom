@@ -283,11 +283,15 @@ For release tags from v1.9.0, the [primary build workflow](../.github/workflows/
 checks the manifest and requests signed provenance for its 15 files before
 publication. This includes the five native archives and their checksums,
 the aggregate checksum file, MCP bundle, server metadata, npm archive and
-source inventory. Only the tag job in the public repository receives
-attestation permissions. The signing job checks each file against the returned
-bundle, the repository, the signing workflow, the pushed tag and its source
-revision before publishing. A branch run cannot exercise signing.
-Secondary installers and container exports have separate workflows.
+source inventory. The primary signing job runs only for a release tag in
+the public repository. It checks each file against the returned bundle,
+repository, workflow, tag and source revision before publication.
+The [installer](../.github/workflows/installers.yml) and
+[container](../.github/workflows/container.yml) workflows use a separate
+commit on `main` after the native downloads have been verified. For releases
+with a published `provenance.json`, those jobs also sign and verify their
+downloadable files. The exported image archives and the OCI registry
+references are distinct artifacts.
 
 For an attested release, set `TAG` to the expected tag, `COMMIT` to its
 independently verified full commit ID and `ASSET` to the local path of each
@@ -306,6 +310,31 @@ the inventory from the tagged Cargo files. It checks local bytes and
 published checksums separately from signature verification. Verify that
 both checks pass. Provenance identifies the build workflow and source.
 It gives no independent assessment of the software or its isolation.
+
+### Check the published downloads
+
+Use a trusted checkout containing the release reports. Set `TAG` to the
+release you intend to check, for example `v1.9.0`. Use a new download directory.
+The [verifier](../scripts/verify_published.py) requires Python 3.11+ and
+an authenticated GitHub CLI with attestation support.
+
+```sh
+gh release download "$TAG" --repo DattaDhebe/dashdom --dir "downloads/$TAG"
+python -B scripts/verify_published.py "docs/results/$TAG" "downloads/$TAG"
+```
+
+The [read-only check](../.github/workflows/provenance.yml) runs after
+the release reports land on main. It checks the files against the hashes
+in `packages.json` and the signing revisions in `provenance.json`.
+For secondary files use `--source-ref refs/heads/main` with the recorded
+installer or container commit and the matching workflow. The current
+branch tip can change after publication.
+
+Each signing run retains its verified bundle for seven days in Actions.
+Find `provenance-WORKFLOW-RUN_ID-RUN_ATTEMPT` in the run that published
+the files. Replace `WORKFLOW` with `ci`, `installers` or `container`.
+Extract the corresponding `.jsonl` file for use with `--bundle`.
+The online check uses GitHub's attestation service.
 
 ## Compare native builds
 
