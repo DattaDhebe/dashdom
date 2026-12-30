@@ -65,7 +65,9 @@ jobs:
           python -B scripts/replay_windows_build.py docs/results/engine-20b7a85
           python -B scripts/replay_windows_build.py docs/results/engine-1638528
           python -B scripts/check_crawl_reports.py docs/results/engine-1638528
-          python -B scripts/replay_windows_build.py docs/results/engine-5c0e7ed --readme README.md
+          python -B scripts/replay_windows_build.py docs/results/engine-5c0e7ed
+          python -B scripts/replay_windows_build.py docs/results/engine-991a76e --readme README.md
+          python -B scripts/check_crawl_reports.py docs/results/engine-991a76e --concurrency
           python -B scripts/check_crawl_reports.py docs/results/engine-5c0e7ed --concurrency
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_sessions.py -v

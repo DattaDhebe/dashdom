@@ -123,9 +123,10 @@ and interactions. The [first-attempt collector](../benchmarks/compat/COLLECT_ROS
 supports all three cohorts, including one approved local-state button
 per interaction. Missing cases receive no credit.
 
-The [matched browser trial](results/engine-5c0e7ed/#windows-timing-and-memory)
-measured 141.5 ms and 7.9 MiB on shared Windows hardware. It missed the
-proposed time, memory and speedup targets. Verify the
+The [matched browser trial](results/engine-991a76e/#windows-timing-and-memory)
+measured 172.2 ms and 7.1 MiB on shared Windows hardware. The Firefox
+ratio reached the target in this run. The time, memory, Chrome and Edge
+targets remain open. Verify the
 [full endurance report](../benchmarks/compat/SOAK.md) independently.
 
 1. Measure cold and warm execution separately. Profile JavaScript startup,

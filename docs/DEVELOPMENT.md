@@ -182,7 +182,11 @@ also covers lazy imports. Each is a small app, with no graphical rendering.
 
 ## Measure the engine
 
-The [v1.5 development study](results/engine-5c0e7ed/) used an optimized
+The [latest v1.5 study](results/engine-991a76e/) includes the reviewed
+button changes. It uses the same engine source as the release candidate
+on the Windows GNU toolchain. The release uses MSVC on Windows.
+
+The [earlier v1.5 study](results/engine-5c0e7ed/) used an optimized
 Windows GNU executable built from `5c0e7ed`. It predates the
 [reviewed button](CRAWLING.md#one-reviewed-button-source-build) and
 changes to the shared page script runtime. Keep those measurements

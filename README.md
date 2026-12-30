@@ -7,31 +7,33 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
 ## Benchmarks
 
-On Windows 11, the [v1.5 development build](docs/results/engine-5c0e7ed/) took
-**141.5 ms** for 20 local tasks at the median. Chrome for Testing took
-**11.2×** as long, Edge **13.5×** and Playwright Firefox **17.0×**.
+On Windows 11, the [v1.5 development build](docs/results/engine-991a76e/) took
+**172.2 ms** for 20 local tasks at the median. Chrome for Testing took
+**11.2×** as long, Edge **12.8×** and Playwright Firefox **24.4×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 11.2×, Edge 13.5×, Brave 12.8×, Playwright Firefox 17.0× and Playwright WebKit 8.2×.](docs/results/engine-5c0e7ed/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed)
+[![DashDOM speedup on this workload. Chrome 11.2×, Edge 12.8×, Brave 12.9×, Playwright Firefox 24.4× and Playwright WebKit 9.6×.](docs/results/engine-991a76e/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) ·
-[Timings and methodology](docs/results/engine-5c0e7ed/#windows-timing-and-memory) ·
-[Raw samples](docs/results/engine-5c0e7ed/timing/raw.jsonl.gz)
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e) ·
+[Timings and methodology](docs/results/engine-991a76e/#windows-timing-and-memory) ·
+[Raw samples](docs/results/engine-991a76e/timing/raw.jsonl.gz)
 
-The test used optimized Windows GNU build `5c0e7ed` over MCP and Playwright
+The test used optimized Windows GNU build `991a76e` over MCP and Playwright
 for the other browsers. The 80 rounds exclude startup. In a separate run,
-the highest sampled private memory was **7.9 MiB** for DashDOM and
-**673.7 MiB** for Chrome, including child processes. Brief peaks may be
-higher. A session endurance test ran every minute on this workstation.
-The results describe this local workload under shared load.
+the highest sampled private memory was **7.1 MiB** for DashDOM and
+**642.0 MiB** for Chrome, including child processes. Brief peaks may be
+higher. Two endurance tests ran every minute on this workstation.
+The results describe this local workload under shared load. Firefox varied
+widely, with a [95th percentile](docs/results/engine-991a76e/#windows-timing-and-memory)
+of 11.85 seconds per round.
 
-In a [separate concurrency trial](docs/results/engine-5c0e7ed/#concurrent-sessions-and-connections),
+In a [separate concurrency trial](docs/results/engine-991a76e/#concurrent-sessions-and-connections),
 four persistent workers handled 100 simultaneous sessions across ten rounds.
 All 1,000 samples passed. The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
 stopped after 6 h 52 min when two revisits failed. The full day remains unverified.
