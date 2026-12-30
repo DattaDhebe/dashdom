@@ -6,24 +6,20 @@ includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
 The native executable works without a separate browser, language runtime
 or API key. This guide covers **DashDOM v1.5.0**.
 
-If you are testing a candidate before publication, use the executable
-and source files from the same tested commit. For public downloads,
-choose a version listed on the
-[releases page](https://github.com/DattaDhebe/dashdom/releases). Only
-use the steps below for files listed under **v1.5.0**.
+Choose a download for your platform from the
+[v1.5.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.5.0).
 
 ## Verify the download
 
 Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.
 Linux builds use glibc. Windows builds target x64. Download the checksum
-file from the same release as the package. Some installers may appear
-later than the native archives.
+file listed below for your package.
 
 | Package | Checksum file |
 | --- | --- |
-| Native ZIP or tar.gz | Matching `.sha256` file or `SHA256SUMS` |
-| MCP bundle `dashdom-1.5.0.mcpb` or Node.js archive `dashdom-1.5.0.tgz` | `SHA256SUMS` |
-| Python wheel, Debian, RPM or local WinGet manifest archive | `SHA256SUMS-installers` |
+| Native ZIP or tar.gz | Matching `.sha256` file or [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/SHA256SUMS) |
+| [MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0.mcpb) or [Node.js archive](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0.tgz) | `SHA256SUMS` |
+| Python wheel, Debian, RPM or local WinGet manifest archive | [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/SHA256SUMS-installers) |
 | Docker archive | Matching `.sha256` file |
 
 Compare the SHA-256 of your download with the entry for that filename.
@@ -134,7 +130,7 @@ arrows or Enter. Enter can submit a form.
 ## Optional Python integrations
 
 The Python adapters are separate from the native executable. Use your
-matching checkout or the source archive attached to the same release.
+matching checkout or the [v1.5.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.5.0.zip).
 The optional Python wheel installs the CLI only.
 With Python 3.11+ and the executable on PATH, run the following from
 the extracted source root to start a separate worker for each MCP tab.

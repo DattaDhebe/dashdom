@@ -52,6 +52,7 @@ jobs:
           python -B scripts/render_public_reads.py --check
           python -B scripts/render_hosted.py --check
           python -B scripts/render_hosted.py docs/results/v1.4.0 --check
+          python -B scripts/render_hosted.py docs/results/v1.5.0 --check
           python -B scripts/test_check_release.py
           python -B docs/results/quickjs-installer/replay.py
           python -B scripts/check_parser_reports.py
