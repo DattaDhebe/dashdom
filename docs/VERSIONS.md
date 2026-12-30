@@ -101,6 +101,10 @@ three formats with full and changed-only output.
 
 ## v1.5.0 · Throughput and memory
 
+The [release checks](results/v1.5.0/) measured five launches per platform.
+All six runners met the startup, idle memory and binary size targets.
+The Windows browser comparison below measures a different workload.
+
 Source builds support [conditional static GETs](SPEC.md#conditional-static-navigation-source-build)
 and [DNS rechecks](SPEC.md#dns-rechecks-source-build). The [JavaScript setup
 experiment](results/quickjs-installer/) measured the built-in bindings in

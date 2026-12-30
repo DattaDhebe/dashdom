@@ -4,6 +4,10 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.5.0
 
+The [tagged builds](docs/results/v1.5.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 2.79 to 15.11 ms.
+All five packaged executables matched the runner hashes.
+
 The [shared Windows trial](docs/results/engine-991a76e/) verified 9,600
 answers across six engines. DashDOM reached a median of 172.2 ms for
 20 tasks and 7.1 MiB of sampled private memory. The Firefox ratio met
