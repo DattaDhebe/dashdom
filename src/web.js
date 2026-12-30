@@ -1,6 +1,6 @@
 // Installed once per page. The host function and pending work stay private
 // to this closure. Host calls carry data, never interpolated source code.
-(host, locationJSON, language, javascript, observing) => {
+(host, locationJSON, language, javascript, observing, recordConsole) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
     let address = parse(locationJSON);
@@ -2903,7 +2903,14 @@
         Storage, fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         IdleDeadline, PageTransitionEvent,
-        console:{log(){},warn(){},error(){},info(){},debug(){}}
+        // Keep values in the page realm. Never inspect or coerce an argument.
+        console:{
+            log() { recordConsole(0, arguments.length); },
+            warn() { recordConsole(2, arguments.length); },
+            error() { recordConsole(3, arguments.length); },
+            info() { recordConsole(1, arguments.length); },
+            debug() { recordConsole(4, arguments.length); }
+        }
     });
     Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource,
         MessageEvent, Worker, WebSocket, CloseEvent});

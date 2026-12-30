@@ -10,11 +10,11 @@ mod worker;
 pub(crate) use modules::{Kind, Source};
 
 use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     cell::Cell,
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     rc::Rc,
     sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
@@ -96,6 +96,52 @@ impl Stores {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ConsoleLevel {
+    Log,
+    Info,
+    Warn,
+    Error,
+    Debug,
+}
+
+#[derive(Serialize)]
+struct ConsoleEntry {
+    id: u64,
+    level: ConsoleLevel,
+    argc: u32,
+}
+
+#[derive(Default, Serialize)]
+struct ConsoleHistory {
+    // Empty pages need no heap allocation for the history.
+    entries: VecDeque<ConsoleEntry>,
+    dropped: u64,
+}
+
+impl ConsoleHistory {
+    fn record(&mut self, level: u8, argc: u32) {
+        let level = match level {
+            0 => ConsoleLevel::Log,
+            1 => ConsoleLevel::Info,
+            2 => ConsoleLevel::Warn,
+            3 => ConsoleLevel::Error,
+            4 => ConsoleLevel::Debug,
+            _ => return,
+        };
+        if self.entries.len() == 64 {
+            self.entries.pop_front();
+            self.dropped = self.dropped.saturating_add(1);
+        }
+        self.entries.push_back(ConsoleEntry {
+            id: self.dropped.saturating_add(self.entries.len() as u64 + 1),
+            level,
+            argc,
+        });
+    }
+}
+
 #[derive(Default)]
 struct Activity {
     requests: usize,
@@ -108,6 +154,7 @@ struct Activity {
 pub(crate) struct State {
     dom: Mutex<Dom>,
     turn: Mutex<Activity>,
+    console: Mutex<ConsoleHistory>,
     error: Mutex<Option<String>>,
     pub changed: Notify,
 }
@@ -117,6 +164,7 @@ impl State {
         Arc::new(Self {
             dom: Mutex::new(dom),
             turn: Mutex::default(),
+            console: Mutex::default(),
             error: Mutex::default(),
             changed: Notify::new(),
         })
@@ -124,6 +172,11 @@ impl State {
 
     pub fn read<T>(&self, f: impl FnOnce(&Dom) -> T) -> Result<T, BrowserError> {
         self.read_activity(|dom, _| f(dom))
+    }
+
+    /// Read inside State::read to sample at the same turn boundary as the DOM.
+    pub(crate) fn console_snapshot(&self) -> Value {
+        json!(&*self.console.lock().unwrap())
     }
 
     /// A queued timer can start a new request even when the network is idle.
@@ -677,6 +730,12 @@ impl PageLoop {
                 .to_string()
             },
         )?;
+        // Only fixed method IDs and argument counts cross this binding.
+        // In particular the generic string-based host never sees log values.
+        let state = self.state.clone();
+        let console = Function::new(ctx.clone(), move |level: u8, argc: u32| {
+            state.console.lock().unwrap().record(level, argc);
+        })?;
         let install = browser_installer(ctx, &self.token)?;
         let location = crate::document::location_fields(url);
         install.call((
@@ -685,6 +744,7 @@ impl PageLoop {
             self.network.language.as_str(),
             self.javascript && self.network.content.inline(None, true),
             self.network.observing(),
+            console,
         ))
     }
 }
@@ -911,6 +971,82 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn console_fixture(code: &str) -> Value {
+        let url = Url::parse("https://example.org/").unwrap();
+        let state = State::new(Dom::new(url, 200, "<body>", 1).unwrap());
+        assert_eq!(
+            state.console_snapshot(),
+            json!({"entries": [], "dropped": 0})
+        );
+        let source = Source {
+            kind: Kind::Classic,
+            src: None,
+            code: code.into(),
+        };
+        let network = Arc::new(Network::new(crate::security::NetworkPolicy::new(false)));
+        let _page = Script::start(
+            state.clone(),
+            vec![source],
+            network,
+            Default::default(),
+            true,
+        )
+        .await
+        .unwrap();
+        let snapshot = state.read(|_| state.console_snapshot()).unwrap();
+        assert_eq!(snapshot, state.console_snapshot());
+        snapshot
+    }
+
+    #[tokio::test]
+    async fn console_records_only_levels_and_counts_without_coercing_arguments() {
+        let result = console_fixture(
+            r#"
+            let touched = false;
+            const value = new Proxy({}, {
+                get() { touched = true; throw new Error("unexpected lookup"); },
+                ownKeys() { touched = true; throw new Error("unexpected enumeration"); }
+            });
+            const cycle = {};
+            cycle.self = cycle;
+            if ("recordConsole" in globalThis || console.log() !== undefined)
+                throw new Error("unexpected console binding");
+            console.info("private message");
+            console.warn("%s", value);
+            console.error(cycle, Symbol("private value"), 12n);
+            const debug = console.debug;
+            debug(null, undefined, value, cycle);
+            if (touched) throw new Error("console inspected an argument");
+            "#,
+        )
+        .await;
+        assert_eq!(
+            result,
+            json!({"dropped": 0, "entries": [
+                {"id": 1, "level": "log", "argc": 0},
+                {"id": 2, "level": "info", "argc": 1},
+                {"id": 3, "level": "warn", "argc": 2},
+                {"id": 4, "level": "error", "argc": 3},
+                {"id": 5, "level": "debug", "argc": 4}
+            ]})
+        );
+    }
+
+    #[tokio::test]
+    async fn console_keeps_the_last_64_calls_per_document() {
+        let result = console_fixture("for (let i = 0; i < 135; i++) console.log(i);").await;
+        let entries = result["entries"].as_array().unwrap();
+        assert_eq!(result["dropped"], 71);
+        assert_eq!(entries.len(), 64);
+        for (i, entry) in entries.iter().enumerate() {
+            assert_eq!(entry, &json!({"id": i + 72, "level": "log", "argc": 1}));
+        }
+        assert_eq!(
+            console_fixture("console.debug();").await,
+            json!({"dropped": 0, "entries": [{"id": 1, "level": "debug", "argc": 0}]})
+        );
+    }
 
     #[tokio::test]
     async fn fresh_tabs_share_installer_bytes_but_keep_page_source_and_state_local() {

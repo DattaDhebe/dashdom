@@ -8,6 +8,7 @@ mod overview;
 pub(crate) use history::{location_fields, History};
 mod select;
 mod semantics;
+mod structure;
 mod table;
 mod text;
 mod tree;

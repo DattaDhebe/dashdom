@@ -3,6 +3,7 @@
 use super::{Arc, Request, StdMutex, Url};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
+use std::time::Instant;
 
 const CAPACITY: usize = 64;
 
@@ -12,8 +13,20 @@ struct Journal {
     records: VecDeque<Record>,
 }
 
-#[derive(Default, Clone)]
-pub(crate) struct RequestLog(Arc<StdMutex<Journal>>);
+#[derive(Clone)]
+pub(crate) struct RequestLog {
+    journal: Arc<StdMutex<Journal>>,
+    epoch: Instant,
+}
+
+impl Default for RequestLog {
+    fn default() -> Self {
+        Self {
+            journal: Arc::default(),
+            epoch: Instant::now(),
+        }
+    }
+}
 
 #[derive(Default, serde::Serialize)]
 struct Record {
@@ -23,6 +36,10 @@ struct Record {
     kind: &'static str,
     status: Option<u16>,
     cancelled: bool,
+    #[serde(skip)]
+    start_us: u64,
+    #[serde(skip)]
+    duration_us: u64,
 }
 
 pub(super) struct InFlight<'a> {
@@ -31,6 +48,12 @@ pub(super) struct InFlight<'a> {
 }
 
 impl RequestLog {
+    // Each installed document receives a new journal. Clones used by
+    // workers share this clock even when requests finish out of order.
+    fn elapsed_us(&self) -> u64 {
+        self.epoch.elapsed().as_micros() as u64
+    }
+
     pub(super) fn start<'a>(
         &'a self,
         request: &Request,
@@ -74,6 +97,8 @@ impl RequestLog {
                 kind,
                 status: None,
                 cancelled: true,
+                start_us: self.elapsed_us(),
+                duration_us: 0,
             },
         })
     }
@@ -90,18 +115,32 @@ impl RequestLog {
         self.start_as(request, Some(origin), "WebSocket")
     }
 
+    #[cfg(test)]
     pub(crate) fn read(&self, after: u64, scheduled: bool) -> Option<Value> {
-        let journal = self.0.lock().unwrap();
+        self.snapshot(after, scheduled, false)
+    }
+
+    pub(crate) fn snapshot(&self, after: u64, scheduled: bool, timing: bool) -> Option<Value> {
+        let journal = self.journal.lock().unwrap();
         if after > journal.sequence {
             return None;
         }
         let records: Vec<_> = journal.records.iter().filter(|r| r.id > after).collect();
-        Some(json!({
+        let mut result = json!({
             "events":records,
             "cursor":journal.sequence,
             "truncated":journal.records.front().is_some_and(|r| after < r.id - 1),
             "scheduled": scheduled,
-        }))
+        });
+        if timing {
+            result["elapsed_us"] = self.elapsed_us().into();
+            for (index, record) in records.iter().enumerate() {
+                let event = &mut result["events"][index];
+                event["start_us"] = record.start_us.into();
+                event["duration_us"] = record.duration_us.into();
+            }
+        }
+        Some(result)
     }
 }
 
@@ -115,7 +154,8 @@ impl InFlight<'_> {
 impl Drop for InFlight<'_> {
     fn drop(&mut self) {
         let mut record = std::mem::take(&mut self.record);
-        let mut journal = self.log.0.lock().unwrap();
+        record.duration_us = self.log.elapsed_us().saturating_sub(record.start_us);
+        let mut journal = self.log.journal.lock().unwrap();
         journal.sequence += 1;
         record.id = journal.sequence;
         if journal.records.len() == CAPACITY {
@@ -128,6 +168,39 @@ impl Drop for InFlight<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timings_follow_completion_order_and_do_not_change_default_events() {
+        let log = RequestLog::default();
+        let peer = log.clone();
+        let base = Url::parse("https://example.org/").unwrap();
+        let req = Request::get("/data?secret#key");
+        let pending = log.start(&req, Some(&base), false).unwrap();
+        peer.start(&req, Some(&base), true)
+            .unwrap()
+            .finish(Some(204));
+        drop(pending);
+        let plain = log.read(0, false).unwrap();
+        assert!(plain.get("elapsed_us").is_none());
+        let mut timed = log.snapshot(0, false, true).unwrap();
+        assert!(!timed.to_string().contains("secret"));
+        let elapsed = timed["elapsed_us"].as_u64().unwrap();
+        let events = timed["events"].as_array().unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[1]["cancelled"], true);
+        assert!(events[1]["start_us"].as_u64() <= events[0]["start_us"].as_u64());
+        assert!(events[1]["duration_us"].as_u64() >= events[0]["duration_us"].as_u64());
+        for event in timed["events"].as_array_mut().unwrap() {
+            let fields = event.as_object_mut().unwrap();
+            let start = fields.remove("start_us").unwrap().as_u64().unwrap();
+            let duration = fields.remove("duration_us").unwrap().as_u64().unwrap();
+            assert!(start + duration <= elapsed);
+        }
+        timed.as_object_mut().unwrap().remove("elapsed_us");
+        assert_eq!(timed, plain);
+        assert_eq!(log.snapshot(1, false, true).unwrap()["events"][0]["id"], 2);
+        assert!(log.snapshot(3, false, true).is_none());
+    }
 
     #[test]
     fn event_source_logs_one_redacted_record_per_connection() {

@@ -68,9 +68,9 @@ using new fields or actions.
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
 | `dashdom_workflow` | `url`, `selector`, optional [actions and waits](#one-call-workflows) | Return only the final URL, revision and extracted texts. Available since v0.9.0 |
-| `dashdom_network` | Optional `after` and `document_id` | [Recent fetch and XHR results](#network-completions) for one document. Available since v0.9.0 |
+| `dashdom_network` | Optional `after`, `document_id`, `document_url`, `timing` and `console` | [Recent script requests](#network-completions) for one document |
 | `dashdom_navigate` | `url`, optional `language`, `javascript`, `view`, `idle_ms`, `timeout_ms` and [`revalidate`](#conditional-static-navigation-source-build) | Load HTTP(S), run supported scripts by default and return the requested view |
-| `dashdom_snapshot` | None | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present |
+| `dashdom_snapshot` | Optional `structure` | Current snapshot with revision, source URL, HTTP status, title, text, language, direction and controls when present. Optionally add a [tree outline](#inspection-options) |
 | `dashdom_text` | Optional `query`, `offset`, `limit`, `revision` | Read the loaded document in sections or find a literal phrase with context. Available since v0.2.0 |
 | `dashdom_article` | Optional `offset`, `limit`, `revision` | Read ordered blocks and source links from the main article. Available since v0.3.0 |
 | `dashdom_table` | Optional `index`, `offset`, `limit`, `revision` | Read a visible HTML table as column labels and data rows. Available since v0.3.0 |
@@ -277,6 +277,28 @@ The tool never issues a request.
 Page scripts can use `AbortController` with `fetch` or call
 `XMLHttpRequest.abort()`. Cancellation cannot undo a request already
 received by the server.
+
+### Inspection options
+
+The [local inspector](../integrations/devtools/) checks for each option
+in the MCP input schema. Omit these flags for the original reply shapes.
+
+* On `dashdom_network`, `timing: true` adds `elapsed_us` to the result
+  and `start_us` and `duration_us` to each event. Times are monotonic
+  microseconds from this document's request log. Compare starts within
+  one document. Event IDs follow completion order.
+* On the same tool, `console: true` adds `console.entries` and
+  `console.dropped`. The buffer holds the latest 64 calls to `log`, `info`,
+  `warn`, `error` and `debug`. Each entry has a document-local `id`,
+  `level` and argument count `argc`. Arguments stay in the page.
+  The request cursor does not filter console calls.
+* On `dashdom_snapshot`, `structure: true` adds `structure.nodes` and
+  `structure.truncated` to the full reply. Each light DOM node has a fixed
+  `tag` or `other` and a zero-based `parent` index, null at the root.
+  Positions describe this snapshot only. Traversal stops at 128 elements,
+  32 levels or 4,096 child visits. The outline omits text, attributes,
+  scripts, styles, templates, fallback noscript content and field internals.
+  The surrounding snapshot still includes page data.
 
 ### Navigation history
 

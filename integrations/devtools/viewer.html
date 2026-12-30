@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>DashDOM · Session inspector</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#192938;--quiet:#536774;--line:#d4dfe3;--page:#f1f5f5;--paper:#fff;--blue:#2464b1;--mint:#14776a;--orange:#ac4e0b;--red:#b22b38}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#152936;color:#fff}
+header>div,main{width:min(1160px,94%);margin:auto}
+header>div,.brand,nav,.toolbar,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header>div,footer{justify-content:space-between;padding:17px 0}
+.brand{font-size:19px;letter-spacing:-.6px;font-weight:650;gap:9px}
+header small{color:#b4ced3;font:12px ui-monospace,monospace}
+main{padding:28px 0}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-1px;line-height:1.2}
+main>p,footer,.hint{color:var(--quiet)}
+main>p{margin-top:7px}
+#notice{color:var(--orange);font-weight:600}
+nav{gap:5px;margin:23px 0 14px}
+button,select{font:inherit;color:inherit;border:1px solid transparent;background:none;border-radius:7px;padding:8px 12px;cursor:pointer}
+button:hover,select{background:var(--paper);border-color:var(--line)}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button span{font-size:12px;opacity:.86;margin-left:8px}
+section{border:1px solid var(--line);border-radius:14px;background:var(--paper);overflow:hidden}
+.toolbar{padding:16px 20px}
+.toolbar h2{font-size:18px;letter-spacing:-.4px;margin-right:auto}
+label{font-size:14px}
+select{padding:5px 10px;margin-left:8px}
+.hint{padding:0 20px 16px;max-width:95ch;font-size:14px}
+.scroll{overflow:auto;max-height:64vh}
+table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:left;font:13px/1.5 ui-monospace,monospace}
+th,td{border-block-start:1px solid var(--line);padding:12px 15px}
+th{position:sticky;top:0;z-index:1;font:600 12px system-ui,sans-serif;background:var(--page);color:var(--quiet);letter-spacing:.1px}
+tr:hover{background:var(--page)}
+.fail{color:var(--red);font-weight:bold}
+.ok{color:var(--mint)}
+.warn{color:var(--orange)}
+.lane{min-width:230px;width:45%}
+.track{display:block;position:relative;height:21px;background:repeating-linear-gradient(90deg,var(--line),var(--line) 1px,transparent 1px,transparent 25%);border-inline-end:1px solid var(--line)}
+.span{display:block;position:absolute;top:5px;height:11px;border-radius:2px;background:var(--blue);min-width:1px;max-width:100%;transform-origin:left}
+.request .span{background:var(--mint)}
+.bad .span{background:var(--red)}
+.blank{padding:40px 20px;text-align:center;color:var(--quiet)}
+#tree{border-top:1px solid var(--line);padding:16px 20px}
+#tree .toolbar{padding:0 0 10px}
+#outline{overflow:auto;max-height:42vh;font:14px/1.8 ui-monospace,monospace;white-space:nowrap;color:var(--blue)}
+#outline details,#outline div{margin-left:16px;padding-left:10px;border-left:1px solid var(--line)}
+#outline summary{cursor:pointer}
+#outline summary:hover{color:var(--mint)}
+#tree-note{color:var(--quiet);font-size:13px;padding-bottom:6px}
+footer{font-size:13px}
+@media(prefers-reduced-motion:no-preference){.span{animation:grow .3s ease-out}@keyframes grow{from{transform:scaleX(0)}}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e5eff2;--quiet:#a9bdc6;--line:#334b58;--page:#101d25;--paper:#192b36;--blue:#8dbfff;--mint:#6addbe;--orange:#ffad68;--red:#ff959e}}
+@media(max-width:620px){nav{gap:3px}button{padding:7px 8px}button span{margin-left:5px}.toolbar{padding:13px}.hint{padding:0 13px 13px}th,td{padding:10px}header>div{gap:5px}}
+</style>
+<header><div>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 36 28" width="36" height="28"><path d="M1 5L35 1 20 26 15 15Z" fill="#ff974b"/><path d="M15 15L35 1 10 11" fill="#ffda9f"/></svg>DashDOM</div>
+  <small>OFFLINE · TRACE V1</small>
+</div></header>
+<main>
+  <h1>Session inspector</h1>
+  <p id="summary"></p>
+  <p id="notice" role="status"></p>
+  <nav aria-label="Trace views"></nav>
+  <section>
+    <div class="toolbar">
+      <h2 id="title"></h2>
+      <label id="picker">Document<select id="document"></select></label>
+      <label id="issues"><input type="checkbox" id="errors"> Failures only</label>
+    </div>
+    <p id="hint" class="hint"></p>
+    <div class="scroll" role="region" aria-labelledby="title" tabindex="0">
+      <table aria-labelledby="title"><thead></thead><tbody></tbody></table>
+      <p class="blank" id="empty" hidden>No events in this view.</p>
+    </div>
+    <div id="tree" hidden>
+      <div class="toolbar"><h2>Light DOM</h2><label>Snapshot<select id="snapshot"></select></label></div>
+      <p id="tree-note"></p>
+      <div id="outline" aria-label="Document structure"></div>
+    </div>
+  </section>
+  <footer><span>Local observations · Times in milliseconds</span><span>Page content, URLs and console values omitted</span></footer>
+</main>
+<script id="data" type="application/json">__TRACE__</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const trace = JSON.parse(el("data").textContent);
+const events = trace.events;
+const views = {
+  call: ["Operations", "Browser calls", "Elapsed time from the recorder start. Bars span each call until its reply or error. Observation probes are excluded."],
+  request: ["Network", "Request waterfall", "Start and duration use the selected document’s clock. Rows follow completion order. An empty timing field means the browser did not supply it."],
+  sample: ["Document", "Observed changes", "Counts compare consecutive snapshots. A dash means no comparison is available. Memory is the browser process resident set. CPU time is cumulative for that process."],
+  console: ["Console", "Console activity", "Only the level and argument count are recorded. The time marks when the recorder observed each entry."]
+};
+const ms = n => n == null ? "—" : (n/1000).toFixed(3);
+const samples = events.filter(e => e.kind === "sample");
+const outlines = samples.filter(e => e.structure);
+for (const [i, entry] of outlines.entries()) {
+  el("snapshot").add(new Option("Doc " + entry.document + " · rev " + entry.revision + " · " + ms(entry.at_us) + " ms", i));
+}
+el("snapshot").selectedIndex = outlines.length - 1;
+function drawTree() {
+  const sample = outlines[el("snapshot").selectedIndex];
+  if (!sample) return;
+  const {nodes, truncated} = sample.structure;
+  el("tree-note").textContent = nodes.length + " elements" + (truncated ? " · Partial tree" : "") +
+    " · Element names only. Custom tags appear as other.";
+  const tree = el("outline");
+  tree.replaceChildren();
+  const parents = [];
+  for (const [index, node] of nodes.entries()) {
+    const parent = node.parent == null ? tree : parents[node.parent];
+    const name = "<" + node.tag + ">";
+    if (nodes[index+1]?.parent === index) {
+      const branch = add(parent, "details");
+      add(branch, "summary", name);
+      branch.open = node.parent == null || node.tag === "body";
+      parents[index] = branch;
+    } else {
+      add(parent, "div", name);
+    }
+  }
+}
+el("snapshot").onchange = drawTree;
+const documents = [...new Set(events.filter(e => e.document).map(e => e.document))];
+const pick = el("document");
+for (const doc of documents) pick.add(new Option(String(doc), String(doc)));
+el("summary").textContent = events.length + " events · " + documents.length + " observed documents · " +
+  ms(events.at(-1)?.at_us ?? 0) + " ms through the last observation";
+const warnings = [];
+if (trace.dropped) warnings.push(trace.dropped + " earlier events discarded");
+if (samples.some(e => e.truncated)) warnings.push("Request history truncated");
+if (samples.some(e => e.console_dropped)) warnings.push("Older console entries discarded by the browser");
+el("notice").textContent = warnings.join(" · ");
+const nav = document.querySelector("nav");
+const head = document.querySelector("thead");
+const body = document.querySelector("tbody");
+function add(parent, type, text, cls) {
+  const node = document.createElement(type);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  parent.append(node);
+  return node;
+}
+function cell(row, value, cls) { return add(row, "td", value ?? "—", cls); }
+function lane(row, start, duration, total, bad) {
+  if (start == null) return cell(row, "—");
+  const slot = cell(row, "", bad ? "lane bad" : "lane");
+  const track = add(slot, "span", "", "track");
+  track.setAttribute("aria-hidden", "true");
+  const bar = add(track, "span", "", "span");
+  bar.style.left = 100 * start / total + "%";
+  bar.style.width = 100 * duration / total + "%";
+}
+function failed(e) {
+  if (e.kind === "call") return !e.ok;
+  if (e.kind === "request") return e.cancelled || !e.status || e.status >= 400;
+  return e.level === "error";
+}
+let active = "call";
+function draw() {
+  const filter = active === "request" || active === "console";
+  el("picker").hidden = !filter || !documents.length;
+  el("issues").hidden = active === "sample";
+  el("tree").hidden = active !== "sample" || !outlines.length;
+  if (!el("tree").hidden) drawTree();
+  el("title").textContent = views[active][1];
+  el("hint").textContent = views[active][2];
+  for (const b of nav.children) b.setAttribute("aria-pressed", String(b.dataset.kind === active));
+  const rows = events.filter(e => e.kind === active && (!filter || e.document === Number(pick.value)));
+  const visible = rows.filter(e => el("issues").hidden || !el("errors").checked || failed(e));
+  el("empty").hidden = !!visible.length;
+  head.replaceChildren();
+  body.replaceChildren();
+  document.querySelector(".scroll").scrollTop = 0;
+  const total = Math.max(1, ...rows.map(e => active === "request" && e.start_us != null ? e.start_us + e.duration_us : active === "call" ? e.at_us : 0));
+  const cols = {
+    call: ["Tool", "Outcome", "Start", "Duration", "0 – " + ms(total) + " ms"],
+    request: ["ID", "Request", "Status", "Start", "Duration", rows.some(e => e.start_us != null) ? "0 – " + ms(total) + " ms" : "Timing unavailable"],
+    sample: ["Observed", "Doc / rev", "HTTP", "Controls", "Changed", "Removed", "Updates", "History", "Redirects", "Work pending", "RSS (MiB)", "CPU (ms)"],
+    console: ["Observed", "ID", "Level", "Arguments"]
+  };
+  const tr = add(head, "tr");
+  for (const name of cols[active]) add(tr, "th", name).scope = "col";
+  for (const e of visible) {
+    const row = add(body, "tr", "", active);
+    if (active === "call") {
+      cell(row, e.tool.replace(/^dashdom_/, ""));
+      cell(row, e.ok ? "OK" : e.stage + " / " + e.code, e.ok ? "ok" : "fail");
+      cell(row, ms(e.at_us-e.duration_us)); cell(row, ms(e.duration_us));
+      lane(row, e.at_us-e.duration_us, e.duration_us, total, !e.ok);
+    } else if (active === "request") {
+      cell(row, e.id); cell(row, e.method + " " + e.resource);
+      cell(row, e.cancelled ? "Cancelled" : e.status ?? "Failed", failed(e) ? "fail" : "ok");
+      cell(row, ms(e.start_us)); cell(row, ms(e.duration_us));
+      lane(row, e.start_us, e.duration_us, total, failed(e));
+    } else if (active === "console") {
+      cell(row, ms(e.at_us)); cell(row, e.id);
+      cell(row, e.level, e.level === "error" ? "fail" : e.level === "warn" ? "warn" : "");
+      cell(row, e.argc);
+    } else {
+      const changes = [e.title_changed && "title", e.text_changed && "text"].filter(Boolean);
+      for (const val of [ms(e.at_us), e.document + " / " + e.revision, e.status, e.controls,
+        e.changed, e.removed, e.changed == null ? null : changes.join(", ") || "None", e.history,
+        e.redirects, e.scheduled ? "Yes" : "No", e.rss_bytes == null ? null : (e.rss_bytes/1048576).toFixed(2), ms(e.cpu_us)]) cell(row, val);
+    }
+  }
+}
+for (const [kind, view] of Object.entries(views)) {
+  const b = add(nav, "button", view[0]);
+  b.dataset.kind = kind;
+  add(b, "span", events.filter(e => e.kind === kind).length);
+  b.onclick = () => { active = kind; el("errors").checked = false; draw(); };
+}
+pick.onchange = draw;
+el("errors").onchange = draw;
+draw();
+</script>
+</html>

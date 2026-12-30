@@ -111,10 +111,25 @@ struct NetworkArgs {
     /// Include the current redacted URL and revision to observe route and frame changes.
     #[serde(default)]
     document_url: bool,
+    /// Include script request start and duration in microseconds on this document's clock.
+    #[serde(default)]
+    timing: bool,
+    /// Include the last 64 console levels and argument counts, without argument values.
+    #[serde(default)]
+    console: bool,
     /// Continue after this completion cursor. Supply its document_id as well.
     after: Option<u64>,
     document_id: Option<u64>,
     session_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct SnapshotArgs {
+    #[schemars(description = "Optional isolated browser context name; defaults to 'default'")]
+    session_id: Option<String>,
+    /// Also return up to 128 light DOM nodes with fixed tag names and parent positions.
+    #[serde(default)]
+    structure: bool,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -393,7 +408,7 @@ enum Action {
     Navigate(NavigateArgs),
     Workflow(WorkflowArgs),
     Network(NetworkArgs),
-    Snapshot,
+    Snapshot(bool),
     Text(TextArgs),
     Article(ArticleArgs),
     Table(TableArgs),
@@ -422,6 +437,8 @@ impl Action {
                     args.document_id,
                     args.after.unwrap_or(0),
                     args.document_url,
+                    args.timing,
+                    args.console,
                 );
             }
             Self::Navigate(args) => {
@@ -470,7 +487,8 @@ impl Action {
                 }
                 (page, args.view)
             }
-            Self::Snapshot => (browser.snapshot()?, View::Full),
+            Self::Snapshot(true) => return browser.snapshot_with_structure(),
+            Self::Snapshot(false) => (browser.snapshot()?, View::Full),
             Self::Text(args) => {
                 return Ok(json!(browser.read_text(
                     args.query.as_deref(),
@@ -789,10 +807,10 @@ impl BrowserServer {
     )]
     async fn dashdom_snapshot(
         &self,
-        Parameters(args): Parameters<SessionArgs>,
+        Parameters(args): Parameters<SnapshotArgs>,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResult, McpError> {
-        self.perform(args.session_id, context, Action::Snapshot)
+        self.perform(args.session_id, context, Action::Snapshot(args.structure))
             .await
     }
 
