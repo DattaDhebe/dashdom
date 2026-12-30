@@ -11,6 +11,7 @@ The results do not measure website compatibility.
 | [Storage, UTF-8 and response readers](data-after.json) | 24/24 | 24/24 |
 | [Single-page navigation](history.json) | 8/8 | 8/8 |
 | [In-memory IndexedDB](indexed.json) | 8/8 | 8/8 |
+| [Locale identifiers](locale-after.json) | 10/10 | 10/10 |
 
 Module resolution and pinned Web Platform Tests have separate inputs
 and counting methods. Their results appear below.
@@ -146,3 +147,30 @@ copies, read-modify-write, duplicate keys, rollback, blocked deletion
 and invalid requests. The [implementation limits](../../SPEC.md#indexeddb-in-a-browser-session)
 include in-memory storage, JSON records, serialized transactions and
 separate origins. No disk persistence or cross-tab coordination was tested.
+
+## Locale identifiers
+
+The [earlier Windows GNU debug build](locale-before.json) at `807c1f5`
+matched **0 of 10** answers. The [updated build](locale-after.json)
+at `5d78b9e` matched **10 of 10**. Chrome for Testing 159.0.8154.112,
+Edge 159.0.4402.78 and Playwright Firefox 162.0.1 matched all ten in
+both trials. DashDOM reports 1.4.0 for both development builds, so use
+the executable SHA-256 and suite hashes in the reports to identify them.
+
+The [fixtures](../../../benchmarks/compat/locale_cases.py) check canonical
+tags, duplicate removal, aliases, option overrides, errors and likely
+subtags. Each document must produce the expected value with scripts
+enabled and no value with scripts disabled. These checks cover the
+[locale subset](../../SPEC.md#locale-identifiers) on local pages.
+They give no credit toward the public website study.
+
+The [optimized build comparison](cost/#locale-support) recorded a
+501.5 KiB larger executable and 760 KiB higher peak sampled private
+memory. Both paired timing intervals included zero change.
+
+Replay the two reports offline from the repository root.
+
+```sh
+python -B benchmarks/compat/web_api.py --suite locale --compare \
+  docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
+```

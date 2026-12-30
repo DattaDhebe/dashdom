@@ -74,6 +74,7 @@ jobs:
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/web_api.py --compare docs/results/web-api/before.json docs/results/web-api/after.json
           python -B benchmarks/compat/web_api.py --suite data --compare docs/results/web-api/data-before.json docs/results/web-api/data-after.json
+          python -B benchmarks/compat/web_api.py --suite locale --compare docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q

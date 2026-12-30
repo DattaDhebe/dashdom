@@ -1,0 +1,125 @@
+{
+  "format": "dashdom-local-locale-v1",
+  "started_utc": "2026-12-30T04:53:33.159308+00:00",
+  "suite_sha256": "2566f475458982b012546eb567d5d271886c2b4ce1dc9f952a823564608d8acc",
+  "dashdom_sha256": "1140d0f3aa3e4903329fb1e4e808795a302bc4d2464d58c5e0c8f8f780ed1586",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 10,
+    "results": {
+      "dashdom": {
+        "content_mismatch": 10
+      },
+      "chrome": {
+        "pass": 10
+      },
+      "edge": {
+        "pass": 10
+      },
+      "firefox": {
+        "pass": 10
+      }
+    },
+    "all_passed": false,
+    "verified_by_all": 0,
+    "verified_by_all_four": 0
+  },
+  "cases": [
+    {
+      "id": "locale-casing",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-priority",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-aliases",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-extensions",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-properties",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-overrides",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-brand",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-errors",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-likely-subtags",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-keyword-roundtrip",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

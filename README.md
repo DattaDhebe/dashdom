@@ -219,11 +219,12 @@ unverified.** It requires representative tasks on sites that run JavaScript.
 
 ### Web APIs in development
 
-DashDOM, Chrome, Edge and Firefox agreed on **63 of 64** selected
+DashDOM, Chrome, Edge and Firefox agreed on **73 of 74** selected
 [local API cases](docs/results/web-api/) across successive v1.6
 development builds. Chrome and Edge delivered custom element callbacks
 in a different order during HTML replacement. All four passed the
-eight SPA history cases and eight in-memory IndexedDB cases.
+eight SPA history cases, eight in-memory IndexedDB cases and
+[ten locale checks](docs/results/web-api/#locale-identifiers).
 The tests run on local documents and add no public website passes.
 
 ### JavaScript interactions

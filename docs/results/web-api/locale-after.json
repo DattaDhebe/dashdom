@@ -1,0 +1,125 @@
+{
+  "format": "dashdom-local-locale-v1",
+  "started_utc": "2026-12-30T05:07:02.546384+00:00",
+  "suite_sha256": "2566f475458982b012546eb567d5d271886c2b4ce1dc9f952a823564608d8acc",
+  "dashdom_sha256": "cf2eaf78f02e14ce2951179b6365a12952fa22e0ac8e7e0c024aa263f6619f58",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 10,
+    "results": {
+      "dashdom": {
+        "pass": 10
+      },
+      "chrome": {
+        "pass": 10
+      },
+      "edge": {
+        "pass": 10
+      },
+      "firefox": {
+        "pass": 10
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": 10,
+    "verified_by_all_four": 10
+  },
+  "cases": [
+    {
+      "id": "locale-casing",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-priority",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-aliases",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-extensions",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-properties",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-overrides",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-brand",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-errors",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-likely-subtags",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "locale-keyword-roundtrip",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

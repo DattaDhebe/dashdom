@@ -1,0 +1,117 @@
+{
+  "run": {
+    "kind": "paired-builds-v1",
+    "started_utc": "2026-12-30T05:09:47.105839+00:00",
+    "host": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.11",
+    "psutil": "7.2.2",
+    "builds": {
+      "baseline": {
+        "sha256": "1e50069c7664670e3ea30a1a9130eba0a881b75d1391a9003429d99d31b987be",
+        "server": {
+          "name": "dashdom",
+          "version": "1.4.0"
+        }
+      },
+      "candidate": {
+        "sha256": "cebc88adebc3bc4733f2a33d18b548b7e50c1aa3d8fc6c7f22e3766e5d06f12f",
+        "server": {
+          "name": "dashdom",
+          "version": "1.4.0"
+        }
+      }
+    },
+    "sources": {
+      "scripts/compare_builds.py": "1f38eee56a320150a4ba88c55cd9c81251d2e2153c25d980a687cf4cc095dab3",
+      "scripts/browser_memory.py": "2a2ad87a3e7a21e6e96d2bb3168b504637cfdc1261b18fc60fcbcd8fcc06a245",
+      "scripts/browser_bench.py": "0d524e30b22af053340e3afff1c3aaa5bdd2f3068fd5655e4580af8c1e6b1b7e",
+      "scripts/measure_replies.py": "fc5dc9cab951101b0f554b1ad8a53f5262391e485f6b757b0e3a78fdc2db750d",
+      "benchmarks/mcp_client.py": "d9cdc6ad047e08351ad57b529b315839aa2f5630254d7c85e48b8348dd4403ad",
+      "benchmarks/report.py": "048a308e5f237742637133e1c876d25c56b03f52b1da766d49afcb724a93144b",
+      "benchmarks/workload.py": "a108f3be50553350fe37bcf2d704ac67f5c835d24439fe89065edc11dd0bfe9b",
+      "benchmarks/windows_usage.py": "c510ac5b698d30c185bac7a4117a279c923bf0787bf86a8c883c4587c7332098"
+    },
+    "workload": "3e6f9fe366b62c26139c2066141f63904d777189d7d05eb28d5d83345c00d7ca",
+    "timeout_ms": 5000
+  },
+  "trials": [
+    {
+      "seed": 375923,
+      "median_ratio": 0.9773735723300112,
+      "bootstrap_95": [
+        0.9575996474397308,
+        1.018916397803404
+      ],
+      "candidate_wins": 23
+    },
+    {
+      "seed": 887419,
+      "median_ratio": 0.9856166424080486,
+      "bootstrap_95": [
+        0.9441498664617205,
+        1.0302446480873508
+      ],
+      "candidate_wins": 22
+    }
+  ],
+  "results": {
+    "baseline": {
+      "rounds": 80,
+      "median_ms": 130.5995,
+      "p95_ms": 187.7915,
+      "tasks": {
+        "documents": {
+          "median_ms": 1.8788,
+          "p95_ms": 4.5932
+        },
+        "extraction": {
+          "median_ms": 3.1408,
+          "p95_ms": 6.5287
+        },
+        "dynamic": {
+          "median_ms": 7.20795,
+          "p95_ms": 19.335
+        },
+        "forms": {
+          "median_ms": 14.7106,
+          "p95_ms": 24.1184
+        },
+        "navigation": {
+          "median_ms": 3.525,
+          "p95_ms": 7.3061
+        }
+      },
+      "private_samples": 1600,
+      "max_private_bytes": 7847936
+    },
+    "candidate": {
+      "rounds": 80,
+      "median_ms": 132.1614,
+      "p95_ms": 173.7207,
+      "tasks": {
+        "documents": {
+          "median_ms": 1.9132,
+          "p95_ms": 4.4872
+        },
+        "extraction": {
+          "median_ms": 3.18935,
+          "p95_ms": 6.4347
+        },
+        "dynamic": {
+          "median_ms": 6.75505,
+          "p95_ms": 17.9556
+        },
+        "forms": {
+          "median_ms": 14.38665,
+          "p95_ms": 21.177
+        },
+        "navigation": {
+          "median_ms": 3.52585,
+          "p95_ms": 6.9232
+        }
+      },
+      "private_samples": 1600,
+      "max_private_bytes": 8626176
+    }
+  }
+}

@@ -48,6 +48,38 @@ The [samples](samples.jsonl.gz) cover 6,560 tasks including warm-ups
 and 12,136 loopback requests. The runner checks exact answers, expected
 MCP calls, request accounting, timeouts and worker shutdown.
 
+## Locale support
+
+We repeated the same local workload on Windows 11 using optimized GNU
+builds immediately before and after adding ICU4X locale support. The
+[summary](intl-cost.json) and [raw records](intl-cost.jsonl.gz) include
+the executable hashes. Both binaries still report 1.4.0.
+
+| Revision | Executable | Median for 20 tasks | Peak sampled private memory |
+| --- | ---: | ---: | ---: |
+| `807c1f5` before | 14,716,416 bytes | 130.60 ms | 7.48 MiB |
+| `5d78b9e` with locales | 15,229,952 bytes | 132.16 ms | 8.23 MiB |
+
+The executable grew by 501.5 KiB. The maximum across 1,600 private
+memory samples per build rose by 760 KiB. The independent medians
+above and the paired ratios below summarize the same measurements
+in different ways. Both paired intervals cover zero change, so the
+trial does not establish a speedup or slowdown.
+
+| Seed | Median paired change | 95% bootstrap interval | Candidate faster |
+| --- | ---: | ---: | ---: |
+| 375923 | −2.26% | −4.24% to +1.89% | 23/40 |
+| 887419 | −1.44% | −5.59% to +3.02% | 22/40 |
+
+All tasks passed. The host was shared, with two ongoing session
+endurance tests and other CPU activity. The workload checks the cost
+of including the API on ordinary pages. It does not time locale
+operations themselves. Replay both timing and memory records offline.
+
+```sh
+python -B scripts/compare_builds.py --replay docs/results/web-api/cost/intl-cost.jsonl.gz
+```
+
 ## Loading IndexedDB on demand
 
 We kept the original implementation. A [prototype](on-demand.patch)
