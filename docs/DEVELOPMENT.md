@@ -28,7 +28,11 @@ See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 
-DashDOM v1.4.0 exposes [22 MCP tools](SPEC.md#mcp-contract).
+The v1.5.0 source build exposes [22 MCP tools](SPEC.md#mcp-contract).
+For repeated static reads, opt in to
+[conditional GETs](SPEC.md#conditional-static-navigation-source-build)
+in a single tab. Configure [DNS rechecks](SPEC.md#dns-rechecks-source-build)
+when starting a long-lived server.
 The [workflow](SPEC.md#one-call-workflows)
 combines a load, optional actions and extraction. Use the
 [completion log](SPEC.md#network-completions) to inspect recent subrequests.
@@ -44,6 +48,10 @@ cancel an edit, move focus or submit a request.
   fragments, cookies, form entries and browser storage. This reopens pages
   without restoring a login or replaying submissions. For preferences
   that survive a restart, use an [origin-bound profile](PROFILES.md).
+- The Python [read pool](../integrations/clients/READ_POOL.md) schedules
+  independent reads with a per-origin limit. The
+  [crawl scheduler](../integrations/clients/CRAWL_POOL.md) limits parallel
+  static crawls by domain and keeps separate checkpoints per site.
 - The [HTTP bridge](../integrations/local-api/) accepts authenticated
   reads on loopback. Each read starts a fresh process.
 - The [CDP bridge](../integrations/cdp/) offers a small read-only subset
@@ -52,9 +60,11 @@ cancel an edit, move focus or submit a request.
   runs one worker per page. A stock Playwright client can use CSS, roles,
   text, labels, test IDs and bounded [XPath and regular expressions](../integrations/cdp/SELECTORS.md).
   The bridge supports editing, selected assertions and accessibility
-  snapshots with revision-bound references. Playwright support is partial.
-  Frames, arbitrary client JavaScript, screenshots and layout-dependent
-  interaction remain unsupported.
+  snapshots with revision-bound references. It supports bounded
+  [same-origin child frames and popups](../integrations/cdp/PLAYWRIGHT.md#frames-and-popups).
+  Child frames have independent cookies, storage and scripts. The bridge
+  cannot run arbitrary client JavaScript, capture screenshots or perform
+  layout-dependent interactions.
 - The [isolated MCP server](../integrations/isolation/) runs each named
   tab in a separate worker. The standard `dashdom mcp` command keeps
   sessions in one process. Separate native workers use the launcher's
@@ -76,6 +86,9 @@ python -B scripts/compare_routes.py --dashdom target/release/dashdom
 python -B scripts/check_frameworks.py target/release/dashdom --dom-only
 python -B integrations/clients/test_clients.py target/release/dashdom
 python -B integrations/clients/test_storage.py target/release/dashdom
+python -B integrations/clients/test_read_pool.py --dashdom target/release/dashdom
+python -B integrations/clients/test_crawl_pool.py --dashdom target/release/dashdom
+python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
 python -B integrations/local-api/test_server.py
 python -B scripts/check_policy.py target/release/dashdom -v
 python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom -v
@@ -102,6 +115,8 @@ python -B integrations/cdp/test_playwright.py --dashdom target/release/dashdom -
 python -B integrations/cdp/test_locators.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_actions.py --dashdom target/release/dashdom -v
 python -B integrations/cdp/test_selectors.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_frames.py --dashdom target/release/dashdom -v
+python -B integrations/cdp/test_popups.py --dashdom target/release/dashdom -v
 ```
 
 The tests drive local pages through the unmodified client. Check the event
@@ -166,6 +181,19 @@ a failure when an app fails to mount or navigate. The [Preact fixture](../script
 also covers lazy imports. Each is a small app, with no graphical rendering.
 
 ## Measure the engine
+
+The [v1.5 development study](results/engine-5c0e7ed/) used an optimized
+Windows GNU executable built from `5c0e7ed`. It predates the
+[reviewed button](CRAWLING.md#one-reviewed-button-source-build) and
+changes to the shared page script runtime. Keep those measurements
+attributed to that source when comparing a new build.
+
+The [100-session trial](results/engine-5c0e7ed/#concurrent-sessions-and-connections)
+used four persistent workers. A separate [24-hour attempt](results/engine-5c0e7ed/#endurance)
+failed during round 413. Follow the [endurance guide](../benchmarks/compat/SOAK.md)
+to verify an independent run against its executable and memory budget.
+The [300-workflow study](../benchmarks/compat/ROSTER.md) measures different
+tasks and requires its own reviewed workload and first-attempt results.
 
 For the new single-call extraction path, run
 `python -B scripts/check_workflow_replies.py target/debug/dashdom`.

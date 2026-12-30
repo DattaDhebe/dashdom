@@ -17,7 +17,7 @@ steps, tests and proposed targets for every release. Compare the
 | **v1.2.0** | Expand Playwright and CDP | [v1.2.1 shipped](docs/results/v1.2.1/). [115/117 paired checks](docs/results/playwright/dashdom-cf23c3d.json) on a development build. The [new bridge](docs/results/playwright/) passes 116/117. The protected attribute restriction remains. |
 | **v1.3.0** | Confine untrusted work per site | [v1.3.0 shipped](docs/results/v1.3.0/). [Platform restrictions](integrations/isolation/) vary. [Independent review](integrations/isolation/REVIEW.md) is pending. |
 | **v1.4.0** | Crawl and extract structured data | [Release checks](docs/results/v1.4.0/). [All six interrupted exports](docs/results/engine-1638528/#recovering-a-crawl) matched a clean run. [Crawl guide](docs/CRAWLING.md) |
-| v1.5.0 | Reduce memory and scale concurrent work | [Matched browser benchmarks and 100 sessions](docs/results/engine-5c0e7ed/). The [24-hour test](benchmarks/compat/SOAK.md) and [300-workflow study](benchmarks/compat/ROSTER.md) remain open. |
+| **v1.5.0** | Reduce memory and scale concurrent work | [Parallel reads](integrations/clients/READ_POOL.md), [per-domain crawling](integrations/clients/CRAWL_POOL.md) and [100 simultaneous sessions](docs/results/engine-991a76e/). The [first endurance attempt](docs/results/engine-5c0e7ed/#endurance) stopped early. The [300-workflow study](benchmarks/compat/ROSTER.md) is pending. |
 | v1.6.0 | Expand JavaScript and web APIs | Pinned web tests and framework applications |
 | v1.7.0 | Integrate agents and SDKs | Installation, discovery, consent and replay tests |
 | v1.8.0 | Make failures and timings inspectable | An optional inspector with redacted traces and reproducible reports |

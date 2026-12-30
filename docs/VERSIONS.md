@@ -113,7 +113,7 @@ page used 0.5% more memory.
 
 The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
 reads with a per-origin limit. The [batch scheduler](../integrations/clients/CRAWL_POOL.md)
-limits parallel crawls by domain. The [short overlap trial](results/engine-5c0e7ed/#concurrent-sessions-and-connections)
+limits parallel crawls by domain. The [short overlap trial](results/engine-991a76e/#concurrent-sessions-and-connections)
 used four persistent MCP processes and a separate driver. It checks 100
 simultaneous sessions on loopback. The [first day-long trial](results/engine-5c0e7ed/#endurance)
 ended early at round 413. Both the 24-hour and 300-workflow targets

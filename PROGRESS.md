@@ -2,13 +2,14 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.5 in development
+## Version 1.5.0
 
 The [shared Windows trial](docs/results/engine-5c0e7ed/) verified 9,600
 answers across six engines. DashDOM reached a median of 141.5 ms for
 20 tasks and 7.9 MiB of sampled private memory. The proposed latency,
-memory and speedup targets remain open. Ten rounds reached 100 concurrent
-sessions. The [first endurance attempt](docs/results/engine-5c0e7ed/#endurance)
+memory and speedup targets remain open. The [latest session checks](docs/results/engine-991a76e/)
+passed ten rounds of 100 concurrent sessions after the button changes.
+The [first endurance attempt](docs/results/engine-5c0e7ed/#endurance)
 passed 412 rounds before two revisits failed in round 413. The
 [24-hour test](benchmarks/compat/SOAK.md) now distinguishes tool errors
 from protocol errors. The full day and [300-workflow study](benchmarks/compat/ROSTER.md)

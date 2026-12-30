@@ -69,7 +69,25 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.4.0
+## New in v1.5.0
+
+Choose a concurrency limit for independent reads or crawl several sites
+with separate exports and budgets. Both schedulers are optional Python
+helpers in the [source tree](integrations/clients/). The native executable
+still works on its own.
+
+| Task | Where to start |
+| --- | --- |
+| Read a batch of static or scripted pages | [Run a bounded worker pool](integrations/clients/READ_POOL.md) |
+| Keep one busy domain from occupying every worker | [Schedule site crawls](integrations/clients/CRAWL_POOL.md) |
+| Check whether the same static document changed | [Revalidate a strong ETag](docs/SPEC.md#conditional-static-navigation-source-build) |
+| Limit how long a session reuses pinned addresses | [Set a DNS recheck interval](docs/SPEC.md#dns-rechecks-source-build) |
+
+Version 1.5 also reuses selectors and parses large documents in chunks.
+In [two CLI trials](docs/results/cli-5c0e7ed/), median peak working memory
+fell 18.6% on the large fixture and rose 0.5% on the small one.
+
+## Earlier v1.4.0 checks
 
 The [release checks](docs/results/v1.4.0/) cover all 29 assets and
 the v1.3.0 upgrade. Median startup through tool discovery ranged from
