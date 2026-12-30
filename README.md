@@ -7,31 +7,33 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
 ## Benchmarks
 
-On Windows 11, the [v1.5 development build](docs/results/engine-5c0e7ed/) took
-**141.5 ms** for 20 local tasks at the median. Chrome for Testing took
-**11.2×** as long, Edge **13.5×** and Playwright Firefox **17.0×**.
+On Windows 11, the [v1.5 development build](docs/results/engine-991a76e/) took
+**172.2 ms** for 20 local tasks at the median. Chrome for Testing took
+**11.2×** as long, Edge **12.8×** and Playwright Firefox **24.4×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 11.2×, Edge 13.5×, Brave 12.8×, Playwright Firefox 17.0× and Playwright WebKit 8.2×.](docs/results/engine-5c0e7ed/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed)
+[![DashDOM speedup on this workload. Chrome 11.2×, Edge 12.8×, Brave 12.9×, Playwright Firefox 24.4× and Playwright WebKit 9.6×.](docs/results/engine-991a76e/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) ·
-[Timings and methodology](docs/results/engine-5c0e7ed/#windows-timing-and-memory) ·
-[Raw samples](docs/results/engine-5c0e7ed/timing/raw.jsonl.gz)
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e) ·
+[Timings and methodology](docs/results/engine-991a76e/#windows-timing-and-memory) ·
+[Raw samples](docs/results/engine-991a76e/timing/raw.jsonl.gz)
 
-The test used optimized Windows GNU build `5c0e7ed` over MCP and Playwright
+The test used optimized Windows GNU build `991a76e` over MCP and Playwright
 for the other browsers. The 80 rounds exclude startup. In a separate run,
-the highest sampled private memory was **7.9 MiB** for DashDOM and
-**673.7 MiB** for Chrome, including child processes. Brief peaks may be
-higher. A session endurance test ran every minute on this workstation.
-The results describe this local workload under shared load.
+the highest sampled private memory was **7.1 MiB** for DashDOM and
+**642.0 MiB** for Chrome, including child processes. Brief peaks may be
+higher. Two endurance tests ran every minute on this workstation.
+The results describe this local workload under shared load. Firefox varied
+widely, with a [95th percentile](docs/results/engine-991a76e/#windows-timing-and-memory)
+of 11.85 seconds per round.
 
-In a [separate concurrency trial](docs/results/engine-5c0e7ed/#concurrent-sessions-and-connections),
+In a [separate concurrency trial](docs/results/engine-991a76e/#concurrent-sessions-and-connections),
 four persistent workers handled 100 simultaneous sessions across ten rounds.
 All 1,000 samples passed. The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
 stopped after 6 h 52 min when two revisits failed. The full day remains unverified.
@@ -69,7 +71,25 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.4.0
+## New in v1.5.0
+
+Choose a concurrency limit for independent reads or crawl several sites
+with separate exports and budgets. Both schedulers are optional Python
+helpers in the [source tree](integrations/clients/). The native executable
+still works on its own.
+
+| Task | Where to start |
+| --- | --- |
+| Read a batch of static or scripted pages | [Run a bounded worker pool](integrations/clients/READ_POOL.md) |
+| Keep one busy domain from occupying every worker | [Schedule site crawls](integrations/clients/CRAWL_POOL.md) |
+| Check whether the same static document changed | [Revalidate a strong ETag](docs/SPEC.md#conditional-static-navigation-source-build) |
+| Limit how long a session reuses pinned addresses | [Set a DNS recheck interval](docs/SPEC.md#dns-rechecks-source-build) |
+
+Version 1.5 also reuses selectors and parses large documents in chunks.
+In [two CLI trials](docs/results/cli-5c0e7ed/), median peak working memory
+fell 18.6% on the large fixture and rose 0.5% on the small one.
+
+## Earlier v1.4.0 checks
 
 The [release checks](docs/results/v1.4.0/) cover all 29 assets and
 the v1.3.0 upgrade. Median startup through tool discovery ranged from

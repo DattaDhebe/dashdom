@@ -50,6 +50,14 @@
   non-null body again now rejects with `TypeError`. The [local comparison](docs/results/web-api/)
   checks this behavior against three browsers.
 
+## [1.5.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.5.0) · 2026-12-30
+
+This version adds scheduling controls for parallel reads and crawls.
+The [short Windows trial](docs/results/engine-991a76e/) passed 1,000
+sessions in ten rounds. The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
+on an earlier development build stopped after two failed revisits.
+The 24-hour and 300-workflow targets remain open.
+
 - Check 100 simultaneous sessions with a [loopback endurance test](benchmarks/compat/SOAK.md).
   Verify the duration, executable, peak memory, hourly release samples
   and clean shutdown before counting a full day.
@@ -81,6 +89,11 @@
   on a single document. Verify its initial state, close the network before
   dispatch and compare the settled answer with Chrome, Edge and Firefox
   using the [study collector](benchmarks/compat/COLLECT_ROSTER.md).
+
+The [1.x contract](docs/STABILITY.md) still covers the CLI and 22 MCP
+tools. The full Playwright API, the website compatibility target and
+independent isolation review remain open. See [measured performance](docs/BENCHMARKS.md)
+for build-specific timing and memory figures.
 
 ## [1.4.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.4.0) · 2026-12-30
 
