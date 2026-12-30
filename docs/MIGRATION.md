@@ -2,13 +2,22 @@
 
 [Español](#español) · [CLI and MCP contract](STABILITY.md) · [SDK examples](../integrations/clients/README.md)
 
-This guide describes the SDK and worker behavior in v1.9.0 and v2.0.0.
+This guide describes the SDK and worker behavior in v1.9.0 through v2.0.1.
 It assumes you already have a trusted executable and matching source
 or local packages. The [1.x and 2.x compatibility policy](STABILITY.md)
 covers the core CLI and MCP interfaces. Match SDKs, the Playwright bridge
 and worker helpers to the engine you deploy. The bridge covers a subset
 of Playwright. Test your specific operations separately. DashDOM executes
 JavaScript without graphical layout or screenshots.
+
+## Upgrade to 2.0.1
+
+Existing commands and SDK calls work unchanged. If a crawl uses
+`--recover-scripts`, check all three [issue counters](CRAWLING.md#partial-reads)
+before accepting text. A missing module dependency or a failing startup
+listener can now yield a partial result. Late classic failures can change
+an earlier clean classification to partial. Use a fresh checkpoint when
+comparing results across versions so a resumed crawl does not mix counts.
 
 ## Upgrade to 2.0.0
 

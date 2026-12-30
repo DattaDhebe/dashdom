@@ -20,7 +20,7 @@ use crate::{
         self, ArticlePage, ControlPage, Dom, ExtractedElement, PageSnapshot, TablePage, TextPage,
     },
     network::{Network, Request, ResponseBody, MAX_RESPONSE_BYTES},
-    script::{ActionResult, Kind, Script, State, Stores},
+    script::{ActionResult, Kind, Script, SourceIssue, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
 };
 
@@ -549,28 +549,18 @@ impl Browser {
                         script.src = Some(asset.url.into());
                     }
                     Ok(asset) => {
-                        let Some(issues) = &network.script_issues else {
+                        if !SourceIssue::Failed.record(&network) {
                             return Err(BrowserError::Script(format!(
                                 "script returned HTTP {}",
                                 asset.status
                             )));
-                        };
-                        issues.lock().unwrap().failed_sources += 1;
+                        }
                     }
                     Err(error) => {
-                        let Some(issues) = &network.script_issues else {
+                        if !SourceIssue::classify(&error)
+                            .is_some_and(|issue| issue.record(&network))
+                        {
                             return Err(error);
-                        };
-                        let mut issues = issues.lock().unwrap();
-                        match error {
-                            BrowserError::CrossOrigin
-                            | BrowserError::ContentPolicy
-                            | BrowserError::InvalidNavigationTarget
-                            | BrowserError::UrlPolicy(_) => issues.blocked_sources += 1,
-                            BrowserError::Http(_) | BrowserError::Dns(_) => {
-                                issues.failed_sources += 1
-                            }
-                            _ => return Err(error),
                         }
                     }
                 }

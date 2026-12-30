@@ -51,7 +51,7 @@ Resume an interrupted site separately from its own checkpoint.
 | `--compare-static` | off | Add a before-script control. Requires `--extract` and `--javascript` |
 | `--observe-button NAME` | unset | Observe [one reviewed button](#one-reviewed-button-source-build) on a single document. Requires `--compare-static` and an explicit `--max-subrequests` |
 | `--expect-before TEXT`, `--expect-absent` | unset | Require one matching text or no matching element before the click. Choose exactly one with `--observe-button` |
-| `--recover-scripts` | off | Continue a partial read after certain classic scripts fail. Requires `--javascript` |
+| `--recover-scripts` | off | Allow [partial reads](#partial-reads) after certain script or startup listener failures. Requires `--javascript` |
 | `--javascript` | off | Use a fresh JavaScript tab for every HTML page |
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5000 ms of DOM and network quiet. Requires `--javascript` |
@@ -314,20 +314,40 @@ answer externally and saves only digests and bounded metadata.
 ### Partial reads
 
 Crawling normally stops processing a page when an initial script fails.
-If you need to read the rest of a document despite a missing or blocked
-classic script, opt in to recovery.
+Use recovery when a partial answer is useful. For example, a missing
+analytics module can leave an independent article loader free to run.
 
 ```sh
 dashdom crawl https://example.org/ --javascript --extract h1 --compare-static --recover-scripts
 ```
 
-Inspect `pages[].script_issues` before using a partial result. The
-`blocked_sources`, `failed_sources` and `exceptions` counters describe
-policy refusals, load errors and recoverable classic script exceptions
-during initialization. Check the page error, robots and request counters
-too. A recovered page can have stale or incomplete content. This option
-does not enable new origins, retry refused requests, expand budgets or
-ignore module and runtime failures. Normal navigation and MCP stay strict.
+Check `pages[].error`, `pages[].script_issues`, `truncated` and the request
+counters before using the answer. Treat any positive issue count as a
+partial read. The extracted text can be stale or incomplete.
+
+| Counter | What it counts |
+| --- | --- |
+| `blocked_sources` | Script loads refused by the origin, document, robots or request policy |
+| `failed_sources` | Missing or failed script loads, including a dynamically inserted classic script that reports a load error |
+| `exceptions` | Exceptions in classic scripts and ordinary JavaScript errors in startup listeners |
+
+For a missing or denied static import, DashDOM skips the entire dependent
+module script. Three module tags sharing one missing file can count as
+three failures with one GET. A failed dependency never supplies empty
+exports. Tags excluded by document policy before loading are outside
+these counters. Source counts saturate at 64 per category.
+
+During browser-generated `readystatechange`, `DOMContentLoaded`, `load`
+and `pageshow`, a failing listener can leave later handlers free to run.
+Listener order, one-shot removal and propagation rules still apply. The
+65th recoverable exception stops the page. A late script can delay
+`load`, so use `--wait-for` with a reliable completion marker. The
+reported counts include events through the captured document revision.
+
+Module syntax, MIME and evaluation errors, invalid import maps, task
+failures and execution limits can still stop the read. The option does
+not replay refused requests or expand network permissions. It is
+unavailable for button observations. Normal navigation and MCP stay strict.
 
 The crawler passes each fetched document directly to the normal script loader.
 Script assets, module imports, fetch and XHR can make anonymous same-origin

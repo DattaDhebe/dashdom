@@ -1,6 +1,6 @@
 // Installed once per page. The host function and pending work stay private
 // to this closure. Host calls carry data, never interpolated source code.
-(host, locationJSON, language, javascript, observing, recordConsole) => {
+(host, locationJSON, language, javascript, observing, recordConsole, recordException) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
     let address = parse(locationJSON);
@@ -117,6 +117,17 @@
     const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onreset", "oninvalid", "onformdata", "onfocus", "onblur",
         "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"];
     const listeners = new WeakMap();
+    // Only the browser's own startup events can recover a listener. Never
+    // inspect a page-defined error name, message or stack in this path.
+    let readinessEvent = null;
+    const prototypeOf = Object.getPrototypeOf;
+    const ordinaryError = recordException && Set.prototype.has.bind(new Set([Error.prototype, TypeError.prototype,
+        ReferenceError.prototype, SyntaxError.prototype, RangeError.prototype,
+        URIError.prototype, EvalError.prototype]));
+    function listenerFailed(event, error) {
+        if (event !== readinessEvent || !recordException || !error ||
+            !ordinaryError(prototypeOf(error)) || !recordException(error)) throw error;
+    }
     function captures(options) {
         return typeof options === "boolean" ? options : !!options?.capture;
     }
@@ -135,8 +146,12 @@
                 // Compile in the page's global scope, outside the host closure.
                 if (source) handler = new Function("event", source);
             }
-            if (typeof handler === "function" && handler.call(current, event) === false)
-                event.preventDefault();
+            if (typeof handler === "function") {
+                let result;
+                try { result = handler.call(current, event); }
+                catch (error) { listenerFailed(event, error); }
+                if (result === false) event.preventDefault();
+            }
         }
         for (const entry of pending) {
             if (state.immediate) break;
@@ -144,9 +159,14 @@
             if (entry.once) removeListener(list, entry);
             state.passive = entry.passive;
             const fn = entry.fn;
-            if (typeof fn === "function") fn.call(current, event);
-            else fn.handleEvent(event);
-            state.passive = false;
+            try {
+                if (typeof fn === "function") fn.call(current, event);
+                else fn.handleEvent(event);
+            } catch (error) {
+                listenerFailed(event, error);
+            } finally {
+                state.passive = false;
+            }
         }
     }
     function removeListener(list, entry) {
@@ -1832,9 +1852,14 @@
         return image;
     }
     let readiness = "loading";
+    function dispatchReadiness(target, event) {
+        readinessEvent = event;
+        try { target.dispatchEvent(event); }
+        finally { readinessEvent = null; }
+    }
     function setReadiness(state) {
         readiness = state;
-        document.dispatchEvent(new Event("readystatechange"));
+        dispatchReadiness(document, new Event("readystatechange"));
     }
     Object.defineProperty(document, "URL", {get: () => address.href});
     Object.defineProperty(document, "documentURI", {get: () => address.href});
@@ -2920,14 +2945,14 @@
         const event = parse(message);
         if (event.type === "ready") {
             setReadiness("interactive");
-            document.dispatchEvent(new Event("DOMContentLoaded", {bubbles:true}));
+            dispatchReadiness(document, new Event("DOMContentLoaded", {bubbles:true}));
         } else if (event.type === "finishLoading") {
             if (readiness === "interactive" && !loadingScripts) {
                 setReadiness("complete");
                 const load = new Event("load");
                 eventState.get(load).documentLoad = true;
-                windowEvents.dispatchEvent(load);
-                windowEvents.dispatchEvent(new PageTransitionEvent("pageshow"));
+                dispatchReadiness(windowEvents, load);
+                dispatchReadiness(windowEvents, new PageTransitionEvent("pageshow"));
             }
         } else if (event.type === "traverse") {
             traverse(event.delta);

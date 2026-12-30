@@ -55,8 +55,11 @@ documentation and public information. Keep [local action workflows](INTERACTIONS
 static replay and public reads separate.
 
 The optional `--recover-scripts` mode uses the same tasks and request
-budgets. If a classic script failed during initialization, a successful
-read is classified as `partial_match` and excluded from `matched`.
+budgets. A successful read with any [script issue](../../docs/CRAWLING.md#partial-reads)
+is classified as `partial_match` and excluded from `matched`. Starting
+in 2.0.1 the counters include skipped module roots, ordinary startup
+listener errors and delayed classic script failures. Historical runs
+used narrower diagnostics.
 The result keeps the before-script match and script issue counts. An
 unchanged text match alone cannot verify that an interaction worked.
 

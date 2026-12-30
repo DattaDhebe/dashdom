@@ -1,4 +1,4 @@
-# DashDOM v2.0.0 reference
+# DashDOM v2.0.1 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -450,7 +450,7 @@ single-document observation.
 | `--compare-static` | off | Requires `--extract` and `--javascript`. Adds a [same-response control](CRAWLING.md#javascript-and-extraction) |
 | `--observe-button NAME` | absent | Run one [reviewed button observation](CRAWLING.md#one-reviewed-button-source-build) with networking closed before the click. Requires `--compare-static` and an explicit `--max-subrequests` |
 | `--expect-before TEXT`, `--expect-absent` | absent | Require exactly one of these initial states with `--observe-button` |
-| `--recover-scripts` | off | Requires `--javascript`. Report [partial reads](CRAWLING.md#partial-reads) after recoverable classic script errors |
+| `--recover-scripts` | off | Requires `--javascript`. Report [partial reads](CRAWLING.md#partial-reads) after recoverable script and startup listener failures |
 
 The crawler first checks `/robots.txt`, following at most five same-origin
 redirects. It honors DashDOM or wildcard user-agent groups, allow and

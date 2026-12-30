@@ -164,7 +164,7 @@ struct CrawlArgs {
     /// Require the observation target to be absent before activation.
     #[arg(long, requires = "observe_button")]
     expect_absent: bool,
-    /// Continue after individual classic script failures and report partial reads.
+    /// Continue after recoverable script or startup listener failures and report partial reads.
     #[arg(long, requires = "javascript")]
     recover_scripts: bool,
     /// Maximum script GETs across this invocation (0–128, default 32).

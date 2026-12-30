@@ -139,16 +139,27 @@ flowchart TD
     Release --> Active[Live document and QuickJS]
     Active --> Assets[Checked script requests]
     Assets --> Active
-    Active --> Ready[Wait for quiet and capture one revision]
-    Ready --> After[Read matched text and links]
+    Active --> Listeners[Dispatch startup events and process late scripts]
+    Listeners --> Ready[Wait for quiet and capture one revision]
+    Ready --> After[Read matched text, links and script issue counts]
     Before --> Compare[Classify the outcome]
     After --> Compare
-    Active --> Issues[Script failures and partial reads]
-    Issues --> Compare
+    Assets --> Missing[Cache failed module imports]
+    Missing -->|Recovery enabled| Skip[Skip dependent module root]
+    Skip --> Active
+    Missing -->|Strict| Failure[Page error]
+    Listeners -->|Fatal error or exhausted budget| Failure
+    Failure --> Compare
     Gate --> Denied[Unavailable or blocked]
     Denied --> Compare
     Compare --> Report[Counts and categories without page content]
 ```
+
+The [partial read option](CRAWLING.md#partial-reads) shares one exception
+budget across classic scripts and startup listeners. Only browser-generated
+readiness events use the recovery callback. Each failed module root counts
+once even when it reuses a cached refusal. A late script reports its result
+on the page thread before its handlers run.
 
 The [dashboard](compatibility.html) reads one of three archived runs.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each

@@ -194,6 +194,11 @@ JSON-LD, articles and tables and check the result against a local schema.
 Use [`--path-prefix /docs`](docs/CRAWLING.md#limit-requests-to-one-path)
 to limit a documentation crawl to one part of the site.
 
+When a page has a missing module or a broken startup listener,
+[`--javascript --recover-scripts`](docs/CRAWLING.md#partial-reads) lets
+independent scripts continue. Check `pages[].script_issues` before using
+the result. A late script failure can leave the text incomplete.
+
 ```sh
 dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --fingerprints --output first
 dashdom crawl https://example.org/ --sitemaps --pagination --adaptive --structured --incremental first/fingerprints.json --changed-only --output second

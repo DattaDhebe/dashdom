@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       recover:
-        description: Continue after classic script failures and count partial reads separately
+        description: Continue after recoverable script failures and count partial reads separately
         type: boolean
         default: false
   push:
-    branches: [codex/dashdom-v1-stability, codex/cluster-2-0]
+    branches: [codex/dashdom-v1-stability, codex/cluster-2-0, codex/crawl-recovery-2-0-1]
 
 permissions:
   contents: read

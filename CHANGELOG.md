@@ -1,5 +1,21 @@
 # DashDOM releases
 
+## [2.0.1](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.1) · 2026-12-30
+
+- Fix [partial reads](docs/CRAWLING.md#partial-reads) when a blocked
+  or missing static dependency prevents a later module from running.
+  Repeated references reuse the cached failure.
+- Continue startup listener delivery after ordinary errors in recovery
+  mode. Classic scripts and listeners share a 64-exception budget.
+- Include delayed script failures and listener exceptions in issue counts.
+  An existing crawl may now report a partial result where it previously
+  reported a clean one. See the [upgrade guide](docs/MIGRATION.md#upgrade-to-201).
+
+Normal navigation and MCP stay strict. Module syntax and evaluation
+errors can still stop the page. Full Playwright and sandbox coverage,
+independent review, seven-day stability and 95% website compatibility
+remain unverified.
+
 ## [2.0.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.0) · 2026-12-30
 
 Existing CLI and MCP integrations keep the [1.x contract](docs/STABILITY.md).

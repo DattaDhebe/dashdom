@@ -160,7 +160,7 @@ def main():
     parser.add_argument("--dashdom", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--recover-scripts", action="store_true",
-                        help="record partial reads separately when classic scripts fail")
+                        help="record partial reads separately after recoverable script failures")
     args = parser.parse_args()
     rows = plan()
     if digest(rows) != PLAN_SHA256:

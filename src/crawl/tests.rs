@@ -95,6 +95,103 @@ impl Site {
 <script src="/missing"></script>
 <script>throw new Error("sensitive message")</script>
 <script>document.querySelector("main").textContent = "Ready"</script>"#,
+                        "/startup" => r#"200 OK
+
+<main>Wait</main><script>
+const log = [];
+document.addEventListener("readystatechange", () => {
+    log.push("once");
+    throw new TypeError("private callback detail");
+}, {once: true, passive: true});
+document.addEventListener("readystatechange", () => log.push(document.readyState));
+document.addEventListener("DOMContentLoaded", {
+    handleEvent(event) {
+        log.push("ready");
+        event.stopImmediatePropagation();
+        throw new ReferenceError("private callback detail");
+    }
+});
+document.addEventListener("DOMContentLoaded", () => log.push("unexpected"));
+window.onload = () => {
+    log.push("property");
+    throw new Error("private callback detail");
+};
+window.addEventListener("load", () => log.push("load"));
+window.addEventListener("pageshow", () => {
+    const main = document.querySelector("main");
+    main.textContent = log.join(" ");
+    main.id = "done";
+});
+</script>"#,
+                        "/late-load" => r#"200 OK
+
+<main>Wait</main><script>
+document.addEventListener("DOMContentLoaded", () => {
+    const script = document.createElement("script");
+    script.src = "/late.js";
+    document.body.appendChild(script);
+});
+window.addEventListener("load", () => { throw new Error("private callback detail"); });
+window.addEventListener("load", () => queueMicrotask(() => {
+    const main = document.querySelector("main");
+    main.textContent += " loaded";
+    main.id = "done";
+}));
+</script>"#,
+                        "/late.js" => r#"200 OK
+Content-Type: application/javascript
+
+document.querySelector("main").textContent = "Chunk";"#,
+                        "/late-errors" => r#"200 OK
+
+<main>Wait</main><script>
+let errors = 0;
+for (const src of ["/missing", "/private", "/throws.js"]) {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onerror = () => ++errors;
+    document.body.appendChild(script);
+}
+window.addEventListener("load", () => {
+    const main = document.querySelector("main");
+    main.textContent = "Fallback " + errors;
+    main.id = "done";
+});
+</script>"#,
+                        "/throws.js" => r#"200 OK
+Content-Type: application/javascript
+
+throw new TypeError("private callback detail");"#,
+                        "/fake-exception" => r#"200 OK
+
+<main>Wait</main><script>
+document.addEventListener("DOMContentLoaded", () => {
+    throw Object.create(TypeError.prototype);
+});
+window.onload = () => { document.querySelector("main").id = "done"; };
+</script>"#,
+                        "/listeners-64" | "/listeners-65" => r#"200 OK
+
+<main>Wait</main><script>
+const count = location.pathname.endsWith("65") ? 65 : 64;
+for (let i = 0; i < count; ++i) {
+    document.addEventListener("DOMContentLoaded", () => { throw new Error("private callback detail"); });
+}
+document.addEventListener("DOMContentLoaded", () => {
+    const main = document.querySelector("main");
+    main.textContent = "Ready";
+    main.id = "done";
+});
+</script>"#,
+                        "/synthetic" => r#"200 OK
+
+<main>Wait</main><script>
+setTimeout(() => {
+    document.addEventListener("DOMContentLoaded", () => { throw new Error("private callback detail"); });
+    document.querySelector("main").id = "done";
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+}, 0);
+</script>"#,
                         "/compare" => r#"200 OK
 
 <main><p>Loading</p><p>Other</p></main>
@@ -226,6 +323,121 @@ async fn partial_crawls_report_skipped_classics_without_replaying_blocked_reques
         .unwrap();
     assert_eq!(result.javascript.unwrap().over_budget, 1);
     assert_eq!(*site.requests.lock().unwrap(), ["/robots.txt", "/partial"]);
+}
+
+async fn lifecycle_read(site: &Site, path: &str, recover_scripts: bool) -> CrawledPage {
+    let settings = CrawlSettings {
+        recover_scripts,
+        javascript: Some(ScriptOptions {
+            idle_ms: 5,
+            wait_for: Some("#done".into()),
+            ..Default::default()
+        }),
+        extract: Some(CrawlExtraction {
+            selector: "main".into(),
+            limit: 1,
+            compare_static: true,
+        }),
+        ..Default::default()
+    };
+    let url = format!("{}{path}", site.origin);
+    let mut result = crawl_with(&url, NetworkPolicy::new(true), options(), settings)
+        .await
+        .unwrap();
+    assert!(!serde_json::to_string(&result)
+        .unwrap()
+        .contains("private callback detail"));
+    assert_eq!(result.pages.len(), 1);
+    result.pages.pop().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn startup_listener_recovery_preserves_order_once_and_propagation() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let strict = lifecycle_read(&site, "/startup", false).await;
+    assert_eq!(strict.error, Some("javascript"));
+    assert!(!strict.control.unwrap().initialized);
+    assert!(strict.script_issues.is_none());
+
+    let page = lifecycle_read(&site, "/startup", true).await;
+    assert_eq!(page.error, None, "{page:?}");
+    let control = page.control.unwrap();
+    assert!(control.initialized);
+    assert_eq!(control.texts, ["Wait"]);
+    assert_eq!(
+        page.texts.unwrap(),
+        ["once interactive ready complete property load"]
+    );
+    let issues = page.script_issues.unwrap();
+    assert_eq!(issues.exceptions, 3);
+    assert_eq!((issues.failed_sources, issues.blocked_sources), (0, 0));
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/robots.txt", "/startup", "/robots.txt", "/startup"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recovery_reports_late_classic_errors_and_respects_robots() {
+    let site = Site::new("200 OK\n\nUser-agent: *\nDisallow: /private\n").await;
+    let page = lifecycle_read(&site, "/late-errors", true).await;
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.unwrap(), ["Fallback 2"]);
+    let issues = page.script_issues.unwrap();
+    assert_eq!(issues.exceptions, 1);
+    assert_eq!((issues.failed_sources, issues.blocked_sources), (1, 1));
+    let mut requests = site.requests.lock().unwrap().clone();
+    requests.sort();
+    assert_eq!(
+        requests,
+        ["/late-errors", "/missing", "/robots.txt", "/throws.js"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn startup_recovery_requires_an_actual_error() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let page = lifecycle_read(&site, "/fake-exception", true).await;
+    assert_eq!(page.error, Some("javascript"));
+    assert_eq!(page.script_issues.unwrap().exceptions, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn load_listener_recovery_counts_errors_after_a_dynamic_classic() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let page = lifecycle_read(&site, "/late-load", true).await;
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.unwrap(), ["Chunk loaded"]);
+    let issues = page.script_issues.unwrap();
+    assert_eq!(issues.exceptions, 1);
+    assert_eq!((issues.failed_sources, issues.blocked_sources), (0, 0));
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        ["/robots.txt", "/late-load", "/late.js"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn startup_listener_recovery_stops_after_64_exceptions() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let at_limit = lifecycle_read(&site, "/listeners-64", true).await;
+    assert_eq!(at_limit.error, None, "{at_limit:?}");
+    assert_eq!(at_limit.texts.unwrap(), ["Ready"]);
+    assert_eq!(at_limit.script_issues.unwrap().exceptions, 64);
+    let over = lifecycle_read(&site, "/listeners-65", true).await;
+    assert_eq!(over.error, Some("javascript"));
+    assert!(over.texts.is_none());
+    assert_eq!(over.script_issues.unwrap().exceptions, 64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn synthetic_ready_event_in_a_timer_stays_strict() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let page = lifecycle_read(&site, "/synthetic", true).await;
+    assert!(page.control.unwrap().initialized);
+    assert_eq!(page.error, Some("javascript"));
+    assert!(page.texts.is_none());
+    assert_eq!(page.script_issues.unwrap().exceptions, 0);
 }
 
 #[test]

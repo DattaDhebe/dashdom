@@ -7,7 +7,7 @@ mod indexed;
 mod locale;
 mod modules;
 mod worker;
-pub(crate) use modules::{Kind, Source};
+pub(crate) use modules::{Kind, Source, SourceIssue};
 
 use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
 use serde::{Deserialize, Serialize};
@@ -438,7 +438,8 @@ impl PageLoop {
         };
         context.with(|ctx| {
             let imports = dynamic::Imports::install(&ctx, modules.clone());
-            let bindings = with_binding_budget(&deadline, &self.token, || self.bind(&ctx, &url));
+            let bindings =
+                with_binding_budget(&deadline, &self.token, || self.bind(&ctx, &url, &modules));
             let dispatch = match bindings {
                 Ok(dispatch) => dispatch,
                 Err(message) => {
@@ -491,6 +492,16 @@ impl PageLoop {
                     || (event["type"] == "task"
                         && (event.get("status").is_some() || event.get("error").is_some()));
                 if event["type"] == "task" {
+                    // Account for a late classic only when its failure reaches
+                    // the page. A response can arrive while another turn is read.
+                    if event.get("classic") == Some(&Value::Null) {
+                        let issue = if event["blocked"] == true {
+                            SourceIssue::Blocked
+                        } else {
+                            SourceIssue::Failed
+                        };
+                        issue.record(&self.network);
+                    }
                     if event.get("error").is_some() {
                         self.network.observation_rejected();
                     }
@@ -714,7 +725,12 @@ impl PageLoop {
         })
     }
 
-    fn bind<'js>(&self, ctx: &Ctx<'js>, url: &Url) -> rquickjs::Result<Function<'js>> {
+    fn bind<'js>(
+        &self,
+        ctx: &Ctx<'js>,
+        url: &Url,
+        modules: &modules::Modules,
+    ) -> rquickjs::Result<Function<'js>> {
         let state = self.state.clone();
         let stores = self.stores.clone();
         let origin = url.origin().ascii_serialization();
@@ -772,6 +788,17 @@ impl PageLoop {
         let console = Function::new(ctx.clone(), move |level: u8, argc: u32| {
             state.console.lock().unwrap().record(level, argc);
         })?;
+        let record_exception = if modules.recovering() {
+            let modules = modules.clone();
+            Some(Function::new(
+                ctx.clone(),
+                move |error: rquickjs::Value<'js>| {
+                    error.is_error() && modules.record_script_exception()
+                },
+            )?)
+        } else {
+            None
+        };
         let install = browser_installer(ctx, &self.token)?;
         let location = crate::document::location_fields(url);
         install.call((
@@ -781,6 +808,7 @@ impl PageLoop {
             self.javascript && self.network.content.inline(None, true),
             self.network.observing(),
             console,
+            record_exception,
         ))
     }
 }
@@ -864,7 +892,9 @@ fn dispatch_turn<'js>(
             continue;
         }
         if source.kind == Kind::Module {
-            pending.push(modules.start(ctx, index, source)?);
+            if let Some(promise) = modules.start(ctx, index, source)? {
+                pending.push(promise);
+            }
             ctx.drain_jobs().map_err(|_| failure())?;
             continue;
         }
@@ -884,6 +914,7 @@ fn dispatch_turn<'js>(
                 && error.is_exception()
                 && name.as_deref() != Some("InternalError")
                 && Instant::now() < deadline.get()
+                && (!modules.recovering() || modules.record_script_exception())
             {
                 event["scriptError"] = Value::Bool(true);
             } else if event["type"] == "ready"
@@ -901,7 +932,7 @@ fn dispatch_turn<'js>(
                     )
                 )
                 && Instant::now() < deadline.get()
-                && modules.record_classic_exception()
+                && modules.record_script_exception()
             {
                 // Only the read-only crawl opts in. Keep the normal job drain
                 // and remaining script order, even when this resource failed.

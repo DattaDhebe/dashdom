@@ -46,6 +46,7 @@ jobs:
         run: |
           python -B benchmarks/compat/test_compat.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
+          python -B benchmarks/compat/test_recovery_fixture.py -v
           python -B benchmarks/compat/test_roster.py -v
           python -B benchmarks/compat/test_review_tasks.py -v
           python -B benchmarks/compat/test_collect_roster.py -v
@@ -365,6 +366,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/workflows.py --project --dashdom $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/recovery.py --dashdom $env:DASHDOM_BIN
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_policy.py $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $env:DASHDOM_BIN -v
@@ -513,6 +516,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/workflows.py --project --dashdom $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B benchmarks/compat/recovery.py --dashdom $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_policy.py $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/isolation/test_isolation.py --dashdom $exe -v
@@ -659,20 +664,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 2.0.0
+          ## New in 2.0.1
 
-          * Match the three reference browsers on four [custom element timing checks](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/web-api#definition-timing).
-          * Embed the [Rust static reader](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/docs/RUST.md). Use [Go](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/go) or [Java](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/java) clients. The 1.x CLI and MCP contracts continue in 2.x. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/docs/MIGRATION.md#upgrade-to-200).
-          * Share approved reading lists through a [static worker queue](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/cluster) with roles, quotas and retention controls. Each read starts a fresh worker with JavaScript disabled.
-          * Add [human review](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/integrations/workflows/APPROVALS.md) to a button action on a separate interactive tab.
-          * A [single Windows host](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/static-sessions) held 500 static tabs open. The [six-browser development comparison](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/engine-4275478) returned 1,600 correct answers per browser.
+          * With [partial reads](https://github.com/DattaDhebe/dashdom/blob/v2.0.1/docs/CRAWLING.md#partial-reads) enabled, a missing static import skips the dependent module. Independent modules can still fill the page.
+          * Keep later startup listeners running after an ordinary JavaScript error. Classic scripts and listeners share a limit of 64 recovered exceptions.
+          * Count failed dynamic classic scripts and late listener errors through the captured document revision. See the [upgrade notes](https://github.com/DattaDhebe/dashdom/blob/v2.0.1/docs/MIGRATION.md#upgrade-to-201).
 
           ## Remaining limitations
 
-          * The [100-site study](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/web-reads#v20-preview) recorded 18 clean and 33 partial matches. All 51 phrases were already in the HTML.
-          * The coordinator stores jobs in memory. Live multi-host deployment, Kubernetes and durable recovery remain unverified.
-          * The development measurements exceeded the 50 ms and 5 MiB targets. The seven-day run and a 95% success rate across 2,000 website workflows remain unverified.
-          * Playwright support is partial. OS restrictions vary and the [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/integrations/isolation/REVIEW.md) is pending.
+          * Recovered text can be incomplete. Module syntax and evaluation errors, invalid MIME types and task failures can still stop a read. Default navigation and MCP stay strict.
+          * The [public read study](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/web-reads) covers 100 read tasks. Success on 95% of 2,000 independent website workflows remains unverified.
+          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.1/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
 
           ## Install
 

@@ -12,6 +12,8 @@ pub use fingerprints::{Change, Fingerprint, FingerprintReport};
 #[cfg(test)]
 mod map_tests;
 mod maps;
+#[cfg(test)]
+mod module_recovery_tests;
 mod pacing;
 mod paths;
 use pacing::Pace;
@@ -102,7 +104,7 @@ pub struct CrawlSettings {
     pub language: Option<String>,
     /// Read ordered, bounded element texts in the same revision as the links.
     pub extract: Option<CrawlExtraction>,
-    /// Continue after recoverable classic script failures, with explicit counters.
+    /// Continue after recoverable script and startup listener failures, with explicit counters.
     pub recover_scripts: bool,
     /// Execute JS in a fresh, anonymous tab for each HTML document.
     pub javascript: Option<ScriptOptions>,
@@ -166,7 +168,7 @@ impl PreparedExtraction {
     }
 }
 
-/// Incomplete classic script execution. No source URLs, text or stack traces.
+/// Incomplete script execution. No source URLs, text or stack traces.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ScriptIssues {
     pub blocked_sources: usize,
@@ -547,10 +549,8 @@ async fn visit(
             },
         )
         .await;
-        if let Some(counts) = issues {
-            page.script_issues = Some(counts.lock().unwrap().clone());
-        }
-        let mut tab = loaded?;
+        let snapshot_issues = || issues.as_ref().map(|counts| counts.lock().unwrap().clone());
+        let mut tab = loaded.inspect_err(|_| page.script_issues = snapshot_issues())?;
         if let Some(control) = &mut page.control {
             control.initialized = true;
         }
@@ -561,7 +561,8 @@ async fn visit(
                 Some(Duration::from_millis(js.idle_ms)),
                 Duration::from_secs(10),
             )
-            .await?;
+            .await
+            .inspect_err(|_| page.script_issues = snapshot_issues())?;
         let ready = if let Some(plan) = &access.button {
             plan.activate(access, &mut tab, ready.revision, page)
                 .await?
@@ -571,6 +572,9 @@ async fn visit(
         // Use one revision for the content and its discovered links.
         let (found, texts, overview, structured) =
             tab.read_page(0, Some(ready.revision), |dom| {
+                // A late script can postpone load until after initialization.
+                // Collect its counters in the same turn as the extracted text.
+                page.script_issues = snapshot_issues();
                 if let Some(plan) = &access.button {
                     plan.check_route(dom)?;
                 }
