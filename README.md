@@ -227,6 +227,11 @@ eight SPA history cases, eight in-memory IndexedDB cases and
 [ten locale checks](docs/results/web-api/#locale-identifiers).
 The tests run on local documents and add no public website passes.
 
+In a [separate event stream test](docs/results/web-api/#server-sent-events),
+all four delivered two messages while the server kept the response open.
+The development build supports one bounded, same-origin subscription
+per page at a time.
+
 ### JavaScript interactions
 
 DashDOM, Chrome, Edge and Firefox each passed **57 of 57**

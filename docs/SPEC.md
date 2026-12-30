@@ -1137,6 +1137,50 @@ Storage remains in memory by default. Only preferences selected in an
 explicit origin-bound profile can survive a process restart. There is
 no cross-tab sharing or storage-event delivery.
 
+### Server-sent events
+
+The v1.6 development build handles a bounded subset of
+[server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html).
+Listen for updates and close the subscription once you have an answer.
+
+```js
+const feed = new EventSource("/events");
+feed.addEventListener("departure", event => {
+    document.querySelector("output").textContent = event.data;
+    feed.close();
+});
+feed.onerror = () => {
+    document.querySelector("output").textContent = "Schedule unavailable";
+};
+```
+
+The page can hold one active subscription. It makes a same-origin GET,
+checks `connect-src` and rechecks redirect destinations. The response
+must be HTTP 200 with `text/event-stream` and identity encoding.
+Ordinary sessions apply their same-origin cookie policy. Scripted crawls
+remain anonymous and apply their existing robots, pacing and request
+limits. Reviewed button observations disallow event streams.
+
+`onopen`, `onmessage`, `onerror` and named listeners run on the page's
+event loop. Text is decoded as UTF-8. Consecutive data lines join with
+newlines. `MessageEvent` includes `data`, `origin` and `lastEventId`.
+`readyState` is 0 while connecting, 1 while open and 2 after closing.
+Calling `close()` cancels the request and suppresses subsequent callbacks.
+Waiting for network quiet includes the open stream.
+
+| Per connection | Limit |
+| --- | ---: |
+| Total time including request setup, redirects and callbacks | 5 seconds |
+| Response body | 64 KiB |
+| Complete messages | 32 |
+
+EOF, request errors and exhausted limits end the subscription with an
+error event. There is no automatic reconnection, retry timer, cross-origin
+access or `withCredentials: true` mode. Wait for the selected content
+when the subscription can outlive the read. The
+[loopback test](results/web-api/#server-sent-events) keeps the response
+open until the browser has read the second message.
+
 ### Locale identifiers
 
 The v1.6 development build supports a subset of [ECMA-402](https://tc39.es/ecma402/#locale-objects).

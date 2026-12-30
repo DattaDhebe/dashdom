@@ -174,3 +174,29 @@ Replay the two reports offline from the repository root.
 python -B benchmarks/compat/web_api.py --suite locale --compare \
   docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
 ```
+
+## Server-sent events
+
+The [streaming fixture](../../../benchmarks/compat/event_stream.py)
+keeps the HTTP response open until the browser reads the answer.
+The original DashDOM build requested the HTML alone. The updated build,
+Chrome for Testing 159.0.8154.112, Edge 159.0.4402.78 and Playwright
+Firefox 162.0.1 each received both messages before the server ended the
+stream. Each made one document GET and one subscription GET. With scripts
+disabled, all four requested only the document and saw the pending state.
+
+| Engine | [Before](sse-before.json) | [After](sse-after.json) |
+| --- | --- | --- |
+| DashDOM | No subscription | Both messages before EOF |
+| Chrome, Edge and Firefox | Both messages before EOF | Both messages before EOF |
+
+The test checks the open event, connection states, a named event, a
+UTF-8 multiline message, the retained event ID and origin, and closing
+from the message handler. It runs separately from the local API table.
+The baseline used an optimized Windows GNU build of `5d78b9e`. The
+candidate used a Windows GNU debug build containing the EventSource
+changes. The reports identify the executables by SHA-256. This compares
+behavior only and gives no public website credit.
+
+See [limits](../../SPEC.md#server-sent-events) and
+[reproduction instructions](../../../benchmarks/compat/WEB_API.md#server-sent-events).

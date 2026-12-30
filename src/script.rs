@@ -29,7 +29,7 @@ use url::Url;
 use crate::{
     browser::BrowserError,
     document::Dom,
-    network::{Network, Request},
+    network::{EventStream, Network, Request},
 };
 
 // Only the bundled installer may use the longer cold-start budget.
@@ -188,6 +188,8 @@ struct Task {
     classic: Option<String>,
     #[serde(default)]
     xhr: bool,
+    #[serde(default, rename = "eventSource")]
+    event_source: bool,
     #[serde(default)]
     cancellable: bool,
 }
@@ -353,6 +355,9 @@ impl PageLoop {
                 }
             };
             let mut work = JoinSet::new();
+            // Only one undelivered stream notification is allowed. Every
+            // callback, including its microtasks, finishes before the next read.
+            let (streams, mut deliveries) = mpsc::channel(1);
             let mut cancellations = HashMap::<u32, CancellationToken>::new();
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
@@ -470,7 +475,10 @@ impl PageLoop {
                     }
                     let request = task.request.is_some();
                     let cancellable = task.cancellable;
-                    let job = task.run(self.network.clone(), url.clone());
+                    let stream = task
+                        .event_source
+                        .then(|| EventStream::new(id, streams.clone()));
+                    let job = task.run(self.network.clone(), url.clone(), stream);
                     if cancellable {
                         let token = CancellationToken::new();
                         cancellations.insert(id, token.clone());
@@ -504,6 +512,7 @@ impl PageLoop {
             // block_on before entering QuickJS, including after a timer.
             enum Next {
                 Stop,
+                Stream(Value, oneshot::Sender<()>),
                 Action(Option<QueuedAction>),
                 Task(Option<Result<Value, tokio::task::JoinError>>),
             }
@@ -513,11 +522,18 @@ impl PageLoop {
                         biased;
                         _ = self.token.cancelled() => Next::Stop,
                         action = self.receive.recv() => Next::Action(action),
+                        Some((event, ack)) = deliveries.recv() => Next::Stream(event, ack),
                         task = work.join_next(), if !work.is_empty() => Next::Task(task),
                     }
                 });
                 match next {
                     Next::Stop | Next::Action(None) => return Ok(()),
+                    Next::Stream(event, ack) => {
+                        if !ack.is_closed() {
+                            turn(event, Vec::new(), &mut work, None)?;
+                            let _ = ack.send(());
+                        }
+                    }
                     Next::Action(Some(QueuedAction {
                         event,
                         revision,
@@ -774,9 +790,15 @@ fn dispatch_turn<'js>(
 }
 
 impl Task {
-    async fn run(self, network: Arc<Network>, origin: Url) -> Value {
+    async fn run(self, network: Arc<Network>, origin: Url, stream: Option<EventStream>) -> Value {
         let id = self.id;
         if let Some(request) = self.request {
+            if let Some(stream) = stream {
+                // An open or message turn keeps the request active. Only
+                // this terminal task (or cancellation) retires the request.
+                let _ = network.event_source(request, &origin, &stream).await;
+                return json!({"type":"task","id":id,"error":"event stream ended"});
+            }
             match network.fetch(request, Some(&origin), self.xhr).await {
                 Ok((url, status, body)) => json!({
                     "type":"task","id":id,"url":url.as_str(),"status":status,"body":body

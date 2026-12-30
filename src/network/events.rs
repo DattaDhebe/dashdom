@@ -1,4 +1,4 @@
-//! A small, per-document completion journal for JS fetch and XHR.
+//! A small, per-document completion journal for Fetch, XHR and EventSource.
 //! A dropped transport future is a cancellation, not an HTTP response.
 use super::{Arc, Request, StdMutex, Url};
 use serde_json::{json, Value};
@@ -69,6 +69,12 @@ impl RequestLog {
         })
     }
 
+    pub(super) fn event_source(&self, request: &Request, origin: &Url) -> Option<InFlight<'_>> {
+        let mut event = self.start(request, Some(origin), false)?;
+        event.record.kind = "EventSource";
+        Some(event)
+    }
+
     pub(crate) fn read(&self, after: u64, scheduled: bool) -> Option<Value> {
         let journal = self.0.lock().unwrap();
         if after > journal.sequence {
@@ -107,6 +113,27 @@ impl Drop for InFlight<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn event_source_logs_one_redacted_record_per_connection() {
+        let log = RequestLog::default();
+        let base = Url::parse("https://example.org/").unwrap();
+        let request = Request::get("/events?topic=private#fragment");
+        let open = log.event_source(&request, &base).unwrap();
+        assert_eq!(log.read(0, true).unwrap()["cursor"], 0);
+        drop(open);
+        log.event_source(&request, &base).unwrap().finish(Some(200));
+        let result = log.read(0, false).unwrap();
+        assert_eq!(
+            result["events"],
+            json!([
+                {"id":1, "kind":"EventSource", "method":"GET", "url":"https://example.org/events",
+                 "status":null, "cancelled":true},
+                {"id":2, "kind":"EventSource", "method":"GET", "url":"https://example.org/events",
+                 "status":200, "cancelled":false}
+            ])
+        );
+    }
 
     #[test]
     fn completion_order_and_limited_metadata() {

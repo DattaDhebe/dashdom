@@ -287,6 +287,38 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### Streaming events
+
+The [EventSource transport](../src/network/event_source.rs) uses the
+same request path as Fetch for origin, policy and redirect checks.
+The [parser](../src/network/event_source/parser.rs) retains partial lines
+across HTTP chunks and emits complete records at blank lines.
+
+```mermaid
+sequenceDiagram
+    participant Page as QuickJS page
+    participant IO as Network task
+    participant Server as Same-origin stream
+    Page->>IO: Schedule one cancellable GET
+    IO->>Server: Request event stream
+    Server-->>IO: Return HTTP 200 and event MIME type
+    IO->>Page: Dispatch open
+    Page-->>IO: Finish the turn
+    loop While active and within limits
+        Server-->>IO: Send UTF-8 event data
+        IO->>Page: Deliver one complete record
+        Page-->>IO: Finish listeners and microtasks
+    end
+    Page->>IO: Close subscription
+    IO-->>Page: Retire the pending request once
+```
+
+Only one delivery can await acknowledgment. Closing during a callback
+removes the subscription before the next delivery. An open or message
+event keeps the request active for idle checks. The request journal
+records the endpoint and terminal outcome under `EventSource` and
+discards query parameters, event IDs and payloads.
+
 ### Custom element upgrades
 
 Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).

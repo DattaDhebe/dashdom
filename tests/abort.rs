@@ -1,4 +1,7 @@
 //! Exercise cancellation in a live QuickJS page, including the HTTP transport.
+#[path = "abort/event_source.rs"]
+mod event_source;
+
 use dashdom::{browser::Browser, security::NetworkPolicy};
 use std::time::Duration;
 use tokio::{
@@ -35,10 +38,14 @@ async fn reply_status(mut socket: TcpStream, status: &str, body: &str) {
 }
 
 async fn page(script: &str) -> (Browser, TcpListener) {
+    page_with_head("", script).await
+}
+
+async fn page_with_head(head: &str, script: &str) -> (Browser, TcpListener) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let body = format!(
-        r#"<!doctype html><p id="status"></p><button>Search</button>
+        r#"<!doctype html>{head}<p id="status"></p><button>Search</button>
         <script>const output = document.querySelector('#status'); {script}</script>"#
     );
     let mut tab = Browser::new(NetworkPolicy::new(true));

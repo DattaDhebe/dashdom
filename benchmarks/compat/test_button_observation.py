@@ -52,6 +52,9 @@ CASES = (
     Case("retry option", invalid_options=("--retries", "1")),
     Case("recovery option", invalid_options=("--recover-scripts",)),
     Case("fetch", GUARD, "fetch('/forbidden').catch(() => {});"),
+    Case("event stream", GUARD, "new EventSource('/forbidden');"),
+    Case("pre-click event stream", GUARD,
+         extra_html="<script>new EventSource('/forbidden').close();</script>"),
     Case("later fetch", GUARD, "setTimeout(() => fetch('/forbidden').catch(() => {}), 5);"),
     Case("cancelled fetch", GUARD, """
         const controller = new AbortController();
@@ -166,7 +169,7 @@ def verify(case, proc, url, journal):
     check((page["url"], page["depth"], page["status"]) == (url, 0, 200), "wrong document")
     check("attempt" not in page and "script_issues" not in page, "unexpected retry or recovery")
     control = dict(texts=[] if case.absent else ["Static"], initialized=not case.restricted,
-                   script_candidates=1)
+                   script_candidates=1 + case.extra_html.count("<script>"))
     check(page["control"] == control, "incorrect static control")
     proof = report["observation"]
     if case.errors:

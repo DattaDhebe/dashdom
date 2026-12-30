@@ -1,0 +1,115 @@
+{
+  "format": "dashdom-local-event-stream-v1",
+  "public_corpus_credit": 0,
+  "fixture_sha256": "bb066853cd2d0d8af48d944c65ec7f9900ff819f0925b4d5e9679edefc1ea4dc",
+  "dashdom_sha256": "cebc88adebc3bc4733f2a33d18b548b7e50c1aa3d8fc6c7f22e3766e5d06f12f",
+  "expected": {
+    "constants": [
+      0,
+      1,
+      2
+    ],
+    "connecting": 0,
+    "open": [
+      "open",
+      1
+    ],
+    "named": [
+      "station",
+      "North",
+      "147",
+      1,
+      true
+    ],
+    "named_origin": "<origin>",
+    "message": [
+      "message",
+      "Caf\u00e9\nplatform 2",
+      "147",
+      1,
+      true
+    ],
+    "message_origin": "<origin>",
+    "closed": 2
+  },
+  "engines": {
+    "dashdom": {
+      "version": "dashdom 1.4.0",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [
+          "requests"
+        ],
+        "requests": [
+          "/board.html"
+        ],
+        "delivered_before_eof": false,
+        "hold_expired": false
+      },
+      "passed": false
+    },
+    "chrome": {
+      "version": "159.0.8154.112",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/events"
+        ],
+        "delivered_before_eof": true,
+        "hold_expired": false
+      },
+      "passed": true
+    },
+    "edge": {
+      "version": "159.0.4402.78",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/events"
+        ],
+        "delivered_before_eof": true,
+        "hold_expired": false
+      },
+      "passed": true
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/events"
+        ],
+        "delivered_before_eof": true,
+        "hold_expired": false
+      },
+      "passed": true
+    }
+  },
+  "verified_by_all": false
+}

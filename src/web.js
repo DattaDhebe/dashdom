@@ -2360,6 +2360,73 @@
     function fetch(url, options = {}) {
         return requestResource(url, options ?? {}, false);
     }
+    class MessageEvent extends Event {
+        constructor(type, init = {}) {
+            super(type, init);
+            Object.defineProperties(this, {
+                data:{value:init.data ?? null, enumerable:true},
+                origin:{value:String(init.origin ?? ""), enumerable:true},
+                lastEventId:{value:String(init.lastEventId ?? ""), enumerable:true},
+                source:{value:null, enumerable:true},
+                ports:{value:Object.freeze([]), enumerable:true}
+            });
+        }
+    }
+    // A single stream can be active on a page. The transport waits for a
+    // complete JS turn after each delivery, including close() in a microtask.
+    const eventSources = new WeakMap();
+    let activeSource = null;
+    function streamRecord(source) {
+        const state = eventSources.get(source);
+        if (!state) throw new TypeError("expected EventSource");
+        return state;
+    }
+    class EventSource extends EventTarget {
+        constructor(url, init = {}) {
+            super();
+            if (!arguments.length) throw new TypeError("expected event stream URL");
+            if (observing) rejectObservation();
+            if (init?.withCredentials)
+                throw new DOMException("credential mode unavailable", "NotSupportedError");
+            let target;
+            try { target = invoke("resolveURL", -1, url); }
+            catch { throw new DOMException("invalid event stream URL", "SyntaxError"); }
+            if (activeSource !== null)
+                throw new DOMException("one event stream per page", "QuotaExceededError");
+            const state = {url:target, ready:0};
+            eventSources.set(this, state);
+            this.onopen = this.onmessage = this.onerror = null;
+            state.id = enqueue({request:{url:target}, eventSource:true, cancellable:true}, result => {
+                if (state.ready === 2) return;
+                if (result.type === "task") {
+                    // EOF, deadline and failed requests all end this single
+                    // attempt. Do not retry a GET in the background.
+                    activeSource = null;
+                    state.ready = 2;
+                    this.dispatchEvent(new Event("error"));
+                } else if (result.open === true) {
+                    state.ready = 1;
+                    this.dispatchEvent(new Event("open"));
+                } else if (state.ready === 1) {
+                    this.dispatchEvent(new MessageEvent(result.kind, result));
+                }
+            });
+            activeSource = state.id;
+        }
+        get url() { return streamRecord(this).url; }
+        get readyState() { return streamRecord(this).ready; }
+        get withCredentials() { streamRecord(this); return false; }
+        close() {
+            const state = streamRecord(this);
+            if (state.ready === 2) return;
+            state.ready = 2;
+            activeSource = null;
+            cancelTask(state.id);
+        }
+    }
+    for (const object of [EventSource, EventSource.prototype])
+        for (const [key, value] of Object.entries({CONNECTING:0, OPEN:1, CLOSED:2}))
+            Object.defineProperty(object, key, {value, enumerable:true});
     function requestResource(url, options, xhr) {
         const promise = new Promise((resolve, reject) => {
             const method = String(options.method || "GET").toUpperCase();
@@ -2764,7 +2831,7 @@
         IdleDeadline, PageTransitionEvent,
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });
-    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader});
+    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource, MessageEvent});
     return message => {
         const event = parse(message);
         if (event.type === "ready") {
@@ -2782,6 +2849,8 @@
             traverse(event.delta);
         } else if (event.type === "fragment") {
             changeFragment(event.url);
+        } else if (event.type === "eventSource") {
+            pending.get(event.id)?.callback(event);
         } else if (event.type === "task") {
             const task = pending.get(event.id);
             pending.delete(event.id);

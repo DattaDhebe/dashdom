@@ -160,7 +160,7 @@ class Action(unittest.TestCase):
             replay.texts[phase] = texts
             self.assertNotEqual(replay.run()["result"], "observed")
             replay.buttons.evaluate_all.assert_not_called()
-        for limit, loads in [(1, []), (0, ["fetch"]), (1, ["fetch", "xhr"])]:
+        for limit, loads in [(1, []), (0, ["fetch"]), (1, ["fetch", "xhr"]), (0, ["eventsource"])]:
             replay = Replay(subrequests=limit)
             replay.loads = loads
             self.assertEqual(replay.run(), {"result": "partial"})

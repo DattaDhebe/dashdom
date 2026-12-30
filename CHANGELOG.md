@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Read [server-sent events](docs/SPEC.md#server-sent-events) incrementally.
+  Each page supports one active same-origin stream. The reader delivers
+  named messages, preserves event IDs and stops on `close()` or a limit.
+  It never reconnects automatically.
+
 - Normalize [language tags](docs/SPEC.md#locale-identifiers) with
   `Intl.getCanonicalLocales()` and `Intl.Locale`. Expand or minimize
   likely subtags and preserve Unicode options across transformations.

@@ -72,6 +72,7 @@ jobs:
           python -B benchmarks/compat/test_wpt_encoding.py
           python -B scripts/test_compare_builds.py
           python -B benchmarks/compat/test_import_meta.py
+          python -B benchmarks/compat/test_event_stream.py
           python -B benchmarks/compat/web_api.py --compare docs/results/web-api/before.json docs/results/web-api/after.json
           python -B benchmarks/compat/web_api.py --suite data --compare docs/results/web-api/data-before.json docs/results/web-api/data-after.json
           python -B benchmarks/compat/web_api.py --suite locale --compare docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
@@ -127,6 +128,7 @@ jobs:
           python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite locale --dashdom target/release/dashdom
           python -B benchmarks/compat/import_meta.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/event_stream.py --dashdom target/release/dashdom
       - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
         run: |

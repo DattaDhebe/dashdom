@@ -349,7 +349,8 @@ def reference(browser, task):
                         data = receive(sys.stdin.buffer, 4 * 1024 * 1024)
                         subrequests += 1
                     else:
-                        if req.resource_type == "document" or req.method != "GET":
+                        if (req.resource_type == "document" or req.method != "GET"
+                                or (action and req.resource_type == "eventsource")):
                             issues.add(True)
                         route.abort()
                         return

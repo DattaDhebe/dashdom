@@ -99,6 +99,25 @@ These are focused local API checks. They contribute zero public website
 passes. They do not exercise network fetches, live streaming, binary
 response bodies or the full set of DOM mutation algorithms.
 
+### Server-sent events
+
+The [event stream runner](event_stream.py) hosts the same loopback
+document and HTTP chunks for each engine. With JavaScript off it expects
+one document GET and a pending answer. With JavaScript on it permits
+exactly one additional GET. The handler keeps the stream open until the
+browser reads the result. The check fails on a retry, early EOF, a missing
+message or an incorrect payload. To repeat the four-engine check, run
+
+```sh
+python -B benchmarks/compat/event_stream.py --dashdom target/release/dashdom \
+  --browser chrome --browser edge --browser firefox
+python -B benchmarks/compat/test_event_stream.py
+```
+
+The second command verifies the saved evidence and failure conditions
+without launching a browser. It compares each build's request sequence
+and checks that the three reference versions and fixture digest agree.
+
 ### Pinned Encoding API tests
 
 The runner replays three complete files from the same [Web Platform Tests revision](https://github.com/web-platform-tests/wpt/tree/5967c3ce7f835c31e52b70f2e44d758095873353/encoding)

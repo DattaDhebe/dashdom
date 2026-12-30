@@ -1,6 +1,8 @@
 //! All page loads and script requests go through the same checked transport.
+mod event_source;
 mod events;
 mod revalidation;
+pub(crate) use event_source::EventStream;
 pub(crate) use revalidation::StoredDocument;
 #[cfg(test)]
 mod resource_tests;
@@ -376,9 +378,12 @@ impl Network {
         source: Option<&Url>,
         kind: Destination,
     ) -> Result<ResponseBody, BrowserError> {
-        tokio::time::timeout(REQUEST_TIMEOUT, self.follow(request, source, kind, None))
-            .await
-            .map_err(|_| BrowserError::Timeout)?
+        tokio::time::timeout(
+            REQUEST_TIMEOUT,
+            self.follow(request, source, kind, None, None),
+        )
+        .await
+        .map_err(|_| BrowserError::Timeout)?
     }
 
     pub(crate) async fn revalidate_document(
@@ -388,7 +393,7 @@ impl Network {
     ) -> Result<ResponseBody, BrowserError> {
         tokio::time::timeout(
             REQUEST_TIMEOUT,
-            self.follow(request, None, Destination::Document, Some(slot)),
+            self.follow(request, None, Destination::Document, Some(slot), None),
         )
         .await
         .map_err(|_| BrowserError::Timeout)?
@@ -475,6 +480,7 @@ impl Network {
         source: Option<&Url>,
         kind: Destination,
         mut validation: Option<&mut Option<Box<StoredDocument>>>,
+        stream: Option<&EventStream>,
     ) -> Result<ResponseBody, BrowserError> {
         let module = matches!(kind, Destination::Module);
         let mut observation = match &self.crawl {
@@ -551,6 +557,12 @@ impl Network {
             } else {
                 client.get(target.clone())
             };
+            if stream.is_some() {
+                builder = builder
+                    .header(header::ACCEPT, "text/event-stream")
+                    .header(header::CACHE_CONTROL, "no-cache")
+                    .header(header::ACCEPT_ENCODING, "identity");
+            }
             // Credentials belong to the request, not the cached origin client.
             // Reuse the pinned DNS answers even when a tab visits a prior module host.
             if let Some(origin) = &cors_origin {
@@ -702,7 +714,10 @@ impl Network {
                     return Err(BrowserError::ContentPolicy);
                 }
             }
-            let body = if let Some(slot) = validation {
+            let body = if let Some(stream) = stream {
+                stream.consume(response, &target).await?;
+                String::new()
+            } else if let Some(slot) = validation {
                 StoredDocument::read(response, refreshed, &target, &self.language, slot).await?
             } else {
                 read_bounded_body(response, document).await?
