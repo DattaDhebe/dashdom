@@ -1,0 +1,43 @@
+{
+  "assets": {
+    "SHA256SUMS": "e5ad7b47970488690fb679182eba57d127394d9fc3b9a89812ba117c9fb4c669",
+    "SHA256SUMS-installers": "60fe8075c594f4a0562bed825d9c3f856b6f5cfc54faf033b45ff16b4a142347",
+    "dashdom-1.5.0-1.aarch64.rpm": "d80eab8cc9409fa72765bdf243f8ab08a83a77ea3571b1848000da425ffb6f5f",
+    "dashdom-1.5.0-1.x86_64.rpm": "c6d59ddd4e2eb686a08fa9bd1d708111c9d1132ca0b309aa63bc7a6119f8dd0e",
+    "dashdom-1.5.0-aarch64-apple-darwin.tar.gz": "a63143d9de897e8ac9272867ae432f17e8ff3740b55bdc2d515145fda7ba6afb",
+    "dashdom-1.5.0-aarch64-apple-darwin.tar.gz.sha256": "5bdb25534c7b3b1df318f57cffc2c8f1756d9676ba0f9507271739b5f04c5b7f",
+    "dashdom-1.5.0-aarch64-unknown-linux-gnu.tar.gz": "98afc6f5a31df397c3af58c7fea383466a3e85888eb31a490ab58f27de0d69f8",
+    "dashdom-1.5.0-aarch64-unknown-linux-gnu.tar.gz.sha256": "164f64eb8cb9c739b955314cec1a7b6a975bff8e7b53cf9601259d83e436dc44",
+    "dashdom-1.5.0-docker-linux-amd64.tar.gz": "3c149cf661ff4095786afd032764871829bf5a31ac84feca8973fe1f3bdc471b",
+    "dashdom-1.5.0-docker-linux-amd64.tar.gz.sha256": "c2b496aab818758c015b3d7829930690250e739003e58274310e917efca8cd24",
+    "dashdom-1.5.0-docker-linux-arm64.tar.gz": "bbf76090b0c490498d6a4741e3489b525f60215466e05aa6ca42a37703fbd207",
+    "dashdom-1.5.0-docker-linux-arm64.tar.gz.sha256": "dcfb9b309740e8b999bea76294657d86edaa9ab4e5372c58837b9b708bab9a84",
+    "dashdom-1.5.0-py3-none-macosx_10_12_x86_64.whl": "a2a47cb03184285fdbb72be62f61eaef961dca2faf070540bfff52d7f1ff9174",
+    "dashdom-1.5.0-py3-none-macosx_11_0_arm64.whl": "a820d4593c0f07132da1631f150d1c461a5fee7d760f614456d7784a03ff95e8",
+    "dashdom-1.5.0-py3-none-manylinux_2_35_aarch64.whl": "c3441fc5c112376bfdccbe0f070c6dedf78e6db9dfb81dd1c61c8305b91c3a44",
+    "dashdom-1.5.0-py3-none-manylinux_2_35_x86_64.whl": "4fd4219912a17123460849aa6815fb930e0882f2dbcb9d88e3bd6095c095a8b8",
+    "dashdom-1.5.0-py3-none-win_amd64.whl": "17453e744a3ab213efbd106cfdb558c51e43c2f20dc1d11270bbcf558e3cde25",
+    "dashdom-1.5.0-winget.zip": "50d498a7e12e1c05e3d953dc8a82957d1d4bf83e904d8924c88caeac830640ed",
+    "dashdom-1.5.0-x86_64-apple-darwin.tar.gz": "19d43ad345f4ec1f3a0a309de208f6c4bcedd5277ad59ae699d915d2d2872845",
+    "dashdom-1.5.0-x86_64-apple-darwin.tar.gz.sha256": "5bd98616ffb656a8790255d506f565495a8b21d653488d0b682ecc5157c95911",
+    "dashdom-1.5.0-x86_64-pc-windows-msvc.zip": "b29e43263c4b55e900c8bf747b085009ffdd1812d412d7d7016027b4454b990a",
+    "dashdom-1.5.0-x86_64-pc-windows-msvc.zip.sha256": "6ebc8b0a0ad460d9478a1c8e9a7aa33b3d2c4b950b57ca3c4c077900b6a4f941",
+    "dashdom-1.5.0-x86_64-unknown-linux-gnu.tar.gz": "8d1bdc1438a4bb83d7c3dd712a742f8a81f6019355215ca616e47b13e532e84b",
+    "dashdom-1.5.0-x86_64-unknown-linux-gnu.tar.gz.sha256": "b8d4724688c51a46a1f9953ce9b7a54fe64e88ee7ee997174d932810790366ce",
+    "dashdom-1.5.0.mcpb": "cd3823935c55c045b68ecf8485a73f6c02af935db5ed6b4735aa227681992110",
+    "dashdom-1.5.0.tgz": "665a2c8987a844acc3152e26eb4446cfd0d36fe5c792ef84cf08bb6d1fbac6b5",
+    "dashdom_1.5.0-1_amd64.deb": "d4d576ae7377dabe9e067b8dd72feba05f36d736e409c118a060a943d8f4f5de",
+    "dashdom_1.5.0-1_arm64.deb": "3020659c747e3043b908cb86988836eae5bc623652be23c6eec516669b256e7b",
+    "server.json": "471f138b783c3269e79800557abc5545e0568cd1034c1b9cde578bdc824de824"
+  },
+  "commit": "42b5fab74cb83340b2cc821922960bcc943c0bc6",
+  "executables": {
+    "darwin-arm64": "a84c511d6aa5f0582a41ea062fa11d628d1153b5a6e3880e8309e96885f2a2f3",
+    "darwin-x64": "125f301a9a7c629e798845c5e1030678845ddcb6245f3276e1e5cb596fc2ba4d",
+    "linux-arm64": "eca784cc9322a4c8984159ed5e74c4b13c562c7a0c807ce506ba5ad52bd6dfcc",
+    "linux-x64": "12ed1de956f3b60d26cb5df76ef060347f0d85ebfdb72109021cce31d64bf76b",
+    "win32-x64": "1e10e72d090e7c9f83b58aa1d39a1cea60a0a347fee62e78f0489e5c8f23aa29"
+  },
+  "version": "1.5.0",
+  "workflow": "https://github.com/DattaDhebe/dashdom/actions/runs/52700671026"
+}

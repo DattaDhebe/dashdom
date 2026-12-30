@@ -41,7 +41,15 @@ the stale read at the new revision. Click IDs last for one client.
 The [workflow checks](integrations/workflows/) replay named static reads
 with a configurable reply budget. Replaying a plan fetches fresh pages.
 
-## Version 1.6 in development
+## Version 1.6.0
+
+The [shared Windows trial](docs/results/engine-679d0c7/) checked 9,600
+answers across six browsers. DashDOM took 232.5 ms at the median for 20
+tasks. Its highest sampled private memory was 8.3 MiB. On this workload
+Chrome took 8.9× as long, Edge 10.2× and Playwright Firefox 27.4×.
+The separate concurrency check passed all 1,000 sessions at up to 100
+simultaneous opens. The workstation was also compiling code and running
+two endurance trials. The results describe this run only.
 
 Across successive builds, all four engines agreed on [73 of 74 local
 API cases](docs/results/web-api/). The difference was the ordering of
@@ -54,21 +62,27 @@ cases and a separate 17-test Encoding sample. The separate
 [socket](docs/results/web-api/#websocket-text-messages) fixtures also
 passed in all four engines. These results give no public website credit.
 
-On a shared Windows workstation, [paired timing and memory trials](docs/results/web-api/cost/)
+For the first set of API changes, [paired timing and memory trials](docs/results/web-api/cost/)
 showed that the newer build took 4.7% to 7.6% longer per matched round
 and used 124 KiB more sampled private memory. Loading IndexedDB on
 demand did not consistently improve either measure. A later
 [three-API comparison](docs/results/web-api/cost/#event-streams-workers-and-sockets)
 measured 135.09 ms before and 138.00 ms after the changes. Both paired
-intervals include zero change.
+intervals include zero change. The executable grew by 201.5 KiB and sampled private
+memory peaked 168 KiB lower.
 
-## Version 1.5 in development
+## Version 1.5.0
 
-The [shared Windows trial](docs/results/engine-5c0e7ed/) verified 9,600
-answers across six engines. DashDOM reached a median of 141.5 ms for
-20 tasks and 7.9 MiB of sampled private memory. The proposed latency,
-memory and speedup targets remain open. Ten rounds reached 100 concurrent
-sessions. The [first endurance attempt](docs/results/engine-5c0e7ed/#endurance)
+The [tagged builds](docs/results/v1.5.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 2.79 to 15.11 ms.
+All five packaged executables matched the runner hashes.
+
+The [shared Windows trial](docs/results/engine-991a76e/) verified 9,600
+answers across six engines. DashDOM reached a median of 172.2 ms for
+20 tasks and 7.1 MiB of sampled private memory. The Firefox ratio met
+the target in this run. Time, memory, Chrome and Edge targets remain open. The [latest session checks](docs/results/engine-991a76e/)
+passed ten rounds of 100 concurrent sessions after the button changes.
+The [first endurance attempt](docs/results/engine-5c0e7ed/#endurance)
 passed 412 rounds before two revisits failed in round 413. The
 [24-hour test](benchmarks/compat/SOAK.md) now distinguishes tool errors
 from protocol errors. The full day and [300-workflow study](benchmarks/compat/ROSTER.md)
