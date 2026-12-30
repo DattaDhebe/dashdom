@@ -27,7 +27,7 @@ header p, h1,h2,figure {margin:0}
 .kicker, #stamp, .number, .code {font: .85rem/1.6 var(--mono); font-variant-numeric:tabular-nums}
 .kicker {letter-spacing:.12em; text-transform:uppercase; color:var(--mint)}
 .runs {margin-top:1.35rem; display:flex; flex-wrap:wrap; gap:.55rem}
-.runs a {text-decoration:none; padding:.55rem .84rem; border-radius:.4rem; border:1px solid #6c928c}
+.runs a {min-height:44px; display:flex; align-items:center; text-decoration:none; padding:.55rem .84rem; border-radius:.4rem; border:1px solid #6c928c}
 .runs a:hover {border-color:var(--mint)}
 .runs a[aria-current] {font-weight:650; color:var(--ink); background:var(--mint)}
 .runs a:focus-visible {outline-color:var(--peach)}
@@ -94,8 +94,9 @@ details p {max-width:78ch}
   <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
   <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
   <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=ac42533" id="ac42533">v2 preview · Recovery</a>
+    <a href="?run=recovery" id="recovery">Earlier recovery</a>
     <a href="?run=baseline" id="baseline">Strict baseline</a>
-    <a href="?run=recovery" id="recovery">Recovery enabled</a>
   </div>
   <figure hidden id="chart">
     <div id="strip" aria-hidden="true"></div>
@@ -105,7 +106,7 @@ details p {max-width:78ch}
 <aside>
   <p id="note">Loading the recorded run…</p>
   <a id="run" hidden>CI run</a>
-  <a id="raw" href="results/web-reads/recovery.json">Download JSON</a>
+  <a id="raw" href="results/web-reads/ac42533.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
 <section id="explore" hidden aria-labelledby="title">
@@ -121,6 +122,7 @@ details p {max-width:78ch}
     <p>Each task specifies a site, language, selector and expected phrase. DashDOM checks the first 100 matches after 300 ms of quiet. Missing pages, blocked requests and timeouts remain in the total. A dash means no measurement was available.</p>
     <p>Eligible scripts are candidates before loading. Some may fail or be blocked. A phrase present in the initial HTML can still be found without JavaScript. A match after scripts alone does not establish that an entire application works.</p>
     <p>In recovery mode a partial match means the expected text was found after a classic script was blocked, failed to load or threw an exception. Those reads are excluded from the headline score. Script diagnostics cover startup only.</p>
+    <p>All runs kept the same 100 tasks. Each run fetched new responses. Website changes and network conditions can affect the results.</p>
     <p>The sample favors public information and documentation. It excludes login, checkout and other account actions. Local interaction tests are reported separately.</p>
   </details>
   <table aria-label="Individual website results">
@@ -135,7 +137,14 @@ details p {max-width:78ch}
 <script>
 "use strict";
 const get = id => document.getElementById(id);
-const runName = new URLSearchParams(location.search).get("run") === "baseline" ? "baseline" : "recovery";
+const runs = {
+  ac42533: ["ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "recover"],
+  recovery: ["5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "recover"],
+  baseline: ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict"]
+};
+const requested = new URLSearchParams(location.search).get("run");
+const runName = Object.hasOwn(runs, requested) ? requested : "ac42533";
+const [revision, workflow, policy] = runs[runName];
 get(runName).setAttribute("aria-current","page");
 get("raw").href = "results/web-reads/"+runName+".json";
 const groups = {language:"Languages", web:"Web tools", infra:"Infrastructure", community:"Community",
@@ -172,11 +181,12 @@ function draw(report) {
   const matched = rows.filter(r => r.result === "matched");
   const original = matched.filter(r => r.static_match).length;
   const partial = rows.filter(r => r.result === "partial_match").length;
-  if (report.mode !== "public_js_read" || (report.script_policy === "recover") !== (runName === "recovery") ||
+  if (report.mode !== "public_js_read" || (report.script_policy ?? "strict") !== policy ||
+      report.github_sha !== revision || report.github_run_id !== workflow ||
+      report.plan_sha256 !== "3a54392143d9735f2a1345f2c3de7cf39b1139f3457920bbc0f67799eb588659" ||
       total !== 100 || new Set(rows.map(r => r.id)).size !== total ||
       matched.length !== report.summary.matched || original !== report.summary.already_in_html ||
-      partial !== (report.summary.partial_matches ?? 0) ||
-      !/^[0-9a-f]{40}$/.test(report.github_sha) || !/^[0-9]+$/.test(report.github_run_id)) throw Error("Report mismatch");
+      partial !== (report.summary.partial_matches ?? 0)) throw Error("Report mismatch");
   get("stamp").textContent = report.finished.slice(0,10)+" · "+report.github_sha.slice(0,7);
   get("run").href = "https://github.com/DattaDhebe/dashdom/actions/runs/"+report.github_run_id;
   get("run").hidden = false;

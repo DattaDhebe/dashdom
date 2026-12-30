@@ -2,6 +2,45 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## v2.0 preview
+
+The [third run](https://github.com/DattaDhebe/dashdom/actions/runs/52731477219)
+tested [ac42533](https://github.com/DattaDhebe/dashdom/commit/ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02)
+on Linux with the same recovery settings as [5fd2016](recovery.json).
+The [report](ac42533.json) preserves the ordered site classifications,
+worker digest, script policy, frozen plan hash and times recorded by CI.
+The [dashboard](../../compatibility.html?run=ac42533) initially shows
+this run. Select an earlier run to inspect its filters and raw data.
+
+![The v2.0 preview recorded 18 clean matches, 33 partial matches and 49 other outcomes across 100 sites.](../../../assets/public-reads-ac42533.svg)
+
+The worker obtained 86 HTML controls. The original response contained
+the expected text on 82 sites. Of these, 18 matched cleanly and 33
+matched after a script issue. Another 22 stopped on a script error,
+seven timed out and two lost the match after scripts ran. No clean or
+partial match required scripts to reveal the expected text.
+
+### How the same sites changed
+
+Each cell counts sites in both runs. Read across a row to follow the
+sites that shared a result in the earlier run. Misses include unavailable
+pages, timeouts and access failures.
+
+| Earlier result | Now clean | Now partial | Now missed | Earlier total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 16 | 0 | 0 | 16 |
+| Partial | 0 | 31 | 1 | 32 |
+| Missed | 2 | 2 | 48 | 52 |
+| **Preview total** | **18** | **33** | **49** | **100** |
+
+The Angular and GNU tasks now matched cleanly. Julia and NIST changed
+from script failures to partial reads. The arXiv task timed out after
+an earlier partial read. Each run made new requests. These observations
+cannot separate changes in the engine from changes in site content and
+availability. They cover individual text reads, with no interaction scores.
+
+## Earlier recovery chart
+
 ![Each group contains ten sites. The chart distinguishes clean matches, partial matches and all other outcomes.](../../../assets/public-reads.svg)
 
 ## Read recovery
@@ -74,6 +113,7 @@ requires Python Playwright and a local Chrome or Chromium executable.
 It serves the recorded results over loopback and makes no public site requests.
 
 ```sh
+python -B scripts/test_read_dashboard.py
 python -B scripts/check_read_dashboard.py
 python -B scripts/render_public_reads.py --check
 python -B scripts/check_read_dashboard.py --chromium /path/to/chrome

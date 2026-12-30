@@ -141,9 +141,12 @@ flowchart TD
     Compare --> Report[Counts and categories without page content]
 ```
 
-The [dashboard](compatibility.html) uses the recorded report. Viewing a
-report issues no requests to the tested sites. A partial match stays
-separate from a read completed without recorded startup failures.
+The [dashboard](compatibility.html) reads one of three archived runs.
+The [offline verifier](../scripts/check_read_dashboard.py) checks each
+run ID, source revision, script policy and ordered task list, then
+recomputes the counts. The [site comparison](results/web-reads/#how-the-same-sites-changed)
+uses the same hosts in both recovery runs. Opening the dashboard
+contacts none of the tested sites. The headline excludes partial matches.
 
 ### A single reviewed interaction
 

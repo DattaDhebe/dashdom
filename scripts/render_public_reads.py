@@ -16,7 +16,10 @@ GROUPS = {
     "education": "Education", "public": "Public services", "world": "International",
     "multilingual": "Multilingual",
 }
-OUT = ROOT / "assets/public-reads.svg"
+REPORTS = {
+    "recovery": ROOT / "assets/public-reads.svg",
+    "ac42533": ROOT / "assets/public-reads-ac42533.svg",
+}
 
 
 def render(report):
@@ -78,13 +81,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    report = validate(ROOT / "docs/results/web-reads/recovery.json", "recover")
-    content = render(report)
-    if args.check:
-        if OUT.read_text(encoding="utf-8") != content:
-            raise SystemExit("Regenerate public-reads.svg from the current public read report")
-    else:
-        OUT.write_text(content, encoding="utf-8", newline="\n")
+    for name, path in REPORTS.items():
+        report = validate(ROOT / f"docs/results/web-reads/{name}.json", "recover")
+        content = render(report)
+        if args.check:
+            if path.read_text(encoding="utf-8") != content:
+                raise SystemExit(f"Regenerate {path.name} from {name}.json")
+        else:
+            path.write_text(content, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

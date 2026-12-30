@@ -31,10 +31,12 @@ class ReportTests(unittest.TestCase):
         audit = result["static"]
         self.assertEqual((audit["selected"], audit["available"]), (100, 74))
         self.assertEqual((audit["original"]["shared"], audit["reviewed"]["shared"]), (63, 73))
-        for policy, clean, partial in [("strict", 17, 0), ("recover", 16, 32)]:
+        for policy, clean, partial in [("strict", 17, 0), ("recover", 16, 32), ("ac42533", 18, 33)]:
             row = result["scripted"][policy]
             self.assertEqual((row["selected"], row["clean"], row["partial"]), (100, clean, partial))
             self.assertEqual(row["clean_only_after_scripts"], 0)
+        self.assertEqual(result["scripted"]["ac42533"]["controls"], 86)
+        self.assertEqual(result["local"]["definition"]["shared"], 4)
         self.assertEqual(result["local"]["interactions"]["shared"], 57)
         self.assertEqual(result["local"]["encoding"]["shared"], 17)
         cases = result["local"]["components"]
@@ -94,7 +96,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Chrome and Edge differed", text)
         self.assertIn("90% website target remains unverified", text)
         links = re.findall(r"\]\(([^)]+)\)", text)
-        self.assertEqual(len(links), len(compat.LOCAL) + 6)
+        self.assertEqual(len(links), len(compat.LOCAL) + len(compat.PUBLIC_RUNS) + 4)
         for link in links:
             self.assertTrue((compat.ROOT / "docs" / link).is_file(), link)
         page = self.root / "summary.md"

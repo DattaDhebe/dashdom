@@ -50,6 +50,7 @@ jobs:
           python -B benchmarks/compat/test_review_tasks.py -v
           python -B benchmarks/compat/test_collect_roster.py -v
           python -B benchmarks/compat/test_roster_reference_action.py -v
+          python -B scripts/test_read_dashboard.py -q
           python -B scripts/check_read_dashboard.py
           python -B scripts/test_compat_summary.py -v
           python -B scripts/compat_summary.py --markdown --check docs/compat-summary.md
@@ -649,6 +650,7 @@ jobs:
 
           ## Remaining limitations
 
+          * The [100-site study](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/web-reads#v20-preview) recorded 18 clean and 33 partial matches. All 51 phrases were already in the HTML.
           * The coordinator stores jobs in memory. Live multi-host deployment, Kubernetes and durable recovery remain unverified.
           * The development measurements exceeded the 50 ms and 5 MiB targets. The seven-day run and a 95% success rate across 2,000 website workflows remain unverified.
           * Playwright support is partial. OS restrictions vary and the [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/integrations/isolation/REVIEW.md) is pending.

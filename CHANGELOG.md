@@ -25,6 +25,9 @@ multiple static readers. A local installation still runs on its own.
 - Require a [human decision](integrations/workflows/APPROVALS.md) in the
   host before a named button action on a separate interactive tab.
 
+The [100-site read study](docs/results/web-reads/#v20-preview) found 18
+clean and 33 partial matches. Each matched phrase was present before scripts ran.
+
 The [500-tab trial](docs/results/static-sessions/) ran on one Windows
 host. The [six-browser comparison](docs/results/engine-4275478/) used
 a development build and local pages. The 50 ms and 5 MiB targets, seven

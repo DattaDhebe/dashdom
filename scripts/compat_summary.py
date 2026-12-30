@@ -25,6 +25,7 @@ LOCAL = {
     "interactions": ("interactions/windows-57.json", "Named control interactions", 57),
     "web-api": ("web-api/after.json", "MutationObserver and Response", 16),
     "components": ("web-api/components.json", "Custom elements", 8),
+    "definition": ("web-api/definition-after.json", "Custom element promise timing", 4),
     "data": ("web-api/data-after.json", "Storage, UTF-8 and response readers", 24),
     "history": ("web-api/history.json", "SPA history", 8),
     "indexed": ("web-api/indexed.json", "IndexedDB", 8),
@@ -61,8 +62,16 @@ def static_reads(base):
     return result
 
 
-def script_reads(base, policy):
-    source = "web-reads/" + ("baseline" if policy == "strict" else "recovery") + ".json"
+PUBLIC_RUNS = {
+    "strict": ("baseline", "strict", "Strict"),
+    "recover": ("recovery", "recover", "Earlier recovery"),
+    "ac42533": ("ac42533", "recover", "v2 preview recovery"),
+}
+
+
+def script_reads(base, run):
+    name, policy, _ = PUBLIC_RUNS[run]
+    source = f"web-reads/{name}.json"
     path = base / source
     report = roster.read(path)
     require(report == check_read_dashboard.validate(path, policy), "Inconsistent read report")
@@ -71,10 +80,12 @@ def script_reads(base, policy):
     read_outcomes = {"matched", "partial_match", "text_mismatch", "lost_match", "selector_missing"}
     for row in report["cases"]:
         result = row["result"]
-        require(result in read_outcomes | live_workflows.ERRORS | {"access_error", "access_request"},
-                "Unknown historical read outcome")
+        access = {"access_error", "access_request", "access_policy", "access_navigation", "worker_timeout",
+                  "access_network", "access_crawl", "access_http", "access_input"}
+        require(result in read_outcomes | live_workflows.ERRORS | access
+                | {"robots_denied", "no_page", "redirect", "other_error"}, "Unknown public read outcome")
         require(("matches" in row) == (result in read_outcomes), "Missing or unexpected extraction count")
-        if not result.startswith("access_"):
+        if result not in access:
             roster.number(row["subrequests"], 8)
             for key in ("robots", "denied", "over_budget"):
                 roster.number(row[key], 65535)
@@ -167,7 +178,7 @@ def paired(base):
 def summary(base=RESULTS):
     roster.legacy()  # Verify the reviewed selector list and the original read policy together.
     return dict(schema=1, scope="historical_reports", broader_website_compatibility="unverified",
-                static=static_reads(base), scripted={k: script_reads(base, k) for k in ("strict", "recover")},
+                static=static_reads(base), scripted={k: script_reads(base, k) for k in PUBLIC_RUNS},
                 local={name: local_suite(base, name) for name in LOCAL}, playwright=paired(base))
 
 
@@ -181,18 +192,18 @@ def markdown(data):
         f"{audit['selected']} pages. All four engines passed the same {audit['original']['shared']} "
         f"original checks and {audit['reviewed']['shared']} reviewed checks. Both counts keep unavailable "
         "pages in the denominator. JavaScript was disabled.", "",
-        "The two DashDOM runs below fetched separate responses for the same 100 sites. "
+        "The three DashDOM runs below fetched separate responses for the same 100 sites. "
         "Each HTML control used the response from its own scripted read.", "",
         "| Script policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
     for name, row in data["scripted"].items():
         n = row["selected"]
-        label = "Strict" if name == "strict" else "Recovery"
+        label = PUBLIC_RUNS[name][2]
         lines.append(f"| [{label}](results/{row['source']}) | {row['controls']}/{n} | {row['clean']}/{n} "
                      f"| {row['partial']}/{n} | {row['clean_only_after_scripts']}/{n} |")
     lines += [
-        "", "A partial match followed a recorded script issue. Neither run tested user interactions. "
+        "", "A partial match followed a recorded script issue. These runs tested text retrieval only. "
         "The [300-workflow study](../benchmarks/compat/ROSTER.md) needs separate first attempts with all four engines.",
         "", "## Local checks", "",
         "Each row counts matches to a fixed expectation. The last column counts cases passed by every engine. "

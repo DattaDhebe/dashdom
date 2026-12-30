@@ -254,6 +254,9 @@ tagged run. The seven-day trial and independent workflow review remain open.
 
 ## v2.0.0 · Production-scale infrastructure
 
+The [repeated 100-site study](results/web-reads/#v20-preview) recorded
+18 clean and 33 partial reads. A 2,000-workflow study is still needed.
+
 The [Windows comparison](results/engine-4275478/) includes the
 [v1.0.0 client replay](STABILITY.md#replay-the-v100-clients) and the
 separate 1,000-session trial. Neither measures website coverage.

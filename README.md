@@ -276,19 +276,21 @@ includes the matching Python bridge and optional workers.
 
 ### Public reads with JavaScript
 
-[![Results for 100 sites with recovery enabled. There were 16 clean matches, 32 partial matches and 52 misses or unavailable sites.](assets/public-reads.svg)](https://dattadhebe.github.io/dashdom/compatibility.html)
+The [v2.0 preview](docs/results/web-reads/#v20-preview) found the expected
+text on **18 of 100 sites** without a recorded startup failure. Another
+**33 reads** matched after a script issue. All 51 phrases were already
+in the original HTML. The broader website compatibility target remains
+unverified.
 
-The [interactive dashboard](https://dattadhebe.github.io/dashdom/compatibility.html)
-shows the result for every site, including denied requests and timeouts.
-The [development audit](docs/results/web-reads/) compares the settled page
-with its original HTML from the same response. The test checks text
-retrieval. It cannot establish that an entire application works.
+[![The v2.0 preview found 18 clean matches, 33 partial matches and 49 missed or unavailable sites. Each mark represents a single site.](assets/public-reads-ac42533.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=ac42533)
 
-With recovery enabled, **16 of 100** reads matched without a recorded
-startup failure. Another **32 partial reads** found the text despite
-classic script failures. All 48 phrases were already in the HTML.
-The [strict baseline](docs/results/web-reads/baseline.json) matched 17
-of 100. These live runs used different builds and fresh responses.
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=ac42533) ·
+[Compare the earlier run](docs/results/web-reads/#read-recovery) ·
+[Download the results](docs/results/web-reads/ac42533.json)
+
+The earlier recovery run had 16 clean matches and 32 partial matches.
+All runs used the same tasks and fetched fresh responses. Network
+conditions and changes to the sites can affect the results.
 
 The [300-task study](benchmarks/compat/ROSTER.md) adds two questions.
 Can JavaScript produce an answer missing from the original HTML? Can

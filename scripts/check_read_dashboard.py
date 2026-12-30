@@ -1,12 +1,15 @@
 """Verify published read reports and optionally exercise their controls in Chromium."""
 
 import argparse
+from datetime import datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import sys
 import threading
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
@@ -14,27 +17,63 @@ sys.path.insert(0, str(ROOT / "benchmarks/compat"))
 import live_workflows as live
 
 
+class Run(NamedTuple):
+    policy: str
+    commit: str
+    run_id: str
+    version: str
+
+
+LATEST = "ac42533"
+RUNS = {
+    "baseline": Run("strict", "c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "dashdom 1.0.0"),
+    "recovery": Run("recover", "5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "dashdom 1.0.0"),
+    LATEST: Run("recover", "ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "dashdom 2.0.0"),
+}
+ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
+
+
 def validate(path, policy):
     report = json.loads(path.read_bytes())
+    expected = RUNS.get(path.stem)
+    if (not expected or policy != expected.policy
+            or report.get("github_sha") != expected.commit or report.get("github_run_id") != expected.run_id
+            or report.get("version") != expected.version
+            or not re.fullmatch("[a-f0-9]{64}", report.get("binary_sha256", ""))):
+        raise ValueError(f"{path.name} does not identify the expected build and CI run")
+    start, finish = (datetime.fromisoformat(report[key]) for key in ("started", "finished"))
+    if start.tzinfo is None or finish.tzinfo is None or finish <= start:
+        raise ValueError(f"{path.name} has invalid run times")
     rows = report["cases"]
+    tasks = live.plan()
     if (report["schema"] != 1 or report["mode"] != "public_js_read"
             or report.get("script_policy", "strict") != policy
-            or report["plan_sha256"] != live.PLAN_SHA256
-            or report["summary"] != live.summarize(rows)):
+            or report["plan_sha256"] != live.PLAN_SHA256 or live.digest(tasks) != live.PLAN_SHA256
+            or len(rows) != 100 or len({row["id"] for row in rows}) != 100):
         raise ValueError(f"{path.name} is inconsistent with the public plan")
     allowed = {"id", "group", "language", "result", "robots", "subrequests", "denied",
                "over_budget", "http", "static_match", "candidates", "initialized", "matches"}
     if policy == "recover":
-        allowed.update({"exceptions", "blocked_sources", "failed_sources"})
-    for task, row in zip(live.plan(), rows, strict=True):
+        allowed.update(ISSUES)
+    for task, row in zip(tasks, rows, strict=True):
         if (set(row) - allowed
                 or any(task[key] != row[key] for key in ("id", "group", "language"))):
             raise ValueError("Unexpected site or unreviewed fields in published report")
+        if "static_match" in row:
+            if type(row["static_match"]) is not bool or type(row.get("initialized")) is not bool:
+                raise ValueError("Invalid HTML control")
+            if policy == "recover" and not ISSUES.issubset(row):
+                raise ValueError("Missing startup diagnostics for recovery mode")
+        for key in ISSUES.intersection(row):
+            live.count(row[key], 64)
         if row["result"] in {"matched", "partial_match"}:
-            partial_read = any(row.get(key) for key in ("exceptions", "blocked_sources", "failed_sources"))
-            if (not row["initialized"] or not 1 <= row["matches"] <= 100
+            partial_read = any(row.get(key) for key in ISSUES)
+            if ("static_match" not in row or not row["initialized"] or not 200 <= row.get("http", 0) < 300
+                    or not live.count(row.get("matches"), 100)
                     or partial_read != (row["result"] == "partial_match")):
                 raise ValueError("Incorrect classification of a successful read")
+    if report["summary"] != live.summarize(rows):
+        raise ValueError(f"{path.name} has an inconsistent summary")
     return report
 
 
@@ -58,15 +97,21 @@ def check_ui(reports, chromium):
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin)
                            else route.abort())
                 page.goto(origin + "compatibility.html")
-                for name in ("recovery", "baseline"):
+                for index, name in enumerate((LATEST, "recovery", "baseline", LATEST)):
                     report = reports[name]
-                    if name == "baseline":
-                        page.locator("#baseline").press("Enter")
-                    page.wait_for_selector(f'#{name}[aria-current="page"]')
+                    if index:
+                        page.locator(f'[id="{name}"]').press("Enter")
+                        page.wait_for_url(origin + "compatibility.html?run=" + name)
+                    page.wait_for_selector(f'[id="{name}"][aria-current="page"]')
+                    assert page.locator('[aria-current="page"]').count() == 1
                     page.wait_for_function("document.querySelectorAll('#sites tr').length === 100")
+                    hosts = page.locator("#sites tr").evaluate_all(
+                        "rows => rows.map(row => row.cells[0].firstChild.textContent)")
+                    assert hosts == [row["id"] for row in report["cases"]]
                     assert page.locator("#score").text_content() == f'{report["summary"]["matched"]}/100'
-                    assert page.locator("#run").get_attribute("href").endswith(report["github_run_id"])
-                    assert page.locator("#raw").get_attribute("href").endswith(name + ".json")
+                    assert page.locator("#run").get_attribute("href") == (
+                        "https://github.com/DattaDhebe/dashdom/actions/runs/" + report["github_run_id"])
+                    assert page.locator("#raw").evaluate("a => a.href") == origin + f"results/web-reads/{name}.json"
                     for width in (1280, 760, 390, 320):
                         page.set_viewport_size({"width": width, "height": 900})
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -76,10 +121,13 @@ def check_ui(reports, chromium):
                     assert page.locator("#empty").is_visible()
                     page.locator("button[type=reset]").press("Enter")
                     page.wait_for_function("document.querySelectorAll('#sites tr').length === 100")
-                    key = "partial_match" if name == "recovery" else "static"
-                    expected = report["summary"].get("partial_matches", report["summary"]["already_in_html"])
-                    page.select_option("#outcome", key)
-                    assert page.locator("#sites tr").count() == expected
+                    for key, count in (("static", "already_in_html"), ("partial_match", "partial_matches")):
+                        expected = report["summary"].get(count, 0)
+                        if expected:
+                            page.select_option("#outcome", key)
+                            assert page.locator("#sites tr").count() == expected
+                        else:
+                            assert page.locator(f'#outcome option[value="{key}"]').count() == 0
                 assert not errors, errors
                 browser.close()
         finally:
@@ -88,11 +136,11 @@ def check_ui(reports, chromium):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--chromium", type=Path, help="also verify both views with this local browser")
+    parser.add_argument("--chromium", type=Path, help="also verify all views with this local browser")
     args = parser.parse_args()
-    reports = {name: validate(DOCS / f"results/web-reads/{name}.json", policy)
-               for name, policy in (("baseline", "strict"), ("recovery", "recover"))}
-    print("Verified both published 100-site reports and their classifications")
+    reports = {name: validate(DOCS / f"results/web-reads/{name}.json", run.policy)
+               for name, run in RUNS.items()}
+    print(f"Verified {len(reports)} published 100-site reports and their classifications")
     if args.chromium:
         check_ui(reports, args.chromium)
         print("Verified dashboard switching, results, filters and widths from 320 to 1280 px")

@@ -4,6 +4,11 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 2.0.0
 
+The [100-site preview](docs/results/web-reads/#v20-preview) kept all 100
+original tasks. With recovery enabled, 18 matched cleanly, 33 matched
+after a script issue and 49 missed or were unavailable. The initial HTML
+contained every matched phrase.
+
 The [custom element trial](docs/results/web-api/#definition-timing) improved
 from one to four matches in four tests. The updated build also passed
 all 74 earlier local API tests and replayed the v1.0.0 clients locally.
