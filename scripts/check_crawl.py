@@ -1,11 +1,15 @@
 """Check JavaScript crawling, document retries and checkpoint recovery across CLI runs."""
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from threading import Thread
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+from fixture_http import LoopbackServer
 
 INDEX = """<!doctype html><title>Initial</title>
 <link rel="canonical" href="/catalog"><meta name="author" content="Tea Desk">
@@ -145,7 +149,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Site) as server:
+    with tempfile.TemporaryDirectory() as tmp, LoopbackServer(Site) as server:
         server.calls = []
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()

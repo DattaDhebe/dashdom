@@ -6,7 +6,7 @@ See docs/CLIENTS.md for the optional browser comparison.
 
 import argparse
 from contextlib import closing
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 import threading
@@ -15,6 +15,7 @@ from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks"))
+from fixture_http import LoopbackServer
 from mcp_client import Worker
 
 FILES = {"/" + filename: (ROOT / "docs" / filename).read_bytes()
@@ -284,7 +285,7 @@ def main():
                         help="Optional reference browser. Repeat to compare multiple browsers.")
     parser.add_argument("--chrome", type=Path, help="Override the Chrome executable for --browser chrome")
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+    with LoopbackServer(Fixture) as server:
         server.requests = []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

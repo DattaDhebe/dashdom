@@ -137,7 +137,7 @@ class TestInstalledSDK(unittest.TestCase):
         with (patch.object(sdk.sys, 'platform', 'win32'), patch.object(sdk.platform, 'machine', return_value='AMD64'),
               patch.object(sdk.shutil, 'which', return_value='npm'), patch.object(sdk.subprocess, 'run', run),
               patch('builtins.print'),
-              patch.object(sdk, 'ThreadingHTTPServer') as server, self.assertRaisesRegex(ValueError, 'dashdom 1.8.1')):
+              patch.object(sdk, 'LoopbackServer') as server, self.assertRaisesRegex(ValueError, 'dashdom 1.8.1')):
             sdk.check(None, Path('uv'), published=self.folder, record=self.record, previous_record=old)
         server.assert_not_called()
         self.assertEqual(len(probed), 4)

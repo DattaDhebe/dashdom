@@ -1,7 +1,6 @@
 """Install local SDK fixtures or verified release packages offline and exercise their native workers."""
 import argparse
 from hashlib import file_digest
-from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -18,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_npm as npm
 import package_wheel as wheels
 from check_agent_setup import Handler
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
+from fixture_http import LoopbackServer
 from check_release import inventory, require
 
 
@@ -241,7 +242,7 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
             verify_workers(root, host, worker, version)
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
-        with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server:
+        with LoopbackServer(Fixture) as server:
             server.requests = []
             env['FIXTURE_ORIGIN'] = f'http://127.0.0.1:{server.server_port}'
             thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)

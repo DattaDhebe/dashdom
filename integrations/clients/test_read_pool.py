@@ -3,7 +3,7 @@
 import argparse
 from concurrent.futures import wait
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 from threading import Event, Thread
@@ -12,8 +12,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import read_pool as pool
+from fixture_http import LoopbackServer
 
 
 class StaticTests(unittest.TestCase):
@@ -146,7 +148,7 @@ def site():
             self.end_headers()
             self.wfile.write(data)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackServer(Handler) as server:
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.trace, server.arrived, server.release = [], Event(), Event()
         thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)

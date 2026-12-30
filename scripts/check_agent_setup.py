@@ -1,6 +1,6 @@
 """Project configuration and native MCP discovery in disposable directories only."""
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 from queue import Queue
@@ -10,6 +10,9 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import tomllib
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+from fixture_http import LoopbackServer
 
 
 PATHS = {
@@ -173,7 +176,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(list(alternate.iterdir()), [])
 
     def test_reader_has_no_actions_scripts_or_shared_cookies(self):
-        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        with LoopbackServer(Handler) as server:
             server.requests = []
             thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)
             thread.start()

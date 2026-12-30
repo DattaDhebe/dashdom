@@ -39,6 +39,8 @@ jobs:
         run: npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
       - name: Check workload and statistical gates
         run: python -B benchmarks/test_bench.py -v
+      - name: Verify loopback fixtures bind without name resolution
+        run: python -B benchmarks/test_fixture_http.py -v
       - name: Check the compatibility runner and local HTTP adapter offline
         shell: bash
         run: |
