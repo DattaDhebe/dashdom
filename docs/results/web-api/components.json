@@ -1,0 +1,109 @@
+{
+  "format": "dashdom-local-components-v1",
+  "started_utc": "2026-12-30T03:39:00.625998+00:00",
+  "suite_sha256": "e21d00b4d9da2525c7db538a38c6910543d62b8700b1488d0276e0f03fb3e27b",
+  "dashdom_sha256": "2ff4e189a991be1612e00d79cc98ef6111e2123f442ce197fe1cd9f8ec2388fb",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 8,
+    "results": {
+      "dashdom": {
+        "pass": 8
+      },
+      "chrome": {
+        "pass": 7,
+        "content_mismatch": 1
+      },
+      "edge": {
+        "pass": 7,
+        "content_mismatch": 1
+      },
+      "firefox": {
+        "pass": 8
+      }
+    },
+    "all_passed": false,
+    "verified_by_all": 7,
+    "verified_by_all_four": 7
+  },
+  "cases": [
+    {
+      "id": "component-upgrade",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-registry",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-attributes",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-move",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-fragment",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-shadow",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-template",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "component-html",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "content_mismatch",
+        "edge": "content_mismatch",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

@@ -49,3 +49,25 @@ URLs containing the temporary loopback port.
 The two Windows GNU debug binaries identify the engine sources
 `c1d2bdaf364e99d05aaa716275ebd3f67a8b0746` and
 `ee2a927f8a6d2d2ae67b2b1edc15e398bc952d7d`.
+
+## Custom elements
+
+The [eight lifecycle cases](components.json) ran on the Windows GNU debug
+build from `f5cd8a4` and the same reference browsers. DashDOM and Firefox
+matched all eight expected arrays. Chrome and Edge matched seven.
+The four browsers agreed on **7 of 8** cases.
+
+In `component-html`, the page sets `innerHTML` twice, appends another
+element and clears the container. The callback log uses `new` for a
+constructor, `in` for connection and `out` for disconnection.
+
+| Engines | Callbacks in order |
+| --- | --- |
+| DashDOM, Firefox | `new in out new in new in out out` |
+| Chrome, Edge | `new in new in out new in out out` |
+
+The [fixture](../../../benchmarks/compat/component_cases.py) expects the
+first sequence. The saved report retains the two mismatches and the
+combined run exits unsuccessfully. Neither sequence changes the public
+website count. Run the [comparison](../../../benchmarks/compat/WEB_API.md)
+with `--suite components` to reproduce the check.
