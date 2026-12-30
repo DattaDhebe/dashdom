@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Normalize [language tags](docs/SPEC.md#locale-identifiers) with
+  `Intl.getCanonicalLocales()` and `Intl.Locale`. Expand or minimize
+  likely subtags and preserve Unicode options across transformations.
+
 - Store JSON records in a bounded, [in-memory IndexedDB](docs/SPEC.md#indexeddb-in-a-browser-session)
   database. Upgrade a schema, run serialized transactions and roll back
   failed writes. Data stays in its browser session and origin.

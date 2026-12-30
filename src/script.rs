@@ -4,6 +4,7 @@
 mod dynamic;
 mod import_map;
 mod indexed;
+mod locale;
 mod modules;
 pub(crate) use modules::{Kind, Source};
 
@@ -560,6 +561,7 @@ impl PageLoop {
             ctx.clone(),
             move |op: String, index: i32, key: String, value: String| {
                 let result = match op.as_str() {
+                    "locale" => locale::access(index, &key, &value),
                     "idbLoad" | "idbCommit" | "idbDelete" => stores
                         .lock()
                         .unwrap()
@@ -625,6 +627,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
     let context = Context::full(&compiler)?;
     context.with(|ctx| {
         let source = concat!(
+            "const installLocale = ",
+            include_str!("script/locale.js"),
+            ";\n",
             "const installIndexedDB = ",
             include_str!("script/indexed.js"),
             ";\nexport default ",

@@ -142,7 +142,8 @@ proposed time, memory and speedup targets. Verify the
 
 The [development comparisons](results/web-api/) cover module resolution,
 mutation observers, buffered responses, custom elements, Web Storage,
-UTF-8, SPA history and in-memory IndexedDB. Chrome and Edge delivered
+UTF-8, SPA history, in-memory IndexedDB and [locale identifiers](SPEC.md#locale-identifiers).
+Chrome and Edge delivered
 replacement callbacks in a different order on one custom element case.
 The [17 pinned Encoding tests](results/web-api/#upstream-encoding-tests)
 passed in all four engines. Framework coverage and additional web

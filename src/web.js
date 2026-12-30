@@ -2743,6 +2743,7 @@
     // microtasks, then only during its own request dispatch turns.
     let turn = 0;
     installIndexedDB({invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn});
+    installLocale(invoke, stringify);
     // SPA routers may reset the scroll position on Back and Forward.
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});

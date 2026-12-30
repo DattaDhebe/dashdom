@@ -1137,6 +1137,32 @@ Storage remains in memory by default. Only preferences selected in an
 explicit origin-bound profile can survive a process restart. There is
 no cross-tab sharing or storage-event delivery.
 
+### Locale identifiers
+
+The v1.6 development build supports a subset of [ECMA-402](https://tc39.es/ecma402/#locale-objects).
+`Intl.getCanonicalLocales()` normalizes language tags, keeps the first
+occurrence of each canonical tag and skips holes in array-like inputs.
+`Intl.Locale` accepts a string, a string-convertible object or another
+locale. Its options can override language, script, region, calendar,
+collation, hour cycle, case ordering, numeric sorting and numbering system.
+
+```js
+Intl.getCanonicalLocales(["en-gb", "EN-GB", "fr"]); // ["en-GB", "fr"]
+const local = new Intl.Locale("zh-TW", { hourCycle: "h23" });
+local.maximize().baseName; // "zh-Hant-TW"
+local.toString(); // "zh-TW-u-hc-h23"
+```
+
+`maximize()` and `minimize()` return new objects and retain Unicode
+extension keywords. DashDOM uses ICU4X common locale data. Uncommon
+tags may lack likely-subtag mappings or differ across ICU versions.
+The parser accepts two- and three-letter language subtags. The limits
+are 255 ASCII characters per input or canonical identifier and 256
+array-like positions per call. Unsupported or over-limit tags raise `RangeError`.
+Use feature checks for individual APIs. Date, number and list formatting,
+language-sensitive comparison, segmentation, locale week information and
+the full set of locale options remain outside this subset.
+
 ### IndexedDB in a browser session
 
 `indexedDB.open()` and `deleteDatabase()` return asynchronous requests. Handle

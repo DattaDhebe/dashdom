@@ -11,6 +11,7 @@ python -B benchmarks/compat/web_api.py --suite components --dashdom target/relea
 python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite locale --dashdom target/release/dashdom
 ```
 
 For a paired comparison, install Playwright for Python and its Firefox
@@ -49,6 +50,14 @@ The checks accept either synchronous or asynchronous event delivery.
 Use `--suite indexed` to check [IndexedDB transactions](indexed_cases.py).
 Each local document opens its own database. The checks cover upgrades,
 key generation, reads and writes, error handling, rollback and blocked deletion.
+
+Use `--suite locale` for [ten Intl identifier cases](locale_cases.py).
+These check tag casing, array priority and holes, language aliases,
+extension ordering, option overrides, getters, invalid input, receiver
+checks and likely subtags. The examples include Traditional Chinese,
+Serbian, Hindi and Arabic. Every case supplies its own tags, so the
+worker's operating system language cannot determine the expected result.
+The suite does not test date or number formatting.
 
 Each [fixture](web_api_cases.py) creates a single JSON array from the
 observed values. The expected array stays outside the served HTML.

@@ -16,9 +16,10 @@ from component_cases import cases as components
 from data_cases import cases as data_cases
 from history_cases import cases as history_cases
 from indexed_cases import cases as indexed_cases
+from locale_cases import cases as locale_cases
 
 SUITES = {"web-api": cases, "components": components, "data": data_cases,
-          "history": history_cases, "indexed": indexed_cases}
+          "history": history_cases, "indexed": indexed_cases, "locale": locale_cases}
 
 
 def attempt(server, adapter, task, html):

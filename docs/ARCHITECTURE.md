@@ -281,6 +281,12 @@ revision and byte limits before replacing the committed snapshot.
 Aborting a transaction drops its changes. Closing a session drops the
 databases. Profiles exclude this data.
 
+The [locale binding](../src/script/locale.js) keeps each page's
+`Intl.Locale` objects in a private weak map. The [Rust adapter](../src/script/locale.rs)
+parses identifiers and calls ICU4X using compiled locale data. This path
+requires no network service or machine locale files. It operates on the
+supplied tags and leaves the session's request language unchanged.
+
 ### Custom element upgrades
 
 Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).
