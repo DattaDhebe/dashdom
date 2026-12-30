@@ -41,7 +41,8 @@ class PlanTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         (self.root / "Cargo.toml").write_text('[package]\nversion = "1.10.0"\n')
-        for v in ("1.5.0", "1.6.0", "1.9.0", "1.10.0-rc1", "1.10.0", "2.0.0"):
+        for v in ("1.5.0", "1.6.0", "1.9.0", "1.10.0-rc1", "1.10.0",
+                  "2.0.0", "2.0.1-rc1", "2.0.1", "2.0.2"):
             folder = self.root / "docs/results" / ("v" + v)
             folder.mkdir(parents=True)
             assets = [f"dashdom-{v}.tgz", *(f"dashdom-{v}-py3-none-{tag}.whl" for tag in upgrade.TAGS.values())]
@@ -54,6 +55,16 @@ class PlanTests(unittest.TestCase):
             old, new = upgrade.plan(self.root, host)
             self.assertEqual((old[0], new[0]), ("1.9.0", "1.10.0"))
             self.assertEqual(new[2], [f"dashdom-1.10.0-py3-none-{tag}.whl", "dashdom-1.10.0.tgz"])
+
+    def test_patch_upgrade_excludes_candidates_and_later_packages(self):
+        (self.root / "Cargo.toml").write_text('[package]\nversion = "2.0.1"\n')
+        for host, tag in upgrade.TAGS.items():
+            with self.subTest(platform=host):
+                previous, current = upgrade.plan(self.root, host)
+                self.assertEqual((previous[0], current[0]), ("2.0.0", "2.0.1"))
+                for version, _, files in (previous, current):
+                    self.assertEqual(files, [f"dashdom-{version}-py3-none-{tag}.whl",
+                                             f"dashdom-{version}.tgz"])
 
     def test_incomplete_report_or_missing_current_release_is_an_error(self):
         path = self.root / "docs/results/v1.10.0/packages.json"

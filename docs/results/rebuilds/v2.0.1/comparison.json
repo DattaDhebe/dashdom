@@ -1,0 +1,103 @@
+{
+  "version": "2.0.1",
+  "commit": "988061b09bb71f1d93e01fd607a937331a406894",
+  "matches": 6,
+  "platforms": [
+    {
+      "runner": "Linux x64",
+      "same_bytes": true,
+      "sizes": [
+        11872384,
+        11872384
+      ],
+      "sha256": [
+        "ec611b5af4d7fdf1ae7057840015ef4d39b725a8b132961839f9c2a0bce18441",
+        "ec611b5af4d7fdf1ae7057840015ef4d39b725a8b132961839f9c2a0bce18441"
+      ],
+      "jobs": [
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52761524206/job/163303207136",
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52763478074/job/163309884351"
+      ]
+    },
+    {
+      "runner": "Linux ARM64",
+      "same_bytes": true,
+      "sizes": [
+        10755928,
+        10755928
+      ],
+      "sha256": [
+        "30de2afede3198dcf08ef9f807044e0ae82f26110c80fec4bd9f684a50eeacfa",
+        "30de2afede3198dcf08ef9f807044e0ae82f26110c80fec4bd9f684a50eeacfa"
+      ],
+      "jobs": [
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52761524206/job/163303206840",
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52763478074/job/163309884248"
+      ]
+    },
+    {
+      "runner": "macOS x64",
+      "same_bytes": true,
+      "sizes": [
+        11515864,
+        11515864
+      ],
+      "sha256": [
+        "52432890bf5bb6b4c88722a9748dc8af51d5fe3fa834dedf963d938b1e052d4f",
+        "52432890bf5bb6b4c88722a9748dc8af51d5fe3fa834dedf963d938b1e052d4f"
+      ],
+      "jobs": [
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52761524206/job/163303206909",
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52763478074/job/163309883992"
+      ]
+    },
+    {
+      "runner": "macOS ARM64",
+      "same_bytes": true,
+      "sizes": [
+        11323632,
+        11323632
+      ],
+      "sha256": [
+        "b1029ced125503034fb9c8cfac6b1b5e90d4c9aecdcc934a68958903e2f8c0bc",
+        "b1029ced125503034fb9c8cfac6b1b5e90d4c9aecdcc934a68958903e2f8c0bc"
+      ],
+      "jobs": [
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52761524206/job/163303206796",
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52763478074/job/163309884197"
+      ]
+    },
+    {
+      "runner": "Windows x64",
+      "same_bytes": true,
+      "sizes": [
+        12108288,
+        12108288
+      ],
+      "sha256": [
+        "3fceefcf1365c06cdff86839d378deca591e58eb7b3944e6770973e24dd6dbc1",
+        "3fceefcf1365c06cdff86839d378deca591e58eb7b3944e6770973e24dd6dbc1"
+      ],
+      "jobs": [
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52761524206/job/163303206839",
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52763478074/job/163309884450"
+      ]
+    },
+    {
+      "runner": "Windows ARM64",
+      "same_bytes": true,
+      "sizes": [
+        10907136,
+        10907136
+      ],
+      "sha256": [
+        "bc1ea67196d185275d68931bc4b176fa8db39a58585bb0a643a39eb444fd0a5c",
+        "bc1ea67196d185275d68931bc4b176fa8db39a58585bb0a643a39eb444fd0a5c"
+      ],
+      "jobs": [
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52761524206/job/163303206469",
+        "https://github.com/DattaDhebe/dashdom/actions/runs/52763478074/job/163309883651"
+      ]
+    }
+  ]
+}

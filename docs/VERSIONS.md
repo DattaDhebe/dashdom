@@ -264,6 +264,15 @@ tagged run. The seven-day trial and independent workflow review remain open.
    verification. Require all stable contract tests to pass and resolve
    known critical release blockers before tagging.
 
+## v2.0.1 · Partial reads
+
+The [release checks](results/v2.0.1/) measured five launches per runner.
+All six runners met the targets for startup, idle memory and executable size.
+The [public read study](results/web-reads/#v201-recovery) found 16 clean
+and 48 partial matches. All 64 phrases were already in the initial HTML.
+The [local comparison](results/recovery/) covers startup listeners and
+module or classic script failures. The website target remains open.
+
 ## v2.0.0 · Production-scale infrastructure
 
 The [release checks](results/v2.0.0/) measured five launches per platform.

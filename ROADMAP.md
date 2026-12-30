@@ -24,6 +24,10 @@ steps, tests and proposed targets for every release. Compare the
 | **v1.9.0** | Improve release readiness | [Release checks](docs/results/v1.9.0/) · [Migration](docs/MIGRATION.md), [rebuild checks](docs/DEVELOPMENT.md#compare-native-builds) and [100 concurrent sessions](docs/results/engine-8fd8e8d/). The seven-day trial and 1,000-workflow study remain open. |
 | **v2.0.0** | Coordinate static readers | [Release checks](docs/results/v2.0.0/) · [500 simultaneous static sessions](docs/results/static-sessions/) on one host. Multi-host deployment and 2,000 website tasks remain open. |
 
+The [v2.0.1 patch](docs/results/v2.0.1/) expands opt-in
+[partial reads](docs/CRAWLING.md#partial-reads). The [100-page audit](docs/results/web-reads/#v201-recovery)
+and [local recovery checks](docs/results/recovery/) measure different tasks.
+
 ## Version 1.0.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.

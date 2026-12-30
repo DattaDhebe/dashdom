@@ -40,7 +40,7 @@ class PublishedTests(unittest.TestCase):
             (self.results / f"{name}.json").write_text(json.dumps(record), encoding="utf-8")
 
     def test_public_signer_per_file(self):
-        for version in ("1.9.0", "2.0.0"):
+        for version in ("1.9.0", "2.0.0", "2.0.1"):
             self.fixture(version)
             self.gh.reset_mock()
             with redirect_stdout(StringIO()) as output:

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 ORIGIN = "http://benchmark.invalid/"
 PAGE = ORIGIN + "browsers.html"
-RELEASES = ("v1.8.0", "v1.9.0", "v2.0.0")
+RELEASES = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1")
 SOURCES = ("5fd2016", "cf23c3d", "20b7a85", "1638528", "5c0e7ed", "991a76e",
            "679d0c7", "9831804", "113c270", "8fd8e8d", "4275478")
 BUILDS = (*RELEASES, "v1.0.0", *SOURCES)
@@ -134,6 +134,7 @@ def check(executable):
             assert page.locator("#report-link").evaluate("a => a.href") == ORIGIN + report
             expected = [report]
             if tag in RELEASES:
+                assert page.locator("#build-label").text_content() == "Windows x64 ZIP · " + tag
                 expected.append(f"results/{tag}/packages.json")
                 assert page.locator("#package-link").evaluate("a => a.href") == ORIGIN + expected[-1]
             assert sorted(fetches) == sorted(expected), (tag, fetches)
@@ -160,7 +161,9 @@ def check(executable):
                 assert page.locator(f"li.{name} .ratio").text_content() == f"{ratio}×"
 
         page.goto(PAGE)
-        ready("v2.0.0", default=True)
+        ready(RELEASES[-1], default=True)
+        assert page.locator("#releases a").evaluate_all(
+            "links => links.map(a => a.dataset.build)") == list(reversed(RELEASES))
         check_widths(page)
         assert page.locator("#source-builds").evaluate("e => !e.open")
         assert page.locator("#runs a").count() == len(BUILDS)

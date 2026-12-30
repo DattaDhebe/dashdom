@@ -6,7 +6,30 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from compare_windows_releases import RESULTS, identity
+from compare_windows_releases import RESULTS, TAGS, identity
+
+
+class PublishedReleaseTests(unittest.TestCase):
+    def test_each_windows_zip_matches_its_own_measurements(self):
+        self.assertEqual(TAGS, ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1"))
+        for tag in TAGS:
+            with self.subTest(tag=tag):
+                release = RESULTS / tag
+                measured = RESULTS / "release-windows" / tag
+                package = json.loads((release / "packages.json").read_bytes())
+                hosted = json.loads((release / "hosted.json").read_bytes())
+                timing = json.loads((measured / "timing/report.json").read_bytes())
+                session = json.loads((measured / "sessions-windows.json").read_bytes())
+                identity(tag, package, hosted, timing, session)
+
+    def test_previous_zip_cannot_supply_patch_measurements(self):
+        release = RESULTS / "v2.0.1"
+        earlier = RESULTS / "release-windows/v2.0.0"
+        with self.assertRaisesRegex(ValueError, "Timing run uses a different executable"):
+            identity("v2.0.1", json.loads((release / "packages.json").read_bytes()),
+                     json.loads((release / "hosted.json").read_bytes()),
+                     json.loads((earlier / "timing/report.json").read_bytes()),
+                     json.loads((earlier / "sessions-windows.json").read_bytes()))
 
 
 class ReleaseIdentityTests(unittest.TestCase):

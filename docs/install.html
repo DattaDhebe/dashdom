@@ -99,7 +99,7 @@
     <p data-es="Elige el sistema y procesador del equipo que ejecuta el agente. Linux requiere glibc 2.35 o posterior.">Choose the machine that runs the agent. Linux requires glibc 2.35 or newer.</p>
     <div class="os"><h3>Windows</h3><div>
       <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-x86_64-pc-windows-msvc.zip">x64 · ZIP</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom-2.0.0-winget.zip" data-es="Manifiestos locales de WinGet">Local WinGet manifests</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-winget.zip" data-es="Manifiestos locales de WinGet">Local WinGet manifests</a>
     </div></div>
     <div class="os"><h3>macOS</h3><div>
       <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-aarch64-apple-darwin.tar.gz">Apple silicon · ARM64</a>
@@ -107,15 +107,15 @@
     </div></div>
     <div class="os"><h3>Linux · x64</h3><div>
       <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-x86_64-unknown-linux-gnu.tar.gz">tar.gz</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom_2.0.0-1_amd64.deb">Debian / Ubuntu</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom-2.0.0-1.x86_64.rpm">RPM</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom-2.0.0-docker-linux-amd64.tar.gz">Docker</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom_2.0.1-1_amd64.deb">Debian / Ubuntu</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-1.x86_64.rpm">RPM</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-docker-linux-amd64.tar.gz">Docker</a>
     </div></div>
     <div class="os"><h3>Linux · ARM64</h3><div>
       <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-aarch64-unknown-linux-gnu.tar.gz">tar.gz</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom_2.0.0-1_arm64.deb">Debian / Ubuntu</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom-2.0.0-1.aarch64.rpm">RPM</a>
-      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom-2.0.0-docker-linux-arm64.tar.gz">Docker</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom_2.0.1-1_arm64.deb">Debian / Ubuntu</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-1.aarch64.rpm">RPM</a>
+      <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-docker-linux-arm64.tar.gz">Docker</a>
     </div></div>
     <div class="os"><h3 data-es="Integraciones">Integrations</h3><div>
       <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1.mcpb" data-es="Paquete MCP">MCP bundle</a>
@@ -123,7 +123,7 @@
       <a href="wheels/">Python · wheels</a>
     </div></div>
     <p>SHA-256 · <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/SHA256SUMS" data-es="Archivos nativos, MCP y npm">Native archives, MCP and npm</a> ·
-    <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/SHA256SUMS-installers" data-es="Instaladores">Installers</a> ·
+    <a href="https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/SHA256SUMS-installers" data-es="Instaladores">Installers</a> ·
     <a href="https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.1" data-es="Todos los archivos y sumas Docker">All assets and Docker checksums</a></p>
   </section>
   <div class="notes">
@@ -158,12 +158,12 @@
 const byId = id => document.getElementById(id);
 const es = new URLSearchParams(location.search).get('lang') === 'es';
 const t = (en, spanish) => es ? spanish : en;
-const wheels = '--no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==2.0.0';
+const wheels = '--no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==2.0.1';
 const methods = {
   pip: ['python -m pip install '+wheels, t('Use a virtual environment. pip selects a native wheel from GitHub Releases.', 'Usa un entorno virtual. pip elige un paquete nativo de GitHub Releases.')],
   uv: ['uv tool install '+wheels, t('Install the CLI in a dedicated environment from GitHub Releases.', 'Instala la herramienta de GitHub Releases en un entorno independiente.')],
   npm: ['npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1.tgz', t('Installs the public tarball from GitHub Releases.', 'Instala el paquete público de GitHub Releases.')],
-  docker: ['docker run --rm -i ghcr.io/dattadhebe/dashdom:2.0.0 mcp', t('Starts the local MCP server in a Linux x64 or ARM64 container.', 'Inicia el servidor MCP en un contenedor de Linux x64 o ARM64.')],
+  docker: ['docker run --rm -i ghcr.io/dattadhebe/dashdom:2.0.1 mcp', t('Starts the local MCP server in a Linux x64 or ARM64 container.', 'Inicia el servidor MCP en un contenedor de Linux x64 o ARM64.')],
   brew: ['brew tap dattadhebe/dashdom https://github.com/DattaDhebe/dashdom.git\nbrew install dattadhebe/dashdom/dashdom', t('Use the project tap on macOS or Linux.', 'Usa el repositorio del proyecto en macOS o Linux.')],
   scoop: ['scoop bucket add dashdom https://github.com/DattaDhebe/dashdom.git\nscoop install dashdom/dashdom', t('Use the project bucket on Windows x64.', 'Usa el repositorio del proyecto en Windows x64.')],
   cargo: ['cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v2.0.1 dashdom',t('Builds from the Git tag with Rust and a C compiler.', 'Compila desde Git con Rust y un compilador de C.')],

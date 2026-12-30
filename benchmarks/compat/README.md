@@ -10,6 +10,28 @@ Response behavior. These 16 cases have separate before and after reports.
 The [module test](IMPORT_META.md) separately checks import maps, redirect
 targets and the absence of extra requests during resolution.
 
+## Startup and script recovery
+
+Run the five [local fixtures](recovery.py) against a trusted executable.
+The checks use only loopback HTTP and need no browser driver in this mode.
+
+```sh
+python -B benchmarks/compat/test_recovery_fixture.py
+python -B benchmarks/compat/recovery.py --dashdom target/release/dashdom
+```
+
+On Windows, append `.exe` to the binary name. Each page runs once with
+strict handling and once with recovery. A strict check can require a
+JavaScript error. Recovery must produce the expected text, original
+HTML control, issue counts and request order. A missing dependency
+must never execute the script that imports it.
+
+The [published comparison](../../docs/results/recovery/) also runs the
+fixtures twice per reference browser, with page scripts disabled and
+enabled. Those controls check the expected document contents. The
+DashDOM-specific counters and strict failures are separate assertions.
+These five cases add no sites to the public study.
+
 ## Public reads with JavaScript
 
 The [manual workflow](../../.github/workflows/compatibility.yml) runs
@@ -19,7 +41,7 @@ with the same plan hash and script policy. Keep the first run, including
 timeouts and access denials. Each run uses fresh public responses,
 so changes in outcomes alone cannot isolate the effect of the engine.
 
-A push on the named stability or v2 preview branch can also opt in with
+A push on a branch listed in the workflow can also opt in with
 `[live-compat]` (strict) or `[live-recover]` (recovery) in its head commit.
 Routine pushes run no public study.
 

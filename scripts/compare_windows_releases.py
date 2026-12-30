@@ -12,7 +12,7 @@ from render_browsers import LABELS, render
 from replay_windows_build import ENGINES, verified
 
 RESULTS = Path(__file__).resolve().parents[1] / "docs/results"
-TAGS = ("v1.8.0", "v1.9.0", "v2.0.0")
+TAGS = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1")
 sys.path.insert(0, str(RESULTS.parents[1] / "integrations/cdp/matrix"))
 from results import load_report, regressions
 
@@ -51,6 +51,8 @@ def trial(root, tag):
     session = json.loads((folder / "sessions-windows.json").read_bytes())
     identity(tag, package, hosted, timing, session)
     matrix = load_report(folder / "playwright.json")
+    require(matrix["playwright"] == timing["host"]["playwright"],
+            "Playwright version differs between the timing and compatibility runs")
     require(matrix["binary_sha256"] == package["executables"]["win32-x64"]
             and not regressions(load_report(root / "playwright/dashdom.json"), matrix),
             "Different release executable or lost Playwright coverage")
@@ -75,14 +77,14 @@ Each browser returned the expected answers on all 1,600 measured tasks.
 [![DashDOM speedup on this workload. Chrome {ratio['chrome']}, Edge {ratio['edge']}, Brave {ratio['brave']}, Playwright Firefox {ratio['firefox']} and Playwright WebKit {ratio['webkit']}.]({path}/browser-times.svg)]({replay})
 
 [**▶ Play the six-browser comparison**]({replay}) ·
-[Compare three Windows releases](docs/results/release-windows/) ·
+[Compare Windows releases](docs/results/release-windows/) ·
 [Raw samples]({path}/timing/raw.jsonl.gz)
 
 The test used DashDOM over MCP and Playwright for the other browsers.
 The 80 rounds exclude startup. In a separate run, the highest sampled
 private memory was **{private['dashdom']/2**20:.1f} MiB** for DashDOM and
 **{private['chrome']/2**20:.1f} MiB** for Chrome, including child processes. Brief peaks
-may be higher. Background endurance tests shared the machine.
+may be higher. All four releases shared the machine with endurance tests.
 The [development build](docs/results/engine-4275478/) has separate measurements."""
 
 
@@ -94,7 +96,7 @@ def comparison(root, tags, readme=None):
     reference = None
     for tag in reversed(tags):
         timing, memory = trial(root, tag)
-        browsers = {k: v["sha256"] for k, v in timing["browsers"].items() if k != "dashdom"}
+        browsers = {k: v for k, v in timing["browsers"].items() if k != "dashdom"}
         require(reference is None or browsers == reference, "Reference browser changed between trials")
         reference = browsers
         if readme is not None and tag == tags[-1]:
@@ -131,7 +133,8 @@ def comparison(root, tags, readme=None):
         "Chrome for Testing, Edge, Brave, Playwright Firefox and Playwright WebKit used\n"
         "Playwright. Startup is excluded. Private memory is the highest sampled private\n"
         "commit in a separate trial. Short peaks can fall between samples.",
-        "These runs used a shared Windows 11 machine with background endurance tests.\n"
+        "All four trials shared a Windows 11 machine with\n"
+        "background endurance tests. All four trials used the same Playwright version.\n"
         "All five reference browser executables had matching hashes across the runs.\n"
         "System load varied. Differences between rows cannot isolate the effect of a code change.\n"
         "The ratios describe this [local workload](../../../benchmarks/workload.py) only.\n"

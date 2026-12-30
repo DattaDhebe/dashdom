@@ -2,6 +2,19 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 2.0.1
+
+All six [native builds](docs/results/v2.0.1/) passed. The startup medians
+ranged from 2.90 to 14.64 ms. Five platforms have native packages.
+The Windows ARM64 job tests the source build.
+
+In the [fourth public study](docs/results/web-reads/#v201-recovery), 16
+of 100 pages matched cleanly. Another 48 matched after a script issue.
+The wider diagnostics recorded two blocked sources on previously clean
+pages. All matched phrases were already in the HTML. The five local
+[recovery cases](docs/results/recovery/) give no credit toward the
+broader compatibility target.
+
 ## Version 2.0.0
 
 The [tagged builds](docs/results/v2.0.0/) passed all six native checks.

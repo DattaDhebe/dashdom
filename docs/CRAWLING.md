@@ -349,6 +349,12 @@ failures and execution limits can still stop the read. The option does
 not replay refused requests or expand network permissions. It is
 unavailable for button observations. Normal navigation and MCP stay strict.
 
+The [local comparison](results/recovery/) shows why counters matter.
+A missing script can trigger a fallback that displays the expected
+text. Even when the text matches, `failed_sources` records the missing
+resource. The [public read study](results/web-reads/#v201-recovery)
+keeps such results separate from clean matches.
+
 The crawler passes each fetched document directly to the normal script loader.
 Script assets, module imports, fetch and XHR can make anonymous same-origin
 GETs. A script request must pass robots rules on every hop. POSTs, form

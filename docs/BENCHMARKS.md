@@ -8,17 +8,17 @@ Run `python -B scripts/benchmark_history.py` to regenerate
 
 ## Published Windows downloads
 
-The [three Windows release comparisons](results/release-windows/) use
+The [four Windows release comparisons](results/release-windows/) use
 the executables from the x64 ZIPs. Each row includes a separate run of
-all five reference browsers. [Replay v2.0.0](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0)
+all five reference browsers. [Replay v2.0.1](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.1)
 or inspect the raw timings and memory samples in each release folder.
 
-Check all three reports and the main comparison with
+Check all four reports and the main comparison with
 `python -B scripts/compare_windows_releases.py --readme README.md`.
 With Playwright 1.66.1 and Chromium available, run
 `python -B scripts/test_browser_replay_ui.py`. Use `--executable PATH` to
 select a local Chrome binary. The interface test serves only local files,
-checks all 15 selections and verifies the error messages for mismatched
+checks all 16 selections and verifies the error messages for mismatched
 reports. No live website is required.
 
 ## Latest development measurements
@@ -54,6 +54,9 @@ measure overlap and working sets across four processes. The
 on two page sizes. Each study uses a different memory measure.
 
 ## Release studies
+
+The [v2.0.1 release measurements](results/v2.0.1/#hosted-process-measurements)
+cover six runners and five packaged executables. [Download all 30 samples](results/v2.0.1/hosted.json).
 
 The [v2.0.0 release measurements](results/v2.0.0/#hosted-process-measurements)
 cover six runners and five packaged executables. [Download all 30 samples](results/v2.0.0/hosted.json).
