@@ -4,6 +4,12 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 2.0 in development
 
+The [six-browser trial](docs/results/engine-4275478/) recorded 1,600
+correct answers per browser. For 20 tasks the DashDOM median was
+107.0 ms. The highest private memory sample in a separate run was
+8.0 MiB. Both missed the 50 ms and 5 MiB targets. Ten 100-session
+rounds passed. These measurements used one shared Windows machine.
+
 The [native overlap trial](docs/results/static-sessions/) passed with
 500 simultaneous tabs across 20 processes. It used JavaScript-off
 loopback reads on a single Windows workstation. The [worker coordinator](integrations/cluster/)

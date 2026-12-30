@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "executable_sha256": "fc16f5e937ff9a411940bb1614ffdf88da3c506981834e2b502dcf6ff17d5956",
+  "version": "1.6.0",
+  "processes": 1,
+  "origin": "loopback",
+  "protocol": "HTTP/1.1",
+  "gets": 15,
+  "connections": 6,
+  "peer_eof_before_shutdown": 6,
+  "parallel_fetches": 4,
+  "idle_after_fetches": 2,
+  "warm_visits": 5,
+  "first_navigation_ms": 6.5033,
+  "warm_navigation_median_ms": 0.5808
+}
