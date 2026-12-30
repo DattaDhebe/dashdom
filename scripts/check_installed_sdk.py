@@ -128,14 +128,18 @@ def verify_digest(path, expected):
     require(actual == expected, f'SHA-256 mismatch for {path}')
 
 
-def stage_release(folder, record, root, host):
+def stage_release(folder, record, root, host, *, before=None):
     """Check the exact files passed to the installers against a trusted check_release.py report."""
     report = json.loads(record.read_bytes())
     require(isinstance(report, dict) and isinstance(report.get('version'), str),
             'Expected a check_release.py report with a stable version')
     version = report['version']
     inventory(version)  # Stable numeric version only, before constructing paths.
-    require(npm.release_version(version) >= (1, 7, 0), 'Bundled SDKs require DashDOM v1.7.0 or later')
+    if before is None:
+        require(npm.release_version(version) >= (1, 7, 0), 'Bundled SDKs require DashDOM v1.7.0 or later')
+    else:
+        require((1, 6, 0) <= npm.release_version(version) < npm.release_version(before),
+                f'Expected a previous release from v1.6.0 up to but excluding v{before}')
 
     def digest(group, key):
         entries = report.get(group)
@@ -157,7 +161,7 @@ def stage_release(folder, record, root, host):
     return wheel, tarball, version, worker
 
 
-def verify_workers(root, host, digest):
+def verify_workers(root, host, digest, version):
     binary = 'dashdom.exe' if host == 'win32-x64' else 'dashdom'
     # pip relocates .data/scripts into a venv. uv --target uses a separate
     # installation layout. Both must contain one native DashDOM executable.
@@ -165,15 +169,33 @@ def verify_workers(root, host, digest):
     workers = [path for path in site.rglob(binary) if path.is_file()]
     require(len(workers) == 1, 'Expected exactly one installed Python DashDOM executable')
     node = root / 'node_modules' / 'dashdom'
-    for base, path in ((site, workers[0]), (node, node / 'native' / host / binary)):
+    pair = ((site, workers[0]), (node, node / 'native' / host / binary))
+    for base, path in pair:
         require(base.resolve().is_relative_to(root.resolve()) and path.resolve().is_relative_to(base.resolve()),
                 f'Executable outside its installation: {path}')
         verify_digest(path, digest)
+    # Verify both hashes before executing either package.
+    for _, path in pair:
+        result = subprocess.run([str(path.resolve()), '--version'], cwd=root,
+                                capture_output=True, text=True, timeout=15)
+        require(result.returncode == 0 and result.stdout.strip() == f'dashdom {version}',
+                f'Expected dashdom {version} from {path} --version')
 
 
-def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published=None, record=None):
+def install(root, env, pip, npm_cli, wheel, tarball, *, upgrade=False):
+    flags = ['--upgrade'] if upgrade else []
+    subprocess.run([*pip, '--no-index', '--no-deps', *flags, wheel.name],
+                   cwd=root, env=env, check=True, timeout=120)
+    subprocess.run([npm_cli, 'install', '--offline', '--ignore-scripts', '--no-audit',
+                    '--no-fund', '--no-package-lock', '--prefix', '.', './' + tarball.name],
+                   cwd=root, env=env, check=True, timeout=120)
+
+
+def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published=None, record=None,
+          previous_record=None):
     require((binary is not None) != (published is not None), 'Choose a binary or --published')
     require((published is None) == (record is None), 'Use --published and --record together')
+    require(previous_record is None or published is not None, '--previous-record requires --published')
     machine = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}
     host = sys.platform + '-' + machine.get(platform.machine().lower(), 'unknown')
     npm_cli = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
@@ -185,6 +207,9 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
         root = Path(folder)
         if published is not None:
             wheel, tarball, version, worker = stage_release(published, record, root, host)
+            if previous_record is not None:
+                old_wheel, old_tarball, old_version, old_worker = stage_release(
+                    published, previous_record, root, host, before=version)
         else:
             # Exercise the SDK layout even when Cargo.toml names an earlier release.
             source = binary.read_bytes()
@@ -207,13 +232,13 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
                            cwd=root, env=env, check=True, timeout=120)
             python = str(root / 'python' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'))
             pip = [python, '-I', '-m', 'pip', 'install', '--disable-pip-version-check']
-        subprocess.run([*pip, '--no-index', '--no-deps', wheel.name],
-                       cwd=root, env=env, check=True, timeout=120)
-        subprocess.run([npm_cli, 'install', '--offline', '--ignore-scripts', '--no-audit',
-                        '--no-fund', '--no-package-lock', '--prefix', '.', './' + tarball.name],
-                       cwd=root, env=env, check=True, timeout=120)
+        if previous_record is not None:
+            install(root, env, pip, npm_cli, old_wheel, old_tarball)
+            verify_workers(root, host, old_worker, old_version)
+            print(f'Checked v{old_version} on {host} before upgrade with native SHA-256 {old_worker}.', flush=True)
+        install(root, env, pip, npm_cli, wheel, tarball, upgrade=previous_record is not None)
         if published is not None:
-            verify_workers(root, host, worker)
+            verify_workers(root, host, worker, version)
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
         with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server:
@@ -251,6 +276,8 @@ if __name__ == '__main__':
     mode.add_argument('binary', type=Path, nargs='?', help='Build temporary fixtures from this native executable')
     mode.add_argument('--published', type=Path, help='Local release directory with the host wheel and npm .tgz')
     parser.add_argument('--record', type=Path, help='Trusted local packages.json produced by check_release.py')
+    parser.add_argument('--previous-record', type=Path,
+                        help='Also test upgrading in place from this earlier release in --published (v1.6.0+)')
     parser.add_argument('--uv', type=Path, help='Optional local uv binary for Python without pip')
     parser.add_argument('--python-frameworks', type=Path, help='Trusted optional framework site-packages directory')
     parser.add_argument('--node-frameworks', type=Path, help='Trusted consumer directory containing node_modules')
@@ -258,6 +285,6 @@ if __name__ == '__main__':
     try:
         check(*(path.resolve(strict=True) if path else None
                 for path in (opts.binary, opts.uv, opts.python_frameworks, opts.node_frameworks)),
-              published=opts.published, record=opts.record)
+              published=opts.published, record=opts.record, previous_record=opts.previous_record)
     except (OSError, ValueError, RuntimeError) as error:
         parser.error(str(error))

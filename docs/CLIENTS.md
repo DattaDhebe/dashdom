@@ -403,10 +403,22 @@ For example, once the v1.7.0 files and report are available, run
 python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json
 ```
 
-The report selects the version. Both archives must match its SHA-256
-digests before installation. Both installed executables must match its
-native digest for this host before either SDK runs. The check uses the
-packaged clients to discover tools, read static content, perform one
-click, reject a duplicate click and restart a stale text read. It does
-not fetch packages, authenticate the report or verify registry availability.
-Only run it with a report and packages from sources you trust.
+To test an upgrade, place the previous version's host wheel and npm
+tarball in the same directory and add `--previous-record`. Choose an
+earlier stable release starting with v1.6.0. For example, to check
+the upgrade from v1.6.0 to v1.7.0 once both reports are available, run
+
+```sh
+python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json --previous-record docs/results/v1.6.0/packages.json
+```
+
+The reports select the versions. Every archive must match its SHA-256
+digest before installation starts. At each stage both installed workers
+must match the native digest for this host and report the expected
+`dashdom --version`. An upgrade reuses the same Python environment and
+Node project. Only the final packages need the SDKs.
+
+The check uses the final clients to discover tools, read static content,
+perform one click, reject a duplicate click and restart a stale text read.
+It does not fetch packages, authenticate reports or verify registry
+availability. Only use reports and packages from sources you trust.
