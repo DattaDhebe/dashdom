@@ -115,8 +115,9 @@ The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
 reads with a per-origin limit. The [batch scheduler](../integrations/clients/CRAWL_POOL.md)
 limits parallel crawls by domain. The [short overlap trial](results/engine-5c0e7ed/#concurrent-sessions-and-connections)
 used four persistent MCP processes and a separate driver. It checks 100
-simultaneous sessions on loopback. The 24-hour and 300-workflow targets
-still need independent results. The [offline registration tool](../benchmarks/compat/ROSTER.md)
+simultaneous sessions on loopback. The [first day-long trial](results/engine-5c0e7ed/#endurance)
+ended early at round 413. Both the 24-hour and 300-workflow targets
+remain open. The [offline registration tool](../benchmarks/compat/ROSTER.md)
 keeps the original 100 reads and reserves 200 places for scripted reads
 and interactions. The [first-attempt collector](../benchmarks/compat/COLLECT_ROSTER.md)
 supports all three cohorts, including one approved local-state button

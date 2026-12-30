@@ -22,6 +22,44 @@ from compat.sessions import PHASES, STATE
 from mcp_client import PROTOCOL
 
 
+# Only fixed categories may leave the loopback test. MCP messages, exception
+# text, headers and even structured diagnostic fields may contain page data.
+STAGES = {
+    "profile": "storage", "policy": "request", "dns": "request", "http": "request",
+    "redirect": "request", "limit": "request", "url": "navigation", "no_page": "navigation",
+    "history": "navigation", "timeout": "wait", "javascript": "script",
+    "stale_reference": "interaction", "selector": "document", "document": "document",
+}
+SCRIPT_REASONS = {
+    "script error: script execution timed out": "turn_timeout",
+    "script error: classic script 1: script execution timed out": "classic_timeout",
+    "script error: browser API installation timed out": "install_timeout",
+    "script error: could not install browser APIs": "install_failed",
+    "script error: could not start page worker": "worker_start",
+    "script error: page initialization failed": "worker_init",
+}
+
+
+def failure(reply):
+    if "error" in reply:
+        error = reply["error"]
+        code = error.get("code") if isinstance(error, dict) else None
+        if type(code) is int and -32768 <= code <= -32000:
+            return dict(reason="rpc", rpc_code=code)
+        return dict(reason="rpc")
+    details = dict(reason="tool")
+    content = reply["result"].get("structuredContent")
+    diagnostic = content.get("diagnostic") if isinstance(content, dict) else None
+    if isinstance(diagnostic, dict):
+        code = diagnostic.get("code")
+        if isinstance(code, str) and code in STAGES and diagnostic.get("stage") == STAGES[code]:
+            details.update(code=code, stage=STAGES[code])
+            error = content.get("error")
+            if code == "javascript" and isinstance(error, str) and error in SCRIPT_REASONS:
+                details["detail"] = SCRIPT_REASONS[error]
+    return details
+
+
 def groups(count):
     workers = math.ceil(count / 32)
     return [list(range(offset, count, workers)) for offset in range(workers)]
@@ -51,7 +89,7 @@ class Site:
     def __init__(self):
         self.handlers = set()
         self.requests = self.peak = 0
-        self.invalid = False
+        self.invalid = Counter()
         self.begin(0, 0)
 
     def begin(self, round_id, count):
@@ -63,10 +101,12 @@ class Site:
     async def handle(self, reader, writer):
         task = asyncio.current_task()
         self.handlers.add(task)
+        step = "read"
         try:
             async with asyncio.timeout(30):
                 raw = await reader.readuntil(b"\r\n\r\n")
                 self.requests += 1
+                step = "request"
                 line, *headers = raw.decode("ascii").split("\r\n")
                 match = re.fullmatch(r"GET /(open|revisit|reopen)/([a-z0-9-]+) HTTP/1\.[01]", line)
                 if not match:
@@ -74,9 +114,13 @@ class Site:
                 phase, who = match.groups()
                 cookies = [h.split(":", 1)[1].strip() for h in headers if h.lower().startswith("cookie:")]
                 expected = [f"owner={who}"] if phase == "revisit" else []
-                if who not in self.people or (phase, who) in self.seen or cookies != expected:
+                if who not in self.people or (phase, who) in self.seen:
+                    raise ValueError
+                step = "cookie"
+                if cookies != expected:
                     raise ValueError
                 self.seen.add((phase, who))
+                step = "barrier"
                 if phase == "open":
                     # No initial response may finish before every distinct session arrives.
                     self.pending += 1
@@ -88,13 +132,14 @@ class Site:
                         await self.gate.wait()
                     finally:
                         self.pending -= 1
+                step = "response"
                 body = ("<!doctype html><body>" + page(phase, who)).encode()
                 cookie = f"Set-Cookie: owner={who}; Path=/\r\n" if phase == "open" else ""
                 writer.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                               f"Content-Length: {len(body)}\r\n{cookie}Connection: close\r\n\r\n").encode() + body)
                 await writer.drain()
         except (ValueError, OSError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
-            self.invalid = True
+            self.invalid[step] += 1
             self.gate.set()
         finally:
             writer.close()
@@ -166,6 +211,7 @@ class Worker:
 
     async def batch(self, phase, site, report):
         pending = {}
+        started = monotonic()
         for slot in self.slots:
             who = owner(report["rounds_started"], slot)
             session = f"tab-{slot}"
@@ -179,7 +225,7 @@ class Worker:
             row = report["last_samples"][slot]
             result = reply.get("result", {})
             if "error" in reply or result.get("isError"):
-                row.update(status="failed", reason="tool")
+                row.update(status="failed", **failure(reply))
             elif not valid(result.get("structuredContent"), phase, site.origin, who, session):
                 row.update(status="failed", reason="state")
             else:
@@ -191,6 +237,7 @@ class Worker:
                 if phase == "release":
                     row.update(status="passed", elapsed_ms=millis(report["_round_start"]))
             if row["status"] == "failed":
+                row["batch_elapsed_ms"] = millis(started)
                 site.gate.set()
 
     async def close(self):
@@ -305,12 +352,16 @@ async def exercise(workers, site, report, hist, limit):
         for row in rows:
             row.update(phase=phase, status="pending")
         report["phase"] = phase
+        report["_phase_start"] = monotonic()
         results = await asyncio.gather(*(w.batch(phase, site, report) for w in workers),
                                        return_exceptions=True)
         for worker, outcome in zip(workers, results):
             if isinstance(outcome, BaseException):
                 for slot in worker.slots:
-                    rows[slot].update(status="failed", reason="protocol")
+                    if rows[slot]["status"] == "pending":
+                        rows[slot].update(status="failed", reason="protocol")
+        if any(isinstance(outcome, BaseException) for outcome in results):
+            raise ValueError
         if any(row["status"] == "failed" for row in rows) or site.invalid:
             raise ValueError
         if phase == "open":
@@ -391,11 +442,15 @@ async def run(args):
         interrupted = isinstance(exc, asyncio.CancelledError)
         report.update(status="interrupted" if interrupted else "failed", reason=type(exc).__name__)
         if report["rounds_started"] > report["rounds_passed"]:
+            if "_phase_start" in report:
+                report["failed_phase_ms"] = millis(report["_phase_start"])
             for row in report["last_samples"]:
                 if isinstance(exc, TimeoutError) and row["status"] == "pending":
                     row.update(status="failed", reason="timeout")
                 elif row["status"] != "failed":
                     row["status"] = "incomplete"
+                if row["status"] == "failed":
+                    row["worker"] = row["slot"] % len(layout)
     finally:
         report["_end"] = monotonic()
         site.gate.set()
@@ -408,6 +463,8 @@ async def run(args):
         outcomes = await asyncio.gather(*(w.close() for w in workers), return_exceptions=True)
         clean = len(workers) == len(layout) and all(outcome is True for outcome in outcomes)
         report.update(clean_exit=clean, requests=site.requests, peak_pending_initial_requests=site.peak)
+        if site.invalid:
+            report["fixture_errors"] = dict(site.invalid)
         if report["status"] == "passed" and (not clean or site.invalid):
             report.update(status="failed", phase="shutdown", reason="unclean")
     final = snapshot(report, hist, start)

@@ -54,6 +54,22 @@ The [HTTP/1.1 trial](connections-windows.json) completed 15 GETs over
 six connections. Two stayed idle after four parallel requests. All six
 closed before process shutdown.
 
+## Endurance
+
+The [first 24-hour attempt](endurance-failed-windows.json) on shared Windows
+hardware **failed** after 6 h 52 min 5 s. Four persistent processes opened
+100 sessions once a minute. All 41,200 sessions in rounds 1–412 passed.
+Round 413 reached the fixture with all 100 opens and 100 revisits.
+Two revisit replies failed on the third worker (slots 54 and 58). The other
+98 sessions were incomplete when the driver stopped. The workers exited cleanly.
+
+The highest combined working set sampled was 198.4 MiB against a 512 MiB
+budget. This run recorded 123,800 HTTP requests. The original driver
+grouped JSON-RPC and tool errors together, so the report cannot identify
+the cause. Later [driver versions](../../../benchmarks/compat/SOAK.md)
+retain fixed diagnostic categories. A new trial must complete the entire
+duration independently.
+
 ## Linux x64
 
 The [CI job](https://github.com/DattaDhebe/dashdom/actions/runs/52634121567/job/162879527736)

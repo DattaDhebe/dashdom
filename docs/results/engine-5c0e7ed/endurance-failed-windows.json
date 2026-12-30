@@ -1,0 +1,615 @@
+{
+  "schema": "dashdom-soak-v1",
+  "status": "failed",
+  "phase": "revisit",
+  "started_utc": "2026-12-29T23:26:37.452431+00:00",
+  "executable_sha256": "d1832c72f7f9baa2acb24e0f53e9e2d6cbff076edc1a6ded90a524417ee7850b",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "origin": "loopback",
+  "sessions": 100,
+  "sessions_per_worker": [
+    25,
+    25,
+    25,
+    25
+  ],
+  "requested_seconds": 86400,
+  "requested_rounds": null,
+  "interval_ms": 60000,
+  "round_timeout_seconds": 30,
+  "rss_limit_mib": 512,
+  "sampled_worker_rss_bytes": {
+    "samples": 826,
+    "unavailable": 0,
+    "initial": 35729408,
+    "peak": 208023552,
+    "last_open": 204271616,
+    "last_release": 199753728,
+    "release_hours": [
+      {
+        "hour": 1,
+        "count": 60,
+        "minimum": 76492800,
+        "maximum": 162230272,
+        "total": 7012528128
+      },
+      {
+        "hour": 2,
+        "count": 60,
+        "minimum": 129171456,
+        "maximum": 194588672,
+        "total": 10793476096
+      },
+      {
+        "hour": 3,
+        "count": 60,
+        "minimum": 170196992,
+        "maximum": 200462336,
+        "total": 11657859072
+      },
+      {
+        "hour": 4,
+        "count": 60,
+        "minimum": 176480256,
+        "maximum": 200994816,
+        "total": 11739758592
+      },
+      {
+        "hour": 5,
+        "count": 60,
+        "minimum": 176365568,
+        "maximum": 203931648,
+        "total": 11832557568
+      },
+      {
+        "hour": 6,
+        "count": 60,
+        "minimum": 183017472,
+        "maximum": 202321920,
+        "total": 11845083136
+      },
+      {
+        "hour": 7,
+        "count": 52,
+        "minimum": 177188864,
+        "maximum": 202391552,
+        "total": 10203848704
+      }
+    ]
+  },
+  "peak_open_sessions": 100,
+  "rounds_started": 413,
+  "rounds_passed": 412,
+  "last_samples": [
+    {
+      "slot": 0,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 1,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 2,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 3,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 4,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 5,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 6,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 7,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 8,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 9,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 10,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 11,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 12,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 13,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 14,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 15,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 16,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 17,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 18,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 19,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 20,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 21,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 22,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 23,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 24,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 25,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 26,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 27,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 28,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 29,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 30,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 31,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 32,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 33,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 34,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 35,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 36,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 37,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 38,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 39,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 40,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 41,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 42,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 43,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 44,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 45,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 46,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 47,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 48,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 49,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 50,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 51,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 52,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 53,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 54,
+      "status": "failed",
+      "phase": "revisit",
+      "reason": "tool"
+    },
+    {
+      "slot": 55,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 56,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 57,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 58,
+      "status": "failed",
+      "phase": "revisit",
+      "reason": "tool"
+    },
+    {
+      "slot": 59,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 60,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 61,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 62,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 63,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 64,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 65,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 66,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 67,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 68,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 69,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 70,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 71,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 72,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 73,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 74,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 75,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 76,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 77,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 78,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 79,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 80,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 81,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 82,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 83,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 84,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 85,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 86,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 87,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 88,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 89,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 90,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 91,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 92,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 93,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 94,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 95,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 96,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 97,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 98,
+      "status": "incomplete",
+      "phase": "revisit"
+    },
+    {
+      "slot": 99,
+      "status": "incomplete",
+      "phase": "revisit"
+    }
+  ],
+  "checks": {
+    "open": 41300,
+    "interact": 41300,
+    "revisit": 41298,
+    "close": 41200,
+    "reopen": 41200,
+    "release": 41200
+  },
+  "version": "1.4.0",
+  "worker_startup_ms": 193,
+  "max_start_gap_ms": 60032,
+  "active_ms": 184385,
+  "requests": 123800,
+  "peak_pending_initial_requests": 100,
+  "reason": "ValueError",
+  "clean_exit": true,
+  "elapsed_seconds": 24724.685835,
+  "samples_started": 41300,
+  "samples_passed": 41200,
+  "samples_failed": 2,
+  "samples_incomplete": 98,
+  "session_completion_ms": {
+    "count": 41200,
+    "p50": 240,
+    "p95": 1284,
+    "p99": 1961
+  }
+}

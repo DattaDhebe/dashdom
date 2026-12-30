@@ -71,6 +71,16 @@ details. Aggregate timings use a bounded histogram. Only the latest round's
 sample details are retained. Reports exclude page contents, session data,
 paths to executables and raw worker errors.
 
+For a failed round, `failed_phase_ms` measures the phase up to the stop
+decision. Failed slots include the zero-based worker number. Returned
+errors include `batch_elapsed_ms` from the start of that worker's batch.
+The driver distinguishes JSON-RPC errors (`rpc`), MCP tool errors (`tool`),
+wrong content (`state`) and malformed exchanges (`protocol`). It keeps
+only reserved RPC error numbers and known browser code/stage pairs or
+fixed script error categories. `fixture_errors` counts failures by HTTP
+fixture step. Older reports used `tool` for either RPC or tool errors.
+There is no retry within a run.
+
 Checkpoints record startup, the first completed round, subsequent progress
 around once per minute and the final status. The driver replaces the
 summary atomically. Ctrl+C requests shutdown and a partial report. Workers
