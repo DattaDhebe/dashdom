@@ -262,10 +262,34 @@ pub(crate) struct ActionResult {
 
 type Reply = oneshot::Sender<Result<ActionResult, String>>;
 
+enum Action {
+    Bound { event: Value, revision: u64 },
+    NamedButton { name: String, route: u64 },
+}
+
+impl Action {
+    fn resolve(self, state: &State) -> Result<(Value, u64), BrowserError> {
+        match self {
+            Self::Bound { event, revision } => Ok((event, revision)),
+            Self::NamedButton { name, route } => state.read(|dom| {
+                if dom.history.last_route != route {
+                    return Err(BrowserError::UnknownRevision);
+                }
+                let index = dom
+                    .resolve_control("button", &name, false)
+                    .map_err(BrowserError::Document)?;
+                Ok((
+                    json!({"type":"click", "index":index, "capturePopup":false}),
+                    dom.revision,
+                ))
+            })?,
+        }
+    }
+}
+
 struct QueuedAction {
-    event: Value,
-    revision: u64,
-    reply: Reply,
+    action: Action,
+    reply: oneshot::Sender<Result<ActionResult, BrowserError>>,
 }
 
 pub(crate) struct Script {
@@ -326,19 +350,26 @@ impl Script {
     }
 
     pub async fn act(&self, event: Value, revision: u64) -> Result<ActionResult, BrowserError> {
+        self.queue(Action::Bound { event, revision }).await
+    }
+
+    pub async fn click_button(&self, name: &str, route: u64) -> Result<ActionResult, BrowserError> {
+        self.queue(Action::NamedButton {
+            name: name.to_owned(),
+            route,
+        })
+        .await
+    }
+
+    async fn queue(&self, action: Action) -> Result<ActionResult, BrowserError> {
         let (reply, result) = oneshot::channel();
         self.send
-            .send(QueuedAction {
-                event,
-                revision,
-                reply,
-            })
+            .send(QueuedAction { action, reply })
             .await
             .map_err(|_| BrowserError::Script("page stopped".into()))?;
         result
             .await
             .map_err(|_| BrowserError::Script("page stopped".into()))?
-            .map_err(BrowserError::Script)
     }
 }
 
@@ -646,13 +677,18 @@ impl PageLoop {
                             let _ = ack.send(());
                         }
                     }
-                    Next::Action(Some(QueuedAction {
-                        event,
-                        revision,
-                        reply,
-                    })) => {
+                    Next::Action(Some(QueuedAction { action, reply })) => {
                         if !reply.is_closed() {
-                            let result = turn(event, Vec::new(), &mut work, Some(revision));
+                            // Resolve on this page's sole JS thread. No timer,
+                            // module or network turn can run before dispatch.
+                            let result = match action.resolve(&self.state) {
+                                Ok(_) if reply.is_closed() => continue,
+                                Ok((event, revision)) => {
+                                    turn(event, Vec::new(), &mut work, Some(revision))
+                                        .map_err(BrowserError::Script)
+                                }
+                                Err(error) => Err(error),
+                            };
                             let _ = reply.send(result);
                         }
                     }
@@ -971,6 +1007,93 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn queued_button_resolves_once_on_the_current_route() {
+        let url = Url::parse("https://example.org/").unwrap();
+        let mut dom = Dom::new(
+            url.clone(),
+            200,
+            "<title>Clicks</title><button>View</button><button>Other</button>",
+            1,
+        )
+        .unwrap();
+        dom.history.load(url, 1, dom.revision, None);
+        let view = dom.resolve_control("button", "View", false).unwrap() as i32;
+        let other = dom.resolve_control("button", "Other", false).unwrap() as i32;
+        let state = State::new(dom);
+        let source = Source {
+            kind: Kind::Classic,
+            src: None,
+            code: "document.addEventListener('click', () => document.title += '!');".into(),
+        };
+        let network = Arc::new(Network::new(crate::security::NetworkPolicy::new(false)));
+        let script = Script::start(
+            state.clone(),
+            vec![source],
+            network,
+            Default::default(),
+            true,
+        )
+        .await
+        .unwrap();
+        let (revision, route) = state.read(|d| (d.revision, d.history.last_route)).unwrap();
+        let named = || Action::NamedButton {
+            name: "View".into(),
+            route,
+        };
+        // Finish an unrelated page turn after enqueue and before dispatch.
+        // Holding the turn lock makes this ordering independent of timing.
+        let enqueue = |action, edit: &dyn Fn(&mut Dom)| {
+            let _turn = state.turn.lock().unwrap();
+            let (reply, result) = oneshot::channel();
+            assert!(script.send.try_send(QueuedAction { action, reply }).is_ok());
+            edit(&mut state.dom.lock().unwrap());
+            result
+        };
+        let pinned = Action::Bound {
+            event: json!({"type":"click", "index":view, "capturePopup":false}),
+            revision,
+        };
+        let update = |dom: &mut Dom| {
+            dom.call("setText", other, "Updated", "").unwrap();
+        };
+        assert!(matches!(
+            enqueue(pinned, &update).await.unwrap(),
+            Err(BrowserError::Script(message)) if message == BrowserError::UnknownRevision.to_string()
+        ));
+        enqueue(named(), &|dom| {
+            dom.call("setText", other, "Ready", "").unwrap();
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        let ambiguous = enqueue(named(), &|dom| {
+            dom.call("setText", other, "View", "").unwrap();
+        });
+        assert!(matches!(
+            ambiguous.await.unwrap(),
+            Err(BrowserError::Document(_))
+        ));
+        let disabled = enqueue(named(), &|dom| {
+            update(dom);
+            dom.call("set", view, "disabled", "").unwrap();
+        });
+        assert!(matches!(
+            disabled.await.unwrap(),
+            Err(BrowserError::Document(_))
+        ));
+        let navigated = enqueue(named(), &|dom| {
+            dom.call("unset", view, "disabled", "").unwrap();
+            dom.call("pushState", 0, "/next", "null").unwrap();
+            dom.call("traverse", -1, "", "").unwrap();
+        });
+        assert!(matches!(
+            navigated.await.unwrap(),
+            Err(BrowserError::UnknownRevision)
+        ));
+        assert_eq!(state.read(|d| d.snapshot().title).unwrap(), "Clicks!");
+    }
 
     async fn console_fixture(code: &str) -> Value {
         let url = Url::parse("https://example.org/").unwrap();

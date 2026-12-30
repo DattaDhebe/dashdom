@@ -20,7 +20,7 @@ use crate::{
         self, ArticlePage, ControlPage, Dom, ExtractedElement, PageSnapshot, TablePage, TextPage,
     },
     network::{Network, Request, ResponseBody, MAX_RESPONSE_BYTES},
-    script::{Kind, Script, State, Stores},
+    script::{ActionResult, Kind, Script, State, Stores},
     security::{NetworkPolicy, UrlPolicyError},
 };
 
@@ -997,6 +997,20 @@ impl Browser {
         capture_popup: bool,
     ) -> Result<(PageSnapshot, Option<String>), BrowserError> {
         let page = self.page.as_mut().ok_or(BrowserError::NoCurrentPage)?;
+        // Unpinned named button clicks can be resolved once on the active
+        // page worker. Preserve strict revision checks for references, waits,
+        // popup capture and caller-provided revisions.
+        if let (Some(script), ControlTarget::Named { role, name }, Gesture::Click, None, false) =
+            (&page.script, target, &gesture, revision, capture_popup)
+        {
+            // Keep queued names bounded. Larger inputs use the normal
+            // control scan, which limits names after whitespace normalization.
+            if role.trim() == "button" && name.len() <= 1024 {
+                let route = page.state.read(|dom| dom.history.last_route)?;
+                let result = script.click_button(name, route).await?;
+                return self.finish_action(result, false).await;
+            }
+        }
         let fill = matches!(
             gesture,
             Gesture::Fill(_)
@@ -1096,6 +1110,15 @@ impl Browser {
             }
         };
         let result = page.script.as_ref().unwrap().act(event, guard).await?;
+        self.finish_action(result, capture_popup).await
+    }
+
+    async fn finish_action(
+        &mut self,
+        result: ActionResult,
+        capture_popup: bool,
+    ) -> Result<(PageSnapshot, Option<String>), BrowserError> {
+        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
         if let Some(mut request) = result.navigation {
             let url = page.state.read(|dom| dom.url.clone())?;
             let target = url

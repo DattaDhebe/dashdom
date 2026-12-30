@@ -7,7 +7,7 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=113c270) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -17,25 +17,27 @@ MCP. One executable runs without a separate browser, model account or API key.
 [Review compatibility results](docs/compat-summary.md) ·
 [Inspect a local session](integrations/devtools/)
 
-On Windows 11, the [v1.5 development build](docs/results/engine-5c0e7ed/) took
-**141.5 ms** for 20 local tasks at the median. Chrome for Testing took
-**11.2×** as long, Edge **13.5×** and Playwright Firefox **17.0×**.
+On Windows 11, the [v1.8 development build](docs/results/engine-113c270/) took
+**123.2 ms** for 20 local tasks at the median. Chrome for Testing took
+**9.7×** as long, Edge **13.2×** and Playwright Firefox **16.3×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 11.2×, Edge 13.5×, Brave 12.8×, Playwright Firefox 17.0× and Playwright WebKit 8.2×.](docs/results/engine-5c0e7ed/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed)
+[![DashDOM speedup on this workload. Chrome 9.7×, Edge 13.2×, Brave 11.9×, Playwright Firefox 16.3× and Playwright WebKit 8.8×.](docs/results/engine-113c270/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=113c270)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) ·
-[Timings and methodology](docs/results/engine-5c0e7ed/#windows-timing-and-memory) ·
-[Raw samples](docs/results/engine-5c0e7ed/timing/raw.jsonl.gz)
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=113c270) ·
+[Timings and methodology](docs/results/engine-113c270/#windows-timing-and-memory) ·
+[Raw samples](docs/results/engine-113c270/timing/raw.jsonl.gz)
 
-The test used optimized Windows GNU build `5c0e7ed` over MCP and Playwright
+The test used optimized Windows GNU build `113c270` over MCP and Playwright
 for the other browsers. The 80 rounds exclude startup. In a separate run,
-the highest sampled private memory was **7.9 MiB** for DashDOM and
-**673.7 MiB** for Chrome, including child processes. Brief peaks may be
-higher. A session endurance test ran every minute on this workstation.
-The results describe this local workload under shared load.
+the highest sampled private memory was **8.1 MiB** for DashDOM and
+**660.5 MiB** for Chrome, including child processes. Brief peaks may be
+higher. Two endurance tests ran every minute on this workstation.
+The results describe this local workload under shared load. Firefox varied
+widely, with a [95th percentile](docs/results/engine-113c270/#windows-timing-and-memory)
+of 3.24 seconds per round.
 
-In a [separate concurrency trial](docs/results/engine-5c0e7ed/#concurrent-sessions-and-connections),
+In a [separate concurrency trial](docs/results/engine-113c270/#concurrent-sessions-and-connections),
 four persistent workers handled 100 simultaneous sessions across ten rounds.
 All 1,000 samples passed. The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
 stopped after 6 h 52 min when two revisits failed. The full day remains unverified.
@@ -56,9 +58,9 @@ the highest sampled private memory was **7.2 MiB** for DashDOM and
 **715.0 MiB** for Chrome for Testing. Samples include child processes
 after each task. Brief peaks between samples could be higher.
 
-[![DashDOM v1.4.0 on six shared GitHub runners. Median startup ranged from 3.39 ms to 20.20 ms over five launches per runner.](docs/results/v1.4.0/hosted.svg)](docs/results/v1.4.0/#hosted-process-measurements)
+[![DashDOM v1.5.0 on six shared GitHub runners. Median startup ranged from 2.79 ms to 15.11 ms over five launches per runner.](docs/results/v1.5.0/hosted.svg)](docs/results/v1.5.0/#hosted-process-measurements)
 
-The [30 startup samples](docs/results/v1.4.0/hosted.json) include MCP
+The [30 startup samples](docs/results/v1.5.0/hosted.json) include MCP
 initialization and tool discovery. Idle memory measures a process with
 no page loaded. Windows ARM64 was tested in CI only.
 
@@ -73,7 +75,38 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.4.0
+## New in v1.6.0
+
+Pages can now react to DOM edits, keep records in an in-memory IndexedDB
+database and communicate with a dedicated worker. The engine delivers
+server-sent events as they arrive and exchanges WebSocket text messages.
+Each page can use one same-origin connection of each kind at a time.
+
+[Explore the web API results](#web-api-comparisons) ·
+[Check the supported APIs](docs/SPEC.md) · [Read the changelog](CHANGELOG.md)
+
+## Earlier v1.5.0 checks
+
+[Download v1.5.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.5.0) ·
+[Release checks](docs/results/v1.5.0/) · [Changes and limitations](CHANGELOG.md)
+
+Choose a concurrency limit for independent reads or crawl several sites
+with separate exports and budgets. Both schedulers are optional Python
+helpers in the [source tree](integrations/clients/). The native executable
+still works on its own.
+
+| Task | Where to start |
+| --- | --- |
+| Read a batch of static or scripted pages | [Run a bounded worker pool](integrations/clients/READ_POOL.md) |
+| Keep one busy domain from occupying every worker | [Schedule site crawls](integrations/clients/CRAWL_POOL.md) |
+| Check whether the same static document changed | [Revalidate a strong ETag](docs/SPEC.md#conditional-static-navigation-source-build) |
+| Limit how long a session reuses pinned addresses | [Set a DNS recheck interval](docs/SPEC.md#dns-rechecks-source-build) |
+
+Version 1.5 also reuses selectors and parses large documents in chunks.
+In [two CLI trials](docs/results/cli-5c0e7ed/), median peak working memory
+fell 18.6% on the large fixture and rose 0.5% on the small one.
+
+## Earlier v1.4.0 checks
 
 The [release checks](docs/results/v1.4.0/) cover all 29 assets and
 the v1.3.0 upgrade. Median startup through tool discovery ranged from
@@ -152,7 +185,7 @@ See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
 The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
 and the inputs to all 22 MCP tools. The
-[v1.4.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.4.0.zip)
+[v1.5.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.5.0.zip)
 includes the matching Python bridge and optional workers.
 
 - **Agents** can keep using existing calls. CI compares each tool's
@@ -222,7 +255,7 @@ unverified.** It requires representative tasks on sites that run JavaScript.
 
 [Read the audit](docs/results/v1.0.0/#public-static-extraction) · [Inspect the results](docs/results/v1.0.0/first.json) · [Reproduce the check](benchmarks/compat/)
 
-### Web APIs in development
+### Web API comparisons
 
 DashDOM, Chrome, Edge and Firefox agreed on **73 of 74** selected
 [local API cases](docs/results/web-api/) across successive v1.6
@@ -234,7 +267,7 @@ The tests run on local documents and add no public website passes.
 
 In a [separate event stream test](docs/results/web-api/#server-sent-events),
 all four delivered two messages while the server kept the response open.
-The development build supports one bounded, same-origin subscription
+DashDOM supports one bounded, same-origin subscription
 per page at a time.
 
 The [dedicated worker test](docs/results/web-api/#dedicated-workers)
@@ -270,7 +303,7 @@ and checks the receipt. These project pages count toward local tests only.
 
 ### Optional launchers and DOM support
 
-The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.4.0.zip)
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.5.0.zip)
 includes Python launchers for the Playwright and isolated worker examples.
 
 - **JavaScript** supports `template.content`, `DocumentFragment` and
@@ -349,16 +382,16 @@ with no duplicate submission.
 
 ## Install
 
-Choose a **v1.4.0 release** download for the machine running your agent.
+Choose a **v1.5.0 release** download for the machine running your agent.
 
 | System | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-x86_64-pc-windows-msvc.zip) | — |
-| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-aarch64-unknown-linux-gnu.tar.gz) |
-| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0-aarch64-apple-darwin.tar.gz) |
+| Windows | [ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0-x86_64-pc-windows-msvc.zip) | — |
+| Linux with glibc 2.35+ | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0-x86_64-unknown-linux-gnu.tar.gz) | [tar.gz](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0-aarch64-unknown-linux-gnu.tar.gz) |
+| macOS | [Intel](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0-x86_64-apple-darwin.tar.gz) | [Apple silicon](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0-aarch64-apple-darwin.tar.gz) |
 
 [Check the SHA-256](docs/INSTALL.md#verify-the-download) against
-[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/SHA256SUMS).
+[SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/SHA256SUMS).
 Extract your archive, put `dashdom` or `dashdom.exe` on your PATH and run
 `dashdom --version`. Keep the license and third-party notices with redistributed copies.
 
@@ -368,34 +401,34 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:1.4.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:1.5.0 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.4.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==1.5.0
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 or [Glama](https://glama.ai/mcp/servers/DattaDhebe/dashdom).
 If your agent imports local extensions, install the
-[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0.mcpb).
+[DashDOM MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0.mcpb).
 It includes all five native builds. Other local MCP hosts can start
 `dashdom mcp` using the [client guide](docs/CLIENTS.md).
 
 **Node.js.** Install the self-contained npm package from the GitHub release.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0.tgz
+npm install -g --ignore-scripts https://github.com/DattaDhebe/dashdom/releases/download/v1.5.0/dashdom-1.5.0.tgz
 dashdom --version
 ```
 
 **Rust.** Install directly from the release tag with a native C compiler.
 
 ```sh
-cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.4.0 dashdom
+cargo install --locked --git https://github.com/DattaDhebe/dashdom --tag v1.5.0 dashdom
 ```
 
 To build from the checkout, use stable Rust, Cargo, and a native C compiler.
@@ -453,7 +486,7 @@ framework checks and the [100-site compatibility suite](benchmarks/compat/).
 
 Choose the entry point your client uses. Run these commands from the root
 of the source archive in a Python 3.11+ environment. Replace
-`target/release/dashdom` with the path to your installed v1.4.0 executable
+`target/release/dashdom` with the path to your installed v1.5.0 executable
 if you used a prebuilt package. On Windows the binary is `dashdom.exe`.
 
 ```sh

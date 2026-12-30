@@ -1,0 +1,310 @@
+{
+  "host": {
+    "recorded_utc": "2026-12-30T07:38:51.986455+00:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "logical_cpus": 16,
+    "python": "3.13.11",
+    "playwright": "1.66.1",
+    "sources": {
+      "scripts/browser_bench.py": "0d524e30b22af053340e3afff1c3aaa5bdd2f3068fd5655e4580af8c1e6b1b7e",
+      "scripts/desktop_adapter.py": "e8f474008c44501a20d2367e04b15d3208ce2416b5060db6a1f1edb9b4b3141d",
+      "benchmarks/mcp_client.py": "d9cdc6ad047e08351ad57b529b315839aa2f5630254d7c85e48b8348dd4403ad",
+      "benchmarks/workload.py": "a108f3be50553350fe37bcf2d704ac67f5c835d24439fe89065edc11dd0bfe9b"
+    },
+    "workload": "3e6f9fe366b62c26139c2066141f63904d777189d7d05eb28d5d83345c00d7ca",
+    "timeout_ms": 5000
+  },
+  "browsers": {
+    "dashdom": {
+      "version": "1.4.0",
+      "sha256": "7a320ada900e36544136fe54e029651a6a31db6e5a68a20e7322994c5a720a37",
+      "protocol": "2025-06-18",
+      "tools": [
+        "dashdom_article",
+        "dashdom_changes",
+        "dashdom_click",
+        "dashdom_click_link",
+        "dashdom_close_page",
+        "dashdom_close_session",
+        "dashdom_controls",
+        "dashdom_extract",
+        "dashdom_fill",
+        "dashdom_go_back",
+        "dashdom_go_forward",
+        "dashdom_history",
+        "dashdom_interact",
+        "dashdom_navigate",
+        "dashdom_network",
+        "dashdom_press",
+        "dashdom_select",
+        "dashdom_snapshot",
+        "dashdom_table",
+        "dashdom_text",
+        "dashdom_wait",
+        "dashdom_workflow"
+      ]
+    },
+    "chrome": {
+      "version": "159.0.8154.112",
+      "sha256": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521",
+      "executable": "chrome.exe",
+      "product_version": "159.0.8154.112"
+    },
+    "edge": {
+      "version": "159.0.4402.78",
+      "sha256": "1a7fa2bbad9290770f9dd025122066455ebb41bc960ae8951168d0db9082de33",
+      "executable": "msedge.exe",
+      "product_version": "159.0.4402.78"
+    },
+    "brave": {
+      "version": "159.0.8154.113",
+      "sha256": "eab5638920189751a6900b1d255304efe1b30af6a5fe046a22ebbae93d83d914",
+      "executable": "brave.exe",
+      "product_version": "159.1.101.68"
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "sha256": "f89b4b0107ccfaa83d9b43ba1c5a5f2611a92b2f698d7f10bcd3a5fae9299c56",
+      "executable": "firefox.exe",
+      "build": "firefox-1589"
+    },
+    "webkit": {
+      "version": "27.2",
+      "sha256": "3d7dfaaf2dfbfd6279246acc44471155a6511df81adfa29ec2560897a161f5f9",
+      "executable": "Playwright.exe",
+      "build": "webkit-2413"
+    }
+  },
+  "trials": [
+    {
+      "seed": 375923,
+      "requests": 9102,
+      "favicons": 4,
+      "median_block_ms": {
+        "dashdom": 171.7625,
+        "chrome": 1802.8742,
+        "edge": 2258.5282,
+        "brave": 2116.59985,
+        "firefox": 3392.14805,
+        "webkit": 1564.253
+      }
+    },
+    {
+      "seed": 887419,
+      "requests": 9102,
+      "favicons": 4,
+      "median_block_ms": {
+        "dashdom": 181.10865,
+        "chrome": 1676.89215,
+        "edge": 2273.68175,
+        "brave": 2290.98695,
+        "firefox": 3759.55435,
+        "webkit": 1481.01695
+      }
+    }
+  ],
+  "results": {
+    "dashdom": {
+      "correct": 1600,
+      "task": {
+        "median_ms": 6.1752,
+        "p95_ms": 34.09
+      },
+      "block": {
+        "median_ms": 172.00455,
+        "p95_ms": 411.2694
+      },
+      "groups": {
+        "documents": {
+          "median_ms": 2.4211,
+          "p95_ms": 7.535
+        },
+        "extraction": {
+          "median_ms": 4.02335,
+          "p95_ms": 10.6
+        },
+        "dynamic": {
+          "median_ms": 10.1966,
+          "p95_ms": 30.622
+        },
+        "forms": {
+          "median_ms": 19.291,
+          "p95_ms": 62.3665
+        },
+        "navigation": {
+          "median_ms": 5.09475,
+          "p95_ms": 14.1192
+        }
+      }
+    },
+    "chrome": {
+      "correct": 1600,
+      "task": {
+        "median_ms": 76.41205,
+        "p95_ms": 204.5792
+      },
+      "block": {
+        "median_ms": 1744.89795,
+        "p95_ms": 2837.572
+      },
+      "groups": {
+        "documents": {
+          "median_ms": 57.7265,
+          "p95_ms": 100.6415
+        },
+        "extraction": {
+          "median_ms": 56.77705,
+          "p95_ms": 105.6867
+        },
+        "dynamic": {
+          "median_ms": 56.5379,
+          "p95_ms": 97.165
+        },
+        "forms": {
+          "median_ms": 123.7733,
+          "p95_ms": 243.4012
+        },
+        "navigation": {
+          "median_ms": 127.76765,
+          "p95_ms": 239.664
+        }
+      }
+    },
+    "edge": {
+      "correct": 1600,
+      "task": {
+        "median_ms": 96.6064,
+        "p95_ms": 226.0965
+      },
+      "block": {
+        "median_ms": 2273.68175,
+        "p95_ms": 3098.1332
+      },
+      "groups": {
+        "documents": {
+          "median_ms": 77.7871,
+          "p95_ms": 113.4427
+        },
+        "extraction": {
+          "median_ms": 77.64265,
+          "p95_ms": 111.628
+        },
+        "dynamic": {
+          "median_ms": 76.60425,
+          "p95_ms": 108.395
+        },
+        "forms": {
+          "median_ms": 138.6576,
+          "p95_ms": 241.4539
+        },
+        "navigation": {
+          "median_ms": 174.5694,
+          "p95_ms": 287.9004
+        }
+      }
+    },
+    "brave": {
+      "correct": 1600,
+      "task": {
+        "median_ms": 98.89895,
+        "p95_ms": 233.8144
+      },
+      "block": {
+        "median_ms": 2202.034,
+        "p95_ms": 3554.3274
+      },
+      "groups": {
+        "documents": {
+          "median_ms": 76.4859,
+          "p95_ms": 126.571
+        },
+        "extraction": {
+          "median_ms": 75.16885,
+          "p95_ms": 118.1511
+        },
+        "dynamic": {
+          "median_ms": 76.00915,
+          "p95_ms": 124.293
+        },
+        "forms": {
+          "median_ms": 143.9141,
+          "p95_ms": 265.9813
+        },
+        "navigation": {
+          "median_ms": 174.5223,
+          "p95_ms": 304.5361
+        }
+      }
+    },
+    "firefox": {
+      "correct": 1600,
+      "task": {
+        "median_ms": 167.82015,
+        "p95_ms": 628.3047
+      },
+      "block": {
+        "median_ms": 3588.6386,
+        "p95_ms": 10372.6078
+      },
+      "groups": {
+        "documents": {
+          "median_ms": 117.45415,
+          "p95_ms": 415.2606
+        },
+        "extraction": {
+          "median_ms": 115.76675,
+          "p95_ms": 443.7643
+        },
+        "dynamic": {
+          "median_ms": 107.59625,
+          "p95_ms": 415.4773
+        },
+        "forms": {
+          "median_ms": 221.9469,
+          "p95_ms": 803.7434
+        },
+        "navigation": {
+          "median_ms": 249.19235,
+          "p95_ms": 859.7521
+        }
+      }
+    },
+    "webkit": {
+      "correct": 1600,
+      "task": {
+        "median_ms": 69.40845,
+        "p95_ms": 253.6047
+      },
+      "block": {
+        "median_ms": 1536.7896,
+        "p95_ms": 4651.6494
+      },
+      "groups": {
+        "documents": {
+          "median_ms": 41.9261,
+          "p95_ms": 118.0441
+        },
+        "extraction": {
+          "median_ms": 50.62645,
+          "p95_ms": 157.3617
+        },
+        "dynamic": {
+          "median_ms": 41.12905,
+          "p95_ms": 136.4929
+        },
+        "forms": {
+          "median_ms": 131.2129,
+          "p95_ms": 451.7175
+        },
+        "navigation": {
+          "median_ms": 91.86795,
+          "p95_ms": 289.2668
+        }
+      }
+    }
+  },
+  "tasks_per_block": 20,
+  "measured_blocks": 80,
+  "raw_sha256": "775ab0929793f663469c06353adac756f4440db9ba39458e7233584fbef629e6"
+}

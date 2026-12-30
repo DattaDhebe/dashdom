@@ -240,6 +240,29 @@ The driver samples working memory after opening and releasing tabs.
 Hourly release samples track memory retained across rounds. A report can
 only establish the duration and scope of its specific executable.
 
+```mermaid
+sequenceDiagram
+    participant Driver as Test driver
+    participant Pool as Four MCP processes
+    participant Site as Loopback fixture
+    Driver->>Pool: Open 25 tabs per process
+    Pool->>Site: 100 independent requests
+    Site-->>Pool: Respond after all 100 arrive
+    Driver->>Pool: Check each click and revisit
+    alt Every slot matches
+        Driver->>Pool: Close, reuse each ID and verify empty state
+        Driver->>Pool: Close again and sample working memory
+    else Any slot fails
+        Driver->>Pool: Shut down without retrying the round
+        Driver->>Driver: Save error category, phase and timing
+    end
+```
+
+The [first long run](results/engine-5c0e7ed/#endurance) stopped during
+a revisit. The [driver](../benchmarks/compat/soak.py) now records the
+worker index and recognizes fixed error categories. Replies and page
+content stay out of its reports.
+
 Each tab or crawl has a bounded set of HTTP clients, with addresses pinned
 to the origin. A request for an existing client can proceed during another
 origin's DNS lookup. Requests for new clients serialize and recheck the
@@ -266,7 +289,7 @@ link destinations. Results remain in document order.
 
 ## Playwright frames and popups
 
-The v1.4.0 source bridge maps each CDP execution context and handle to
+The v1.6.0 source bridge maps each CDP execution context and handle to
 one document. The bridge interprets supported operations without running
 client-supplied function bodies. A frame has a separate session in its
 parent's worker. A popup opened by a permitted click starts a fresh worker.
