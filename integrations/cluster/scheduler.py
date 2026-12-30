@@ -150,6 +150,7 @@ class Scheduler:
     Each workspace config has origins mapping slot to exact HTTPS origin, roles
     mapping actor to reader, viewer or admin, quota for queued plus running jobs
     and active for running jobs. Workers map a trusted identity to one workspace.
+    Concurrency caps unexpired leases across workspaces and defaults to capacity.
     The retained payload budget is split equally among workspaces. Each also
     stores at most quota bodies. Result access never extends the retention time.
     Set audit_capacity to 1–256 to retain that many recent count snapshots per
@@ -158,11 +159,12 @@ class Scheduler:
 
     def __init__(self, *, revision, workspaces, workers, capacity=256, per_origin=1, lease_seconds=90,
                  max_reply_bytes=65536, retention_seconds=300, max_jobs=4096,
-                 max_retained_bytes=4 * 1024**2, audit_capacity=0, clock=monotonic):
+                 max_retained_bytes=4 * 1024**2, audit_capacity=0, clock=monotonic, concurrency=None):
         _require(type(revision) is str and re.fullmatch("[A-Za-z0-9_-]{1,64}", revision) and callable(clock))
         _names(workspaces)
         _names(workers, 1024)
         self._capacity = _bounded(capacity, 1, 1024)
+        self._concurrency = self._capacity if concurrency is None else _bounded(concurrency, 1, 1024)
         self._per_origin = _bounded(per_origin, 1, capacity)
         self._lease = _bounded(lease_seconds, 1, 3600)
         self._ttl = _bounded(retention_seconds, 1, 86400)
@@ -247,7 +249,10 @@ class Scheduler:
             space = self._worker(worker, revision)
             now = self._clock()
             self._expire(now)
-            if worker in self._leases or space.counts["active"] >= space.active:
+            # A transport can finish before its worker's outcome is known.
+            # Count those leases under the same lock as the new claim.
+            if (len(self._leases) >= self._concurrency or worker in self._leases
+                    or space.counts["active"] >= space.active):
                 return None
             origin = next((key for key in space.pending if self._busy[key] < self._per_origin), None)
             if origin is None:

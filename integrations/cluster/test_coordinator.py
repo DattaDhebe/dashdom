@@ -86,6 +86,59 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(submit(c)["status"], "lost")
         self.assertEqual((await c.dispatch())["claimed"], 1)
 
+    async def test_unconfirmed_lease_holds_global_slot_across_dispatches(self):
+        now = 0
+        contacts = []
+
+        async def exchange(command, request, seconds):
+            workspace = json.loads(request)["workspace"]
+            contacts.append(workspace)
+            return None if workspace == "team" else json.dumps(OK).encode()
+
+        endpoints = {n: Endpoint(n, child("pass")) for n in ("team", "west")}
+        c = Coordinator(revision=REV, workspaces=dict.fromkeys(endpoints, SPACE), endpoints=endpoints,
+                        concurrency=1, clock=lambda: now)
+        submit(c)
+        c.submit("west", "agent", "next", REV, "faq")  # Different origin and workspace.
+        with patch.object(coordinator, "_exchange", exchange):
+            self.assertEqual(await c.dispatch(), dict(claimed=1, done=0, failed=0, unconfirmed=1))
+            now = 29
+            self.assertEqual((await c.dispatch())["claimed"], 0)
+            self.assertEqual(contacts, ["team"])
+            self.assertEqual(c.get("west", "agent", "next")["status"], "pending")
+            now = 30
+            self.assertEqual((await c.dispatch())["done"], 1)
+        self.assertEqual(contacts, ["team", "west"])
+        self.assertEqual(get(c)["status"], "lost")
+
+    async def test_cancelled_dispatch_reserves_only_its_claimed_slot(self):
+        started = asyncio.Event()
+        observed = []
+        endpoints = {"one": Endpoint("team", child("pass")),
+                     "two": Endpoint("west", child("pass")), "three": Endpoint("west", child("pass"))}
+        c = Coordinator(revision=REV, workspaces={"team": SPACE, "west": SPACE}, endpoints=endpoints,
+                        concurrency=2, per_origin=2, clock=lambda: 0)
+
+        async def exchange(command, request, seconds):
+            if json.loads(request)["workspace"] == "team":
+                started.set()
+                await asyncio.Future()
+            observed.append(sum(c.stats(w, "agent")["active"] for w in ("team", "west")))
+            return json.dumps(OK).encode()
+
+        submit(c)
+        with patch.object(coordinator, "_exchange", exchange):
+            run = asyncio.create_task(c.dispatch())
+            await asyncio.wait_for(started.wait(), timeout=5)
+            run.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await run
+            for job in ("second", "third"):
+                c.submit("west", "agent", job, REV, "faq")
+            self.assertEqual((await c.dispatch())["done"], 2)
+        self.assertEqual(observed, [2, 2])
+        self.assertEqual(get(c)["status"], "running")
+
     async def test_malformed_transport_and_timeout(self):
         for program in ("pass", "print('a');print('b')", "print('x'*1000000)", "sys.exit(1)"):
             with self.subTest(program=program):

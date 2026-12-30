@@ -84,6 +84,15 @@ insertion order within each origin. The per-origin cap covers every workspace.
 The coordinator rotates endpoint assignments as slots become available.
 Only one dispatch may run per coordinator. Call it again for a new batch.
 
+`concurrency` limits both simultaneous local transports and outstanding
+leases across all workspaces. An unconfirmed read keeps a slot even after
+a transport exits or a caller cancels `dispatch()`. Other slots can keep
+serving jobs. A confirmed success or failure frees its slot immediately.
+Otherwise the lease expires after the configured timeout rounded up to
+whole seconds plus 15 seconds. A dispatch can return with jobs still
+queued when all eligible slots are occupied. It does not wait for lease
+expiry. Call `dispatch()` again to serve those jobs.
+
 - A job ID is unique in a workspace for the entire revision. Repeating it
   with the same actor and slot returns its state. A different binding fails.
 - A claim changes the state to `running`. A successful result contains an HTTP

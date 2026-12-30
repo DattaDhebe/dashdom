@@ -53,6 +53,7 @@ class SchedulerTests(unittest.TestCase):
             with self.subTest(origin=bad):
                 self.error("invalid_config", pool, {"team": dict(SPACE, origins={"guide": bad})})
         for options in ({"capacity": True}, {"lease_seconds": 0}, {"max_jobs": 10},
+                        {"concurrency": False}, {"concurrency": 0}, {"concurrency": 1025},
                         {"max_retained_bytes": 1}, {"per_origin": 300}, {"retention_seconds": 0}):
             with self.subTest(options=options), self.assertRaises(SchedulerError):
                 pool(**options)
@@ -282,6 +283,15 @@ class SchedulerTests(unittest.TestCase):
             claimed = list(executor.map(pull, WORKERS))
         self.assertEqual(sum(job is not None for job in claimed), 1)
         self.assertEqual(s.stats("team", "agent")["active"], 1)
+
+    def test_global_concurrency_releases_on_confirmed_failure(self):
+        s = pool(concurrency=1)
+        submit(s, "a")
+        submit(s, "b", "table")
+        first = s.pull("first", REV)
+        self.assertIsNone(s.pull("second", REV))
+        s.fail(*args("first", first))
+        self.assertEqual(s.pull("second", REV)["id"], "b")
 
     def test_simulated_500_concurrent_slots(self):
         """Logical claims only. No browser processes or measured throughput."""

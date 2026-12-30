@@ -111,6 +111,7 @@ class Coordinator:
         self._running = False
         self._queue = Scheduler(revision=revision, workspaces=spaces,
                                 workers={k: v.workspace for k, v in self._endpoints.items()},
+                                concurrency=concurrency,
                                 lease_seconds=ceil(timeout_ms / 1000) + 15,
                                 max_reply_bytes=MAX_REPLY, **limits)
 
