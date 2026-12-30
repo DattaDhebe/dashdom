@@ -12,6 +12,14 @@ and the [source inventory](docs/DEVELOPMENT.md#source-inventory-and-signed-prove
 Signing the primary bundle requires a tag. The seven-day stability test,
 independent review and 1,000-workflow acceptance study remain open.
 
+A [Next.js CI run](https://github.com/DattaDhebe/dashdom/actions/runs/52711869982/job/163135854180)
+reported a stale revision on the timetable button. The regression test
+forces an intervening DOM update without a timer. The patched worker passed
+13 Next.js sessions and one Angular session locally. The original passed
+seven local Next.js sessions, so the precise CI timing remains unknown.
+The [week-long test](benchmarks/compat/SEVEN_DAY.md) has passed its
+two-session smoke check only.
+
 ## Version 1.8 in development
 
 The [inspector](integrations/devtools/) records requests, calls, console

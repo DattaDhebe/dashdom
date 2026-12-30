@@ -22,6 +22,9 @@ struct Entry {
 pub(crate) struct History {
     entries: Vec<Arc<Entry>>,
     index: usize,
+    // Detect intervening same-document navigations, including a return
+    // to the same URL or entry before a queued action runs.
+    pub(crate) last_route: u64,
 }
 
 impl History {
@@ -178,6 +181,7 @@ impl Dom {
             .get(self.history.index)
             .map_or(self.generation, |entry| entry.document);
         self.history_changed |= !replace || self.url != url;
+        self.history.last_route = self.revision;
         self.url = url.clone();
         self.history.set(
             Entry {
@@ -226,6 +230,7 @@ impl Dom {
         let url = url.clone();
         self.charge(0)?;
         self.history_changed = true;
+        self.history.last_route = self.revision;
         self.history.index = index;
         self.url = url;
         Ok(location_fields(&self.url))

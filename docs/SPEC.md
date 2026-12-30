@@ -357,6 +357,13 @@ covers readiness before dispatch. Omit `wait_ms` with `element_ref` or
 implicit focus. A supplied `revision` remains a strict precondition even
 while waiting.
 
+For an immediate named button click without a revision or popup capture,
+the scripted page resolves the target once at dispatch. An unrelated timer
+can update the DOM before this lookup. A route change, ambiguous name or
+disabled target stops the operation. Reference-based clicks, explicit
+revisions and waits retain their existing checks. The engine never retries
+a dispatched click.
+
 By default, `dashdom_wait` accepts a substring in any matching element.
 Set `exact` to true to require a single element whose full text matches
 after whitespace normalization. Provide a selector and nonblank,

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Resolve immediate named button clicks on the page worker to prevent
+  a timer from invalidating the lookup before dispatch. Preserve explicit
+  revisions and reject intervening route changes.
+- Check the [seven-day trial plan](benchmarks/compat/SEVEN_DAY.md)
+  and validate worker identity at startup. CI runs only a short smoke test.
 - Bound shutdown in the Python and Node.js clients. Reject late work
   and stop the read pool when a worker cannot be retired. Review the
   [migration guide](docs/MIGRATION.md) before upgrading.
