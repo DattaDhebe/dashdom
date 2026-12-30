@@ -99,6 +99,14 @@ class ViewerTests(unittest.TestCase):
         self.dashboard(TRACE)
         self.assertEqual(set(self.root.iterdir()), {self.trace, self.html})
 
+    def test_offline_history_export(self):
+        self.cli("benchmark", "--output", self.html)
+        data, = re.findall(r'<script type="application/json" id="history">(.*?)</script>',
+                           self.html.read_text(encoding="utf-8"), re.S)
+        saved = json.loads((HERE.parents[1] / "docs/results/history.json").read_bytes())
+        self.assertEqual(json.loads(data), saved)
+        self.assertTrue(saved["builds"] and saved["releases"])
+
     def test_no_overwrite_or_capture_when_output_exists(self):
         original = self.trace.read_bytes()
         self.cli("dashboard", self.trace, "--output", self.trace, error=True)

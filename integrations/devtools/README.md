@@ -86,6 +86,22 @@ report optional capabilities separately. Older builds may omit timings,
 console entries or the tree. A zero redirect count can also mean the
 browser lacks redirect reporting.
 
+## Compare past builds and releases
+
+Choose a browser and a metric in [Benchmark history](https://dattadhebe.github.io/dashdom/history.html).
+Select **Release startup** for a single runner across releases.
+To generate a standalone copy from the current source tree, run
+
+```sh
+python -B integrations/devtools/dashdom_devtools.py benchmark --output history.html
+```
+
+The command verifies the stored results and embeds them in a new page.
+It needs no live browser. Each ratio compares two medians from the same
+Windows study. Hosted startup includes launching the process and listing
+MCP tools. See the [methods](../../docs/BENCHMARKS.md) and the separate
+[compatibility report](../../docs/compat-summary.md).
+
 ## Record your own Python workflow
 
 Pass an already navigated [Python SDK tab](../clients/README.md#browser-sessions)

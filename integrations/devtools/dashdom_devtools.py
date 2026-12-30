@@ -184,6 +184,8 @@ def main(argv=None):
     record.add_argument("--output", type=Path, required=True)
     record.add_argument("--follow", type=int, choices=range(1, 31), metavar="SECONDS", default=0,
                         help="Sample for 1 to 30 seconds and stream metadata as JSON lines to stderr")
+    benchmark = commands.add_parser("benchmark", help="Verify stored studies and save an offline history page")
+    benchmark.add_argument("--output", type=Path, required=True)
     check = commands.add_parser("doctor", help="Check local MCP support without navigating")
     check.add_argument("--binary", required=True, type=Path)
     for command in ("inspect", "dashboard", "otel"):
@@ -194,6 +196,17 @@ def main(argv=None):
         if command == "otel":
             sub.add_argument("--origin-ns", type=int, required=True, help="Recorder start in Unix nanoseconds")
     args = parser.parse_args(argv)
+    if args.command == "benchmark":
+        project = HERE.parents[1]
+        sys.path.insert(0, str(project / "scripts"))
+        from benchmark_history import history
+        content = json.dumps(history(), separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+        template = (project / "docs/history.html").read_text(encoding="utf-8")
+        marker = '<script type="application/json" id="history">null</script>'
+        if template.count(marker) != 1:
+            raise ValueError("Missing history block")
+        save(args.output, template.replace(marker, marker.replace(">null<", ">" + content + "<")))
+        return 0
     if args.command == "doctor":
         with DashDOM(args.binary.resolve(strict=True), https_only=True) as browser:
             report = capabilities(browser.tools)

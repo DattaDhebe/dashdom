@@ -201,6 +201,11 @@ The current stable release predates these changes.
 
 ## v1.8.0 · Developer tools
 
+The [source inspector](../integrations/devtools/) records a single SDK
+tab. The [comparison page](history.html) and [compatibility report](compat-summary.md)
+use archived measurements. CPU and memory samples cover the local child
+on Linux and Windows. OTLP export writes a local file.
+
 1. Keep the inspector optional. Connect its DOM explorer, mutation log,
    console and script diagnostics to the same session timeline as requests,
    resource usage and action history.
