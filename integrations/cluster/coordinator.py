@@ -2,6 +2,7 @@
 No listener, command interpolation, credentials or network client in this module.
 """
 import asyncio
+from collections import OrderedDict
 from dataclasses import dataclass
 import json
 from math import ceil
@@ -95,7 +96,7 @@ class Coordinator:
                 or not all(type(endpoint) is Endpoint for endpoint in endpoints.values())):
             raise ValueError("Invalid coordinator configuration")
         self._revision = revision
-        self._endpoints = dict(endpoints)
+        self._endpoints = OrderedDict(endpoints)
         self._bindings = {}
         spaces = {}
         for name, spec in workspaces.items():
@@ -108,7 +109,6 @@ class Coordinator:
         self._timeout = timeout_ms
         self._concurrency = concurrency
         self._running = False
-        self._offset = 0
         self._queue = Scheduler(revision=revision, workspaces=spaces,
                                 workers={k: v.workspace for k, v in self._endpoints.items()},
                                 lease_seconds=ceil(timeout_ms / 1000) + 15,
@@ -161,17 +161,17 @@ class Coordinator:
         self._running = True
         active = set()
         totals = dict(claimed=0, done=0, failed=0, unconfirmed=0)
-        workers = list(self._endpoints)
         try:
             while True:
                 self._queue.expire()
-                for _ in workers:
+                for worker in tuple(self._endpoints):
                     if len(active) >= self._concurrency or totals["claimed"] >= max_claims:
                         break
-                    worker = workers[self._offset]
-                    self._offset = (self._offset + 1) % len(workers)
                     claim = self._queue.pull(worker, self._revision)
                     if claim:
+                        # Only a claim spends a turn. A blocked origin can be
+                        # eligible again after another endpoint finishes.
+                        self._endpoints.move_to_end(worker)
                         totals["claimed"] += 1
                         active.add(asyncio.create_task(self._send(worker, claim)))
                 if not active:

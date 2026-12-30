@@ -120,6 +120,27 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await c.dispatch(max_claims=True)
 
+    async def test_rotation_when_workspaces_share_a_saturated_origin(self):
+        seen = []
+
+        async def reply(command, request, seconds):
+            seen.append(json.loads(request)["workspace"])
+            return json.dumps(OK).encode()
+
+        for names in (("team", "west"), ("team", "west", "east")):
+            with self.subTest(names=names), patch.object(coordinator, "_exchange", reply):
+                seen.clear()
+                endpoints = {n: Endpoint(n, child("pass")) for n in names}
+                c = Coordinator(revision=REV, workspaces=dict.fromkeys(endpoints, SPACE),
+                                endpoints=endpoints, concurrency=2, per_origin=1)
+                submit(c)
+                submit(c, "other")
+                c.submit("west", "agent", "task", REV, "guide")
+                if "east" in names:
+                    c.submit("east", "agent", "task", REV, "faq")
+                self.assertEqual((await c.dispatch())["done"], len(names) + 1)
+                self.assertEqual([n for n in seen if n != "east"], ["team", "west", "team"])
+
     async def test_parallel_claims_and_cancel(self):
         now = 0
         gate = asyncio.Event()
