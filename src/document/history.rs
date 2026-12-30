@@ -177,6 +177,7 @@ impl Dom {
             .entries
             .get(self.history.index)
             .map_or(self.generation, |entry| entry.document);
+        self.history_changed |= !replace || self.url != url;
         self.url = url.clone();
         self.history.set(
             Entry {
@@ -224,6 +225,7 @@ impl Dom {
         }
         let url = url.clone();
         self.charge(0)?;
+        self.history_changed = true;
         self.history.index = index;
         self.url = url;
         Ok(location_fields(&self.url))

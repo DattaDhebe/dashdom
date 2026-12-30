@@ -377,6 +377,8 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--extract` | unset | CSS selector for the ordered per-page `texts` array |
 | `--limit` | 100 | 1–100 texts per page when extracting |
 | `--compare-static` | off | Requires `--extract` and `--javascript`. Adds a [same-response control](CRAWLING.md#javascript-and-extraction) |
+| `--observe-button NAME` | absent | Source build only. Run one [reviewed button observation](CRAWLING.md#one-reviewed-button-source-build) under the single-document request limits |
+| `--expect-before TEXT`, `--expect-absent` | absent | Require exactly one of these initial states with `--observe-button` |
 | `--recover-scripts` | off | Requires `--javascript`. Report [partial reads](CRAWLING.md#partial-reads) after recoverable classic script errors |
 
 The crawler first checks `/robots.txt`, following at most five same-origin

@@ -118,7 +118,9 @@ used four persistent MCP processes and a separate driver. It checks 100
 simultaneous sessions on loopback. The 24-hour and 300-workflow targets
 still need independent results. The [offline registration tool](../benchmarks/compat/ROSTER.md)
 keeps the original 100 reads and reserves 200 places for scripted reads
-and interactions. Missing cases receive no credit.
+and interactions. The [first-attempt collector](../benchmarks/compat/COLLECT_ROSTER.md)
+supports all three cohorts, including one approved local-state button
+per interaction. Missing cases receive no credit.
 
 The [matched browser trial](results/engine-5c0e7ed/#windows-timing-and-memory)
 measured 141.5 ms and 7.9 MiB on shared Windows hardware. It missed the

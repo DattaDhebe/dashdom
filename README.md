@@ -195,6 +195,12 @@ classic script failures. All 48 phrases were already in the HTML.
 The [strict baseline](docs/results/web-reads/baseline.json) matched 17
 of 100. These live runs used different builds and fresh responses.
 
+The [300-task study](benchmarks/compat/ROSTER.md) adds two questions.
+Can JavaScript produce an answer missing from the original HTML? Can
+one approved button change that answer without another request?
+The [collector](benchmarks/compat/COLLECT_ROSTER.md) checks both against
+Chrome, Edge and Firefox. Its local fixtures earn no public-site credit.
+
 ### Static HTML from 100 public sites
 
 On 29 December 2026, DashDOM v1.0.0, Chrome, Edge and Firefox each passed

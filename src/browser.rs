@@ -811,6 +811,44 @@ impl Browser {
         self.activate(target, Gesture::Click, revision).await
     }
 
+    /// One reviewed local observation, with the crawler's request guard
+    /// already active. Never follow a destination proposed by the page.
+    pub(crate) async fn observe_button(
+        &mut self,
+        name: &str,
+        revision: u64,
+    ) -> Result<(), BrowserError> {
+        let page = self.page.as_ref().ok_or(BrowserError::NoCurrentPage)?;
+        let (index, generation, url) = page.state.read(|dom| {
+            if dom.revision != revision {
+                return Err(BrowserError::UnknownRevision);
+            }
+            if dom.history_changed {
+                return Err(BrowserError::InvalidNavigationTarget);
+            }
+            let index = dom
+                .observation_button(name)
+                .map_err(BrowserError::Document)?;
+            Ok((index, dom.generation, dom.url.clone()))
+        })??;
+        let event = json!({
+            "type": "click", "index": index, "capturePopup": true, "observeButton": true
+        });
+        let script = page.script.as_ref().ok_or_else(|| {
+            BrowserError::Document("button observation requires an initialized script".into())
+        })?;
+        let result = script.act(event, revision).await?;
+        if result.navigation.is_some()
+            || result.popup.is_some()
+            || page
+                .state
+                .read(|dom| dom.history_changed || dom.generation != generation || dom.url != url)?
+        {
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
+        Ok(())
+    }
+
     /// Focus a live control and send a single key, including its default action.
     /// Enter can submit a form. A failed or stale action is never retried.
     pub async fn press(
@@ -1225,6 +1263,60 @@ mod tests {
         assert!(is_redirect(StatusCode::TEMPORARY_REDIRECT));
         assert!(!is_redirect(StatusCode::OK));
         assert!(!is_redirect(StatusCode::BAD_REQUEST));
+    }
+
+    #[tokio::test]
+    async fn observation_button_dispatches_once_and_never_follows_effects() {
+        for (effect, allowed) in [
+            ("history.replaceState({open:true}, '', '/read')", true),
+            ("window.open('/other')", false),
+            ("document.querySelector('form').requestSubmit()", false),
+            ("history.pushState(null, '', '/read')", false),
+            (
+                "history.replaceState(null, '', '/other'); history.replaceState(null, '', '/read')",
+                false,
+            ),
+        ] {
+            let mut tab = Browser::new(NetworkPolicy::new(false));
+            let response = ResponseBody {
+                url: Url::parse("http://127.0.0.1/read").unwrap(),
+                status: 200,
+                content: Default::default(),
+                redirects: vec![],
+                body: format!(
+                    r#"<title>Before</title><form action="/next" method="post"></form>
+                        <button type="button">Show</button>
+                        <script>
+                        const button = document.querySelector("button");
+                        button.addEventListener("click", () => {{
+                            document.title += "!";
+                            {effect};
+                        }});
+                        </script>"#
+                ),
+            };
+            let page = tab
+                .install_document(tab.network.clone(), true, response, Load::Follow)
+                .await
+                .unwrap();
+            assert!(matches!(
+                tab.observe_button("Show", page.revision + 1).await,
+                Err(BrowserError::UnknownRevision)
+            ));
+            assert_eq!(tab.snapshot().unwrap().title, "Before");
+            let result = tab.observe_button("Show", page.revision).await;
+            if allowed {
+                result.unwrap();
+            } else {
+                assert!(
+                    matches!(result, Err(BrowserError::InvalidNavigationTarget)),
+                    "{effect}"
+                );
+            }
+            let after = tab.snapshot().unwrap();
+            assert_eq!(after.title, "Before!");
+            assert_eq!(after.url, page.url);
+        }
     }
 
     #[tokio::test]

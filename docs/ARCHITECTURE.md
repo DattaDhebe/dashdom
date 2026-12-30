@@ -56,6 +56,37 @@ The [dashboard](compatibility.html) uses the recorded report. Viewing a
 report issues no requests to the tested sites. A partial match stays
 separate from a read completed without recorded startup failures.
 
+### A single reviewed interaction
+
+The [workflow study](../benchmarks/compat/COLLECT_ROSTER.md) reserves
+the first attempt before contacting a site. Each engine makes its own
+read. DashDOM counts completed responses and holds the request gate
+closed from the initial check through shutdown. The Playwright workers
+also need an acknowledgment from their separate HTTP broker.
+
+```mermaid
+sequenceDiagram
+    participant C as Collector
+    participant E as Fresh page
+    participant G as Request gate
+    C->>C: Save a failed attempt before launch
+    C->>E: Load one reviewed document
+    E->>G: Read allowed scripts and data
+    G-->>E: Return bounded responses
+    E->>E: Check initial text after quiet
+    E->>G: Close access at the registered count
+    alt All requests completed and count matches
+        G-->>E: Confirm closure
+        E->>E: Bind one button and dispatch once
+        E->>E: Wait for quiet and read the target
+        E-->>C: Supply evidence only if checks still pass
+        C->>C: Verify both answers and store digests
+    else Missing or denied request
+        G-->>E: Refuse activation
+        E-->>C: Record failure without retrying
+    end
+```
+
 ## Choose a process boundary
 
 | Entry point | Where state lives | When it ends |

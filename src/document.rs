@@ -100,6 +100,9 @@ pub struct ExtractedElement {
 
 pub(crate) struct Dom {
     pub(crate) history: History,
+    // Sticky per document so a route change followed by a return to the
+    // initial URL cannot look like an in-place observation.
+    pub(crate) history_changed: bool,
     pub(crate) content: crate::content_policy::Policy,
     html: Html,
     // A relative base stays resolved across same-document history changes.
@@ -145,6 +148,7 @@ impl Dom {
     fn from_tree(url: Url, status: u16, html: Html, generation: u64) -> Self {
         let mut dom = Self {
             history: History::default(),
+            history_changed: false,
             content: Default::default(),
             html,
             base: None,
@@ -294,9 +298,17 @@ impl Dom {
     }
 
     pub fn scripts(&self) -> Vec<crate::script::Source> {
+        self.script_plan().0
+    }
+
+    /// An observation also needs to account for candidates rejected before
+    /// the loader sees them. Ordinary navigation keeps the eligible subset.
+    pub(crate) fn script_plan(&self) -> (Vec<crate::script::Source>, bool) {
         use crate::script::Kind;
         let mut seen_module = false;
-        self.html
+        let mut blocked = false;
+        let scripts = self
+            .html
             .root_element()
             .select(&SCRIPT)
             .filter_map(|el| {
@@ -326,9 +338,11 @@ impl Dom {
                             &url,
                         )
                     }) {
+                        blocked = true;
                         return None;
                     }
                 } else if !self.content.inline(el.attr("nonce"), false) {
+                    blocked = true;
                     return None;
                 }
                 seen_module |= kind == Kind::Module;
@@ -340,7 +354,8 @@ impl Dom {
                 Some(crate::script::Source { kind, src, code })
             })
             .take(65)
-            .collect()
+            .collect();
+        (scripts, blocked)
     }
 
     fn is_base(el: &ElementRef<'_>) -> bool {

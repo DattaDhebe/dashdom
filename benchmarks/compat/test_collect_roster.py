@@ -62,9 +62,10 @@ class Collector(unittest.TestCase):
             path.write_text(json.dumps(self.plan))
             with patch("sys.stdout", new=io.StringIO()):
                 c.main([str(path), self.pins["registration"]])
+                c.main([str(path), self.pins["registration"], "--cohort", "interaction"])
             for args in ([str(path), "bad", "--live"],
                          [str(path), self.pins["registration"], "--live"],
-                         [str(path), self.pins["registration"], "--cohort", "interaction"]):
+                         [str(path), self.pins["registration"], "--cohort", "interaction", "--live"]):
                 with self.assertRaises(SystemExit), patch("sys.stderr", new=io.StringIO()):
                     c.main(args)
             run.assert_not_called()
@@ -147,6 +148,58 @@ class Collector(unittest.TestCase):
         for before, after, reason in (([], answer * 2, "miss"), ([], [SECRET], "miss"),
                                       ([SECRET] * 100, answer, "partial"), ([], ["x" * 1000], "partial")):
             self.assertEqual(c.observation(row, before, after, 200, 1, 2), {"result": reason})
+
+    def test_action_uses_pinned_request_count_and_redacts_both_states(self):
+        task = self.cohorts["interaction"][0]
+        original = list(c.live.OPTIONS)
+        for prior in (task["before"], None):
+            row = dict(task, before=prior)
+            initial = [prior.replace(" ", "  ")] if prior else []
+            data = dict(worker(row), observation=dict(clicks=1, network_sealed=True, initial=initial))
+            proc = Mock(returncode=0, stdout=json.dumps(data))
+            with patch.object(c.live, "command", return_value=proc) as run:
+                record = c.native("browser", "1.5.0", row)
+            args = run.call_args.args[1]
+            self.assertEqual(args[args.index("--max-pages") + 1], "1")
+            self.assertEqual(args[args.index("--max-subrequests") + 1], "2")
+            self.assertIn("--observe-button=" + row["button"], args)
+            self.assertIn("--expect-before=" + prior if prior else "--expect-absent", args)
+            self.assertNotIn(row["after"], " ".join(args))
+            self.assertEqual(r.outcome("interaction", row, record), "pass")
+            self.assertEqual(record["before_sha256"], r.text_digest(prior))
+            for private in (SECRET, task["before"], task["after"], task["button"]):
+                self.assertNotIn(private, json.dumps(record, ensure_ascii=False))
+        self.assertEqual(c.live.OPTIONS, original)
+
+    def test_action_rejects_incomplete_or_unexpected_proof(self):
+        row = self.cohorts["interaction"][0]
+        proof = dict(initial=[row["before"]], clicks=1, network_sealed=True)
+        data = worker(row)
+        with self.assertRaises(ValueError):
+            c.native_record(row, data)
+        for change in (dict(clicks=True), dict(clicks=2), dict(network_sealed=1),
+                       dict(initial=[]), dict(initial=[SECRET]), dict(initial=proof["initial"] * 2),
+                       dict(initial=["x" * 1000]), dict(initial=None), dict(extra=SECRET)):
+            with self.assertRaises(ValueError):
+                c.native_record(row, dict(data, observation=dict(proof, **change)))
+        with self.assertRaises(ValueError):
+            c.native_record(self.scripted, dict(data, observation=proof))
+        with self.assertRaises(ValueError):
+            c.native_record(dict(row, subrequests=1), dict(data, observation=proof))
+        for engine in r.ENGINES:
+            self.assertEqual(c.invoke(engine, "binary", "1.5.0", dict(row, documents=2)),
+                             {"result": "partial"})
+
+    def test_action_interruption_consumes_the_reserved_attempt(self):
+        report = c.report_for(self.pins, "interaction")
+        journal = []
+        with self.assertRaises(KeyboardInterrupt):
+            c.collect(report, self.pins, self.cohorts, "interaction",
+                      Mock(side_effect=KeyboardInterrupt), lambda p: journal.append(copy.deepcopy(p)), 1)
+        self.assertEqual(journal[-1]["cases"][0]["observations"], {"dashdom": {"result": "failed"}})
+        attempt = Mock(return_value={"result": "miss"})
+        c.collect(journal[-1], self.pins, self.cohorts, "interaction", attempt, Mock(), 1)
+        attempt.assert_called_once_with("dashdom", self.cohorts["interaction"][1])
 
     def test_lost_worker_is_consumed_before_restarting(self):
         journal = []

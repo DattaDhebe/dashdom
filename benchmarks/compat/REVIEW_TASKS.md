@@ -23,6 +23,10 @@ uses the [roster fields](ROSTER.md#before-collecting). The helper computes
 `review_sha256` when it records the draft. Use a different approved public
 site for each new task. An interaction needs one named button and either
 an exact initial target text or `null` for an absent target.
+For the [interaction collector](COLLECT_ROSTER.md#one-reviewed-button),
+choose a single direct document and a standalone `type="button"` with
+no form, command or popover attributes. Record all expected script and
+data GETs before the click. The click must need no further requests.
 
 | Review field | Evidence to record |
 | --- | --- |

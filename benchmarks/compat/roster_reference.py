@@ -48,9 +48,19 @@ def request(host, address, path, language):
         connection.close()
 
 
+def request_limit(row):
+    if "button" not in row:
+        return 8
+    r.require(r.number(row["documents"], 3) == 1, "Interaction requires one document")
+    return r.number(row["subrequests"], 8)
+
+
 class Transport:
     def __init__(self, row):
         from collect_roster import wire_url
+        self.limit = request_limit(row)
+        self.action = "button" in row
+        self.sealed = False
         self.host, self.language = row["id"], row["language"]
         self.address = collect.resolve(self.host)
         code, mime, body = collect.get(self.host, self.address, "/robots.txt",
@@ -80,10 +90,16 @@ class Transport:
 
     def resource(self, item):
         r.fields(item, ["url", "method", "resource"])
-        r.require(item["method"] == "GET" and item["resource"] in ("script", "fetch", "xhr")
-                  and self.count < 8, "Disallowed resource or budget")
+        r.require(not self.sealed and item["method"] == "GET"
+                  and item["resource"] in ("script", "fetch", "xhr")
+                  and self.count < self.limit, "Disallowed resource or budget")
         self.count += 1
         return self.read(item["url"])
+
+    def seal(self):
+        r.require(self.action and not self.sealed and self.count == self.limit,
+                  "Unexpected activation or incomplete requests")
+        self.sealed = True
 
 
 def send(pipe, item):
@@ -107,11 +123,17 @@ def exchange(proc, version, row):
     send(proc.stdin, {"row": row, "document": broker.html})
     while True:
         item = receive(proc.stdout)
+        if isinstance(item, dict) and set(item) == {"seal"} and item["seal"] is True:
+            broker.seal()
+            send(proc.stdin, {"sealed": True})
+            continue
         if isinstance(item, dict) and set(item) == {"record"}:
             record = item["record"]
             if record["result"] == "observed":
                 r.require(record["documents"] == 1 and record["http"] == 200
                           and record["subrequests"] == broker.count, "Unexpected request counts")
+                if broker.action:
+                    r.require(broker.sealed and record["clicks"] == 1, "Unsealed interaction")
             r.require(proc.wait(timeout=10) == 0, "Reference did not exit cleanly")
             return record
         send(proc.stdin, broker.resource(item))
@@ -169,6 +191,78 @@ def run(engine, binary, version, row):
 
 
 # The following code runs inside the disconnected namespace.
+def seal_transport():
+    """Require confirmation that the broker will refuse every further resource."""
+    send(sys.stdout.buffer, {"seal": True})
+    receipt = receive(sys.stdin.buffer)
+    r.fields(receipt, ["sealed"])
+    r.require(receipt["sealed"] is True, "Broker did not seal the transport")
+
+
+# Count clicks from document start through the final extraction, including
+# extra actions queued by the handler after the original dispatch returns.
+COUNT_CLICKS = """(() => {
+    let count = 0, blocked = false;
+    document.addEventListener("securitypolicyviolation", event => {
+        if (event.disposition === "enforce" && event.effectiveDirective.startsWith("script-src"))
+            blocked = true;
+    }, true);
+    window.addEventListener("click", () => { count++; }, true);
+    Object.defineProperty(window, "__dashdomStudyClicks", {get: () => blocked ? null : count});
+})()"""
+
+# Keep the initial read valid through the final in-page check, including
+# mutations with queued callbacks that haven't run yet.
+WATCH = """() => {
+    let changed = false;
+    const observer = new MutationObserver(() => { changed = true; });
+    observer.observe(document, {childList:true, subtree:true, attributes:true, characterData:true});
+    return () => {
+        const stable = !changed && observer.takeRecords().length === 0;
+        observer.disconnect();
+        return stable;
+    };
+}"""
+
+# Recheck the bound node and URL in the activation turn. A locator click
+# could wait, retry or act on a replacement node. No pointer or form actions.
+ACTIVATE = """(matches, {button, url, stable}) => {
+    if (matches.length !== 1 || matches[0] !== button || location.href !== url ||
+        window.__dashdomStudyClicks !== 0 ||
+        !(button instanceof HTMLButtonElement) || button.getRootNode() !== document ||
+        button.getAttribute("type")?.toLowerCase() !== "button" || button.form !== null ||
+        button.matches("[form],[formaction],[formenctype],[formmethod],[formnovalidate],[formtarget]," +
+                       "[popovertarget],[popovertargetaction],[command],[commandfor]") ||
+        button.closest('form, a, area, [role~="link" i], [hidden], [inert], [aria-hidden="true" i], [aria-disabled="true" i]') ||
+        button.matches(":disabled") || getComputedStyle(button).pointerEvents === "none" ||
+        !button.checkVisibility({opacityProperty:true, visibilityProperty:true}) ||
+        !Array.from(button.getClientRects()).some(rect => rect.width > 0 && rect.height > 0) ||
+        !stable())
+        return false;
+    let count = 0, target;
+    function clicked(event) { count++; target = event.target; }
+    window.addEventListener("click", clicked, true);
+    try { HTMLElement.prototype.click.call(button); }
+    finally { window.removeEventListener("click", clicked, true); }
+    return count === 1 && target === button && location.href === url;
+}"""
+
+
+def watch_action(context, page, issues):
+    def blocked_socket(route):
+        issues.add(True)
+        route.close()
+
+    def dismiss(dialog):
+        issues.add(True)
+        dialog.dismiss()
+
+    context.route_web_socket("**/*", blocked_socket)
+    page.on("dialog", dismiss)
+    for event in ("popup", "download", "worker", "crash"):
+        page.on(event, lambda _: issues.add(True))
+
+
 class Activity:
     """Require the same quiet window for DOM mutations and page requests."""
     def __init__(self, page):
@@ -214,8 +308,11 @@ def reference(browser, task):
     from collect_roster import observation, selector, wire_url
     row = task["row"]
     url = wire_url(row)
+    action = "button" in row
+    limit = request_limit(row)
     issues, subrequests = set(), 0
     texts = []
+    sealed = False
     for enabled in (False, True):
         context = browser.new_context(locale=row["language"], java_script_enabled=enabled,
                                       service_workers="block", accept_downloads=False)
@@ -224,19 +321,27 @@ def reference(browser, task):
             activity = Activity(page)
             page.on("pageerror", lambda _: issues.add(True))
             context.on("page", lambda _: issues.add(True))
+            if action:
+                watch_action(context, page, issues)
+                if enabled:
+                    page.add_init_script(COUNT_CLICKS)
             initial = True
 
             def handle(route):
                 nonlocal initial, subrequests
                 req = route.request
                 try:
+                    if sealed:
+                        issues.add(True)
+                        route.abort()
+                        return
                     if (initial and req.method == "GET" and req.resource_type == "document"
                             and req.url == url and req.frame == page.main_frame):
                         data = task["document"]
                         initial = False
                     elif enabled and req.resource_type in ("script", "fetch", "xhr"):
                         if (initial or req.method != "GET" or req.post_data_buffer is not None
-                                or req.frame != page.main_frame or subrequests >= 8):
+                                or req.frame != page.main_frame or subrequests >= limit):
                             issues.add(True)
                             route.abort()
                             return
@@ -255,18 +360,59 @@ def reference(browser, task):
 
             context.route("**/*", handle)
             response = page.goto(url, wait_until="load", timeout=60000)
+            if action:
+                page.on("framenavigated", lambda _: issues.add(True))
             if enabled and not activity.settled():
                 return {"result": "timeout"}
             if initial or issues or response is None or response.status != 200 or page.url != url:
                 return {"result": "partial"}
             stamp = activity.changes
-            texts.append(Reference.texts(page.locator("css=" + selector(row))))
+            target = page.locator("css=" + selector(row))
+            if action and enabled:
+                stable = page.evaluate_handle(WATCH)
+            texts.append(Reference.texts(target))
             if enabled and (activity.pending or stamp != activity.changes or page.url != url):
                 return {"result": "partial"}
+            if action and not enabled:
+                if len(texts[0]) >= 100 or any(len(t) >= 1000 for t in texts[0]):
+                    return {"result": "partial"}
+                if any(" ".join(t.split()) == row["after"] for t in texts[0]):
+                    return {"result": "miss"}
+            if action and enabled:
+                from collect_roster import verify_initial
+                current = texts.pop()
+                try:
+                    verify_initial(row, current)
+                except ValueError:
+                    return {"result": "miss"}
+                if subrequests != limit or issues:
+                    return {"result": "partial"}
+                sealed = True
+                context.on("request", lambda _: issues.add(True))
+                seal_transport()
+                buttons = page.get_by_role("button", name=row["button"], exact=True)
+                if buttons.count() != 1:
+                    return {"result": "miss"}
+                handles = buttons.element_handles()
+                if len(handles) != 1 or not handles[0].is_enabled() or not handles[0].is_visible():
+                    return {"result": "miss"}
+                if issues or activity.pending or stamp != activity.changes or page.url != url:
+                    return {"result": "partial"}
+                bound = {"button": handles[0], "url": url, "stable": stable}
+                if buttons.evaluate_all(ACTIVATE, bound) is not True:
+                    return {"result": "partial"}
+                if not activity.settled():
+                    return {"result": "timeout"}
+                texts.append(Reference.texts(target))
+                if (page.evaluate("window.__dashdomStudyClicks === 1") is not True
+                        or issues or activity.pending or stamp != activity.changes or page.url != url):
+                    return {"result": "partial"}
         finally:
             context.close()
     if issues:
         return {"result": "partial"}
+    if action:
+        return observation(row, *texts, 200, 1, subrequests, initial=current, clicks=1)
     return observation(row, *texts, 200, 1, subrequests)
 
 

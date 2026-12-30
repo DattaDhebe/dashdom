@@ -1,10 +1,11 @@
-# Collect first-attempt public read evidence
+# Collect first-attempt website workflow evidence
 
 [collect_roster.py](collect_roster.py) uses the existing [registration and
-scoring protocol](ROSTER.md). It covers the 100 frozen `legacy` reads and,
-when reviewed, the 100 `scripted` reads. It never operates controls or
-collects the interaction cohort. Even perfect agreement on both read
-cohorts would leave the 300-task study incomplete.
+scoring protocol](ROSTER.md). The default cohort contains 100 frozen
+`legacy` reads. Two more cohorts each require 100 reviewed tasks. A
+`scripted` task reads a value produced by JavaScript. An `interaction`
+task checks the change caused by one approved button click. Neither
+of the read cohorts operates controls.
 
 ## Check the plan offline
 
@@ -15,13 +16,33 @@ Keep all study files in a private directory outside the checkout.
 
 ```sh
 python -B benchmarks/compat/test_collect_roster.py
+python -B benchmarks/compat/test_roster_reference_action.py
 python -B benchmarks/compat/collect_roster.py ../dashdom-study/plan.json "$REGISTRATION"
 ```
 
 The default command validates inputs without loading Playwright, launching
 workers or making requests. Add `--output ../dashdom-study/legacy.json` to
 check an existing report offline. Include `--cohort scripted` when checking
-the second report.
+the second report or `--cohort interaction` for the third.
+
+## Check one button without contacting a public site
+
+Build the source branch and use the loopback fixtures. The optional
+reference tests require Playwright and installed browsers. Pass
+`--executable PATH` to select a specific browser executable.
+
+```sh
+cargo build --locked
+python -B benchmarks/compat/test_button_observation.py --dashdom target/debug/dashdom
+python -B benchmarks/compat/test_reference_button_browsers.py --engine chrome
+python -B benchmarks/compat/test_reference_button_browsers.py --engine edge
+python -B benchmarks/compat/test_reference_button_browsers.py --engine firefox
+```
+
+The native test records every HTTP method and path on fresh local servers.
+The reference tests fulfill the main request in memory and mock the broker
+acknowledgment. Separate protocol tests check the worker and broker handshake.
+These tests do not establish Linux isolation or website compatibility.
 
 ## Run only with permission
 
@@ -44,15 +65,17 @@ before and after each attempt and stops on changes.
 
 ```sh
 study=../dashdom-study
-collect_reads() {
+collect_cohort() {
     python -B benchmarks/compat/collect_roster.py "$study/plan.json" "$REGISTRATION" \
       --live --dashdom "$DASHDOM" --chrome "$CHROME" --edge "$EDGE" --firefox "$FIREFOX" "$@"
 }
-collect_reads --output "$study/legacy.json" --limit 4
-collect_reads --output "$study/legacy.json" --resume --limit 396
-collect_reads --cohort scripted --output "$study/scripted.json" --limit 400
+collect_cohort --output "$study/legacy.json" --limit 4
+collect_cohort --output "$study/legacy.json" --resume --limit 396
+collect_cohort --cohort scripted --output "$study/scripted.json" --limit 400
+# Only after the independent review permits each specific action.
+collect_cohort --cohort interaction --output "$study/interaction.json" --limit 400
 python -B benchmarks/compat/roster.py score "$study/plan.json" "$REGISTRATION" \
-  "$study/legacy.json" "$study/scripted.json"
+  "$study/legacy.json" "$study/scripted.json" "$study/interaction.json" --require-90
 ```
 
 Each limit counts **new engine attempts**. One worker runs at a time in
@@ -66,6 +89,34 @@ invalid observations and changes to pinned inputs. Never discard a report,
 start another copy or combine retries with the first attempt. Keep the
 original checkpoint and a dated independent record. The format cannot
 detect deliberate history replacement.
+
+## One reviewed button
+
+1. Require a direct response and the exact registered number of anonymous
+   same-origin script, Fetch or XHR GETs before clicking (zero through
+   eight). A task pinned to more than one document gets a partial result
+   without a visit. Compare the static and initialized reads from the
+   same response. The final answer must be absent from the static control.
+2. Wait for at least 300 ms of DOM and network quiet. The registered body
+   ID must match exactly one element with the reviewed starting text, or
+   no element when `before` is null. Empty text and absence are distinct.
+3. Close the request gate. The reference worker also requires a receipt
+   from its network broker. Resolve a unique enabled HTML
+   `<button type="button">` by exact accessible name in the main document.
+   Exclude links, forms, submit overrides, popover targets and commands.
+   DashDOM uses its markup visibility rules. The reference browsers also
+   check layout visibility. A changed revision or replaced node fails.
+4. Dispatch once without focusing or retrying. Wait for another quiet
+   interval and read the same target again. Extra clicks, navigation,
+   popups, policy failures and attempted post-click requests invalidate
+   the observation. A local DOM click does not test pointer input.
+5. Save counts and normalized answer digests only. The scorer checks
+   both states, the static control and all four engines. The quiet window
+   bounds the observation. It cannot rule out changes after teardown.
+
+This mode is for reviewed local-state controls such as revealing a
+timetable. It cannot establish that an arbitrary button is safe. Never
+use it for submission, authentication, purchases or changes to user data.
 
 ## What the observations mean
 
@@ -108,5 +159,5 @@ detect deliberate history replacement.
   network namespace complements the browser sandbox and does not provide
   filesystem isolation. Keep the host disposable and review all outputs.
 
-A synthetic test run earns no public passes. A complete study still requires
-reviewed interaction tasks and a separate approved collector for them.
+A synthetic test run earns no public passes. The complete study still
+needs 200 reviewed definitions and fresh first attempts on all 300 tasks.

@@ -2,8 +2,8 @@ use clap::{Args, Parser, Subcommand};
 use dashdom::{
     browser::{Browser, BrowserError, NavigationOptions, StorageProfile},
     crawl::{
-        crawl_with, CrawlExtraction, CrawlOptions, CrawlSettings, ExportFormat, ScriptOptions,
-        StructuredOptions,
+        crawl_with, crawl_with_button, CrawlExtraction, CrawlOptions, CrawlSettings, ExportFormat,
+        ScriptOptions, StructuredOptions,
     },
     mcp,
     security::NetworkPolicy,
@@ -65,7 +65,7 @@ enum Command {
     /// Load a page and print its JSON snapshot or matching elements.
     Navigate(NavigateArgs),
     /// Crawl one origin under robots rules and request limits. Static by default.
-    Crawl(CrawlArgs),
+    Crawl(Box<CrawlArgs>),
 }
 
 #[derive(Debug, Args)]
@@ -136,6 +136,20 @@ struct CrawlArgs {
     /// Also extract before scripts run, from the same document response.
     #[arg(long, requires_all = ["javascript", "extract"])]
     compare_static: bool,
+    /// Observe one reviewed type=button by exact accessible name with networking sealed.
+    #[arg(long, requires_all = ["compare_static", "max_subrequests"], value_name = "NAME")]
+    observe_button: Option<String>,
+    /// Require one exact target text before activation.
+    #[arg(
+        long,
+        requires = "observe_button",
+        conflicts_with = "expect_absent",
+        value_name = "TEXT"
+    )]
+    expect_before: Option<String>,
+    /// Require the observation target to be absent before activation.
+    #[arg(long, requires = "observe_button")]
+    expect_absent: bool,
     /// Continue after individual classic script failures and report partial reads.
     #[arg(long, requires = "javascript")]
     recover_scripts: bool,
@@ -322,6 +336,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         Command::Mcp(_) => mcp::serve_with_profile(policy, profile).await,
         Command::Navigate(args) => navigate(policy, args, profile).await,
         Command::Crawl(args) => {
+            let args = *args;
             let options = CrawlOptions {
                 max_pages: args.max_pages,
                 max_depth: args.max_depth,
@@ -367,15 +382,29 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 checkpoint: args.output.or(args.checkpoint),
                 resume: args.resume,
             };
-            crawl_with(&args.url, policy, options, settings)
-                .await
-                .map(|report| {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&report).expect("serializable crawl report")
-                    );
-                })
-                .map_err(Into::into)
+            let output = if let Some(name) = args.observe_button {
+                if args.expect_before.is_none() && !args.expect_absent {
+                    return Err(BrowserError::Document(
+                        "provide --expect-before TEXT or --expect-absent".into(),
+                    )
+                    .into());
+                }
+                let report = crawl_with_button(
+                    &args.url,
+                    policy,
+                    options,
+                    settings,
+                    name,
+                    args.expect_before,
+                )
+                .await?;
+                serde_json::to_string_pretty(&report)?
+            } else {
+                let report = crawl_with(&args.url, policy, options, settings).await?;
+                serde_json::to_string_pretty(&report)?
+            };
+            println!("{output}");
+            Ok(())
         }
     }
 }
