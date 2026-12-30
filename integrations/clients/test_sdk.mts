@@ -2,7 +2,7 @@
 // The packaging test repeats these checks against the installed root export.
 import {
   DashDOM, DashDOMError, readPage, type Tab, type ToolName, type Overview,
-  type ReadPageFields, type ReadPageOptions
+  type ReadPageFields, type ReadPageOptions, type TextWindowOptions, type ClickOnceOptions, type ToolResult
 } from "./dashdom.mjs";
 
 const origin = "https://example.invalid";
@@ -71,6 +71,40 @@ await tab.wait<"markdown">(undefined, {idle_ms: 10});
 if ("control_total" in initial) initial.control_total.toFixed();
 const overview: Overview = await tab.read(origin, {view: "overview"});
 overview.controls.map(control => control.name);
+const windowStart = await tab.textWindow();
+const windowOptions: TextWindowOptions = {
+  offset: windowStart.page.next_offset ?? 0, limit: 300, revision: windowStart.page.revision
+};
+const windowResult = await tab.textWindow(windowOptions);
+const restarted: boolean = windowResult.restarted;
+const textPage: ToolResult<"dashdom_text"> = windowResult.page;
+textPage.match_offset?.toFixed();
+const once: Overview = await tab.clickOnce("submit", "button", "Send", {revision: textPage.revision});
+const preview = await tab.clickOnce("preview", "link", "Preview", {revision: once.revision, view: "markdown"});
+preview.markdown.toUpperCase();
+declare const choice: ClickOnceOptions;
+const after = await tab.clickOnce("choose", "button", "Next", choice);
+after.revision.toFixed();
+// @ts-expect-error an unknown view may have no page text
+after.text;
+// @ts-expect-error markdown projection has no controls
+preview.controls;
+// @ts-expect-error continuation requires a revision
+await tab.textWindow({offset: 1});
+// @ts-expect-error a query must be a string
+await tab.textWindow({query: false});
+// @ts-expect-error session selection belongs to tab()
+await tab.textWindow({session_id: "other"});
+// @ts-expect-error a click ID must be a string
+await tab.clickOnce(42, "button", "Send", {revision: 1});
+// @ts-expect-error a revision is mandatory
+await tab.clickOnce("send", "button", "Send");
+// @ts-expect-error undefined is not a revision
+await tab.clickOnce("send", "button", "Send", {revision: undefined});
+// @ts-expect-error popup options require the ordinary click helper
+await tab.clickOnce("send", "button", "Send", {revision: 1, capture_popup: true});
+// @ts-expect-error a requested projection must be supplied explicitly
+await tab.clickOnce<"full">("send", "button", "Send", {revision: 1});
 const full = await tab.read(origin, {view: "full", javascript: false, revalidate: true});
 full.status.toFixed();
 const body = await tab.wait("h1", {view: "text", text: "Routes", exact: true});

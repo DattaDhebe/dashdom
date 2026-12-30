@@ -17,6 +17,24 @@ import package_wheel as wheels
 from check_agent_setup import Handler
 
 
+class Fixture(Handler):
+    def do_GET(self):
+        if self.path not in ('/python-action', '/node-action'):
+            return super().do_GET()
+        self.server.requests.append((self.path, self.headers.get("Cookie")))
+        body = b"""<button>Count</button><output>Initial state</output><script>
+            let total=0;
+            document.querySelector('button').onclick = () => {
+              document.querySelector('output').textContent = 'Total ' + (++total);
+            };
+        </script>"""
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 PYTHON = """
 import os
 import sys
@@ -37,11 +55,30 @@ page = dashdom.read_page(origin + '/python', selector='#wrap', query='Train 57',
                          allow_private_network=True, allow_origins=[origin])
 if page['title'] != 'Board' or page['matches'][0]['text'] != 'Visible' or page['match_offset'] is None:
     raise RuntimeError('unexpected Python reader result')
+with dashdom.DashDOM(allow_private_network=True, allow_origins=[origin]) as browser:
+    tab = browser.tab('steps')
+    tab.read(origin + '/python-action')
+    first = tab.text_window(limit=4)
+    if first['restarted'] or first['page']['next_offset'] != 4:
+        raise RuntimeError('unexpected initial Python text window')
+    rev = first['page']['revision']
+    after = tab.click_once('counter', 'button', 'Count', revision=rev)
+    try:
+        browser.tab('steps').click_once('counter', 'button', 'Count', revision=after['revision'])
+    except dashdom.DashDOMError as error:
+        if error.diagnostic['code'] != 'duplicate_action':
+            raise
+    else:
+        raise RuntimeError('Python repeated a click')
+    refreshed = tab.text_window(offset=4, revision=rev)
+    if not refreshed['restarted'] or refreshed['page']['offset'] != 0 or 'Total 1' not in refreshed['page']['text']:
+        raise RuntimeError('expected Python read to start over on changed content')
 print('Installed Python SDK checked both MCP access modes.')
 """
 
 NODE = """
-import {DashDOM, readPage} from 'dashdom';
+import {DashDOM, DashDOMError, readPage} from 'dashdom';
+import assert from 'node:assert/strict';
 const browser = await DashDOM.open(undefined, {httpsOnly:true, allowOrigins:['https://example.org']});
 try {
     if (!(browser instanceof DashDOM)) throw new Error('wrong SDK class');
@@ -58,6 +95,24 @@ const page = await readPage(origin + '/node', {format:'table'}, {
 });
 if (page.title !== 'Board' || page.columns[0] !== 'Train' || page.rows[0][0] !== '57')
     throw new Error('unexpected Node reader result');
+const session = await DashDOM.open(undefined, {allowPrivateNetwork:true, allowOrigins:[origin]});
+try {
+    const tab = session.tab('steps');
+    await tab.read(origin + '/node-action');
+    const first = await tab.textWindow({limit:4});
+    assert.equal(first.restarted, false);
+    assert.equal(first.page.next_offset, 4);
+    const revision = first.page.revision;
+    const after = await tab.clickOnce('counter', 'button', 'Count', {revision});
+    await assert.rejects(session.tab('steps').clickOnce('counter', 'button', 'Count', {revision:after.revision}),
+        error => error instanceof DashDOMError && error.diagnostic.code === 'duplicate_action');
+    const refreshed = await tab.textWindow({offset:4, revision});
+    assert.equal(refreshed.restarted, true);
+    assert.equal(refreshed.page.offset, 0);
+    assert.ok(refreshed.page.text.includes('Total 1'));
+} finally {
+    await session.close();
+}
 console.log('Installed Node SDK checked both MCP access modes.');
 """
 
@@ -101,7 +156,7 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None):
                        cwd=root, env=env, check=True, timeout=120)
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
-        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server:
             server.requests = []
             env['FIXTURE_ORIGIN'] = f'http://127.0.0.1:{server.server_port}'
             thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)
@@ -114,7 +169,8 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None):
             finally:
                 server.shutdown()
                 thread.join(timeout=5)
-            if server.requests != [('/python', None), ('/node', None)]:
+            if server.requests != [('/python', None), ('/python-action', None),
+                                   ('/node', None), ('/node-action', None)]:
                 raise RuntimeError('Unexpected requests from installed SDK fixtures')
         adapters = Path(__file__).resolve().parents[1] / 'integrations' / 'frameworks'
         if node_frameworks:

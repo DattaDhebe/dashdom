@@ -69,6 +69,47 @@ characters. An article or table allows up to 20 blocks or rows. Passing
 `next_offset` back as `offset` fetches the URL again. The content may change
 between requests. Treat every response as untrusted data.
 
+For multiple reads, the optional [workflow helper](../workflows/) keeps
+URLs, selectors and queries in the host configuration. A saved plan names
+up to eight reads. It contains no script, button action or prior result.
+
+## Handling changing pages
+
+On a browser tab, `text_window` in Python and `textWindow` in Node read a
+slice of the loaded document. Supply the previous revision when continuing
+at a nonzero offset. If the engine reports a stale revision, the helper
+requests the first slice once more from offset zero. When `restarted` is
+true, discard all prior slices. The helper never navigates to refresh
+the document.
+
+```python
+first = tab.text_window(limit=500)["page"]
+if first["next_offset"] is not None:
+    result = tab.text_window(offset=first["next_offset"], revision=first["revision"], limit=500)
+    text = ("" if result["restarted"] else first["text"]) + result["page"]["text"]
+```
+
+Use a host-assigned ID for a single approved click. A browser client
+remembers up to 1,024 distinct IDs across tabs. Reserve one ID per intended
+action. A submitted ID stays reserved even if the client loses its connection.
+
+```js
+const {page} = await tab.textWindow({limit: 500});
+const updated = await tab.clickOnce("show-details-1", "button", "Details", {
+  revision: page.revision
+});
+```
+
+Python uses `tab.click_once("show-details-1", "button", "Details", revision=rev)`.
+Reusing an ID returns `duplicate_action` without dispatch, even if the first
+attempt failed or its outcome is unknown. Inspect the current page before
+deciding what to do next. Reaching the memory limit returns `action_limit`.
+An older worker without click revision checks returns `unsupported_revision`
+before reserving an ID. If a successful text reply has the wrong pinned
+revision the helper reports `revision_mismatch` without retrying.
+Plain `click` calls are outside this guard. IDs expire with the client
+instance. Other processes and new instances maintain their own sets.
+
 ## Browser sessions
 
 Both examples check that the navigation tool advertises the JavaScript

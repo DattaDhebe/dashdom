@@ -152,14 +152,14 @@ class Stdio {
 
 const readerFields = ["format", "language", "offset", "limit", "index", "selector", "query"];
 
-function readerKeys(value, allowed) {
+function optionKeys(value, allowed, message = "Expected reader fields and separate launch options") {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).some(key => !allowed.includes(key)))
-    throw new TypeError("Expected reader fields and separate launch options");
+    throw new TypeError(message);
 }
 
 function readerArguments(url, fields) {
-  readerKeys(fields, readerFields);
+  optionKeys(fields, readerFields);
   const {format = "page", language, offset = 0, limit, index, selector, query} = fields;
   if (typeof url !== "string" || !/^https?:\/\//i.test(url) || Buffer.byteLength(url) > 8192 ||
       !["page", "article", "table"].includes(format) || (format !== "table" && index !== undefined) ||
@@ -199,7 +199,7 @@ function checkReader({info, tools, nextCursor}) {
 
 export async function readPage(url, fields = {}, options = {}) {
   const args = readerArguments(url, fields);
-  readerKeys(options, ["binary", "httpsOnly", "allowOrigins", "allowPrivateNetwork"]);
+  optionKeys(options, ["binary", "httpsOnly", "allowOrigins", "allowPrivateNetwork"]);
   const {binary = "dashdom"} = options;
   const client = new Stdio(binary, [...networkArgs(options), "mcp", "--access", "reader"]);
   try {
@@ -210,8 +210,46 @@ export async function readPage(url, fields = {}, options = {}) {
   }
 }
 
+function checkRevision(revision) {
+  if (!Number.isSafeInteger(revision) || revision < 1)
+    throw new TypeError("Expected a positive safe integer revision");
+}
+
+async function textWindow(call, options) {
+  optionKeys(options, ["query", "limit", "offset", "revision"], "Invalid text window options");
+  const {query, limit = 4000, offset = 0, revision} = options;
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 4000)
+    throw new TypeError("Expected a nonnegative offset and a limit from 1 to 4000");
+  if (offset || revision !== undefined) checkRevision(revision);
+  if (query !== undefined) {
+    if (typeof query !== "string" || Buffer.byteLength(query) > 1024)
+      throw new TypeError("Expected a text query of at most 1024 UTF-8 bytes");
+    const normalized = query.split(/\p{White_Space}+/u).filter(Boolean).join(" ");
+    if (!normalized || [...normalized].length > limit)
+      throw new TypeError("Expected a nonempty query that fits the text limit");
+  }
+  try {
+    const page = await call("dashdom_text", {query, limit, offset, revision});
+    if (revision !== undefined && page.revision !== revision)
+      throw interactionError("revision_mismatch", "Discard the text window. The worker returned a different revision.");
+    return {restarted: false, page};
+  } catch (error) {
+    if (revision === undefined || !(error instanceof DashDOMError) ||
+        error.diagnostic?.code !== "stale_reference") throw error;
+    // Never append a new document's text to an earlier revision.
+    const page = await call("dashdom_text", {query, limit, offset: 0});
+    return {restarted: true, page};
+  }
+}
+
+function interactionError(code, hint) {
+  return new DashDOMError(hint, {code, stage: "interaction", hint});
+}
+
 export class DashDOM {
   #saved = new Map();
+  #clickIds = new Set();
+  #clickRevision;
   #client;
   #idle;
 
@@ -235,6 +273,8 @@ export class DashDOM {
       browser.tools = tools;
       browser.view = JSON.stringify(schema).includes('"overview"') ? "overview" : "text";
       browser.#idle = "idle_ms" in schema.properties;
+      const revision = tools.find(tool => tool.name === "dashdom_click")?.inputSchema?.properties?.revision;
+      browser.#clickRevision = revision != null && typeof revision === "object" && !Array.isArray(revision);
       return browser;
     } catch (error) {
       await browser.close();
@@ -259,6 +299,8 @@ export class DashDOM {
       }
       return result;
     };
+    const click = (role, label, options = {}) =>
+      call("dashdom_click", {...options, target: {role, name: label}});
     return {
       name, call,
       read: (url, options = {}) => {
@@ -268,7 +310,30 @@ export class DashDOM {
       },
       workflow: (url, selector, options = {}) => call("dashdom_workflow", {...options, url, selector}),
       network: (options = {}) => call("dashdom_network", options),
-      click: (role, label, options = {}) => call("dashdom_click", {...options, target: {role, name: label}}),
+      textWindow: (options = {}) => textWindow(call, options),
+      click,
+      clickOnce: async (actionId, role, label, options) => {
+        optionKeys(options, ["revision", "view"], "Expected click revision and optional view");
+        const {revision, view = "overview"} = options;
+        checkRevision(revision);
+        if (typeof actionId !== "string" || !/^[a-zA-Z0-9_.-]{1,128}$/.test(actionId))
+          throw new TypeError("Invalid DashDOM action ID");
+        const roles = ["button", "link", "textbox", "combobox", "listbox", "checkbox", "radio"];
+        if (typeof role !== "string" || !roles.includes(role.trim()) ||
+            typeof label !== "string" || !label.trim() || Buffer.byteLength(label) > 1024)
+          throw new TypeError("Expected a supported role and nonempty control name up to 1024 UTF-8 bytes");
+        if (!["full", "summary", "text", "refs", "overview", "markdown"].includes(view))
+          throw new TypeError("Invalid click view");
+        if (!this.#clickRevision)
+          throw interactionError("unsupported_revision", "Use a worker that supports revision checks for clicks.");
+        if (this.#clickIds.has(actionId))
+          throw interactionError("duplicate_action", "This click ID was already used. Check the page before proceeding.");
+        if (this.#clickIds.size >= 1024)
+          throw interactionError("action_limit", "This browser has reached its limit of 1024 click IDs.");
+        // Reserve synchronously across all tabs. Losing the reply cannot release an ID.
+        this.#clickIds.add(actionId);
+        return click(role, label, {revision, view});
+      },
       wait: (selector, options = {}) => call("dashdom_wait", {...options, selector}),
       close: () => call("dashdom_close_session")
     };

@@ -12,6 +12,9 @@ from urllib.parse import urlsplit
 
 __all__ = ["DashDOM", "DashDOMError", "Tab", "read_page"]
 
+_MAX_SAFE_INTEGER = 2**53 - 1
+_ID = re.compile(r"[a-zA-Z0-9_.-]{1,128}")
+
 
 class DashDOMError(RuntimeError):
     def __init__(self, message, diagnostic=None):
@@ -72,9 +75,26 @@ def _network_flags(https_only, allow_origins, allow_private_network):
 
 
 def _name(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", value):
+    if not isinstance(value, str) or not _ID.fullmatch(value):
         raise ValueError("Invalid DashDOM tab name")
     return value
+
+
+def _check_revision(revision):
+    if type(revision) is not int or not 1 <= revision <= _MAX_SAFE_INTEGER:
+        raise ValueError("Expected a positive safe integer revision")
+
+
+def _interaction_error(code, hint):
+    return DashDOMError(hint, {"code": code, "stage": "interaction", "hint": hint})
+
+
+def _check_query(query, limit):
+    if query is not None:
+        if not isinstance(query, str) or not query.strip() or len(query.encode()) > 1024:
+            raise ValueError("Invalid reader query")
+        if len(" ".join(query.split())) > limit:
+            raise ValueError("Reader query exceeds text limit")
 
 
 def _valid_language(value):
@@ -225,15 +245,14 @@ def read_page(url, *, binary=None, https_only=False, allow_origins=None, allow_p
             or (format != "page" and (selector is not None or query is not None))):
         raise ValueError("Invalid reader URL or format options")
     for value in (offset, index if index is not None else 0):
-        if type(value) is not int or not 0 <= value <= 9_007_199_254_740_991:
+        if type(value) is not int or not 0 <= value <= _MAX_SAFE_INTEGER:
             raise ValueError("Invalid reader offset or table index")
     if limit is not None and (type(limit) is not int or not 1 <= limit <= (4000 if format == "page" else 20)):
         raise ValueError("Invalid reader limit")
-    for value in (selector, query):
-        if value is not None and (not isinstance(value, str) or not value.strip() or len(value.encode()) > 1024):
-            raise ValueError("Invalid reader selector or query")
-    if query is not None and len(" ".join(query.split())) > (limit or 4000):
-        raise ValueError("Reader query exceeds text limit")
+    if selector is not None and (not isinstance(selector, str) or not selector.strip()
+                                 or len(selector.encode()) > 1024):
+        raise ValueError("Invalid reader selector")
+    _check_query(query, limit or 4000)
     if language is not None and not _valid_language(language):
         raise ValueError("Invalid reader language")
 
@@ -256,6 +275,8 @@ class DashDOM(_Stdio):
                  profile_dir=None, profile_origin=None, persist_keys=(), _child=None):
         self._saved = {}
         self._lock = Lock()
+        self._click_ids = set()
+        self._click_lock = Lock()
         flags = _network_flags(https_only, allow_origins, allow_private_network)
         if profile_dir is not None or profile_origin is not None or persist_keys:
             if not (profile_dir and profile_origin and isinstance(persist_keys, (list, tuple)) and persist_keys):
@@ -269,6 +290,9 @@ class DashDOM(_Stdio):
             schema = next(t["inputSchema"] for t in self.tools if t["name"] == "dashdom_navigate")
             self.view = "overview" if '"overview"' in json.dumps(schema) else "text"
             self._idle = "idle_ms" in schema["properties"]
+            click = next((t.get("inputSchema") for t in self.tools if t["name"] == "dashdom_click"), None)
+            fields = click.get("properties") if isinstance(click, dict) else None
+            self._click_revision = isinstance(fields, dict) and isinstance(fields.get("revision"), dict)
         except BaseException:
             self.close()
             raise
@@ -319,6 +343,33 @@ class Tab:
     def read(self, url, **options):
         return self.call("dashdom_navigate", url=url, **{"view": self.browser.view, **options})
 
+    def text_window(self, *, query=None, limit=4000, offset=0, revision=None):
+        """Read one text window. If restarted, discard earlier windows from the old revision."""
+        if type(limit) is not int or not 1 <= limit <= 4000:
+            raise ValueError("Expected a text limit from 1 to 4000")
+        if type(offset) is not int or not 0 <= offset <= _MAX_SAFE_INTEGER:
+            raise ValueError("Expected a nonnegative text offset")
+        _check_query(query, limit)
+        args = dict(limit=limit, offset=offset)
+        if query is not None:
+            args["query"] = query
+        if offset or revision is not None:
+            _check_revision(revision)
+            args["revision"] = revision
+        try:
+            page = self.call("dashdom_text", **args)
+        except DashDOMError as exc:
+            if (revision is None or not isinstance(exc.diagnostic, dict)
+                    or exc.diagnostic.get("code") != "stale_reference"):
+                raise
+            del args["revision"]
+            args["offset"] = 0
+            return {"restarted": True, "page": self.call("dashdom_text", **args)}
+        if revision is not None and (type(page.get("revision")) is not int or page["revision"] != revision):
+            raise _interaction_error("revision_mismatch",
+                                     "Discard the text window. The worker returned a different revision.")
+        return {"restarted": False, "page": page}
+
     def workflow(self, url, selector, **options):
         return self.call("dashdom_workflow", url=url, selector=selector, **options)
 
@@ -327,6 +378,32 @@ class Tab:
 
     def click(self, role, name, **options):
         return self.call("dashdom_click", target={"role": role, "name": name}, **options)
+
+    def click_once(self, action_id, role, name, *, revision, view="overview"):
+        """Try a named click once per browser-local ID, even if its outcome is uncertain."""
+        if type(action_id) is not str or not _ID.fullmatch(action_id):
+            raise ValueError("Invalid DashDOM action ID")
+        _check_revision(revision)
+        roles = ("button", "link", "textbox", "combobox", "listbox", "checkbox", "radio")
+        if (not isinstance(role, str) or role.strip() not in roles
+                or not isinstance(name, str) or not name.strip() or len(name.encode()) > 1024):
+            raise ValueError("Invalid DashDOM click target")
+        if not isinstance(view, str) or view not in ("full", "summary", "text", "refs", "overview", "markdown"):
+            raise ValueError("Invalid DashDOM click view")
+        if not self.browser._click_revision:
+            raise _interaction_error("unsupported_revision", "Use a worker that supports revision checks for clicks.")
+
+        # Reserve before dispatch. A second caller can fail immediately even
+        # while the first is waiting for the MCP transport lock or its reply.
+        with self.browser._click_lock:
+            used = self.browser._click_ids
+            if action_id in used:
+                raise _interaction_error("duplicate_action",
+                                         "This click ID was already used. Check the page before proceeding.")
+            if len(used) >= 1024:
+                raise _interaction_error("action_limit", "This browser has reached its limit of 1024 click IDs.")
+            used.add(action_id)
+        return self.click(role, name, revision=revision, view=view)
 
     def wait(self, selector=None, **options):
         if selector is not None:

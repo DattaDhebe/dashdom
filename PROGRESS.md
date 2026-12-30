@@ -35,6 +35,12 @@ AutoGen on Windows. Each read used the packaged engine. Separate tests
 used a simulated Ollama endpoint and a simulated worker behind the real
 HTTP bridge for n8n. No live model or n8n instance participated.
 
+Both [installed clients](scripts/check_installed_sdk.py) read a short
+window, clicked a counter once, rejected the same action ID and restarted
+the stale read at the new revision. Click IDs last for one client.
+The [workflow checks](integrations/workflows/) replay named static reads
+with a configurable reply budget. Replaying a plan fetches fresh pages.
+
 ## Version 1.6 in development
 
 Across successive builds, all four engines agreed on [73 of 74 local

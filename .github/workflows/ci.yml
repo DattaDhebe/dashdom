@@ -322,6 +322,7 @@ jobs:
         run: |
           python -B scripts/check_installed_sdk.py target/release/dashdom
           python -B integrations/frameworks/test_ollama_reader.py target/release/dashdom
+          python -B integrations/workflows/test_workflow.py target/release/dashdom -v
       - name: Render a Preact SPA with static and dynamic imports
         if: matrix.os == 'ubuntu-24.04'
         shell: bash

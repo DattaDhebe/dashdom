@@ -223,6 +223,14 @@ type WaitArgs<T> =
   | [selector: undefined | null, options: IdleWait & T];
 interface Revision extends TabOptions { revision?: number | null }
 interface Pagination extends Revision { offset?: number | null; limit?: number | null }
+export type TextWindowOptions = TabOptions & {query?: string; limit?: number} & (
+  | {revision?: undefined; offset?: 0}
+  | {revision: number; offset?: number}
+);
+export interface ClickOnceOptions<V extends View = View> extends TabOptions {
+  revision: number;
+  view?: V | undefined;
+}
 export interface ClickOptions<V extends View = View> extends Revision {
   view?: V | undefined;
   wait_ms?: number | null;
@@ -332,6 +340,13 @@ export interface Tab {
   read(url: string, options: ReadOptions): Promise<PageViews[View]>;
   workflow(url: string, selector: string, options?: WorkflowOptions): Promise<WorkflowResult>;
   network(options?: NetworkOptions): Promise<NetworkResult>;
+  /** A pinned stale read restarts once at zero. Discard earlier windows when restarted is true. */
+  textWindow(options?: TextWindowOptions): Promise<{restarted: boolean; page: ToolResult<"dashdom_text">}>;
+  /** Reserve one of 1024 browser-local IDs before dispatch. Even a failed click consumes the ID. */
+  clickOnce(actionId: string, role: string, name: string, options: ClickOnceOptions<never>): Promise<Overview>;
+  clickOnce<V extends View>(actionId: string, role: string, name: string,
+    options: ClickOnceOptions & {view: V}): Promise<PageViews[V]>;
+  clickOnce(actionId: string, role: string, name: string, options: ClickOnceOptions): Promise<PageViews[View]>;
   click(role: string, label: string, options?: ClickOptions<never>): Promise<Snapshot & {popup_url?: string}>;
   click<V extends View>(role: string, label: string, options: ClickOptions & {view: V}):
     Promise<PageViews[V] & {popup_url?: string}>;
