@@ -40,6 +40,9 @@ on two page sizes. Each study uses a different memory measure.
 
 ## Release studies
 
+The [v1.8.0 release measurements](results/v1.8.0/#hosted-process-measurements)
+cover six runners and five packaged executables. [Download all 30 samples](results/v1.8.0/hosted.json).
+
 The [v1.7.0 release measurements](results/v1.7.0/#hosted-process-measurements)
 cover six runners and five packaged executables. [Download all 30 samples](results/v1.7.0/hosted.json).
 
