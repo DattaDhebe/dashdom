@@ -33,7 +33,8 @@ The results describe this local workload under shared load.
 
 In a [separate concurrency trial](docs/results/engine-5c0e7ed/#concurrent-sessions-and-connections),
 four persistent workers handled 100 simultaneous sessions across ten rounds.
-All 1,000 samples passed. A 24-hour result is still pending.
+All 1,000 samples passed. The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
+stopped after 6 h 52 min when two revisits failed. The full day remains unverified.
 
 <details>
 <summary>Earlier v1.0.0 desktop study and hosted startup measurements</summary>

@@ -90,6 +90,23 @@ class EnduranceChecks(unittest.TestCase):
 
 
 class UnitTests(unittest.TestCase):
+    def test_failure_keeps_only_fixed_categories(self):
+        raw = dict(error="script error: browser API installation timed out",
+                   diagnostic=dict(code="javascript", stage="script", hint="secret"))
+        reply = dict(result=dict(isError=True, structuredContent=raw))
+        self.assertEqual(soak.failure(reply), dict(reason="tool", code="javascript",
+                                                  stage="script", detail="install_timeout"))
+        raw["error"] += " secret"
+        self.assertEqual(soak.failure(reply), dict(reason="tool", code="javascript", stage="script"))
+        for invalid in (dict(code="secret", stage="script"), dict(code="javascript", stage="secret"),
+                        dict(code=["secret"]), "secret", None):
+            raw["diagnostic"] = invalid
+            self.assertEqual(soak.failure(reply), dict(reason="tool"))
+        self.assertEqual(soak.failure(dict(error=dict(code=-32602, message="secret"))),
+                         dict(reason="rpc", rpc_code=-32602))
+        for code in ("secret", False, -1, 345678):
+            self.assertEqual(soak.failure(dict(error=dict(code=code))), dict(reason="rpc"))
+
     def test_layout_respects_worker_and_total_caps(self):
         for count in range(1, 101):
             layout = soak.groups(count)
@@ -179,6 +196,27 @@ class TinyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["samples_incomplete"], 1)
         self.assertEqual(result["samples_passed"], 0)
         self.assertEqual(result["last_samples"][1]["reason"], "state")
+        self.assertEqual(result["last_samples"][1]["worker"], 0)
+        self.assertLessEqual(result["last_samples"][1]["batch_elapsed_ms"], result["failed_phase_ms"])
+        self.assertTrue(result["clean_exit"])
+
+    async def test_tool_failure_stops_at_revisit_without_disclosing_reply(self):
+        receive = soak.Worker.receive
+
+        async def tool_failure(worker):
+            reply = await receive(worker)
+            if reply["id"] == 7:  # two handshake replies, two opens and two clicks
+                reply["result"] = dict(isError=True, structuredContent=dict(
+                    error="script error: classic script 1: script execution timed out",
+                    diagnostic=dict(stage="script", code="javascript", hint="secret")))
+            return reply
+
+        with patch.object(soak.Worker, "receive", tool_failure):
+            result = await soak.run(self.args("--rounds", "2"))
+        self.assertEqual((result["status"], result["phase"]), ("failed", "revisit"))
+        self.assertEqual(result["samples_failed"], 1)
+        self.assertEqual(result["last_samples"][0]["detail"], "classic_timeout")
+        self.assertNotRegex(json.dumps(result), "secret|script error|r1-s|127[.]0[.]0[.]1")
         self.assertTrue(result["clean_exit"])
 
     async def test_cancel_keeps_incomplete_samples_and_reaps_worker(self):
