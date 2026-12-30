@@ -127,6 +127,7 @@ jobs:
         run: |
           python -B benchmarks/compat/sessions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/test_soak.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/test_scale.py --dashdom target/release/dashdom -v
           python -B benchmarks/compat/test_seven_day.py --dashdom target/release/dashdom --version "$(target/release/dashdom --version | cut -d' ' -f2)" -v
           python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom

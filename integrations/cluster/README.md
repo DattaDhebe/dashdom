@@ -121,5 +121,6 @@ python -B integrations/cluster/deploy/test_deploy.py
 ```
 
 The scheduler exercises queue accounting with 500 simulated leases.
-It starts no browsers. The deployment checks validate the reference
+It starts no browsers. The separate [native tab probe](../../benchmarks/compat/SCALE.md)
+checks simultaneous opens, snapshots and cookie isolation. The deployment checks validate the reference
 configuration offline. They do not run a cluster.
