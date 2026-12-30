@@ -92,6 +92,10 @@ local test cases separate.
 
 ## Version 1.7.0
 
+The [tagged builds](docs/results/v1.7.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 3.77 to 18.00 ms.
+All five packaged executables matched the runner hashes.
+
 The [Windows comparison](docs/results/engine-9831804/) checked 1,600
 answers per engine. DashDOM took 172.0 ms per 20 tasks at the median.
 Chrome took 10.1× as long, Edge 13.2× and Playwright Firefox 20.9×.

@@ -166,8 +166,8 @@
         <p id="feedback" role="status"></p>
       </div>
       <div class="line" id="bundle" hidden>
-        <a id="download" class="download" href="https://github.com/DattaDhebe/dashdom/releases/download/v1.6.0/dashdom-1.6.0.mcpb" data-es="Descargar .mcpb">Download .mcpb</a>
-        <a href="https://github.com/DattaDhebe/dashdom/releases/download/v1.6.0/SHA256SUMS">SHA-256</a>
+        <a id="download" class="download" href="https://github.com/DattaDhebe/dashdom/releases/download/v1.7.0/dashdom-1.7.0.mcpb" data-es="Descargar .mcpb">Download .mcpb</a>
+        <a href="https://github.com/DattaDhebe/dashdom/releases/download/v1.7.0/SHA256SUMS">SHA-256</a>
       </div>
       <p id="check"></p>
       <div id="prompt" class="prompt">
@@ -197,15 +197,15 @@
     </section>
     <section>
       <h2 data-es="Un proceso por sesión MCP">One process per MCP session</h2>
-      <p data-es="El comando dashdom mcp mantiene las sesiones en un solo proceso. Para separarlas, configura el adaptador de Python del código fuente de v1.6.0. Por defecto, cada proceso conserva los permisos de tu cuenta.">The dashdom mcp command keeps sessions in one process. To separate them, configure the Python adapter from the v1.6.0 source tree. By default each worker retains your account’s permissions.</p>
-      <p><a href="https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/isolation/README.md" data-es="Configurar procesos MCP">Configure MCP workers</a> ·
-        <a href="https://github.com/DattaDhebe/dashdom/blob/v1.6.0/docs/ARCHITECTURE.md" data-es="Arquitectura">Architecture</a></p>
+      <p data-es="El comando dashdom mcp mantiene las sesiones en un solo proceso. Para separarlas, configura el adaptador de Python del código fuente de v1.7.0. Por defecto, cada proceso conserva los permisos de tu cuenta.">The dashdom mcp command keeps sessions in one process. To separate them, configure the Python adapter from the v1.7.0 source tree. By default each worker retains your account’s permissions.</p>
+      <p><a href="https://github.com/DattaDhebe/dashdom/blob/v1.7.0/integrations/isolation/README.md" data-es="Configurar procesos MCP">Configure MCP workers</a> ·
+        <a href="https://github.com/DattaDhebe/dashdom/blob/v1.7.0/docs/ARCHITECTURE.md" data-es="Arquitectura">Architecture</a></p>
     </section>
     <section>
       <h2 data-es="Usar Playwright desde Python">Use Playwright from Python</h2>
       <p data-es="El puente experimental incluido en el código fuente admite parte de Playwright 1.66.1 y ejecuta cada página en su propio proceso. Mantén en privado la dirección WebSocket local.">The experimental bridge in the source tree supports a subset of Playwright 1.66.1 and runs each page in its own worker. Keep the local WebSocket address private.</p>
-      <p><a href="https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/cdp/PLAYWRIGHT.md" data-es="Conectar Playwright">Connect Playwright</a> ·
-        <a href="https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/cdp/SELECTORS.md" data-es="Límites de los selectores">Selector limits</a></p>
+      <p><a href="https://github.com/DattaDhebe/dashdom/blob/v1.7.0/integrations/cdp/PLAYWRIGHT.md" data-es="Conectar Playwright">Connect Playwright</a> ·
+        <a href="https://github.com/DattaDhebe/dashdom/blob/v1.7.0/integrations/cdp/SELECTORS.md" data-es="Límites de los selectores">Selector limits</a></p>
     </section>
   </div>
 </main>
@@ -214,7 +214,7 @@
   <a href="https://glama.ai/mcp/servers/DattaDhebe/dashdom">Glama</a>
   <a href="challenges.html" lang="en">Developer challenges</a>
   <a href="challenges.html?lang=es" lang="es">Retos de programación</a>
-  <a href="https://github.com/DattaDhebe/dashdom/releases/tag/v1.6.0" data-es="v1.6.0 en GitHub">v1.6.0 on GitHub</a>
+  <a href="https://github.com/DattaDhebe/dashdom/releases/tag/v1.7.0" data-es="v1.7.0 en GitHub">v1.7.0 on GitHub</a>
 </footer>
 <script>
 const byId = id => document.getElementById(id);
@@ -237,7 +237,7 @@ const refresh = t('Keep existing servers when merging the JSON. Refresh the clie
                   'Al integrar el JSON, conserva los demás servidores. Actualiza el cliente y busca dashdom_navigate en las herramientas.');
 const clients = {
   desktop: {
-    name:'Claude Desktop', format:t('Bundle URL · v1.6.0','URL del paquete · v1.6.0'),
+    name:'Claude Desktop', format:t('Bundle URL · v1.7.0','URL del paquete · v1.7.0'),
     setup:t('The release bundle includes DashDOM. Download it if your organization allows local extensions.',
             'El paquete incluye DashDOM. Descárgalo si tu organización permite extensiones locales.'),
     command:byId('download').href,

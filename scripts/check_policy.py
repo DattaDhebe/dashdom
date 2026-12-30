@@ -1,6 +1,6 @@
 """Local end-to-end checks of the source build's document content restrictions."""
 
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import subprocess
@@ -8,8 +8,10 @@ import sys
 from threading import Thread
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integrations" / "clients"))
 from dashdom import DashDOM, DashDOMError
+from fixture_http import LoopbackServer
 
 
 PAGES = {
@@ -62,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class BrowserPolicy(unittest.TestCase):
     def setUp(self):
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd = LoopbackServer(Handler)
         self.seen = httpd.seen = []
         self.origin = f"http://127.0.0.1:{httpd.server_port}"
         Thread(target=httpd.serve_forever, daemon=True).start()

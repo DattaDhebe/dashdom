@@ -314,8 +314,13 @@ and six tag measurements for one source revision. It rejects a reused
 workflow run, duplicate jobs and platform changes. Add `--require-all`
 to require identical SHA-256 digests on every platform.
 
-The [v1.5.0 pair](results/rebuilds/v1.5.0/) matched on Linux and macOS.
-Both Windows binaries differed. The v1.9 workflow passes `/Brepro` to the
+The [v1.5.0](results/rebuilds/v1.5.0/), [v1.6.0](results/rebuilds/v1.6.0/)
+and [v1.7.0](results/rebuilds/v1.7.0/) pairs matched on Linux and macOS.
+Both Windows binaries differed in each pair. Run
+`python -B scripts/test_compare_rebuilds.py` to check every published
+comparison from both sets of measurements.
+
+The v1.9 workflow passes `/Brepro` to the
 MSVC linker and [repeats the link](../scripts/check_windows_relink.ps1)
 after changing only the input modification time. CI checks that the output
 was rebuilt and compares both digests. This exercises one job with a warm

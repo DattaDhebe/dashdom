@@ -15,6 +15,20 @@ class RebuildTests(unittest.TestCase):
         self.a = load(BASE / "rebuilds/v1.5.0/candidate.json")
         self.b = load(BASE / "v1.5.0/hosted.json")
 
+    def test_all_published_pairs_replay_from_distinct_workflows(self):
+        pairs = {p.name: p for p in (BASE / "rebuilds").glob("v*") if p.is_dir()}
+        self.assertTrue({"v1.5.0", "v1.6.0", "v1.7.0"} <= pairs.keys())
+        seen = set()
+        for name, folder in sorted(pairs.items()):
+            with self.subTest(version=name):
+                candidate = load(folder / "candidate.json")
+                release = load(BASE / name / "hosted.json")
+                self.assertEqual("v" + candidate["version"], name)
+                for build in (candidate, release):
+                    self.assertNotIn(build["run"], seen)
+                    seen.add(build["run"])
+                self.assertEqual(compare(candidate, release), load(folder / "comparison.json"))
+
     def test_observed(self):
         report = compare(self.a, self.b)
         self.assertEqual(report["matches"], 4)

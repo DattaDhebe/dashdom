@@ -1,5 +1,7 @@
 """Test the published SDK workflow without downloading or installing files."""
 import json
+import re
+import tomllib
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -8,6 +10,29 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sdk_upgrade as upgrade
+
+
+class GuideTests(unittest.TestCase):
+    def test_example_uses_the_two_published_versions_in_order(self):
+        root = upgrade.ROOT
+        text = (root / "docs/CLIENTS.md").read_text(encoding="utf-8")
+        command, = [line for line in text.splitlines() if line.startswith(
+            "python -B scripts/check_installed_sdk.py --published ") and "--previous-record " in line]
+        pair = re.fullmatch(
+            r"python -B scripts/check_installed_sdk\.py --published downloads "
+            r"--record docs/results/v(\d+\.\d+\.\d+)/packages\.json "
+            r"--previous-record docs/results/v(\d+\.\d+\.\d+)/packages\.json", command)
+        self.assertIsNotNone(pair)
+        current, previous = pair.groups()
+        self.assertLess(upgrade.release_version(previous), upgrade.release_version(current))
+        # Before the release files exist, the guide can refer to the last published pair.
+        version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+        if (root / "docs/results" / f"v{version}" / "packages.json").exists():
+            old, new = upgrade.plan(root, "linux-x64")
+            self.assertEqual((previous, current), (old[0], new[0]))
+            sdk = (root / "integrations/clients/README.md").read_text(encoding="utf-8")
+            self.assertIn(f"dashdom=={version}\n", sdk)
+            self.assertIn(f"./dist/dashdom-{version}.tgz\n", sdk)
 
 
 class PlanTests(unittest.TestCase):
