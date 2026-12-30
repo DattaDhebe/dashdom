@@ -14,7 +14,7 @@ Then run from the repository root:
 import argparse
 import hashlib
 import io
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 import tarfile
@@ -23,6 +23,7 @@ from time import perf_counter_ns
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fixture_http import LoopbackServer
 from mcp_client import Worker
 import spa_events
 
@@ -202,7 +203,7 @@ def run(args, name, routes, hydrate=False):
         def log_message(self, *args):
             pass
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as site:
+    with LoopbackServer(Handler) as site:
         thread = threading.Thread(target=site.serve_forever, daemon=True)
         thread.start()
         try:

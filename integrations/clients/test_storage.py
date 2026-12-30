@@ -10,9 +10,10 @@ from threading import Thread
 import unittest
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "devtools")]
+sys.path.insert(0, str(HERE.parents[1] / "benchmarks"))
+sys.path.insert(0, str(HERE))
 from dashdom import DashDOM
-from dashdom_devtools import LoopbackServer
+from fixture_http import LoopbackServer
 
 
 class Preferences(BaseHTTPRequestHandler):

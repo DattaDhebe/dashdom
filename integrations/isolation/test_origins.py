@@ -1,7 +1,7 @@
 """Test exact-origin broker settings with fake workers and two local HTTP sites."""
 import argparse
 from contextlib import ExitStack, redirect_stderr
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from io import StringIO
 from pathlib import Path
 import sys
@@ -9,8 +9,10 @@ from threading import Thread
 import unittest
 from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve
+from fixture_http import LoopbackServer
 from origins import origin_arguments, site_workers
 
 BINARY = None
@@ -127,7 +129,7 @@ class NativeOrigins(unittest.TestCase):
         with ExitStack() as cleanup:
             ports = []
             for _ in range(2):
-                srv = cleanup.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Site))
+                srv = cleanup.enter_context(LoopbackServer(Site))
                 th = Thread(target=srv.serve_forever, daemon=True)
                 th.start()
                 cleanup.callback(th.join)

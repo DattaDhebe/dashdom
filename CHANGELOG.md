@@ -14,6 +14,12 @@
   Require [signed provenance](docs/DEVELOPMENT.md#source-inventory-and-signed-provenance)
   for primary downloads in the tagged release workflow.
 
+## [1.8.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.8.0) · 2026-12-30
+
+Use the [local developer tools](integrations/devtools/) to inspect
+what happened during one session. Existing MCP calls retain their
+default response shapes.
+
 - [Inspect a local session](integrations/devtools/) with the optional
   Python recorder. Follow completions as JSON lines, review a request
   waterfall and light DOM samples offline, or export OTLP JSON.
@@ -21,14 +27,38 @@
 - Verify [compatibility reports](docs/compat-summary.md) and compare
   Windows browser studies or hosted release measurements in
   [benchmark history](docs/history.html).
+- Inspect the current DOM structure, request durations and console
+  summaries through [optional fields](docs/SPEC.md#inspection-options).
+  The [Windows comparison](docs/results/engine-113c270/) left them off.
+
+The recorder samples completed operations and a bounded part of the DOM.
+Process sampling covers Linux and Windows. OTLP export writes to disk.
+Playwright coverage, platform isolation and the broader public website
+study remain open. An independent security review is pending.
+
+## [1.7.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.7.0) · 2026-12-30
+
+Use `dashdom setup --agent all` to preview project settings. For one
+read at a time, the new reader starts fresh and disables JavaScript.
+Existing browser clients keep their CLI commands and 22 MCP tools.
 
 - Preview or create [project MCP settings](docs/CLIENTS.md#project-setup)
   for Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code.
   Setup defaults to a [static reader](docs/SPEC.md#native-reader) with a
   fresh browser per request. Existing `dashdom mcp` calls keep all 22 tools.
-- Prepare Python and Node SDKs with the platform packages from v1.7.
+- Install the Python SDK from a platform wheel or the Node SDK from the npm archive.
   The Node client includes TypeScript declarations. Both SDKs support
   exact origin restrictions and HTTPS-only requests.
+- Retry stale text reads, prevent duplicate clicks within a client and
+  validate [static read plans](integrations/workflows/) before replay.
+- Connect [framework tools](integrations/frameworks/) for LangChain,
+  LlamaIndex, CrewAI and AutoGen. Ollama and n8n have local protocol tests.
+
+The [Windows comparison](docs/results/engine-9831804/) used a development
+build. Setup creates missing files only. Codex discovered the tools in
+a live host check. The other generated configurations still need host
+testing. Full Playwright support, platform isolation and independent review
+remain open. The 100-site audit does not establish 90% compatibility.
 
 ## [1.6.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.6.0) · 2026-12-30
 

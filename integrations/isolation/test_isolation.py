@@ -3,7 +3,7 @@
 import argparse
 from contextlib import ExitStack, contextmanager
 from functools import partial
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from io import BytesIO
 import json
 from pathlib import Path
@@ -16,12 +16,14 @@ import unittest
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve
 import isolated_worker
 from container_guard import guard
 from isolated_worker import container_args
 from dashdom import DashDOM, DashDOMError
+from fixture_http import LoopbackServer
 
 DASHDOM = None
 IMAGE = None
@@ -458,7 +460,7 @@ class Handler(BaseHTTPRequestHandler):
 
 @contextmanager
 def site():
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as http:
+    with LoopbackServer(Handler) as http:
         thread = Thread(target=http.serve_forever, daemon=True)
         thread.start()
         try:

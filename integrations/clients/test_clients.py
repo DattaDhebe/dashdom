@@ -15,9 +15,10 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "devtools")]
+sys.path.insert(0, str(HERE.parents[1] / "benchmarks"))
+sys.path.insert(0, str(HERE))
 from dashdom import DashDOM, DashDOMError, read_page
-from dashdom_devtools import LoopbackServer
+from fixture_http import LoopbackServer
 
 
 # Both clients run python mcp using a private working directory for this test.
