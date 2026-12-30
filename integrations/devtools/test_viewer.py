@@ -9,11 +9,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from recorder import MAX_TRACE_BYTES, load_trace
-from dashdom_devtools import capabilities
+from dashdom_devtools import capabilities, destination
 
 BINARY = BROWSER = EXECUTABLE = None
 REQUIRE = set()
@@ -133,6 +134,13 @@ class ViewerTests(unittest.TestCase):
                 self.cli("inspect", self.trace, error=True)
                 self.cli("dashboard", self.trace, "--output", self.html, error=True)
                 self.assertFalse(self.html.exists())
+
+    def test_demo_startup_does_not_require_reverse_dns(self):
+        with patch("socket.getfqdn", side_effect=AssertionError("unexpected host lookup")), \
+                patch("socket.gethostbyaddr", side_effect=AssertionError("unexpected reverse lookup")), \
+                destination(None) as (url, origin):
+            self.assertRegex(origin, r"^http://127\.0\.0\.1:[1-9][0-9]*$")
+            self.assertEqual(url, origin + "/")
 
     def test_loopback_demo(self):
         if BINARY is None:

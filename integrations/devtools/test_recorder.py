@@ -1,6 +1,6 @@
 """Offline checks. Supply a native binary for a single loopback session."""
 from copy import deepcopy
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import sys
@@ -12,6 +12,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "clients")]
 from dashdom import DashDOM, DashDOMError
+from dashdom_devtools import LoopbackServer
 from recorder import MAX_EVENTS, MAX_TRACE_BYTES, Recorder, load_trace, validate_trace
 
 SECRET = "private-marker"
@@ -290,7 +291,7 @@ class LiveTests(unittest.TestCase):
     def test_sdk_loopback(self):
         if BINARY is None:
             self.skipTest("Supply a matching native binary")
-        with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as site:
+        with LoopbackServer(Fixture) as site:
             site.requests = []
             origin = f"http://127.0.0.1:{site.server_port}"
             thread = Thread(target=site.serve_forever, args=(0.05,), daemon=True)

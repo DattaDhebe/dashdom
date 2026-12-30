@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+from socketserver import TCPServer
 import sys
 from threading import Thread
 from time import monotonic, sleep
@@ -37,6 +38,19 @@ def save(path, text):
     with open(path, "x", encoding="utf-8", newline="\n",
               opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
         out.write(text)
+
+
+class LoopbackServer(ThreadingHTTPServer):
+    """Serve a local fixture on an OS-assigned IPv4 loopback port."""
+
+    def __init__(self, handler):
+        super().__init__(("127.0.0.1", 0), handler)
+
+    def server_bind(self):
+        # HTTPServer.server_bind calls getfqdn even for a numeric address.
+        # A slow system resolver can otherwise stall the demo before launch.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -81,7 +95,7 @@ def destination(url):
             raise ValueError("Expected one public HTTPS page")
         yield url, "https://" + parts.netloc
         return
-    with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+    with LoopbackServer(Fixture) as server:
         thread = Thread(target=server.serve_forever, args=(.05,), daemon=True)
         thread.start()
         try:
