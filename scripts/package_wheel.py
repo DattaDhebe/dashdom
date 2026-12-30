@@ -1,4 +1,4 @@
-"""Package an already released CLI for pip, keeping the native executable intact."""
+"""Package a verified native CLI and, starting with v1.7, its Python client."""
 
 import argparse
 from base64 import urlsafe_b64encode
@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_npm import NOTICES, TARGETS, read_archives
 
+ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.4.0"
 MANIFEST_SHA256 = "241d1dd4cb5cd677bdc70aba96af5d62efa826d1f5cec02995e3c43a6d0c2e6d"
 # Linux's highest required glibc symbol and macOS deployment targets in the release.
@@ -41,6 +42,13 @@ def build_wheel(output, platform, binary, notices, license_text):
     tag = f"py3-none-{TAGS[platform]}"
     executable = "dashdom.exe" if platform == "win32-x64" else "dashdom"
     path = output / f"{name}-{tag}.whl"
+    # Earlier release assets were CLI-only. Preserve their archive layout
+    # and metadata when replaying an older pinned installer workflow.
+    sdk = tuple(map(int, VERSION.split("."))) >= (1, 7, 0)
+    usage = "Run dashdom --help for CLI usage or dashdom mcp for local stdio.\n"
+    if sdk:
+        client = (ROOT / "integrations/clients/dashdom.py").read_text(encoding="utf-8").encode()
+        usage += "On Python 3.11 or newer, use 'from dashdom import DashDOM' for the bundled client.\n"
     records = []
     with ZipFile(path, "x") as wheel:
         def add(filename, blob, mode=0o644):
@@ -52,6 +60,8 @@ def build_wheel(output, platform, binary, notices, license_text):
             records.append(f"{filename},sha256={digest},{len(blob)}\n")
 
         add(f"{name}.data/scripts/{executable}", binary, 0o755)
+        if sdk:
+            add("dashdom/__init__.py", client)
         add(f"{info}/licenses/LICENSE", license_text)
         add(f"{info}/licenses/{NOTICES}", notices)
         add(f"{info}/METADATA", (
@@ -60,7 +70,7 @@ def build_wheel(output, platform, binary, notices, license_text):
             "License-Expression: MIT\nLicense-File: LICENSE\n"
             f"License-File: {NOTICES}\n"
             "Project-URL: Repository, https://github.com/DattaDhebe/dashdom\n\n"
-            "Run dashdom --help for CLI usage or dashdom mcp for local stdio.\n"
+            f"{usage}"
         ).encode())
         add(f"{info}/WHEEL", (
             "Wheel-Version: 1.0\nGenerator: DashDOM\nRoot-Is-Purelib: false\n"
@@ -85,8 +95,7 @@ def main():
         for platform, _, _ in read_archives(args.source, VERSION):
             print(f"Verified DashDOM {VERSION} for {platform}")
         return
-    license_text = (Path(__file__).resolve().parents[1] / "LICENSE").read_text(
-        encoding="utf-8").encode()
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8").encode()
     for platform, binary, notices in read_archives(args.source, VERSION):
         if platform == args.platform:
             args.output.mkdir(parents=True, exist_ok=True)

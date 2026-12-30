@@ -1,3 +1,4 @@
+pub mod reader;
 mod workflow;
 
 use std::{collections::HashMap, sync::Arc};

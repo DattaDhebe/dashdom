@@ -509,6 +509,21 @@ request. Check `tools/list` first. The automatic reader accepts `query` on
 
 ## Connect your agent
 
+**In the v1.7 development build**, preview a project configuration and
+apply it when you are ready. The default exposes only `dashdom_read`.
+Each call gets a fresh browser with JavaScript disabled.
+
+```sh
+dashdom setup --agent codex
+dashdom setup --agent codex --apply
+```
+
+Use `claude`, `cursor`, `gemini` or `copilot` for other clients, or
+`all` for all five project files. Choose `--access browser` for
+JavaScript and the full tool set. Setup preserves existing files and
+client approval settings. See [project setup](docs/CLIENTS.md#project-setup)
+and the [Python and TypeScript clients](integrations/clients/).
+
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)
 
 **For public pages**, [set up DashDOM Reader once](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)

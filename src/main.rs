@@ -1,3 +1,5 @@
+mod setup;
+
 use clap::{Args, Parser, Subcommand};
 use dashdom::{
     browser::{Browser, BrowserError, NavigationOptions, StorageProfile},
@@ -8,6 +10,7 @@ use dashdom::{
     mcp,
     security::NetworkPolicy,
 };
+use setup::Access;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -61,11 +64,22 @@ struct OriginArgs {
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Run the MCP server over standard input and output.
-    Mcp(OriginArgs),
+    Mcp(McpArgs),
+    /// Preview or create project MCP configuration files for AI clients.
+    Setup(setup::Options),
     /// Load a page and print its JSON snapshot or matching elements.
     Navigate(NavigateArgs),
     /// Crawl one origin under robots rules and request limits. Static by default.
     Crawl(Box<CrawlArgs>),
+}
+
+#[derive(Debug, Args)]
+struct McpArgs {
+    #[command(flatten)]
+    origins: OriginArgs,
+    /// Expose the full browser or only static reads in fresh sessions.
+    #[arg(long, value_enum, default_value_t = Access::Browser)]
+    access: Access,
 }
 
 #[derive(Debug, Args)]
@@ -310,7 +324,8 @@ impl Cli {
             policy = policy.with_dns_recheck(seconds)?;
         }
         let command = match &self.command {
-            Command::Mcp(args) => args,
+            Command::Mcp(args) => &args.origins,
+            Command::Setup(args) => &args.origins,
             Command::Crawl(args) => &args.origins,
             Command::Navigate(args) => &args.origins,
         };
@@ -325,6 +340,26 @@ impl Cli {
 
 async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     let policy = cli.network_policy()?;
+    let storage =
+        cli.profile_dir.is_some() || cli.profile_origin.is_some() || !cli.persist_key.is_empty();
+    if let Command::Setup(options) = &cli.command {
+        if storage
+            || cli.allow_private_network
+            || cli.allow_cross_origin_modules
+            || cli.dns_recheck_seconds.is_some()
+        {
+            return Err(
+                "setup accepts only --https-only and --allow-origin as network settings".into(),
+            );
+        }
+        return setup::configure(options, &cli.origins, cli.https_only, &policy);
+    }
+    if matches!(&cli.command, Command::Mcp(args) if args.access == Access::Reader) {
+        if storage || cli.allow_cross_origin_modules {
+            return Err("reader access excludes storage profiles and cross-origin modules".into());
+        }
+        return mcp::reader::serve_stdio(policy).await;
+    }
     let profile = match (&cli.profile_dir, &cli.profile_origin, &cli.persist_key) {
         (None, None, keys) if keys.is_empty() => None,
         (Some(path), Some(origin), keys) if !matches!(cli.command, Command::Crawl(_)) => {
@@ -333,6 +368,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         _ => return Err(BrowserError::Profile.into()),
     };
     match cli.command {
+        Command::Setup(_) => unreachable!("setup was handled before opening a profile"),
         Command::Mcp(_) => mcp::serve_with_profile(policy, profile).await,
         Command::Navigate(args) => navigate(policy, args, profile).await,
         Command::Crawl(args) => {

@@ -2,19 +2,47 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.7 in development
+
+The [setup command](docs/CLIENTS.md#project-setup) generated five
+project configurations. The [local check](scripts/check_agent_setup.py)
+parsed each one, started its command and discovered only
+`dashdom_read`. Reapplying the same settings preserved the files.
+The Windows test account could not create symbolic links. A separate
+Windows junction check rejected a linked configuration directory
+without creating a file in its target.
+
+On Windows, [Codex CLI](scripts/check_codex.py) 0.180.0-alpha.5.1
+loaded the generated TOML in an isolated home and discovered the reader.
+In a second temporary configuration it discovered all 22 browser tools
+and completed the local form check. Other client configurations still
+need live host checks. No model call or user profile change was needed.
+
+The [local package check](scripts/check_installed_sdk.py) installed a
+temporary wheel and npm tarball offline. Both clients started a native
+server and closed a session with DashDOM absent from PATH. The fixtures
+use the v1.7 package layout. The v1.7 release is pending.
+
 ## Version 1.6 in development
 
-Across successive builds, all four engines agreed on [63 of 64 local
+Across successive builds, all four engines agreed on [73 of 74 local
 API cases](docs/results/web-api/). The difference was the ordering of
 custom element callbacks during HTML replacement. Storage, UTF-8 and
 buffered response readers improved from 0/24 to 24/24. All four passed
-eight SPA history cases, eight in-memory database cases and a separate
-17-test Encoding sample. These local results give no public website credit.
+eight SPA history cases, eight in-memory database cases, ten locale
+cases and a separate 17-test Encoding sample. The separate
+[event stream](docs/results/web-api/#server-sent-events),
+[worker](docs/results/web-api/#dedicated-workers) and
+[socket](docs/results/web-api/#websocket-text-messages) fixtures also
+passed in all four engines. These results give no public website credit.
 
 On a shared Windows workstation, [paired timing and memory trials](docs/results/web-api/cost/)
 showed that the newer build took 4.7% to 7.6% longer per matched round
 and used 124 KiB more sampled private memory. Loading IndexedDB on
-demand did not consistently improve either measure.
+demand did not consistently improve either measure. A later
+[three-API comparison](docs/results/web-api/cost/#event-streams-workers-and-sockets)
+measured 135.09 ms before and 138.00 ms after the changes. Both paired
+intervals include zero change.
 
 ## Version 1.5 in development
 

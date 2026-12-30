@@ -6,6 +6,31 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 
 ![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
 
+## Client setup and access
+
+In the v1.7 development build, [setup](../src/setup.rs) prepares
+project-local configurations. Only an explicit `--apply` creates files.
+The agent host owns trust decisions and starts the selected stdio server.
+
+```mermaid
+flowchart LR
+    Plan[Project setup] -->|Preview| Report[JSON report]
+    Plan -->|Apply| Files[Missing client files]
+    Files --> Host[Agent host]
+    Host -->|Reader| Reader[One static read tool]
+    Host -->|Browser| Browser[22 browser tools]
+    Reader --> Fresh[Fresh browser per call]
+    Browser --> Sessions[Named sessions]
+    Fresh --> Network[Network policy]
+    Sessions --> Network
+    Network --> HTTP[Checked HTTP requests]
+```
+
+The [reader](../src/mcp/reader.rs) and [browser](../src/mcp.rs) have
+separate MCP tool routers. The reader has no shared session map. A read
+releases its slot and browser on completion or cancellation. The full
+browser keeps state for named sessions. Both use the same engine.
+
 ## How the crawler resumes
 
 ![A crawl saves two pages in discovery order, then rechecks robots.txt and fetches the pending page](../assets/crawl-recovery.svg)

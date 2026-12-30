@@ -16,6 +16,16 @@ function tabName(name) {
   return name;
 }
 
+function originArgument(value) {
+  // Reject paths, userinfo and separators before URL parsing could discard
+  // them. The native policy still checks the original string and destination.
+  if (typeof value !== "string" || Buffer.byteLength(value) > 2048 ||
+      !/^https?:\/\/[^\/\\@?#*%,\s\p{Cc}]+\/?$/iu.test(value) ||
+      /:\/?$/.test(value) || new URL(value).port === "0")
+    throw new TypeError("Expected an exact HTTP(S) origin");
+  return value;
+}
+
 function entry(name, url, language, javascript) {
   if (typeof url !== "string" || url.length > 16384 || /[\x00-\x20\\]/.test(url))
     throw new TypeError("Invalid tab URL");
@@ -52,9 +62,22 @@ export class DashDOM {
   #closed;
   #idle;
 
-  static async open(binary = "dashdom", {allowPrivateNetwork = false, profileDir, profileOrigin, persistKeys = []} = {}) {
-    const browser = new DashDOM();
+  static async open(binary = "dashdom", {
+    allowPrivateNetwork = false, httpsOnly = false, allowOrigins,
+    profileDir, profileOrigin, persistKeys = []
+  } = {}) {
+    // The npm entry point subclasses the client to supply its native path.
+    // Keep the standalone module's detached open() call working too.
+    const browser = new (this ?? DashDOM)();
+    if (typeof httpsOnly !== "boolean" || typeof allowPrivateNetwork !== "boolean")
+      throw new TypeError("Expected boolean network options");
     const args = allowPrivateNetwork === true ? ["--allow-private-network"] : [];
+    if (httpsOnly) args.push("--https-only");
+    if (allowOrigins !== undefined) {
+      if (!Array.isArray(allowOrigins) || !allowOrigins.length || allowOrigins.length > 64)
+        throw new TypeError("Expected 1 to 64 HTTP(S) origins");
+      for (const origin of allowOrigins) args.push("--allow-origin=" + originArgument(origin));
+    }
     if (profileDir !== undefined || profileOrigin !== undefined || persistKeys.length) {
       if (!profileDir || !profileOrigin || !Array.isArray(persistKeys) || !persistKeys.length)
         throw new TypeError("Expected a profile directory, origin and storage keys");
@@ -99,6 +122,9 @@ export class DashDOM {
       browser.#send({method: "notifications/initialized"});
       const {tools} = await browser.#request("tools/list", {});
       const schema = tools.find(tool => tool.name === "dashdom_navigate").inputSchema;
+      // Expose the same startup replies as the Python client without re-querying.
+      browser.serverInfo = info;
+      browser.tools = tools;
       browser.view = JSON.stringify(schema).includes('"overview"') ? "overview" : "text";
       browser.#idle = "idle_ms" in schema.properties;
       return browser;

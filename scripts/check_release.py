@@ -11,7 +11,7 @@ import tarfile
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from package_npm import NOTICES, TARGETS, read_archives
+from package_npm import NOTICES, SDK_ENTRY, TARGETS, read_archives, release_version
 from package_wheel import TAGS
 import render_hosted
 
@@ -83,6 +83,28 @@ def read_member(archive, name, limit):
         return source.read()
 
 
+def sdk_sources(commit):
+    # Read the release source even if the checkout has moved on.
+    return {name: subprocess.check_output(
+        ["git", "show", f"{commit}:integrations/clients/{name}"],
+        cwd=render_hosted.ROOT).replace(b"\r\n", b"\n")
+        for name in ("dashdom.py", "dashdom.mjs", "dashdom.d.mts")}
+
+
+def check_sdk(archive, sources):
+    if isinstance(archive, ZipFile):
+        expected = {"dashdom/__init__.py": sources["dashdom.py"]}
+    else:
+        manifest = json.loads(read_member(archive, "package/package.json", 1 << 20))
+        require(manifest.get("types") == "./dashdom.d.mts" and
+                manifest.get("exports", {}).get(".") == {"types": "./dashdom.d.mts", "import": "./index.mjs"},
+                "Invalid Node SDK entry point")
+        expected = {"package/index.mjs": SDK_ENTRY, "package/dashdom.mjs": sources["dashdom.mjs"],
+                    "package/dashdom.d.mts": sources["dashdom.d.mts"]}
+    for name, data in expected.items():
+        require(read_member(archive, name, len(data)) == data, f"SDK mismatch for {name}")
+
+
 def verify(folder, metadata, hosted, registry):
     version = hosted["version"]
     hashes = check_assets(version, metadata, folder)
@@ -108,6 +130,9 @@ def verify(folder, metadata, hosted, registry):
                     "fileSha256": hashes[mcpb], "transport": {"type": "stdio"}}], "MCP record mismatch")
 
     with ZipFile(folder / mcpb) as bundle, tarfile.open(folder / npm, "r:gz") as node:
+        sources = sdk_sources(commit) if release_version(version) >= (1, 7, 0) else None
+        if sources:
+            check_sdk(node, sources)
         for archive, name, names in [(bundle, "manifest.json", bundle.namelist()),
                                      (node, "package/package.json", node.getnames())]:
             require(len(names) == len(set(names)), f"Duplicate entry in {name} package")
@@ -119,6 +144,8 @@ def verify(folder, metadata, hosted, registry):
             binary = "dashdom.exe" if platform == "win32-x64" else "dashdom"
             with ZipFile(folder / f"{prefix}-py3-none-{TAGS[platform]}.whl") as wheel:
                 require(len(wheel.namelist()) == len(set(wheel.namelist())), "Duplicate wheel member")
+                if sources:
+                    check_sdk(wheel, sources)
                 for file, data, path in [(binary, exe, f"{prefix}.data/scripts/{binary}"),
                                          (NOTICES, notices, f"{prefix}.dist-info/licenses/{NOTICES}")]:
                     for archive, location in [(wheel, path), (node, f"package/native/{platform}/{file}"),

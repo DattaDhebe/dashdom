@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -46,6 +47,45 @@ for line in sys.stdin:
 
 
 class Clients(unittest.TestCase):
+    def test_source_default_and_explicit_launch_arguments(self):
+        origins = ["HTTPS://Example.org:443/", "https://[::1]:8080"]
+        explicit = Path("trusted folder") / "my dashdom"
+        for options, command in [
+            ({}, ["dashdom", "mcp"]),
+            (dict(binary=explicit, https_only=True, allow_origins=origins,
+                  allow_private_network=True, profile_dir=Path("data"), profile_origin=origins[0],
+                  persist_keys=["locale"]),
+             [str(explicit), "--allow-private-network", "--https-only",
+              "--allow-origin", origins[0], "--allow-origin", origins[1],
+              "--profile-dir", "data", "--profile-origin", origins[0],
+              "--persist-key", "locale", "mcp"]),
+            (dict(allow_origins=("https://one.example.org",)),
+             ["dashdom", "--allow-origin", "https://one.example.org", "mcp"]),
+        ]:
+            with self.subTest(command=command), patch("dashdom.Popen", side_effect=FileNotFoundError) as spawn:
+                with self.assertRaises(FileNotFoundError):
+                    DashDOM(**options)
+                spawn.assert_called_once_with(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                              shell=False)
+
+    def test_invalid_launch_policy_never_starts_a_process(self):
+        invalid = [[], (), "https://example.org", [None], ["https://example.org"] * 65]
+        invalid.extend([value] for value in (
+            "", "--allow-private-network", "ftp://example.org", "https://u@example.org",
+            "https://*.example.org", "https://example.org:0", "https://example.org:",
+            "https://example.org:99999", "https://example.org/.", "https://example.org?",
+            "https://example.org#secret", "https://example.org\n", "https://" + "x" * 2048,
+        ))
+        with patch("dashdom.Popen") as spawn:
+            for origins in invalid:
+                with self.subTest(origins=origins), self.assertRaises(ValueError):
+                    DashDOM(allow_origins=origins)
+            for options in (dict(https_only="false"), dict(allow_private_network=1),
+                            dict(_child=object(), https_only=True)):
+                with self.assertRaises(ValueError):
+                    DashDOM(**options)
+            spawn.assert_not_called()
+
     def test_python_and_node_round_trip(self):
         with tempfile.TemporaryDirectory(dir=HERE) as tmp, chdir(tmp):
             Path("mcp").write_text(SERVER, encoding="utf-8")

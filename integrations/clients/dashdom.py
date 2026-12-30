@@ -10,11 +10,56 @@ from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import urlsplit
 
+__all__ = ["DashDOM", "DashDOMError", "Tab"]
+
 
 class DashDOMError(RuntimeError):
     def __init__(self, message, diagnostic=None):
         super().__init__(message)
         self.diagnostic = diagnostic
+
+
+def _default_binary():
+    module = Path(__file__).resolve()
+    if module.name != "__init__.py":
+        # Preserve single-file use from the source distribution.
+        return "dashdom"
+
+    # The installer moves .data/scripts into the environment's scripts
+    # directory and updates RECORD. Use only this package's own distribution,
+    # even when another DashDOM installation is earlier on PATH.
+    from importlib.metadata import distributions
+
+    executable = "dashdom.exe" if os.name == "nt" else "dashdom"
+    site = module.parent.parent
+    matches = set()
+    for dist in distributions(name="dashdom", path=[str(site)]):
+        for item in dist.files or ():
+            if item.name == executable:
+                candidate = Path(item.locate()).resolve()
+                if candidate.is_file():
+                    matches.add(candidate)
+    if len(matches) != 1:
+        raise DashDOMError("Cannot locate the installed DashDOM CLI. Reinstall or pass binary=PATH")
+    return os.fspath(matches.pop())
+
+
+def _origin_flags(origins):
+    if origins is None:
+        return []
+    if not isinstance(origins, (list, tuple)) or not 1 <= len(origins) <= 64:
+        raise ValueError("Expected 1 to 64 allowed origins")
+    flags = []
+    for origin in origins:
+        if (not isinstance(origin, str) or len(origin.encode()) > 2048
+                or not re.fullmatch(r"https?://[^/?#@*%,\\\s\x00-\x20\x7f-\x9f]+/?", origin, re.I)):
+            raise ValueError("Expected an exact HTTP(S) origin")
+        parts = urlsplit(origin)
+        if not parts.hostname or parts.netloc.endswith(":") or parts.port == 0:
+            raise ValueError("Expected an exact HTTP(S) origin")
+        # Keep the input intact for the native URL and address checks.
+        flags.extend(["--allow-origin", origin])
+    return flags
 
 
 def _name(value):
@@ -52,21 +97,31 @@ def _profile(data):
 
 
 class DashDOM:
-    def __init__(self, binary="dashdom", *, allow_private_network=False,
+    def __init__(self, binary=None, *, allow_private_network=False, https_only=False, allow_origins=None,
                  profile_dir=None, profile_origin=None, persist_keys=(), _child=None):
         self._saved = {}
         self._ids = 0
         self._lock = Lock()
         self._messages = Queue()
-        flags = ["--allow-private-network"] if allow_private_network is True else []
+        if type(allow_private_network) is not bool or type(https_only) is not bool:
+            raise ValueError("Network switches must be booleans")
+        flags = ["--allow-private-network"] if allow_private_network else []
+        if https_only:
+            flags.append("--https-only")
+        flags.extend(_origin_flags(allow_origins))
         if profile_dir is not None or profile_origin is not None or persist_keys:
             if not (profile_dir and profile_origin and isinstance(persist_keys, (list, tuple)) and persist_keys):
                 raise ValueError("Expected a profile directory, origin and storage keys")
             flags.extend(["--profile-dir", os.fspath(profile_dir), "--profile-origin", profile_origin])
             for key in persist_keys:
                 flags.extend(["--persist-key", _name(key)])
-        self._proc = _child or Popen([os.fspath(binary), *flags, "mcp"], stdin=PIPE, stdout=PIPE,
-                           shell=False)
+        if _child is not None:
+            if flags:
+                raise ValueError("Launch options cannot be applied to an existing worker")
+            self._proc = _child
+        else:
+            executable = _default_binary() if binary is None else os.fspath(binary)
+            self._proc = Popen([executable, *flags, "mcp"], stdin=PIPE, stdout=PIPE, shell=False)
         self._thread = Thread(target=self._listen, daemon=True)
         self._thread.start()
         try:

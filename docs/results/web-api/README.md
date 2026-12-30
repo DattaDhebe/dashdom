@@ -16,9 +16,10 @@ The results do not measure website compatibility.
 Module resolution and pinned Web Platform Tests have separate inputs
 and counting methods. Their results appear below.
 
-The [matched Windows trials](cost/) measured the cost of these changes.
-The newer build took longer on both schedules and used 124 KiB more
-sampled private memory.
+The [first Windows trials](cost/) measured an extra 124 KiB of sampled
+private memory and longer times in both trials. Later comparisons cover
+[locale support](cost/#locale-support) and [event streams, workers and
+sockets](cost/#event-streams-workers-and-sockets) separately.
 
 ## MutationObserver and Response
 

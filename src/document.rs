@@ -625,28 +625,45 @@ impl Dom {
         &self,
         selector: &Selector,
         limit: usize,
-        project: impl Fn(ElementRef<'_>, String) -> T,
+        project: impl Fn(ElementRef<'_>) -> T,
     ) -> Vec<T> {
         self.html
             .root_element()
             .descendent_elements()
             .filter(|el| selector.matches(el))
             .take(limit.clamp(1, MAX_EXTRACTED_ELEMENTS))
-            .map(|el| project(el, visible_text(el, 1000)))
+            .map(project)
             .collect()
     }
 
     pub(crate) fn extract_texts(&self, selector: &Selector, limit: usize) -> Vec<String> {
-        self.extract_with(selector, limit, |_, text| text)
+        self.extract_with(selector, limit, |el| visible_text(el, 1000))
     }
 
     pub fn extract(&self, css: &str, limit: usize) -> Result<Vec<ExtractedElement>, String> {
         let selector = selector(css)?;
+        Ok(self.extract_with(&selector, limit, |el| ExtractedElement {
+            tag: el.value().name().into(),
+            text: visible_text(el, 1000),
+            reference: INTERACTIVE.matches(&el).then(|| self.id(el)),
+            href: self.href(el),
+        }))
+    }
+
+    // Match the reader's body text exclusions even for an ancestor of a field.
+    pub(crate) fn reader_extract(
+        &self,
+        css: &str,
+        limit: usize,
+    ) -> Result<Vec<ExtractedElement>, String> {
         Ok(
-            self.extract_with(&selector, limit, |el, text| ExtractedElement {
+            self.extract_with(&selector(css)?, limit, |el| ExtractedElement {
                 tag: el.value().name().into(),
-                text,
-                reference: INTERACTIVE.matches(&el).then(|| self.id(el)),
+                text: filtered_text(el, 1000, |e| {
+                    matches!(e.value().name(), "textarea" | "input")
+                        || semantics::hidden_by_markup(e)
+                }),
+                reference: None,
                 href: self.href(el),
             }),
         )
@@ -1151,17 +1168,25 @@ fn valid_name(name: &str) -> bool {
 }
 
 fn visible_text(el: ElementRef<'_>, limit: usize) -> String {
+    filtered_text(el, limit, |e| {
+        matches!(
+            e.value().name(),
+            "script" | "style" | "template" | "noscript"
+        ) || e.attr("hidden").is_some()
+    })
+}
+
+fn filtered_text(
+    el: ElementRef<'_>,
+    limit: usize,
+    exclude: impl Fn(ElementRef<'_>) -> bool,
+) -> String {
     let mut text = String::new();
     for node in el.descendants() {
         let Some(t) = node.value().as_text() else {
             continue;
         };
-        if node.ancestors().filter_map(ElementRef::wrap).any(|e| {
-            matches!(
-                e.value().name(),
-                "script" | "style" | "template" | "noscript"
-            ) || e.attr("hidden").is_some()
-        }) {
+        if node.ancestors().filter_map(ElementRef::wrap).any(&exclude) {
             continue;
         }
         for part in t.split_whitespace() {

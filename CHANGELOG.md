@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Preview or create [project MCP settings](docs/CLIENTS.md#project-setup)
+  for Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code.
+  Setup defaults to a [static reader](docs/SPEC.md#native-reader) with a
+  fresh browser per request. Existing `dashdom mcp` calls keep all 22 tools.
+- Prepare Python and Node SDKs with the platform packages from v1.7.
+  The Node client includes TypeScript declarations. Both SDKs support
+  exact origin restrictions and HTTPS-only requests.
+
 - Exchange [WebSocket text messages](docs/SPEC.md#websocket-text-messages)
   on one same-origin connection per page. Handle open, message, error
   and close events, and cancel pending connections. Automatic crawls

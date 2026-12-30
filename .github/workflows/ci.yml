@@ -53,6 +53,7 @@ jobs:
           python -B scripts/render_hosted.py --check
           python -B scripts/render_hosted.py docs/results/v1.4.0 --check
           python -B scripts/test_check_release.py
+          python -B scripts/test_package_wheel.py
           python -B docs/results/quickjs-installer/replay.py
           python -B scripts/check_parser_reports.py
           python -B scripts/render_hosted.py docs/results/v1.3.0 --check
@@ -246,6 +247,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_v1_contract.py $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_agent_setup.py $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/js_snapshots.py --project --dashdom $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/workflows.py --project --dashdom $env:DASHDOM_BIN
@@ -308,6 +311,14 @@ jobs:
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
         run: python -B scripts/check_spa_builds.py target/release/dashdom --build
+      - name: Type-check SDK consumers using the pinned SPA compiler
+        if: matrix.os == 'ubuntu-24.04'
+        env:
+          DASHDOM_TSC: target/spa-builds/node_modules/typescript/bin/tsc
+        run: python -B scripts/test_package_npm.py -v
+      - name: Install Python and Node SDK fixtures offline and check native discovery
+        if: matrix.os == 'ubuntu-24.04'
+        run: python -B scripts/check_installed_sdk.py target/release/dashdom
       - name: Render a Preact SPA with static and dynamic imports
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
@@ -368,6 +379,8 @@ jobs:
           python -B benchmarks/compat/run.py --dashdom $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_v1_contract.py $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B scripts/check_agent_setup.py $exe -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/js_snapshots.py --project --dashdom $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -3,6 +3,7 @@
 from io import BytesIO
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,21 +19,23 @@ from package_npm import NOTICES, TARGETS, package, read_archives
 from package_mcpb import package as package_mcpb
 
 
-VERSION = tomllib.loads((Path(__file__).resolve().parents[1] / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+CLIENTS = ROOT / "integrations" / "clients"
 
 
 class NpmPackageTests(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(dir=ROOT / "scripts")
         self.addCleanup(folder.cleanup)
         self.dist = Path(folder.name)
         for platform in TARGETS:
             self.fixture(platform)
 
-    def fixture(self, platform, *, extra=None, link=False, omit=None):
+    def fixture(self, platform, *, version=VERSION, extra=None, link=False, omit=None):
         windows = platform == "win32-x64"
         ext = "zip" if windows else "tar.gz"
-        path = self.dist / f"dashdom-{VERSION}-{TARGETS[platform]}.{ext}"
+        path = self.dist / f"dashdom-{version}-{TARGETS[platform]}.{ext}"
         binary = "dashdom.exe" if windows else "dashdom"
         entries = [(binary, platform.encode()), (NOTICES, b"licenses " + platform.encode()),
                    ("LICENSE", b"MIT"), ("README.md", b"Guide")]
@@ -62,7 +65,6 @@ class NpmPackageTests(unittest.TestCase):
         self.assertEqual(path.name, f"dashdom-{VERSION}.tgz")
         self.assertEqual(path.read_bytes(), package(self.dist, VERSION).read_bytes())
         with tarfile.open(path) as tar:
-            self.assertEqual(len(tar.getnames()), 14)
             self.assertTrue(all(m.isfile() and m.name.startswith("package/") for m in tar))
             metadata = json.load(tar.extractfile("package/package.json"))
             self.assertEqual(metadata["name"], "dashdom")
@@ -79,6 +81,66 @@ class NpmPackageTests(unittest.TestCase):
                 self.assertEqual(tar.getmember(exe).mode, 0o755)
                 self.assertEqual(tar.extractfile(exe).read(), platform.encode())
                 self.assertEqual(tar.extractfile(prefix + NOTICES).read(), b"licenses " + platform.encode())
+
+    def fixture_package(self, version):
+        for platform in TARGETS:
+            self.fixture(platform, version=version)
+        return package(self.dist, version)
+
+    def test_pre_sdk_packages_remain_cli_only(self):
+        for version in ("1.4.0", "1.6.9"):
+            with self.subTest(version=version), tarfile.open(self.fixture_package(version)) as tar:
+                self.assertEqual(len(tar.getnames()), 14)
+                metadata = json.load(tar.extractfile("package/package.json"))
+                self.assertFalse({"exports", "types", "main"} & metadata.keys())
+                self.assertFalse(any(name.endswith((".mjs", ".mts")) for name in tar.getnames()))
+
+    def test_sdk_package_layout(self):
+        path = self.fixture_package("1.7.0")
+        self.assertEqual(path.read_bytes(), package(self.dist, "1.7.0").read_bytes())
+        with tarfile.open(path) as tar:
+            self.assertEqual(len(tar.getnames()), 17)
+            metadata = json.load(tar.extractfile("package/package.json"))
+            self.assertEqual(metadata["types"], "./dashdom.d.mts")
+            self.assertEqual(metadata["exports"], {
+                ".": {"types": "./dashdom.d.mts", "import": "./index.mjs"}
+            })
+            self.assertEqual(metadata["bin"], {"dashdom": "bin/dashdom.cjs"})
+            self.assertFalse({"dependencies", "scripts"} & metadata.keys())
+            for name in ("dashdom.mjs", "dashdom.d.mts"):
+                self.assertEqual(tar.extractfile("package/" + name).read(),
+                                 (CLIENTS / name).read_text(encoding="utf-8").encode())
+
+    def sdk_consumer(self):
+        # Read the actual tarball into a clean Node resolution root. No npm,
+        # registry access, lifecycle scripts or test dependencies are needed.
+        target = self.dist / "node_modules" / "dashdom"
+        target.mkdir(parents=True)
+        with tarfile.open(self.fixture_package("1.7.0")) as tar:
+            for name in ("package.json", "index.mjs", "dashdom.mjs", "dashdom.d.mts"):
+                (target / name).write_bytes(tar.extractfile("package/" + name).read())
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js needed for SDK test")
+    def test_source_and_packaged_sdk_launch(self):
+        self.sdk_consumer()
+        test = CLIENTS / "test_sdk.mjs"
+        shutil.copyfile(test, self.dist / test.name)
+        for args in ([str(test)], [test.name, "--package"]):
+            subprocess.run(["node", *args], cwd=self.dist, check=True, timeout=15)
+
+    @unittest.skipUnless(os.environ.get("DASHDOM_TSC"), "Set DASHDOM_TSC to typescript/bin/tsc")
+    def test_source_and_packaged_types(self):
+        self.sdk_consumer()
+        source = CLIENTS / "test_sdk.mts"
+        consumer = self.dist / source.name
+        baseline = json.loads((ROOT / "scripts/v1_contract.json").read_bytes())
+        checks = source.read_text(encoding="utf-8").replace('"./dashdom.mjs"', '"dashdom"')
+        checks += f"\nconst supported: ToolName[] = {json.dumps(sorted(baseline))};\n"
+        consumer.write_text(checks, encoding="utf-8")
+        subprocess.run(["node", str(Path(os.environ["DASHDOM_TSC"]).resolve()), "--strict",
+                        "--noEmit", "--target", "ES2022", "--module", "NodeNext",
+                        "--moduleResolution", "NodeNext", str(source), str(consumer)],
+                       cwd=self.dist, check=True, timeout=60)
 
     def test_mcp_bundle_matches_registry_metadata_and_native_builds(self):
         path = package_mcpb(self.dist, VERSION)

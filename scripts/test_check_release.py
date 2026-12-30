@@ -1,8 +1,10 @@
 """Offline fixtures for the post-publication release check."""
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 import unittest
 from zipfile import ZipFile
@@ -76,6 +78,30 @@ class TestRelease(unittest.TestCase):
             self.assertEqual(release.read_member(z, "manifest.json", 2), b"{}")
             with self.assertRaises(ValueError):
                 release.read_member(z, "manifest.json", 1)
+
+    def test_installed_clients_match_tagged_sources(self):
+        sources = {"dashdom.py": b"python", "dashdom.mjs": b"javascript", "dashdom.d.mts": b"types"}
+        with ZipFile(BytesIO(), "w") as wheel:
+            wheel.writestr("dashdom/__init__.py", sources["dashdom.py"])
+            release.check_sdk(wheel, sources)
+            with self.assertRaisesRegex(ValueError, "SDK mismatch"):
+                release.check_sdk(wheel, {**sources, "dashdom.py": b"change"})
+        data = BytesIO()
+        info = {"types": "./dashdom.d.mts", "exports": {
+            ".": {"types": "./dashdom.d.mts", "import": "./index.mjs"}}}
+        with tarfile.open(mode="w", fileobj=data) as node:
+            for name, payload in (("package.json", json.dumps(info).encode()),
+                                  ("index.mjs", release.SDK_ENTRY), ("dashdom.mjs", sources["dashdom.mjs"]),
+                                  ("dashdom.d.mts", sources["dashdom.d.mts"])):
+                member = tarfile.TarInfo("package/" + name)
+                member.size = len(payload)
+                node.addfile(member, BytesIO(payload))
+        data.seek(0)
+        with tarfile.open(fileobj=data) as node:
+            release.check_sdk(node, sources)
+            for name in ("dashdom.mjs", "dashdom.d.mts"):
+                with self.assertRaisesRegex(ValueError, "SDK mismatch"):
+                    release.check_sdk(node, {**sources, name: b"x" * len(sources[name])})
 
 
 if __name__ == "__main__":

@@ -16,6 +16,70 @@ It uses the matching source checkout and a local DashDOM executable.
 For native crawls across multiple sites, the [crawl scheduler](CRAWL_POOL.md)
 limits concurrent sites per domain and keeps separate exports and checkpoints.
 
+## Try the v1.7 SDKs in development
+
+The development wheel and npm tarball include the client and a native
+executable. The packaging tests use local fixtures. They verify package
+contents and imports separately from installation with a real engine.
+These examples assume you already have trusted v1.7.0 development artifacts
+in `dist/`. They require no public registry release.
+
+Run the command for your language in a fresh environment outside this
+source directory. Use the wheel that matches your platform.
+
+```sh
+python -m pip install --no-index --no-deps --find-links ./dist dashdom==1.7.0
+npm install --offline --ignore-scripts --no-audit --no-fund ./dist/dashdom-1.7.0.tgz
+```
+
+Both examples check that the navigation tool advertises the JavaScript
+switch, then read a plain page with scripts off. The native policy restricts
+requests and redirects to one HTTPS origin. An allowlist accepts 1–64 exact
+origins including their effective ports. Private access stays off.
+
+```python
+from dashdom import DashDOM
+
+origin = "https://example.org"
+with DashDOM(https_only=True, allow_origins=[origin]) as browser:
+    schemas = {tool["name"]: tool["inputSchema"] for tool in browser.tools}
+    if "javascript" not in schemas.get("dashdom_navigate", {}).get("properties", {}):
+        raise RuntimeError("Static navigation is unavailable")
+    page = browser.tab("docs").read(origin + "/", javascript=False, view="text")
+    print(page["title"], page["text"])
+```
+
+For TypeScript 5+, save this ES module as `read.mts` and compile with
+`tsc --strict --target ES2022 --module NodeNext read.mts`. Run the output
+with `node read.mjs`. Plain JavaScript uses the same `DashDOM` import without
+the type imports or annotations.
+
+```ts
+import { DashDOM, type OpenOptions, type TextView } from "dashdom";
+
+const origin = "https://example.org";
+const policy: OpenOptions = {httpsOnly: true, allowOrigins: [origin]};
+const browser = await DashDOM.open(undefined, policy);
+try {
+  const tool = browser.tools.find(item => item.name === "dashdom_navigate");
+  if (!tool?.inputSchema.properties?.javascript) throw new Error("Static navigation is unavailable");
+  const page: TextView = await browser.tab("docs").read(origin + "/", {
+    javascript: false, view: "text"
+  });
+  console.log(page.title, page.text);
+} finally {
+  await browser.close();
+}
+```
+
+`browser.tools` reflects the initial `tools/list` response. Python's
+`browser.server_info` and Node's `browser.serverInfo` hold the full MCP
+initialization result. These describe the worker at startup. They do
+not grant permission to browse or guarantee a site will load. To select
+a different trusted executable, pass its absolute path as `binary=` in
+Python or replace `undefined` in `DashDOM.open`. Both packages otherwise
+use their installed executable.
+
 ## Read known fields in one call
 
 With the matching source build, Python accepts

@@ -72,6 +72,68 @@ In JSON, write Windows paths like `"C:\\Tools\\DashDOM\\dashdom.exe"`.
 Keep arguments separate from the executable path. Leave private network
 access disabled. Review submissions and treat page output as untrusted.
 
+## Project setup
+
+The v1.7 development build includes a project configuration command.
+Run it in the project you want to connect, or pass `--project DIR`.
+The first command previews the files. The second creates missing ones.
+
+```sh
+dashdom setup --agent all
+dashdom setup --agent all --apply
+```
+
+To configure just one client, replace `all` with its name.
+
+| Agent | Project file | Host documentation |
+| --- | --- | --- |
+| `claude` | `.mcp.json` | [Claude Code](https://code.claude.com/docs/en/mcp) |
+| `codex` | `.codex/config.toml` | [Codex](https://learn.chatgpt.com/docs/config-file/config-basic) |
+| `cursor` | `.cursor/mcp.json` | [Cursor](https://cursor.com/docs/context/mcp) |
+| `gemini` | `.gemini/settings.json` | [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) |
+| `copilot` | `.vscode/mcp.json` | [GitHub Copilot in VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) |
+
+Setup uses the `dashdom` executable on the host's PATH. Use
+`--current-exe` to save the absolute path to the running executable.
+Keep machine-specific paths out of shared version control. The project
+directory must exist. Run setup only in a directory you trust.
+
+- **Reader** is the setup default. It exposes one tool for static pages,
+  article blocks and table rows. Each read starts with fresh cookies.
+- **Browser** is the default for the existing `dashdom mcp` command.
+  Choose `--access browser` during setup for JavaScript, tabs and form
+  actions. These tools can change remote state.
+- **Network policy** applies on every request. Use `--https-only` and
+  repeat `--allow-origin` to restrict the server. Include any origins
+  needed for redirects or scripts. Setup never enables private networking.
+
+```sh
+dashdom setup --agent claude --access browser --https-only --allow-origin https://example.org --apply
+```
+
+Inspect the JSON report for the proposed configuration, target path
+and status of each file. Existing identical files are unchanged. A
+different file or linked target is a conflict. Setup checks all selected
+destinations before creating any files. If a conflict exists, `--apply`
+exits with an error. Review the proposed entry and merge it with your
+existing configuration using your host's settings editor. A later disk
+or permission error may leave earlier files in place. Repeating the same
+command preserves them.
+
+Reload the client and follow its project trust and tool approval prompts.
+Setup does not grant trust, supply credentials, contact a model or
+register a remote service. An MCP client can discover tools with
+`tools/list`. Check for `dashdom_read` in reader mode or
+`dashdom_navigate` in browser mode. For user-wide setup, [choose your
+host below](#client-setup). [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
+uses a separate configuration from VS Code.
+
+The [setup test](../scripts/check_agent_setup.py) parses the five generated
+files and runs their stdio commands in temporary directories. The
+[Codex probe](../scripts/check_codex.py) loads the generated TOML in an
+isolated home. Configuration checks do not establish live discovery in
+the other four host applications.
+
 ## Client setup
 
 Choose your host below. Merge entries with existing settings and restart
@@ -95,9 +157,9 @@ at `~/.cursor/mcp.json`. For Cursor project scope use `.cursor/mcp.json`.
 }
 ```
 
-### GitHub Copilot in VS Code
+### GitHub Copilot CLI
 
-Use the [Copilot configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+Use the [Copilot CLI configuration](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers)
 at `~/.copilot/mcp-config.json`, or `$COPILOT_HOME/mcp-config.json` if set.
 List individual tool names in `tools` to limit what the agent can call.
 The wildcard below makes all DashDOM tools available under the host's

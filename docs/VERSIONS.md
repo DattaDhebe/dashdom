@@ -171,6 +171,11 @@ checks latency and memory separately and documents the slower rounds.
 
 ## v1.7.0 · Agent integrations
 
+Source builds include [project setup](CLIENTS.md#project-setup) and a
+[native reader](SPEC.md#native-reader). The [SDK fixtures](../scripts/check_installed_sdk.py)
+install local Python and Node packages without a package registry.
+The current stable release predates these changes.
+
 1. Provide a single installation command with discovery, an explicit
    selection of clients and configurable permission profiles. Preserve
    each client's authorization and approval rules.

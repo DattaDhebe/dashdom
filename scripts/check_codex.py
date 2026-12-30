@@ -56,7 +56,7 @@ def unpack_client(archive, directory):
     raise ValueError("Codex executable missing from archive")
 
 
-def check(process):
+def check(process, *, reader=False):
     replies = Queue()
     serial = count(1)
 
@@ -92,6 +92,11 @@ def check(process):
     rpc("initialized", {}, notify=True)
     status = rpc("mcpServerStatus/list", {"serverName": "dashdom"})
     tools = status["data"][0]["tools"]
+    if reader:
+        if set(tools) != {"dashdom_read"}:
+            raise RuntimeError("Generated reader configuration exposed unexpected tools")
+        print("Codex discovered only dashdom_read from the generated configuration.")
+        return
     if not EXPECTED.issubset(tools):
         raise RuntimeError(f"Codex could not discover {sorted(EXPECTED.difference(tools))}")
     thread = rpc("thread/start", {"ephemeral": True})["thread"]["id"]
@@ -148,6 +153,25 @@ def isolated_home(target):
                 sleep(0.1)
 
 
+def probe(command, home, env, *, reader=False):
+    process = subprocess.Popen([*command, "app-server"], cwd=home, env=env,
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+    try:
+        check(process, reader=reader)
+    finally:
+        process.stdin.close()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            raise
+        process.stdout.close()
+    if process.returncode:
+        raise RuntimeError(f"Codex app server exited with {process.returncode}")
+
+
 def main(binary, archive=None):
     target = Path(__file__).resolve().parents[1] / "target"
     target.mkdir(exist_ok=True)
@@ -158,25 +182,17 @@ def main(binary, archive=None):
         # A marketplace clone can keep writing to CODEX_HOME after the app
         # server exits. The probe only needs the explicitly registered server.
         command = [client, "--disable", "plugins"]
+        # Load the generated TOML as the only configuration. This exercises
+        # parsing and tool discovery without modifying project trust settings.
+        project = Path(home) / "reader-project"
+        project.mkdir()
+        subprocess.run([str(binary), "setup", "--agent", "codex", "--current-exe", "--apply"],
+                       cwd=project, env=env, check=True, timeout=20, stdout=subprocess.DEVNULL)
+        probe(command, home, dict(env, CODEX_HOME=str(project / ".codex")), reader=True)
         subprocess.run([*command, "mcp", "add", "dashdom", "--", str(binary),
                         "--allow-private-network", "mcp"],
                        cwd=home, env=env, check=True, timeout=20)
-        process = subprocess.Popen([*command, "app-server"], cwd=home, env=env,
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL)
-        try:
-            check(process)
-        finally:
-            process.stdin.close()
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-                raise
-            process.stdout.close()
-        if process.returncode:
-            raise RuntimeError(f"Codex app server exited with {process.returncode}")
+        probe(command, home, env)
 
 
 if __name__ == "__main__":

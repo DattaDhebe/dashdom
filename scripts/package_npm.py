@@ -12,6 +12,7 @@ import tarfile
 import zipfile
 
 
+ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
     "linux-x64": "x86_64-unknown-linux-gnu",
     "linux-arm64": "aarch64-unknown-linux-gnu",
@@ -47,11 +48,34 @@ child.once('exit', (code, signal) => {
 });
 """.replace(b"PLATFORMS", json.dumps(list(TARGETS)).encode())
 
+SDK_ENTRY = b"""import {fileURLToPath} from "node:url";
+import {DashDOM as Client} from "./dashdom.mjs";
+export {DashDOMError} from "./dashdom.mjs";
+
+function bundledBinary() {
+  const platform = process.platform + "-" + process.arch;
+  if (!PLATFORMS.includes(platform)) throw new Error("DashDOM does not support " + platform);
+  const exe = process.platform === "win32" ? "dashdom.exe" : "dashdom";
+  return fileURLToPath(new URL("./native/" + platform + "/" + exe, import.meta.url));
+}
+
+export class DashDOM extends Client {
+  static async open(binary = bundledBinary(), options) {
+    return super.open(binary, options);
+  }
+}
+""".replace(b"PLATFORMS", json.dumps(list(TARGETS)).encode())
+
+
+def release_version(version: str):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version):
+        raise ValueError("Expected a release version such as 0.1.0")
+    return tuple(map(int, version.split("-", 1)[0].split(".")))
+
 
 def read_archives(dist: Path, version: str):
     """Yield (npm platform, executable, notices) without extracting any paths."""
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version):
-        raise ValueError("Expected a release version such as 0.1.0")
+    release_version(version)
     for platform, target in TARGETS.items():
         windows = platform == "win32-x64"
         binary = "dashdom.exe" if windows else "dashdom"
@@ -89,6 +113,7 @@ def read_archives(dist: Path, version: str):
 
 
 def package(dist: Path, version: str) -> Path:
+    include_sdk = release_version(version) >= (1, 7, 0)
     metadata = {
         "name": "dashdom",
         "version": version,
@@ -98,6 +123,9 @@ def package(dist: Path, version: str) -> Path:
         "repository": "github:DattaDhebe/dashdom",
         "bin": {"dashdom": "bin/dashdom.cjs"},
     }
+    if include_sdk:
+        metadata["types"] = "./dashdom.d.mts"
+        metadata["exports"] = {".": {"types": "./dashdom.d.mts", "import": "./index.mjs"}}
     output = BytesIO()
     with gzip.GzipFile(fileobj=output, mode="wb", mtime=0, compresslevel=6) as gz, \
             tarfile.open(fileobj=gz, mode="w") as tar:
@@ -109,7 +137,11 @@ def package(dist: Path, version: str) -> Path:
 
         add("package.json", json.dumps(metadata, indent=2).encode() + b"\n")
         add("bin/dashdom.cjs", LAUNCHER, 0o755)
-        add("LICENSE", (Path(__file__).resolve().parents[1] / "LICENSE").read_bytes())
+        if include_sdk:
+            add("index.mjs", SDK_ENTRY)
+            for name in ("dashdom.mjs", "dashdom.d.mts"):
+                add(name, (ROOT / "integrations" / "clients" / name).read_text(encoding="utf-8").encode())
+        add("LICENSE", (ROOT / "LICENSE").read_bytes())
         add("README.md", b"# DashDOM\n\nRun dashdom --help for CLI usage or dashdom mcp for stdio.\n"
             b"Includes native builds for Linux (glibc) and macOS on x64/arm64 and Windows x64.\n")
         for platform, executable, notices in read_archives(dist, version):

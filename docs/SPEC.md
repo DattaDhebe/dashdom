@@ -8,6 +8,35 @@ See the [1.x stability policy](STABILITY.md) for the CLI and MCP guarantees
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
+## Native reader
+
+The v1.7 development build adds `dashdom mcp --access reader`. This
+separate MCP server exposes only `dashdom_read`. The [setup command](CLIENTS.md#project-setup)
+selects it by default. Existing callers of `dashdom mcp` keep the full
+browser contract below. Tool arguments cannot switch profiles.
+
+```json
+{"name":"dashdom_read","arguments":{"url":"https://example.org/","selector":"h1","limit":800}}
+```
+
+- Supply an HTTP(S) URL up to 8,192 UTF-8 bytes. Avoid credentials and
+  sensitive query parameters. The reader rejects recognized sensitive
+  parameter names and removes fragments before navigation.
+- Select `format` from `page` (default), `article` or `table`. Use
+  `language` to request a language. Page reads accept a case-sensitive
+  `query` and an optional CSS `selector`. The response includes page
+  text, headings, links and up to 20 optional selector matches. Table
+  reads accept a zero-based `index`.
+- `offset` counts characters, blocks or rows from zero. Page `limit`
+  defaults to 4,000 characters and accepts 1 through 4,000. Article and
+  table limits default to 10 and accept 1 through 20. Check `limited`
+  and `next_offset` before requesting more. Each call reloads the URL.
+- Each read uses a fresh browser. No page JavaScript, shared cookie jar,
+  storage profile or action tools are available. The server permits four
+  simultaneous reads and limits each structured result to 256 KiB before
+  MCP adds its text representation. The process network policy still
+  applies. The reader shares the server process and provides no OS sandbox.
+
 ## MCP contract
 
 See [Connect an AI agent](CLIENTS.md) for host-specific setup, the SDK
