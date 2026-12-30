@@ -1,5 +1,8 @@
 //! A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 //!
+//! For static text on a single approved HTTPS origin, use [`reader::StaticReader`].
+//! The lower-level browser API also supports persistent tabs and scripts.
+//!
 //! ```no_run
 //! use dashdom::{browser::{Browser, BrowserError, NavigationOptions}, security::NetworkPolicy};
 //!
@@ -22,5 +25,6 @@ pub mod crawl;
 pub mod document;
 pub mod mcp;
 mod network;
+pub mod reader;
 mod script;
 pub mod security;
