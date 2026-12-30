@@ -284,7 +284,9 @@ checks the manifest and requests signed provenance for its 15 files before
 publication. This includes the five native archives and their checksums,
 the aggregate checksum file, MCP bundle, server metadata, npm archive and
 source inventory. Only the tag job in the public repository receives
-attestation permissions. A successful branch build cannot verify signing.
+attestation permissions. The signing job checks each file against the returned
+bundle, the repository, the signing workflow, the pushed tag and its source
+revision before publishing. A branch run cannot exercise signing.
 Secondary installers and container exports have separate workflows.
 
 For an attested release, set `TAG` to the expected tag, `COMMIT` to its

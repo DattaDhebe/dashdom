@@ -525,10 +525,25 @@ jobs:
           test -s "dashdom-${GITHUB_REF_NAME#v}.cdx.json"
           test "$(find . -type f | wc -l)" -eq 15
       - name: Sign provenance for all files from the tagged build
+        id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: 'dist/*'
           create-storage-record: false
+      - name: Verify every signed file against this workflow and source revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          test -s "$BUNDLE"
+          for asset in dist/*; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --bundle "$BUNDLE" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
+              --deny-self-hosted-runners
+          done
 
   release:
     needs: attest
