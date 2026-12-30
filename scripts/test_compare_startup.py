@@ -178,7 +178,12 @@ class StartupTests(unittest.TestCase):
             sample["executable_sha256"] = digest
             samples.append(sample)
         folder = self.root / "caller" / "chosen"
-        args = ["--baseline", str(files[0]), "--candidate", str(files[1]), "--out", str(folder),
+        # The recorder resolves aliases such as /var on macOS and short
+        # Windows TEMP names. Exercise normalization on every host.
+        alias = self.root / "alias"
+        alias.mkdir()
+        before = alias / ".." / files[0].name
+        args = ["--baseline", str(before), "--candidate", str(files[1]), "--out", str(folder),
                 "--smoke", "--baseline-sha256", digest, "--candidate-sha256", digest]
         with (patch.object(startup, "run", side_effect=samples) as record,
               patch.object(startup, "datetime", Clock),
@@ -188,7 +193,8 @@ class StartupTests(unittest.TestCase):
               patch.dict(sys.modules, {"psutil": SimpleNamespace(__version__="7.2.2")}),
               redirect_stdout(StringIO()), redirect_stderr(StringIO())):
             startup.main(args)
-            self.assertEqual([call.args[0] for call in record.call_args_list], files + files[::-1])
+            expected = [path.resolve(strict=True) for path in files]
+            self.assertEqual([call.args[0] for call in record.call_args_list], expected + expected[::-1])
         self.assertEqual({p.name for p in folder.iterdir()}, {startup.REPORT, startup.RAW})
         self.reject(*args)
         self.assertEqual(startup.check_saved(folder)["per_build"]["completed_checks"], 120)
