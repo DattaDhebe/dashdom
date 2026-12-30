@@ -510,18 +510,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.7.0
+          ## New in 1.8.0
 
-          * Preview [MCP setup](https://github.com/DattaDhebe/dashdom/blob/v1.7.0/docs/CLIENTS.md#project-setup) for Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code with `dashdom setup --agent all`. Use `--apply` to create missing files.
-          * Use the static reader for one page at a time, or select `--access browser` for JavaScript and all 22 browser tools. Existing `dashdom mcp` clients keep browser access.
-          * Install [Python and Node clients with TypeScript declarations](https://github.com/DattaDhebe/dashdom/tree/v1.7.0/integrations/clients). Retry a stale text read, deduplicate clicks within a client and validate read plans before running them.
-          * The [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.7.0/docs/results/engine-9831804) covered 1,600 tasks per browser and a separate 1,000 sessions across ten rounds of 100.
+          * Trace a session and inspect it offline with the [developer tools](https://github.com/DattaDhebe/dashdom/tree/v1.8.0/integrations/devtools). Review request timing, console summaries, DOM changes and tool calls.
+          * Request [inspection fields](https://github.com/DattaDhebe/dashdom/blob/v1.8.0/docs/SPEC.md#inspection-options) over MCP. Existing calls keep their default reply shapes.
+          * Explore [benchmark history](https://dattadhebe.github.io/dashdom/history.html) or see the [compatibility summary](https://github.com/DattaDhebe/dashdom/blob/v1.8.0/docs/compat-summary.md). The [Windows development comparison](https://github.com/DattaDhebe/dashdom/tree/v1.8.0/docs/results/engine-113c270) verified 1,600 tasks per engine with inspection off.
 
           ## Remaining limitations
 
-          * Agents still follow host permissions. Codex discovered the tools. Other generated configurations need live client checks. The Ollama and n8n examples have local protocol tests only.
-          * Full Playwright support, sustained operation and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
-          * OS worker limits vary, especially on macOS. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.7.0/integrations/isolation/REVIEW.md) is pending.
+          * The optional Python recorder samples completed operations. It records console levels and argument counts without page values. Process sampling supports Linux and Windows. OTLP export creates a local file.
+          * Full Playwright coverage, sustained operation and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
+          * Worker restrictions vary by platform and the [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.8.0/integrations/isolation/REVIEW.md) remains pending.
 
           ## Install
 

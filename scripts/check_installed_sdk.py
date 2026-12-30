@@ -1,6 +1,6 @@
 """Install local SDK fixtures or verified release packages offline and exercise their native workers."""
 import argparse
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
@@ -122,6 +122,16 @@ console.log('Installed Node SDK checked both MCP access modes.');
 """
 
 
+def fixture_versions(banner):
+    """Map a local build to a test package layout, retaining its exact native version."""
+    if not banner.startswith('dashdom '):
+        raise ValueError('Expected the native DashDOM version')
+    native = banner.removeprefix('dashdom ')
+    # Some early reader prototypes predate the SDK packaging threshold.
+    layout = max(npm.release_version(native), (1, 7, 0))
+    return native, '.'.join(map(str, layout))
+
+
 def verify_digest(path, expected):
     require(path.is_file() and not path.is_symlink(), f'Missing regular file: {path}')
     with path.open('rb') as stream:
@@ -208,13 +218,15 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
         root = Path(folder)
         if published is not None:
             wheel, tarball, version, worker = stage_release(published, record, root, host)
+            native_version = version
             if previous_record is not None:
                 old_wheel, old_tarball, old_version, old_worker = stage_release(
                     published, previous_record, root, host, before=version)
         else:
-            # Exercise the SDK layout even when Cargo.toml names an earlier release.
             source = binary.read_bytes()
-            version = '1.7.0'
+            worker = sha256(source).hexdigest()
+            banner = subprocess.check_output([binary, '--version'], text=True, timeout=15).strip()
+            native_version, version = fixture_versions(banner)
             with patch.object(wheels, 'VERSION', version):
                 wheel = wheels.build_wheel(root, host, source, b'fixture', b'fixture')
             with patch.object(npm, 'read_archives', return_value=[(host, source, b'fixture')]):
@@ -238,8 +250,7 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
             verify_workers(root, host, old_worker, old_version)
             print(f'Checked v{old_version} on {host} before upgrade with native SHA-256 {old_worker}.', flush=True)
         install(root, env, pip, npm_cli, wheel, tarball, upgrade=previous_record is not None)
-        if published is not None:
-            verify_workers(root, host, worker, version)
+        verify_workers(root, host, worker, native_version)
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
         with LoopbackServer(Fixture) as server:

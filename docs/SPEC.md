@@ -1,4 +1,4 @@
-# DashDOM v1.7.0 reference
+# DashDOM v1.8.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -286,7 +286,7 @@ received by the server.
 
 ### Inspection options
 
-The [local inspector](../integrations/devtools/) checks for each option
+The [local inspector](../integrations/devtools/) checks for each v1.8 option
 in the MCP input schema. Omit these flags for the original reply shapes.
 
 * On `dashdom_network`, `timing: true` adds `elapsed_us` to the result

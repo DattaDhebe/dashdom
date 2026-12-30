@@ -75,7 +75,18 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.7.0
+## New in v1.8.0
+
+Follow a browser session from page load to the last action. The optional
+[inspector](integrations/devtools/) shows a request waterfall, console
+summaries and changes between DOM samples. Export the trace as JSON,
+view it locally or save it in OpenTelemetry format.
+
+[Record a demo](integrations/devtools/) ·
+[Explore benchmark history](https://dattadhebe.github.io/dashdom/history.html) ·
+[Review test coverage](docs/compat-summary.md)
+
+## Earlier v1.7.0 checks
 
 Run `dashdom setup --agent all` to preview settings for Claude Code,
 Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code. By default an

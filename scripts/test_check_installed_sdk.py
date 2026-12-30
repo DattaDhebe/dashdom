@@ -13,6 +13,13 @@ import check_installed_sdk as sdk
 
 
 class TestInstalledSDK(unittest.TestCase):
+    def test_fixture_layout_does_not_change_the_expected_executable_version(self):
+        for native, layout in [('1.6.0', '1.7.0'), ('1.8.0', '1.8.0'), ('2.0.0-rc.1', '2.0.0')]:
+            self.assertEqual(sdk.fixture_versions(f'dashdom {native}'), (native, layout))
+        for banner in ['other 1.8.0', 'dashdom ../1.8.0', 'dashdom 1.8.0 extra']:
+            with self.assertRaises(ValueError):
+                sdk.fixture_versions(banner)
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

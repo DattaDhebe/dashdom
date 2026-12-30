@@ -1,6 +1,10 @@
 # DashDOM releases
 
-## Unreleased
+## [1.8.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.8.0) · 2026-12-30
+
+Use the [local developer tools](integrations/devtools/) to inspect
+what happened during one session. Existing MCP calls retain their
+default response shapes.
 
 - [Inspect a local session](integrations/devtools/) with the optional
   Python recorder. Follow completions as JSON lines, review a request
@@ -9,6 +13,14 @@
 - Verify [compatibility reports](docs/compat-summary.md) and compare
   Windows browser studies or hosted release measurements in
   [benchmark history](docs/history.html).
+- Inspect the current DOM structure, request durations and console
+  summaries through [optional fields](docs/SPEC.md#inspection-options).
+  The [Windows comparison](docs/results/engine-113c270/) left them off.
+
+The recorder samples completed operations and a bounded part of the DOM.
+Process sampling covers Linux and Windows. OTLP export writes to disk.
+Playwright coverage, platform isolation and the broader public website
+study remain open. An independent security review is pending.
 
 ## [1.7.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.7.0) · 2026-12-30
 

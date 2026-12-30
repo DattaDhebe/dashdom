@@ -2,7 +2,7 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.8 in development
+## Version 1.8.0
 
 The [Windows trial](docs/results/engine-113c270/) verified all 9,600
 answers across six engines. DashDOM took 123.2 ms at the median for 20

@@ -258,7 +258,7 @@ link destinations. Results remain in document order.
 
 ## Playwright frames and popups
 
-The v1.7.0 source bridge maps each CDP execution context and handle to
+The v1.8.0 source bridge maps each CDP execution context and handle to
 one document. The bridge interprets supported operations without running
 client-supplied function bodies. A frame has a separate session in its
 parent's worker. A popup opened by a permitted click starts a fresh worker.
