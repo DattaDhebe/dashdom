@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [codex/dashdom-v1-stability]
+    branches: [codex/dashdom-v1-stability, codex/cluster-2-0]
 
 permissions:
   contents: read

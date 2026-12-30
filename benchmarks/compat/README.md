@@ -12,6 +12,17 @@ targets and the absence of extra requests during resolution.
 
 ## Public reads with JavaScript
 
+The [manual workflow](../../.github/workflows/compatibility.yml) runs
+one 100-site pass on a non-root Linux runner. To repeat the recovery
+study, select the revision and enable `recover`. Compare only reports
+with the same plan hash and script policy. Keep the first run, including
+timeouts and access denials. Each run uses fresh public responses,
+so changes in outcomes alone cannot isolate the effect of the engine.
+
+A push on the named stability or v2 preview branch can also opt in with
+`[live-compat]` (strict) or `[live-recover]` (recovery) in its head commit.
+Routine pushes run no public study.
+
 The [live runner](live_workflows.py) fixes 100 read tasks across ten groups
 and eleven language settings before any requests. It uses the reviewed
 selectors and retains every original host, including earlier access failures.
