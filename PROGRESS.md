@@ -11,6 +11,11 @@ buffered response readers improved from 0/24 to 24/24. All four passed
 eight SPA history cases, eight in-memory database cases and a separate
 17-test Encoding sample. These local results give no public website credit.
 
+On a shared Windows workstation, [paired timing and memory trials](docs/results/web-api/cost/)
+showed that the newer build took 4.7% to 7.6% longer per matched round
+and used 124 KiB more sampled private memory. Loading IndexedDB on
+demand did not consistently improve either measure.
+
 ## Version 1.5 in development
 
 The [shared Windows trial](docs/results/engine-5c0e7ed/) verified 9,600

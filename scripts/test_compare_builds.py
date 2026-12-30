@@ -40,6 +40,17 @@ class BuildComparisonTests(unittest.TestCase):
             self.assertEqual(trial["median_ratio"], median(ratios))
             self.assertEqual(trial["candidate_wins"], sum(r < 1 for r in ratios))
 
+    def test_on_demand_reversed_build_order(self):
+        reports = {}
+        for name in ("on-demand", "reversed"):
+            samples = COST / f"{name}.jsonl.gz"
+            report = json.loads((COST / f"{name}.json").read_bytes())
+            self.assertEqual(builds.replay(samples), report)
+            reports[name] = report["run"]["builds"]
+        self.assertEqual(reports["on-demand"]["baseline"], self.report["run"]["builds"]["candidate"])
+        self.assertEqual(reports["on-demand"]["baseline"], reports["reversed"]["candidate"])
+        self.assertEqual(reports["on-demand"]["candidate"], reports["reversed"]["baseline"])
+
     def reject(self, index, reason, **edits):
         rows = self.rows.copy()
         rows[index] = {**rows[index], **edits}

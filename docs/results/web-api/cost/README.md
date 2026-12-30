@@ -48,6 +48,38 @@ The [samples](samples.jsonl.gz) cover 6,560 tasks including warm-ups
 and 12,136 loopback requests. The runner checks exact answers, expected
 MCP calls, request accounting, timeouts and worker shutdown.
 
+## Loading IndexedDB on demand
+
+We kept the original implementation. A [prototype](on-demand.patch)
+loaded the IndexedDB binding on the first read of a database global.
+Pages that never opened a database could skip loading that bytecode.
+The experiment passed the existing tests and one additional test for
+microtask order and global overrides. It did not establish a consistent
+speed or memory benefit on this workload.
+
+The [first run](on-demand.json) used `77a1148` as baseline and the
+prototype as candidate. The [repeat](reversed.json) swapped both slots.
+In the table, a negative value means the **candidate** took less time.
+Each interval includes zero.
+
+| Candidate | Seed | Paired change | 95% bootstrap interval | Candidate faster |
+| --- | ---: | ---: | ---: | ---: |
+| On demand | 375923 | −0.46% | −5.69% to +2.67% | 22/40 |
+| On demand | 887419 | −1.56% | −5.80% to +2.47% | 22/40 |
+| Original | 375923 | +0.29% | −2.41% to +9.15% | 19/40 |
+| Original | 887419 | −0.47% | −6.03% to +0.87% | 24/40 |
+
+| Sampled private memory | Original | On demand |
+| --- | ---: | ---: |
+| [First run](on-demand.jsonl.gz) | 7,784 KiB | 8,212 KiB |
+| [Reversed run](reversed.jsonl.gz) | 8,516 KiB | 8,292 KiB |
+
+These rounds measure ordinary browsing with no database operations.
+They cannot establish the cost of the first database access. To reproduce
+the prototype, apply the patch with `git apply` to a fresh checkout of
+`77a1148`, build in release mode and repeat the commands below with the
+two executables in both orders. The replay tests check both runs.
+
 ## Runtime decision
 
 Keep the locked [rquickjs 0.15.0](https://github.com/DelSkayn/rquickjs/releases/tag/v0.15.0)

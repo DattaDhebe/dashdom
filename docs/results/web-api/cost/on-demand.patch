@@ -1,0 +1,210 @@
+diff --git a/src/script.rs b/src/script.rs
+index 64a1075..44ea974 100644
+--- a/src/script.rs
++++ b/src/script.rs
+@@ -574,20 +574,29 @@ impl PageLoop {
+                 .to_string()
+             },
+         )?;
+-        let install = browser_installer(ctx, &self.token)?;
++        let install = browser_installer(ctx, &self.token, Binding::Web)?;
++        let token = self.token.clone();
++        let database = Function::new(ctx.clone(), move |page: Ctx<'js>| {
++            browser_installer(&page, &token, Binding::Indexed)
++        })?;
+         let location = crate::document::location_fields(url);
+         install.call((
+             host,
+             location.to_string(),
+             self.network.language.as_str(),
+             self.javascript && self.network.content.inline(None, true),
++            database,
+         ))
+     }
+ }
+
+ // Keep the source-bearing module out of every page, including the first
+ // one. The short-lived compiler has no host bindings and runs no JS.
+-fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
++fn compile_installer(
++    stop: CancellationToken,
++    name: &'static str,
++    source: &'static str,
++) -> rquickjs::Result<Vec<u8>> {
+     let compiler = Runtime::new()?;
+     compiler.set_memory_limit(HEAP_BYTES);
+     compiler.set_max_stack_size(512 * 1024);
+@@ -597,13 +606,7 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
+     })));
+     let context = Context::full(&compiler)?;
+     context.with(|ctx| {
+-        let source = concat!(
+-            "const installIndexedDB = ",
+-            include_str!("script/indexed.js"),
+-            ";\nexport default ",
+-            include_str!("web.js")
+-        );
+-        let module = Module::declare(ctx, "dashdom:web", source)?;
++        let module = Module::declare(ctx, name, source)?;
+         module.write(rquickjs::module::WriteOptions {
+             strip_source: true,
+             strip_debug: true,
+@@ -612,25 +615,45 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
+     })
+ }
+
+-/// Every page evaluates the same installer bytecode in its own runtime.
+-/// Only the bundled functions have native-style source and no debug lines.
++enum Binding {
++    Web,
++    Indexed,
++}
++
++/// Cache only the two fixed sources. Each page evaluates its own functions.
+ fn browser_installer<'js>(
+     ctx: &Ctx<'js>,
+     stop: &CancellationToken,
++    binding: Binding,
+ ) -> rquickjs::Result<Function<'js>> {
+-    static BYTECODE: OnceLock<Vec<u8>> = OnceLock::new();
+-    let bytes = if let Some(bytes) = BYTECODE.get() {
++    static WEB: OnceLock<Vec<u8>> = OnceLock::new();
++    static INDEXED: OnceLock<Vec<u8>> = OnceLock::new();
++    let (cache, name, source) = match binding {
++        Binding::Web => (
++            &WEB,
++            "dashdom:web",
++            concat!("export default ", include_str!("web.js")),
++        ),
++        Binding::Indexed => (
++            &INDEXED,
++            "dashdom:indexed",
++            concat!("export default ", include_str!("script/indexed.js")),
++        ),
++    };
++    let bytes = if let Some(bytes) = cache.get() {
+         bytes
+     } else {
+-        let bytes = compile_installer(stop.clone())?;
+-        BYTECODE.get_or_init(|| bytes)
++        let bytes = compile_installer(stop.clone(), name, source)?;
++        cache.get_or_init(|| bytes)
+     };
+     // SAFETY: The only writer compiles the bundled source with this very
+     // QuickJS build. The immutable bytes outlive every page. No file,
+     // network or page-controlled data is loaded as bytecode.
+     let module = unsafe { Module::load(ctx.clone(), bytes)? };
+     let (module, ready) = module.eval()?;
+-    ready.finish::<()>()?;
++    // Both installers export a synchronous function. Never run a page
++    // microtask during a property lookup to finish loading an installer.
++    ready.result::<()>().ok_or(rquickjs::Error::WouldBlock)??;
+     module.get("default")
+ }
+
+diff --git a/src/script/indexed.js b/src/script/indexed.js
+index 5a257e6..f68a13b 100644
+--- a/src/script/indexed.js
++++ b/src/script/indexed.js
+@@ -2,8 +2,8 @@
+ // for this browser session and origin. Transactions work on a copy.
+ platform => {
+     "use strict";
+-    const {invoke, enqueue, Event, EventTarget, DOMException, turn} = platform;
+-    const {parse, stringify} = JSON;
++    const {invoke, enqueue, Event, EventTarget, DOMException, turn, parse, stringify,
++           WeakMap, Set, Map, Object, Symbol} = platform;
+     const secret = {}, slots = new WeakMap();
+     const problem = name => new DOMException(name, name);
+     function fail(name) { throw problem(name); }
+@@ -473,6 +473,5 @@ platform => {
+         IDBDatabase, IDBTransaction, IDBObjectStore};
+     for (const [name, cls] of Object.entries(classes))
+         Object.defineProperty(cls.prototype, Symbol.toStringTag, {value:name, configurable:true});
+-    Object.assign(globalThis, classes);
+-    Object.defineProperty(globalThis, "indexedDB", {value:new IDBFactory(secret), configurable:true});
++    return {...classes, indexedDB:new IDBFactory(secret)};
+ }
+diff --git a/src/web.js b/src/web.js
+index cc527df..3b42dff 100644
+--- a/src/web.js
++++ b/src/web.js
+@@ -1,6 +1,6 @@
+ // Installed once per page. The host function and pending work stay private
+ // to this closure. Host calls carry data, never interpolated source code.
+-(host, locationJSON, language, javascript) => {
++(host, locationJSON, language, javascript, databaseInstaller) => {
+     "use strict";
+     const parse = JSON.parse, stringify = JSON.stringify;
+     let address = parse(locationJSON);
+@@ -2728,7 +2728,30 @@
+     // An IndexedDB transaction stays active through the creating turn's
+     // microtasks, then only during its own request dispatch turns.
+     let turn = 0;
+-    installIndexedDB({invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn});
++    // Accessing any IndexedDB global installs the same private set of
++    // constructors once in this realm. Keep page overrides on other names.
++    const databasePlatform = {invoke, enqueue, Event, EventTarget, DOMException,
++        turn:() => turn, parse, stringify, WeakMap, Set, Map, Object, Symbol};
++    let databaseBindings, openingDatabase = false;
++    const defineGlobal = Object.defineProperty, pageGlobal = globalThis;
++    for (const key of ["indexedDB", "IDBFactory", "IDBRequest", "IDBOpenDBRequest",
++                       "IDBVersionChangeEvent", "IDBDatabase", "IDBTransaction", "IDBObjectStore"]) {
++        const writable = key !== "indexedDB";
++        defineGlobal(pageGlobal, key, {
++            configurable:true, enumerable:writable,
++            get() {
++                if (!databaseBindings) {
++                    if (openingDatabase) throw new TypeError("recursive database initialization");
++                    openingDatabase = true;
++                    try { databaseBindings = databaseInstaller()(databasePlatform); }
++                    finally { openingDatabase = false; }
++                }
++                return databaseBindings[key];
++            },
++            set:writable ? value => defineGlobal(pageGlobal, key,
++                {value, configurable:true, writable:true, enumerable:true}) : undefined
++        });
++    }
+     // SPA routers may reset the scroll position on Back and Forward.
+     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
+         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
+diff --git a/tests/mcp_stdio/indexed.rs b/tests/mcp_stdio/indexed.rs
+index f620a9c..d919891 100644
+--- a/tests/mcp_stdio/indexed.rs
++++ b/tests/mcp_stdio/indexed.rs
+@@ -37,6 +37,34 @@ async fn check(script: &str, expected: Value) {
+     assert_eq!(actual, expected);
+ }
+
++#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++async fn indexed_first_access_preserves_microtasks_and_page_overrides() {
++    check(
++        r#"
++        const values = ["indexedDB" in window, typeof databaseInstaller];
++        Promise.resolve().then(() => values.push("microtask"));
++        const Stub = class {};
++        window.IDBDatabase = Stub;
++        delete window.IDBObjectStore;
++        const Request = IDBRequest;
++        values.push("sync", Request === IDBRequest, indexedDB instanceof IDBFactory,
++                    window.IDBDatabase === Stub, "IDBObjectStore" in window);
++        Promise.resolve().then(() => done(values));
++        "#,
++        json!([
++            true,
++            "undefined",
++            "sync",
++            true,
++            true,
++            true,
++            false,
++            "microtask"
++        ]),
++    )
++    .await;
++}
++
+ #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+ async fn indexed_async_upgrade_cloning_and_readback() {
+     check(

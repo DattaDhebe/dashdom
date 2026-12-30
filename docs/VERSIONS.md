@@ -146,6 +146,10 @@ The [17 pinned Encoding tests](results/web-api/#upstream-encoding-tests)
 passed in all four engines. Framework coverage and additional web
 standards work remain open.
 
+The [runtime evaluation](results/web-api/cost/#runtime-decision) keeps
+the pinned QuickJS bindings. The [two-build comparison](results/web-api/cost/)
+checks latency and memory separately and documents the slower rounds.
+
 1. Extend module resolution, dynamic imports, import maps, custom element
    lifecycle callbacks, web components, MutationObserver and SPA history.
 2. Extend Web Storage, IndexedDB, workers and internationalization. Cover
