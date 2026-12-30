@@ -17,7 +17,7 @@ class RebuildTests(unittest.TestCase):
 
     def test_all_published_pairs_replay_from_distinct_workflows(self):
         pairs = {p.name: p for p in (BASE / "rebuilds").glob("v*") if p.is_dir()}
-        self.assertTrue({"v1.5.0", "v1.6.0", "v1.7.0"} <= pairs.keys())
+        self.assertTrue({"v1.5.0", "v1.6.0", "v1.7.0", "v1.8.0"} <= pairs.keys())
         seen = set()
         for name, folder in sorted(pairs.items()):
             with self.subTest(version=name):

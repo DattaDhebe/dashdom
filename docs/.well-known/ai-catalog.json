@@ -9,13 +9,13 @@
     {
       "identifier": "https://github.com/DattaDhebe/dashdom",
       "type": "application/mcp-server+json",
-      "version": "1.7.0",
+      "version": "1.8.0",
       "data": {
         "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
         "name": "io.github.DattaDhebe/dashdom",
         "title": "DashDOM",
         "description": "A fast, lightweight browser engine for automation, crawling and AI agents.",
-        "version": "1.7.0",
+        "version": "1.8.0",
         "repository": {
           "url": "https://github.com/DattaDhebe/dashdom",
           "source": "github"
@@ -24,8 +24,8 @@
         "packages": [
           {
             "registryType": "mcpb",
-            "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v1.7.0/dashdom-1.7.0.mcpb",
-            "fileSha256": "d0e3bece612890ead6be88b03fef1d75c22b055d5dcc5b37c899d13c195875c3",
+            "identifier": "https://github.com/DattaDhebe/dashdom/releases/download/v1.8.0/dashdom-1.8.0.mcpb",
+            "fileSha256": "f5516ad52639d68fcc795b439b2de3de2e960f60613bedec81f240f58da49b1a",
             "transport": {
               "type": "stdio"
             }

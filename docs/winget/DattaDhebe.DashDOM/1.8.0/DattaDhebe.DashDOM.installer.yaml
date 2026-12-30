@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: DattaDhebe.DashDOM
+PackageVersion: 1.8.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: dashdom.exe
+  PortableCommandAlias: dashdom
+Commands:
+- dashdom
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/DattaDhebe/dashdom/releases/download/v1.8.0/dashdom-1.8.0-x86_64-pc-windows-msvc.zip
+  InstallerSha256: 7A20FBEA8E4FDBE4E58C64FD20E9BF2061F888297F307DEA7A0F05F446920811
+ManifestType: installer
+ManifestVersion: 1.28.0

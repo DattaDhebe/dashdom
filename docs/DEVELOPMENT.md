@@ -343,8 +343,9 @@ and six tag measurements for one source revision. It rejects a reused
 workflow run, duplicate jobs and platform changes. Add `--require-all`
 to require identical SHA-256 digests on every platform.
 
-The [v1.5.0](results/rebuilds/v1.5.0/), [v1.6.0](results/rebuilds/v1.6.0/)
-and [v1.7.0](results/rebuilds/v1.7.0/) pairs matched on Linux and macOS.
+The [v1.5.0](results/rebuilds/v1.5.0/), [v1.6.0](results/rebuilds/v1.6.0/),
+[v1.7.0](results/rebuilds/v1.7.0/) and [v1.8.0](results/rebuilds/v1.8.0/)
+pairs matched on Linux and macOS.
 Both Windows binaries differed in each pair. Run
 `python -B scripts/test_compare_rebuilds.py` to check every published
 comparison from both sets of measurements.

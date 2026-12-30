@@ -34,6 +34,10 @@ same checkout. Cross-run equality still needs separate verification.
 
 ## Version 1.8.0
 
+The [tagged builds](docs/results/v1.8.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 3.30 to 13.61 ms.
+All five packaged executables matched the runner hashes.
+
 The [Windows trial](docs/results/engine-113c270/) verified all 9,600
 answers across six engines. DashDOM took 123.2 ms at the median for 20
 tasks. Chrome took 9.7× as long, Edge 13.2× and Playwright Firefox 16.3×.

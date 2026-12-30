@@ -6,7 +6,7 @@ are enabled and when approval is required.
 | Task | Integration | What runs |
 | --- | --- | --- |
 | Read a public page without JavaScript | [DashDOM Reader](#automatic-public-page-reads) | One `dashdom_read` tool with a fresh document per call |
-| Run page scripts, edit forms or preserve a session | [Full browser](#full-browser) | The v1.7.0 executable with [22 MCP tools](../docs/SPEC.md#mcp-contract) |
+| Run page scripts, edit forms or preserve a session | [Full browser](#full-browser) | The v1.8.0 executable with [22 MCP tools](../docs/SPEC.md#mcp-contract) |
 | Use Playwright or separate tab processes | [Python integrations](#python-integrations) | Optional local adapters from the matching source archive |
 
 ## Automatic public page reads
@@ -60,9 +60,9 @@ Open a new session. Check that `dashdom_read` is available, then ask
 recognize requests like this. If your client picks another tool, name
 `dashdom_read` explicitly.
 
-Discovery starts the local Node server. The v1.7.0 Reader checks its
+Discovery starts the local Node server. The v1.8.0 Reader checks its
 cache and PATH for a matching executable on the first read. If needed,
-it downloads the [v1.7.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.7.0)
+it downloads the [v1.8.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.8.0)
 from GitHub, verifies both the archive and executable against
 [pinned SHA-256 hashes](dashdom-reader/lib/browser.mjs) and caches it for
 your user. See the [supported platforms](../docs/DISTRIBUTION.md).
@@ -142,7 +142,7 @@ shows the selected seat and number of submissions. The automatic Reader
 keeps its single read-only tool.
 
 [Install DashDOM](../docs/DISTRIBUTION.md) on the machine running your agent.
-Check that `dashdom --version` prints `dashdom 1.7.0` in the same environment.
+Check that `dashdom --version` prints `dashdom 1.8.0` in the same environment.
 The full browser plugins launch `dashdom mcp` over standard input and
 output. They use the browser on your PATH, so install browser updates
 separately. Check `tools/list` after restarting your client.
@@ -155,7 +155,7 @@ For manual setup, [choose an agent](https://dattadhebe.github.io/dashdom/agents.
 ## Python integrations
 
 Use Python 3.11+ and a matching DashDOM executable. Download the
-[v1.7.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.7.0.zip)
+[v1.8.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.8.0.zip)
 to get the adapter scripts. The native binary and CLI wheel install the
 engine separately.
 
