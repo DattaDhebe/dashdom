@@ -145,6 +145,20 @@ struct Graph {
     redirects: RefCell<HashMap<String, Url>>,
 }
 
+// Preserve the observable TypeError when the page catches it. If it
+// escapes into a module evaluation promise, retain its host origin too.
+fn resolve_error(ctx: &Ctx<'_>, message: &str) -> Error {
+    let thrown = Exception::throw_type(ctx, message);
+    let Some(mark) = ctx.userdata::<Function>() else {
+        return thrown;
+    };
+    let reason = ctx.catch();
+    match mark.call::<_, rquickjs::Value>((reason,)) {
+        Ok(marked) => ctx.throw(marked),
+        Err(error) => error,
+    }
+}
+
 // Resolve a name synchronously against this module's captured URL. The
 // detached function shares only the immutable map. It cannot fetch, reserve
 // a script slot or change the loader's pending error.
@@ -156,12 +170,12 @@ fn install_meta<'js>(module: &Module<'js>, base: Url, imports: Rc<ImportMap>) ->
         move |ctx: Ctx<'js>, Opt(arg): Opt<Coerced<String>>| -> Result<String> {
             let name = arg.as_ref().map_or("undefined", |s| s.as_str());
             if name.len() > MAX_SPECIFIER_BYTES {
-                return Err(Exception::throw_type(&ctx, "module specifier too long"));
+                return Err(resolve_error(&ctx, "module specifier too long"));
             }
             imports
                 .resolve(&base, name)
                 .map(String::from)
-                .map_err(|_| Exception::throw_type(&ctx, "cannot resolve module specifier"))
+                .map_err(|_| resolve_error(&ctx, "cannot resolve module specifier"))
         },
     )?
     .with_name("resolve")?
@@ -327,7 +341,10 @@ impl Modules {
         let graph = &self.0;
         let mut failed =
             serde_json::json!({"type":"task","id":id,"classic":null,"error":"script load failed"});
-        if graph.count.get() >= 64 || src.is_empty() || src.len() > MAX_SPECIFIER_BYTES {
+        if graph.count.get() >= graph.network.script_limit()
+            || src.is_empty()
+            || src.len() > MAX_SPECIFIER_BYTES
+        {
             tasks.spawn(async move { failed });
             return;
         }
@@ -363,7 +380,9 @@ impl Modules {
     // linking another root can consume this very same in-flight response.
     pub(super) fn schedule(&self, name: String, tasks: &mut JoinSet<Value>) {
         let graph = &self.0;
-        if graph.entries.borrow().contains_key(&name) || graph.count.get() >= 64 {
+        if graph.entries.borrow().contains_key(&name)
+            || graph.count.get() >= graph.network.script_limit()
+        {
             tasks.spawn(async move { serde_json::json!({"type":"module", "name":name}) });
             return;
         }
@@ -412,7 +431,9 @@ impl Modules {
         let receiver = match previous {
             Some(Entry::Fetching(rx)) => Some(rx),
             Some(_) => return Err(self.fail("module unavailable")),
-            None if graph.count.get() >= 64 => return Err(self.fail("too many scripts")),
+            None if graph.count.get() >= graph.network.script_limit() => {
+                return Err(self.fail("too many scripts"))
+            }
             None => {
                 graph.count.set(graph.count.get() + 1);
                 None

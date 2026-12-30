@@ -102,7 +102,23 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v2.0.2
+## New in v2.1.0
+
+If a page has more than 64 scripts, [adjust the per-page limit](docs/CRAWLING.md#script-count-per-page)
+without increasing its network or memory allowance.
+
+```sh
+dashdom crawl https://example.org/ --javascript --max-scripts 96 --extract h1 --compare-static
+```
+
+Choose 1–256 scripts. The default remains 64. Add
+[`--recover-scripts`](docs/CRAWLING.md#partial-reads) to let independent
+scripts continue after an ordinary module error, even after top-level
+`await`. Check `pages[].script_issues` before relying on the text.
+The [upgrade guide](docs/MIGRATION.md#upgrade-to-210) explains when to
+start a new crawl checkpoint.
+
+## Earlier v2.0.2 checks
 
 [Download v2.0.2](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.2) ·
 [Release checks](docs/results/v2.0.2/) · [Changes and limitations](CHANGELOG.md)

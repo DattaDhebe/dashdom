@@ -329,6 +329,14 @@ impl Network {
         self.crawl.as_ref().is_some_and(|access| access.observing())
     }
 
+    pub(crate) fn script_limit(&self) -> usize {
+        self.crawl
+            .as_ref()
+            .map_or(crate::script::DEFAULT_SCRIPT_LIMIT, |access| {
+                access.script_limit
+            })
+    }
+
     // Some script requests fail or are cancelled before a transport future
     // is polled. Preserve that evidence even if the script handles the error.
     pub(crate) fn observation_rejected(&self) {

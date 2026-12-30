@@ -1,5 +1,22 @@
 # DashDOM releases
 
+## [2.1.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.0) · 2026-12-30
+
+- Set `crawl --javascript --max-scripts N` to allow 1–256 scripts per
+  page. Initial scripts, imports and scripts added later share the budget.
+  The default remains 64. Request, task and memory limits stay the same.
+- Reject oversized initial script lists before fetching any script.
+  A nondefault limit appears in the crawl report and export checkpoint identity.
+- With [partial reads](docs/CRAWLING.md#partial-reads) enabled, count ordinary
+  module evaluation errors against the existing 64-exception cap. Other
+  scripts can still update the page after a rejected top-level `await`.
+  Module syntax errors and uncaught dynamic import failures remain fatal.
+
+See the [upgrade guide](docs/MIGRATION.md#upgrade-to-210) for Rust callers
+and checkpoint reuse. Strict reads and MCP keep their previous defaults.
+Complete Playwright support, independent isolation review, seven-day
+stability and a representative 2,000-workflow study remain open.
+
 ## [2.0.2](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.2) · 2026-12-30
 
 - Compile the bundled browser APIs once when multiple tabs start

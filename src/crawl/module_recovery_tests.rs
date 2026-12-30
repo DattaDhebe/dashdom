@@ -10,6 +10,16 @@ document.querySelector("main").textContent = "Ready";
 </script>"#;
 
 async fn read(scripts: &str, recover: bool, limit: usize, csp: bool) -> (CrawlReport, Vec<String>) {
+    read_with_limit(scripts, recover, limit, csp, None).await
+}
+
+pub(super) async fn read_with_limit(
+    scripts: &str,
+    recover: bool,
+    limit: usize,
+    csp: bool,
+    max_scripts: Option<usize>,
+) -> (CrawlReport, Vec<String>) {
     let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = server.local_addr().unwrap();
     let policy = if csp {
@@ -36,6 +46,9 @@ async fn read(scripts: &str, recover: bool, limit: usize, csp: bool) -> (CrawlRe
             let response = match path {
                 "/robots.txt" => "200 OK\r\n\r\nUser-agent: *\nDisallow: /private\n",
                 "/" => &page,
+                "/late.js" => {
+                    "200 OK\r\nContent-Type: text/javascript\r\n\r\ndocument.querySelector('main').textContent='Inserted'"
+                }
                 "/redirect" => "302 Found\r\nLocation: /private/asset.js\r\n\r\n",
                 "/shared.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\nexport const label='Ready'"
@@ -68,6 +81,7 @@ async fn read(scripts: &str, recover: bool, limit: usize, csp: bool) -> (CrawlRe
                 wait_for: None,
             }),
             recover_scripts: recover,
+            max_scripts,
             extract: Some(CrawlExtraction {
                 selector: "main".into(),
                 limit: 1,
@@ -166,10 +180,9 @@ async fn document_policy_still_denies_static_dependencies() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn non_source_errors_and_module_count_limits_remain_fatal() {
+async fn module_loading_and_count_errors_remain_fatal() {
     for scripts in [
         "<script type=module src='/wrong-mime'></script>".to_owned(),
-        "<script type=module>throw new Error('sensitive')</script>".to_owned(),
         "<script type=module>export const = 1</script>".to_owned(),
         "<script type=importmap>bad json</script>".to_owned(),
         "<script type=module>import '/shared.js'</script>".repeat(64),
@@ -180,5 +193,140 @@ async fn non_source_errors_and_module_count_limits_remain_fatal() {
         let issues = page.script_issues.as_ref().unwrap();
         assert_eq!((issues.blocked_sources, issues.failed_sources), (0, 0));
         assert!(!paths.iter().any(|path| path == "/shared.js"));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rejected_module_evaluations_recover_only_on_request_without_reading_getters() {
+    let scripts = r#"
+        <script type=module>
+          const error = new TypeError("sensitive");
+          for (const field of ["name", "message"]) {
+            Object.defineProperty(error, field, {get() {
+              document.querySelector("main").textContent = "unexpected";
+            }});
+          }
+          throw error;
+        </script>
+        <script type=module>throw new Error("sensitive")</script>
+        <script type=module>
+          import {label} from "/shared.js";
+          document.querySelector("main").textContent = label;
+        </script>"#;
+    let (strict, _) = read(scripts, false, 8, false).await;
+    assert_eq!(strict.pages[0].error, Some("javascript"));
+    assert!(strict.pages[0].script_issues.is_none());
+    let (report, paths) = read(scripts, true, 8, false).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    let issues = page.script_issues.as_ref().unwrap();
+    assert_eq!(issues.exceptions, 2);
+    assert_eq!((issues.blocked_sources, issues.failed_sources), (0, 0));
+    assert_eq!(paths, ["/robots.txt", "/", "/shared.js"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn top_level_await_rejections_are_counted_once_on_the_settling_turn() {
+    let scripts = r#"
+        <script type=module>
+          await new Promise(resolve => setTimeout(resolve, 1));
+          document.querySelector("main").textContent += " resumed";
+          throw new ReferenceError("sensitive");
+        </script>
+        <script type=module>document.querySelector("main").textContent = "Ready";</script>"#;
+    let (strict, _) = read(scripts, false, 8, false).await;
+    assert_eq!(strict.pages[0].error, Some("javascript"));
+    let (report, paths) = read(scripts, true, 8, false).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready resumed"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 1);
+    assert_eq!(paths, ["/robots.txt", "/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn module_recovery_rejects_lookalikes_limits_and_uncaught_import_failures() {
+    for code in [
+        "throw Object.create(TypeError.prototype)",
+        "throw new Proxy(new Error(), {getPrototypeOf(){throw new Error('sensitive')}})",
+        "throw new RangeError('sensitive')",
+        "import {missing} from '/shared.js'",
+        "await import('/entry.js')",
+        "await import('/wrong-mime')",
+        "import.meta.resolve('./'.repeat(8193))",
+        "import.meta.resolve('./' + String.fromCodePoint(35486).repeat(1900))",
+        "import.meta.resolve('unmapped')",
+        "await import('/private/asset.js')",
+        "await fetch('/private/asset.js')",
+        "for (let i=0; i<129; i++) setTimeout(() => {}, 0)",
+    ] {
+        let scripts = format!("<script type=module>{code}</script>{READY}");
+        let (report, paths) = read(&scripts, true, 8, false).await;
+        let page = &report.pages[0];
+        assert_eq!(page.error, Some("javascript"), "{code} {page:?}");
+        assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 0, "{code}");
+        assert!(!paths.iter().any(|path| path.starts_with("/private")));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn caught_resolver_errors_keep_their_brand_and_do_not_spend_an_exception() {
+    let scripts = r#"<script type=module>
+        try { import.meta.resolve('./'.repeat(8193)); }
+        catch (e) { if (e instanceof TypeError) document.querySelector('main').textContent='Caught'; }
+        throw new TypeError("independent");
+        </script>"#;
+    let (report, paths) = read(scripts, true, 8, false).await;
+    let page = &report.pages[0];
+    assert_eq!(page.texts.as_ref().unwrap(), &["Caught"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 1);
+    assert_eq!(paths, ["/robots.txt", "/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn uncaught_dynamic_evaluation_rejections_remain_fatal() {
+    // The imported script loads and links successfully, then its DOM call
+    // throws. This is a loader promise rejection, not a missing source.
+    let scripts = r#"<script type=module>
+        document.querySelector = () => { throw new TypeError("sensitive"); };
+        await import("/late.js");
+        </script>"#;
+    let (report, paths) = read(scripts, true, 8, false).await;
+    assert_eq!(paths, ["/robots.txt", "/", "/late.js"]);
+    let page = &report.pages[0];
+    assert_eq!(page.error, Some("javascript"));
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_caught_import_failure_does_not_mask_a_different_evaluation_error() {
+    let scripts = format!(
+        r#"<script type=module>
+        try {{ await import("/entry.js"); }} catch {{}}
+        throw new TypeError("sensitive");
+        </script>{READY}"#
+    );
+    let (report, _) = read(&scripts, true, 8, false).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn module_rejections_share_the_startup_exception_limit() {
+    for listeners in [63, 64] {
+        let scripts = format!(
+            r#"<script>
+              for (let i=0; i<{listeners}; i++)
+                document.addEventListener("DOMContentLoaded", () => {{ throw new Error("sensitive"); }});
+            </script>
+            <script type=module>throw new Error("sensitive")</script>{READY}"#
+        );
+        let (report, _) = read(&scripts, true, 8, false).await;
+        let page = &report.pages[0];
+        assert_eq!(page.error, (listeners == 64).then_some("javascript"));
+        assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 64);
     }
 }

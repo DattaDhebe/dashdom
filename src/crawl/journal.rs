@@ -68,6 +68,14 @@ fn settings_id(settings: &CrawlSettings) -> [u8; 32] {
     ]);
     let mut hash = Context::new(&SHA256);
     hash.update(values.to_string().as_bytes());
+    // Keep the default configuration byte-compatible with older checkpoints.
+    if let Some(limit) = settings
+        .max_scripts
+        .filter(|&n| n != crate::script::DEFAULT_SCRIPT_LIMIT)
+    {
+        hash.update(b"script-limit-v1\0");
+        hash.update(&(limit as u64).to_le_bytes());
+    }
     if let Some(mode) = &settings.structured {
         hash.update(&mode.fingerprint());
     }
@@ -80,6 +88,19 @@ fn settings_id(settings: &CrawlSettings) -> [u8; 32] {
 
 fn invalid_export() -> BrowserError {
     invalid("expected a matching crawl export and complete committed output prefix")
+}
+
+#[test]
+fn script_slots_are_part_of_export_identity_with_legacy_defaults() {
+    let mut settings = CrawlSettings {
+        javascript: Some(super::ScriptOptions::default()),
+        ..Default::default()
+    };
+    let default = settings_id(&settings);
+    settings.max_scripts = Some(64);
+    assert_eq!(settings_id(&settings), default);
+    settings.max_scripts = Some(65);
+    assert_ne!(settings_id(&settings), default);
 }
 
 fn write_error() -> BrowserError {

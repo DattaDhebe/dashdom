@@ -2,13 +2,44 @@
 
 [Español](#español) · [CLI and MCP contract](STABILITY.md) · [SDK examples](../integrations/clients/README.md)
 
-This guide describes the SDK and worker behavior in v1.9.0 through v2.0.2.
+This guide covers v1.9.0 through the v2.1.0 source build.
 It assumes you already have a trusted executable and matching source
 or local packages. The [1.x and 2.x compatibility policy](STABILITY.md)
 covers the core CLI and MCP interfaces. Match SDKs, the Playwright bridge
 and worker helpers to the engine you deploy. The bridge covers a subset
 of Playwright. Test your specific operations separately. DashDOM executes
 JavaScript without graphical layout or screenshots.
+
+## Upgrade to 2.1.0
+
+Existing CLI and MCP callers can keep their commands. Crawls still start
+with JavaScript off. Scripted pages default to 64 slots and strict error
+handling. Only `dashdom crawl --javascript` accepts
+[`--max-scripts N`](CRAWLING.md#script-count-per-page), where `N` ranges
+from 1 to 256. Leave it out for reviewed button observations.
+Navigation, MCP and the
+[stable Rust reader](RUST.md#compatibility-in-2x) need no changes.
+
+- **Reading results.** Accept the optional `javascript.max_scripts`
+  field. When script statistics are present, an omitted limit means 64.
+  With `--recover-scripts`, some module errors that previously stopped
+  a page now leave a [partial read](CRAWLING.md#partial-reads). Check
+  `pages[].error` and all three `script_issues` counters before using text.
+- **Resuming.** The omitted limit and explicit 64 preserve the previous
+  export settings digest. Repeat a custom limit on resume. Start a fresh
+  export and fingerprint baseline when changing the limit. Use separate
+  runs to compare recovery behavior across versions.
+- **Rust crawler users.** The lower-level `crawl` structs are outside
+  the static reader contract. Add `max_scripts: None` to exhaustive
+  `CrawlSettings` and `ScriptStats` literals. A `CrawlSettings` literal
+  using `..Default::default()` already selects the default. Use
+  `Some(96)` on `CrawlSettings` to request 96 slots with JavaScript
+  enabled. Update exhaustive field patterns or add `..`.
+
+The [local fixtures](../benchmarks/compat/script_limits.py) cover the
+script count boundary and a module rejection after top-level `await`.
+The [three-site study](../benchmarks/compat/SCRIPT_COUNTS.md) uses fresh
+responses. Neither adds sites to the compatibility score.
 
 ## Upgrade to 2.0.2
 
@@ -226,8 +257,13 @@ sites individually before continuing from a native checkpoint.
 
 ## Español
 
-Esta guía describe las versiones 1.9.0 y 2.0.0. La versión 2.0.0 mantiene
-los contratos de la CLI y de MCP. Si usa el coordinador opcional, termine
+Esta guía cubre desde la versión 1.9.0 hasta el código fuente de la 2.1.0.
+Se mantienen los contratos de la CLI y de MCP. En la versión 2.1.0,
+`crawl --javascript` permite ajustar el límite de scripts por página
+con `--max-scripts N` (de 1 a 256, con 64 por defecto). Si activa
+`--recover-scripts`, revise `script_issues` antes de aceptar el texto.
+Un error al ejecutar un módulo puede dejar una lectura parcial.
+Si usa el coordinador opcional, termine
 las tareas y guarde los resultados antes de reiniciar. Para recuperar las lecturas
 pendientes, [configure el registro local](../integrations/cluster/#recover-a-stopped-queue)
 antes de enviar tareas. Use una revisión nueva al reiniciar. Para actualizar una instalación

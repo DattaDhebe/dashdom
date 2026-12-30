@@ -3,6 +3,15 @@
 (host, locationJSON, language, javascript, observing, recordConsole, recordException) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
+    // Keep host refusals and quota errors fatal when they propagate through
+    // a module's top-level await. A page can still catch its own rejection.
+    const refusals = recordException && new WeakSet();
+    const rememberRefusal = refusals && WeakSet.prototype.add.bind(refusals);
+    const isRefusal = refusals && WeakSet.prototype.has.bind(refusals);
+    function refusal(error) {
+        if (rememberRefusal) rememberRefusal(error);
+        return error;
+    }
     let address = parse(locationJSON);
     const mutationTargets = new Map(), customDefinitions = new Map();
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
@@ -13,7 +22,7 @@
         const commit = mutationTargets.size && mutationOps.has(op) && planMutation(op, index, key, value);
         const react = customDefinitions.size && mutationOps.has(op) && planReactions(op, index, key, value);
         const reply = parse(host(op, index, key, value));
-        if ("error" in reply) throw new Error(reply.error);
+        if ("error" in reply) throw refusal(new Error(reply.error));
         if (commit) commit();
         if (react) react();
         return reply.result;
@@ -1698,7 +1707,7 @@
     const urls = new WeakMap(), owners = new WeakMap();
     function urlOperation(op, input, value) {
         try { return invoke(op, -1, input, value); }
-        catch (error) { throw new TypeError(error.message); }
+        catch (error) { throw refusal(new TypeError(error.message)); }
     }
     // Keep one URLSearchParams object alive across href/search changes. A
     // rejected write must leave both views of the URL in their previous state.
@@ -1706,7 +1715,7 @@
         const state = owners.get(params);
         if (!state) return;
         try {
-            if (params.size > 4096) throw new TypeError("query size limit exceeded");
+            if (params.size > 4096) throw refusal(new TypeError("query size limit exceeded"));
             state.fields = urlOperation("setURL", state.fields.href, stringify(["search", params.toString()]));
         } catch (error) {
             params.pairs = invoke("parseQuery", -1, state.fields.search.slice(1));
@@ -1986,7 +1995,7 @@
     }
     const pending = new Map();
     function enqueue(task, callback, timer = false) {
-        if (pending.size >= 128 || tasks.length >= 128) throw new Error("task limit exceeded");
+        if (pending.size >= 128 || tasks.length >= 128) throw refusal(new Error("task limit exceeded"));
         task.id = ++next;
         pending.set(next, {callback, timer});
         tasks.push(task);
@@ -2547,7 +2556,7 @@
             };
             const id = enqueue({request, xhr, cancellable:!!signal}, result => {
                 signal?.algorithms.delete(cancel);
-                if (result.error) return reject(new TypeError(result.error));
+                if (result.error) return reject(refusal(new TypeError(result.error)));
                 const {url, status, body} = result;
                 if (xhr) return resolve({status, body});
                 resolve(initResponse(Object.create(Response.prototype), status,
@@ -2698,7 +2707,7 @@
         }
         if (start === end && replacement === "") return;
         const next = value.slice(0,start) + replacement + value.slice(end);
-        if (next.length > 65536) throw Error("field length limit exceeded");
+        if (next.length > 65536) throw refusal(Error("field length limit exceeded"));
         if (!edited.has(el)) edited.set(el, value);
         el.value = next;
         editedByUser.add(el);
@@ -2941,7 +2950,7 @@
     });
     Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource,
         MessageEvent, Worker, WebSocket, CloseEvent});
-    return message => {
+    const dispatch = message => {
         const event = parse(message);
         if (event.type === "ready") {
             setReadiness("interactive");
@@ -3032,4 +3041,16 @@
         }
         return "";
     };
+    if (recordException) {
+        // Rust checks the native error brand before calling this private
+        // predicate. RangeError also represents DOM and codec limits.
+        const ordinaryModuleError = Set.prototype.has.bind(new Set([
+            Error.prototype, TypeError.prototype, ReferenceError.prototype,
+            URIError.prototype, EvalError.prototype
+        ]));
+        dispatch.markRefusal = refusal;
+        dispatch.recoverModule = error => !isRefusal(error) &&
+            ordinaryModuleError(prototypeOf(error)) && recordException(error);
+    }
+    return dispatch;
 }

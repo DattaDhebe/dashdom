@@ -1,20 +1,80 @@
 //! Bridge QuickJS's native import() job to the page task loop. Only URL
 //! strings and HTTP responses cross threads. The opaque JS tokens stay here.
 use super::{modules::Modules, Ctx, HashMap};
-use rquickjs::qjs;
+use rquickjs::{promise::PromiseState, qjs, Value};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     ffi::{c_char, c_void, CStr, CString},
     ptr,
     rc::Rc,
 };
 
-struct Token {
-    ctx: *mut qjs::JSContext,
-    value: Option<qjs::JSValue>,
+// A top-level await can propagate an import() rejection unchanged. Track
+// the native reason (or the loader promise that will supply it) by identity.
+// No handlers are attached to the promise and no page properties are read.
+struct ImportFailures<'js> {
+    ctx: Ctx<'js>,
+    entries: RefCell<Vec<Value<'js>>>,
+    overflow: Cell<bool>,
 }
 
-impl Token {
+impl<'js> ImportFailures<'js> {
+    // SAFETY: value must belong to this live import callback's context.
+    unsafe fn remember(&self, value: qjs::JSValue) {
+        let Ok(mut entries) = self.entries.try_borrow_mut() else {
+            self.overflow.set(true);
+            return;
+        };
+        if entries.len() == 64 {
+            entries.retain(|v| {
+                !v.as_promise()
+                    .is_some_and(|p| p.state() == PromiseState::Resolved)
+            });
+            if entries.len() == 64 {
+                // Never lose the distinction between a loader refusal and
+                // a script error in order to keep recovering.
+                self.overflow.set(true);
+                return;
+            }
+        }
+        // SAFETY: the token transfers the original reference to QuickJS.
+        // The duplicate is scoped to Imports and released with this page.
+        unsafe {
+            let copy = qjs::JS_DupValue(self.ctx.as_raw().as_ptr(), value);
+            entries.push(Value::from_raw(self.ctx.clone(), copy));
+        }
+    }
+
+    fn contains(&self, reason: &Value<'js>) -> bool {
+        self.overflow.get()
+            || self.entries.borrow().iter().any(|entry| {
+                if entry == reason {
+                    return true;
+                }
+                let Some(promise) = entry.as_promise() else {
+                    return false;
+                };
+                if promise.state() != PromiseState::Rejected {
+                    return false;
+                }
+                // SAFETY: a rejected native promise in the same context.
+                // JS_PromiseResult returns an owned reference without throwing.
+                let result = unsafe {
+                    let raw = qjs::JS_PromiseResult(self.ctx.as_raw().as_ptr(), entry.as_raw());
+                    Value::from_raw(self.ctx.clone(), raw)
+                };
+                result == *reason
+            })
+    }
+}
+
+struct Token<'js> {
+    ctx: *mut qjs::JSContext,
+    value: Option<qjs::JSValue>,
+    failures: Option<Rc<ImportFailures<'js>>>,
+}
+
+impl Token<'_> {
     fn finish(mut self, url: &CStr) {
         // SAFETY: the token belongs to this live context on its page thread.
         // QuickJS owns both C strings only for the duration of JS_LoadModule.
@@ -32,13 +92,20 @@ impl Token {
                 qjs::JS_UNDEFINED
             };
             if let Some(token) = self.value.take() {
+                if let Some(failures) = &self.failures {
+                    failures.remember(if qjs::JS_IsException(promise) {
+                        error
+                    } else {
+                        promise
+                    });
+                }
                 qjs::JS_FinishDynamicImport(self.ctx, token, promise, error);
             }
         }
     }
 }
 
-impl Drop for Token {
+impl Drop for Token<'_> {
     fn drop(&mut self) {
         if let Some(token) = self.value.take() {
             // SAFETY: all tokens are settled or dropped before the context
@@ -46,6 +113,9 @@ impl Drop for Token {
             unsafe {
                 qjs::JS_ThrowTypeError(self.ctx, c"JavaScript module unavailable".as_ptr());
                 let error = qjs::JS_GetException(self.ctx);
+                if let Some(failures) = &self.failures {
+                    failures.remember(error);
+                }
                 qjs::JS_FinishDynamicImport(self.ctx, token, qjs::JS_EXCEPTION, error);
             }
         }
@@ -53,15 +123,16 @@ impl Drop for Token {
 }
 
 #[derive(Default)]
-struct Pending {
-    jobs: HashMap<String, Vec<Token>>,
+struct Pending<'js> {
+    jobs: HashMap<String, Vec<Token<'js>>>,
     new: Vec<String>,
     count: usize,
 }
 
-struct Queue {
+struct Queue<'js> {
     modules: Modules,
-    pending: RefCell<Pending>,
+    pending: RefCell<Pending<'js>>,
+    failures: Option<Rc<ImportFailures<'js>>>,
 }
 
 unsafe extern "C" fn enqueue(
@@ -72,13 +143,14 @@ unsafe extern "C" fn enqueue(
     attributes: qjs::JSValue,
     opaque: *mut c_void,
 ) {
+    // SAFETY: QuickJS supplies non-null strings valid during this call.
+    // Imports keeps the callback data alive until it removes the hook.
+    let queue = unsafe { &*opaque.cast::<Queue<'_>>() };
     let token = Token {
         ctx,
         value: Some(token),
+        failures: queue.failures.clone(),
     };
-    // SAFETY: QuickJS supplies non-null strings valid during this call.
-    // Imports keeps the callback data alive until it removes the hook.
-    let queue = unsafe { &*opaque.cast::<Queue>() };
     if !unsafe { qjs::JS_IsUndefined(attributes) } {
         return;
     }
@@ -106,12 +178,19 @@ unsafe extern "C" fn enqueue(
 
 pub(super) struct Imports<'js> {
     ctx: Ctx<'js>,
-    queue: Rc<Queue>,
+    queue: Rc<Queue<'js>>,
 }
 
 impl<'js> Imports<'js> {
     pub(super) fn install(ctx: &Ctx<'js>, modules: Modules) -> Self {
         let queue = Rc::new(Queue {
+            failures: modules.recovering().then(|| {
+                Rc::new(ImportFailures {
+                    ctx: ctx.clone(),
+                    entries: RefCell::default(),
+                    overflow: Cell::new(false),
+                })
+            }),
             modules,
             pending: RefCell::default(),
         });
@@ -125,6 +204,23 @@ impl<'js> Imports<'js> {
             ctx: ctx.clone(),
             queue,
         }
+    }
+
+    // The native import.meta.resolve callback is installed by the loader,
+    // apart from the page bindings. Keep the private marker on this runtime
+    // only while the page is active. No properties are added to globalThis.
+    pub(super) fn register_marker(&self, marker: rquickjs::Function<'js>) -> rquickjs::Result<()> {
+        self.ctx
+            .store_userdata(marker)
+            .map_err(|_| rquickjs::Error::Unknown)?;
+        Ok(())
+    }
+
+    pub(super) fn rejected_import(&self, reason: &Value<'js>) -> bool {
+        self.queue
+            .failures
+            .as_ref()
+            .is_some_and(|f| f.contains(reason))
     }
 
     pub(super) fn take_new(&self) -> Vec<String> {
@@ -157,5 +253,8 @@ impl Drop for Imports<'_> {
             qjs::JS_SetDynamicImportFunc(vm, None, ptr::null_mut());
         }
         self.queue.pending.borrow_mut().jobs.clear();
+        if self.queue.failures.is_some() {
+            let _ = self.ctx.remove_userdata::<rquickjs::Function>();
+        }
     }
 }

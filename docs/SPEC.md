@@ -1,4 +1,4 @@
-# DashDOM v2.0.2 reference
+# DashDOM v2.1.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -8,8 +8,10 @@ See the [1.x and 2.x stability policy](STABILITY.md) for the CLI and MCP guarant
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
-Use `dashdom --version`
-to identify a local build. The [conditional static reads](#conditional-static-navigation-source-build),
+This reference describes the v2.1.0 source build. Use `dashdom --version`
+and `dashdom crawl --help` to check a local installation. See the
+[upgrade guide](MIGRATION.md#upgrade-to-210) for the new script count
+option and changes to module recovery. The [conditional static reads](#conditional-static-navigation-source-build),
 [DNS rechecks](#dns-rechecks-source-build) and
 [reviewed button observations](CRAWLING.md#one-reviewed-button-source-build)
 are opt-in. Earlier versions retain their original defaults.
@@ -446,6 +448,7 @@ single-document observation.
 | `--delay-ms` | 500 | 0–60000 milliseconds between request starts across all workers |
 | `--language` | en | Request and script language tag |
 | `--javascript` | off | Run scripts in a fresh tab for each HTML document. Script requests must be anonymous same-origin GETs |
+| `--max-scripts` | 64 | 1–256 [script slots per document](CRAWLING.md#script-count-per-page). Requires `--javascript` and conflicts with `--observe-button` |
 | `--max-subrequests` | 32 | 0–128 script requests across the crawl including redirect hops. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5,000 ms of DOM and network quiet per page. Requires `--javascript` |
 | `--wait-for` | unset | Require a CSS match in addition to the idle interval. Requires `--javascript` |
@@ -467,6 +470,15 @@ Each HTML page contributes at most 256 candidate links. URLs are limited
 to 4096 bytes. The JSON report lists request outcomes, redacted URLs,
 titles and text previews. Check `blocked`, `truncated` and per-page `error`
 before treating a crawl as complete. Page text can contain private data.
+
+When the `javascript` report is present, `javascript.max_scripts` gives
+the nondefault per-page limit. An omitted field means 64. A seed denied
+by robots can lack the entire `javascript` object. With `--compare-static`,
+`pages[].control.script_candidates` counts eligible HTML script elements
+before asset loading, up to the configured limit plus one. That last
+value signals overflow and gives a lower bound. The page reports
+`error: "javascript"` with `control.initialized: false`. A smaller count
+cannot rule out a later failure while loading dependencies.
 
 ### Locator records
 
@@ -824,7 +836,8 @@ byte and task limits. A successful fetch runs in the page's QuickJS realm
 before the element receives `load`. A fetch failure fires the element's
 `error` event. An ordinary JavaScript exception during late execution
 reports a generic window `error` followed by the element's `load`. Startup
-script failures, VM errors and execution deadlines retain strict handling.
+script failures are strict by default. VM errors and execution deadlines
+can still stop a [recovery crawl](CRAWLING.md#partial-reads).
 
 This path supports external classic scripts with an empty type,
 `text/javascript` or `application/javascript`. Scripts parsed from
@@ -885,10 +898,35 @@ nonempty integrity metadata fails page initialization. External and late
 maps are ignored. Import attributes and non-JavaScript module formats
 are unsupported.
 
-Module sources, inline maps and classic scripts share the count and source
-size limits. Static dependencies link on the page thread. Deep graphs can
-exceed the QuickJS stack limit. A blocked initial dependency can fail
+Module sources, inline maps and classic scripts share the page's script
+count and 8 MiB source limit. Linking a new dependency uses a slot even
+when it has no tag in the HTML. Reusing a linked dependency costs no
+additional slot. Static dependencies link on the page thread. Deep graphs
+can exceed the QuickJS stack limit. A blocked initial dependency can fail
 navigation. Disabling JavaScript skips the graph entirely.
+
+Only `crawl --javascript --recover-scripts` can continue past certain
+module evaluation errors. After successful linking, DashDOM checks each
+entry module's evaluation promise once it settles, including after a
+top-level `await`. It can recover a native error with the direct prototype
+of `Error`, `TypeError`, `ReferenceError`, `URIError` or `EvalError`.
+Each recovered rejection adds one to `pages[].script_issues.exceptions`.
+Classic scripts, startup listeners and module evaluations share the
+64-exception allowance. Treat any [script issue](CRAWLING.md#partial-reads)
+as evidence of a partial read.
+
+Proxies, prototype lookalikes, thrown strings, `RangeError` and
+`SyntaxError` do not qualify for module evaluation recovery. Neither do
+host refusals, including `import.meta.resolve()` failures, or loader
+rejections propagated directly from `import()`. Argument conversion
+can throw before the loader sees a request. A page can catch its own
+import failure. DashDOM tracks up to 64 pending or failed dynamic imports
+by identity to distinguish loader failures from independent errors.
+If that tracker fills and another entry is needed, further module errors
+stop the read. Invalid maps, wrong module MIME types, compile or link
+errors and exhausted execution limits remain fatal. A missing or
+denied static source follows the separate rule for skipping a dependent
+module before evaluation.
 
 ### Cross-origin modules
 
@@ -1572,7 +1610,7 @@ cache DNS answers independently. IP literals need no resolver lookup.
 | HTTP limits | 10 redirects, 10 s connection timeout, 30 s per request including DNS and body, 30 s per navigation including external scripts, 8 MiB body and decoded text limit, 256 KiB request body |
 | Sessions | 32 named tabs, 32 cached origin clients per tab, 256 cookie writes per tab lifetime, 4 KiB each including replacements |
 | Storage | Per origin per tab, in memory. Up to 256 keys and 128 KiB per storage area. Closing the tab clears both storage areas |
-| DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 scripts including inline maps and module dependencies totaling up to 8 MiB, 32 MiB QuickJS heap, 512 KiB JS stack |
+| DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 script slots per document by default (1–256 for scripted crawls), 8 MiB total source including inline maps and module dependencies, 32 MiB QuickJS heap, 512 KiB JS stack |
 | Scheduling | 300 ms interrupt deadline per JS turn including initial scripts (excluding module fetch time), 512 scheduled tasks per page, 32 pending at a time |
 | Cancellation | MCP request cancellation interrupts waits and outstanding navigation. Closing a session cancels its outstanding operations. Replacing or dropping a page stops the worker and pending jobs |
 

@@ -167,6 +167,10 @@ struct CrawlArgs {
     /// Continue after recoverable script or startup listener failures and report partial reads.
     #[arg(long, requires = "javascript")]
     recover_scripts: bool,
+    /// Script slots per page, including import maps and module dependencies (1–256, default 64).
+    #[arg(long, requires = "javascript", conflicts_with = "observe_button",
+          value_parser = clap::value_parser!(u16).range(1..=256))]
+    max_scripts: Option<u16>,
     /// Maximum script GETs across this invocation (0–128, default 32).
     #[arg(long, requires = "javascript")]
     max_subrequests: Option<usize>,
@@ -396,6 +400,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                 },
                 language: args.language,
                 recover_scripts: args.recover_scripts,
+                max_scripts: args.max_scripts.map(usize::from),
                 extract: args.extract.map(|selector| CrawlExtraction {
                     selector,
                     limit: args.limit.unwrap_or(100).into(),

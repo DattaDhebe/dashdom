@@ -47,6 +47,9 @@ jobs:
           python -B benchmarks/compat/test_compat.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
           python -B benchmarks/compat/test_recovery_fixture.py -v
+          python -B benchmarks/compat/test_script_limits.py -v
+          python -B benchmarks/compat/test_script_counts.py -v
+          python -B benchmarks/compat/script_counts.py
           python -B benchmarks/compat/test_roster.py -v
           python -B benchmarks/compat/test_review_tasks.py -v
           python -B benchmarks/compat/test_collect_roster.py -v
@@ -672,17 +675,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 2.0.2
+          ## New in 2.1.0
 
-          * Concurrent first tabs share one successful compilation of the bundled browser APIs. Each tab keeps its own JavaScript runtime. See the [startup architecture](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/docs/ARCHITECTURE.md#javascript-startup).
-          * Scripted crawls skip an unused snapshot before the requested wait. Startup errors still stop strict crawls.
-          * The JavaScript bridge encodes DOM results directly without an intermediate copy. CLI and MCP calls stay the same. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/docs/MIGRATION.md#upgrade-to-202).
+          * Set a [per-page script budget](https://github.com/DattaDhebe/dashdom/blob/v2.1.0/docs/CRAWLING.md#script-count-per-page) with `crawl --javascript --max-scripts 96`. Choose 1 to 256. The default remains 64.
+          * With `--recover-scripts`, independent scripts can continue after an ordinary module error, including one rejected after top-level `await`. Inspect `pages[].script_issues` before using recovered text.
+          * Network, memory, task and exception limits stay independent. The [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.1.0/docs/MIGRATION.md#upgrade-to-210) covers checkpoint reuse and Rust configuration.
 
           ## Remaining limitations
 
-          * Recovered text can be incomplete. Module syntax and evaluation errors, invalid MIME types and task failures can still stop a read. Default navigation and MCP stay strict.
+          * Recovered text can be incomplete. Module syntax errors, uncaught dynamic import failures, invalid MIME types and task failures can still stop a read. Default navigation and MCP stay strict.
           * The [public read study](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/web-reads) covers 100 read tasks. Success on 95% of 2,000 independent website workflows remains unverified.
-          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
+          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.1.0/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
 
           ## Install
 
@@ -692,7 +695,7 @@ jobs:
 
           DashDOM supports a subset of browser APIs. The standard binary has no built-in OS sandbox. Keep private networking off for untrusted sites. The Python integrations are distributed in the source archive.
 
-          [Install and verify](https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md) Â· [Connect an agent](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md) Â· [Browser limits](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md)
+          [Install and verify](https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md) · [Connect an agent](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md) · [Browser limits](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md)
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "DashDOM $GITHUB_REF_NAME" --notes-file notes.md

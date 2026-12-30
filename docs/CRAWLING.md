@@ -1,8 +1,8 @@
 # Crawl one site
 
-This guide covers the [v1.5.0 source build](DEVELOPMENT.md).
-The [reviewed button mode](#one-reviewed-button-source-build) requires
-v1.5.0. The three examples below also work with v1.4.0.
+This guide covers the [v2.1.0 source build](DEVELOPMENT.md).
+Check `dashdom crawl --help` for the options in your installation.
+The three examples below also work with v1.4.0.
 Choose an origin you are allowed to crawl.
 The first command reads static HTML. The second runs page scripts and
 collects the links they add.
@@ -53,6 +53,7 @@ Resume an interrupted site separately from its own checkpoint.
 | `--expect-before TEXT`, `--expect-absent` | unset | Require one matching text or no matching element before the click. Choose exactly one with `--observe-button` |
 | `--recover-scripts` | off | Allow [partial reads](#partial-reads) after certain script or startup listener failures. Requires `--javascript` |
 | `--javascript` | off | Use a fresh JavaScript tab for every HTML page |
+| `--max-scripts` | 64 | 1–256 [script slots per page](#script-count-per-page). Requires `--javascript`. Incompatible with `--observe-button` |
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
 | `--idle-ms` | 150 | 1–5000 ms of DOM and network quiet. Requires `--javascript` |
 | `--wait-for` | unset | A CSS selector that must match on every HTML page. Requires `--javascript` |
@@ -262,12 +263,48 @@ The optional `control.texts` comes from the same response before script
 execution, without another page fetch. The crawler retains this control if
 script initialization or the subsequent wait fails. `control.initialized`
 tracks initialization and `control.script_candidates` counts eligible
-script elements. Neither field proves that a script changed the document.
+script elements up to the first excess candidate. Neither field proves
+that a script changed the document.
 
 The crawler honors the longer of the requested delay, applicable
 `Crawl-delay` and `Request-rate` intervals. For example, `Request-rate: 3/10`
 requires at least 3,334 ms between starts. An unsupported rate or one that
 requires more than 60 seconds between requests stops the crawl.
+
+### Script count per page
+
+Use `--max-scripts` to change how many scripts a document can load while
+keeping the network budget fixed. For example, this command allows 96 script
+slots per page and eight script or data requests across the entire crawl.
+
+```sh
+dashdom crawl https://example.org/ --javascript --max-scripts 96 \
+  --max-subrequests 8 --extract main --compare-static
+```
+
+Each page starts with a fresh limit. Eligible classic and module scripts
+and inline import maps count during the initial scan. Template contents,
+data blocks, `nomodule` classic scripts and tags excluded by the document's
+content policy do not count. The scan stops at the first excess candidate,
+before any script GET for that page. With the example above, a
+`control.script_candidates` value of 97 means **at least 97**. Expect
+`control.initialized: false`, `error: "javascript"` and no settled `texts`.
+Recovery cannot turn this failure into a partial read.
+
+The initial count excludes dependencies discovered later. New static and
+dynamic imports and inserted external classic scripts share the page's
+slots. Reusing a linked module costs no additional slot. If a required
+static import exceeds the limit, initialization fails. For example, two
+inline modules that both import the same external dependency need three
+slots even though the HTML control reports two candidates. An excess
+`import()` rejects its promise and an inserted classic script receives
+`error`. The page can handle either of those last two failures.
+
+The `javascript` report includes `max_scripts` only for a nondefault limit.
+`javascript.over_budget` counts excess request attempts. Raising the script
+count leaves the 8 MiB source budget, execution deadlines, request policy
+and exception limit unchanged. A larger count can still increase CPU and
+memory use.
 
 ### One reviewed button (source build)
 
@@ -300,7 +337,8 @@ DashDOM closes network access for this page before dispatching one click.
 A new request attempt, a second click, a popup, a form submission or a
 route change invalidates the observation. This mode excludes retries,
 checkpoints, exports, script recovery, additional discovery, structured
-extraction and selector waits.
+extraction and selector waits. Omit `--max-scripts` even for the default
+of 64.
 
 On success, `observation.initial` contains the pre-click extraction,
 `observation.clicks` is 1 and `observation.network_sealed` is true.
@@ -329,7 +367,7 @@ partial read. The extracted text can be stale or incomplete.
 | --- | --- |
 | `blocked_sources` | Script loads refused by the origin, document, robots or request policy |
 | `failed_sources` | Missing or failed script loads, including a dynamically inserted classic script that reports a load error |
-| `exceptions` | Exceptions in classic scripts and ordinary JavaScript errors in startup listeners |
+| `exceptions` | Recovered classic script exceptions, module evaluation rejections and startup listener errors |
 
 For a missing or denied static import, DashDOM skips the entire dependent
 module script. Three module tags sharing one missing file can count as
@@ -337,17 +375,26 @@ three failures with one GET. A failed dependency never supplies empty
 exports. Tags excluded by document policy before loading are outside
 these counters. Source counts saturate at 64 per category.
 
+With recovery enabled, a module that loads and links successfully can
+still throw during evaluation. DashDOM counts an eligible rejection once
+when that module's evaluation settles, even after a top-level `await`.
+An independent module can still supply the requested text. Changes made
+before the throw remain visible. Recovery neither restarts the failed
+module nor rolls back its changes.
+
 During browser-generated `readystatechange`, `DOMContentLoaded`, `load`
 and `pageshow`, a failing listener can leave later handlers free to run.
 Listener order, one-shot removal and propagation rules still apply. The
-65th recoverable exception stops the page. A late script can delay
+three paths share 64 recoverable exceptions per page. The 65th stops
+the page even with a higher script limit. A late script can delay
 `load`, so use `--wait-for` with a reliable completion marker. The
 reported counts include events through the captured document revision.
 
-Module syntax, MIME and evaluation errors, invalid import maps, task
-failures and execution limits can still stop the read. The option does
-not replay refused requests or expand network permissions. It is
-unavailable for button observations. Normal navigation and MCP stay strict.
+Only [specific module errors](SPEC.md#javascript-modules) qualify.
+Invalid import maps, module syntax, MIME or linking errors, a failed
+`await import()` that escapes the module, and execution limits can
+still stop the read. Refused requests stay refused. Button observations,
+normal navigation and MCP keep strict handling.
 
 The [local comparison](results/recovery/) shows why counters matter.
 A missing script can trigger a fallback that displays the expected
@@ -490,7 +537,11 @@ remains. The output directory can still contain an empty export, a header
 or the restored prefix. A completed queue can write its fingerprint manifest.
 
 Keep the seed, depth, pagination, canonical links, JavaScript mode, adaptive pacing and retry
-limit the same. Repeat `--require-robots` if set. Every resume reads robots rules again. It skips completed
+limit the same. Repeat `--require-robots` if set. Repeat any nondefault
+`--max-scripts` value as well. Exports and fingerprint comparisons check
+the effective script limit. A queue-only checkpoint records whether
+JavaScript is enabled and leaves the script limit to the caller.
+Every resume reads robots rules again. It skips completed
 destinations, including final
 failures. Retry counts survive a restart. Version 1 files use the default
 of zero retries. The combined queue holds at most 100 distinct URLs across all

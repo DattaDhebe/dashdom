@@ -39,6 +39,7 @@ const BINDING_BUDGET: Duration = Duration::from_secs(1);
 const TURN_BUDGET: Duration = Duration::from_millis(300);
 const HEAP_BYTES: usize = 32 * 1024 * 1024;
 const MAX_TASKS: usize = 512;
+pub(crate) const DEFAULT_SCRIPT_LIMIT: usize = 64;
 
 #[derive(Default)]
 pub(crate) struct Stores {
@@ -455,10 +456,18 @@ impl PageLoop {
         };
         context.with(|ctx| {
             let imports = dynamic::Imports::install(&ctx, modules.clone());
-            let bindings =
-                with_binding_budget(&deadline, &self.token, || self.bind(&ctx, &url, &modules));
-            let dispatch = match bindings {
-                Ok(dispatch) => dispatch,
+            let bindings = with_binding_budget(&deadline, &self.token, || {
+                let dispatch = self.bind(&ctx, &url, &modules)?;
+                let recover = if modules.recovering() {
+                    imports.register_marker(dispatch.get("markRefusal")?)?;
+                    Some(dispatch.get("recoverModule")?)
+                } else {
+                    None
+                };
+                Ok((dispatch, recover))
+            });
+            let (dispatch, recover) = match bindings {
+                Ok(pair) => pair,
                 Err(message) => {
                     let _ = ready.send(Err(message.into()));
                     return Ok(());
@@ -474,7 +483,11 @@ impl PageLoop {
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
-            let mut pending_modules = Vec::new();
+            let mut jobs = ModuleJobs {
+                imports,
+                recover,
+                pending: Vec::new(),
+            };
             let mut activated = false;
             let mut turn = |event: Value,
                             initial: Vec<Source>,
@@ -497,7 +510,7 @@ impl PageLoop {
                     if !linked {
                         self.network.observation_rejected();
                     }
-                    imports.settle(name, linked);
+                    jobs.imports.settle(name, linked);
                 } else {
                     deadline.set(Instant::now() + TURN_BUDGET);
                 }
@@ -530,18 +543,12 @@ impl PageLoop {
                 }
                 activated |= event["observeButton"] == true;
                 let mut result = dispatch_turn(
-                    &ctx,
-                    &dispatch,
-                    initial,
-                    event,
-                    &deadline,
-                    &modules,
-                    &mut pending_modules,
+                    &ctx, &dispatch, initial, event, &deadline, &modules, &mut jobs,
                 )?;
                 if !action && (result.navigation.is_some() || result.popup.is_some()) {
                     return Err(String::from("background navigation is unsupported"));
                 }
-                let requests = imports.take_new();
+                let requests = jobs.imports.take_new();
                 // A rejected task still counts even if the page catches its
                 // error or aborts it before Tokio polls the transport.
                 if self.network.observing()
@@ -591,7 +598,7 @@ impl PageLoop {
                         + started;
                     activity.epoch += 1;
                 }
-                activity.awaiting_module = !pending_modules.is_empty();
+                activity.awaiting_module = !jobs.pending.is_empty();
                 for name in requests {
                     modules.schedule(name, tasks);
                 }
@@ -881,6 +888,26 @@ fn browser_installer<'js>(
     module.get("default")
 }
 
+struct ModuleJobs<'js> {
+    imports: dynamic::Imports<'js>,
+    recover: Option<Function<'js>>,
+    pending: Vec<Promise<'js>>,
+}
+
+impl<'js> ModuleJobs<'js> {
+    fn recover_rejection(&self, reason: rquickjs::Value<'js>) -> bool {
+        // The native brand check excludes proxies and prototype lookalikes
+        // before the private installer inspects the direct prototype.
+        self.recover.as_ref().is_some_and(|recover| {
+            reason.is_error()
+                && !reason.is_uncatchable_error()
+                && !reason.is_proxy()
+                && !self.imports.rejected_import(&reason)
+                && recover.call::<_, bool>((reason,)).unwrap_or(false)
+        })
+    }
+}
+
 fn dispatch_turn<'js>(
     ctx: &Ctx<'js>,
     dispatch: &Function<'js>,
@@ -888,7 +915,7 @@ fn dispatch_turn<'js>(
     mut event: Value,
     deadline: &Cell<Instant>,
     modules: &modules::Modules,
-    pending: &mut Vec<Promise<'js>>,
+    jobs: &mut ModuleJobs<'js>,
 ) -> Result<Effects, String> {
     let failure = || {
         if Instant::now() >= deadline.get() {
@@ -903,7 +930,7 @@ fn dispatch_turn<'js>(
         }
         if source.kind == Kind::Module {
             if let Some(promise) = modules.start(ctx, index, source)? {
-                pending.push(promise);
+                jobs.pending.push(promise);
             }
             ctx.drain_jobs().map_err(|_| failure())?;
             continue;
@@ -972,12 +999,16 @@ fn dispatch_turn<'js>(
             .map_err(|_| failure())?;
         ctx.drain_jobs().map_err(|_| failure())?;
     }
-    // Top-level await may resume on a later fetch or timer turn.
-    for index in (0..pending.len()).rev() {
-        if let Some(result) = pending[index].result::<()>() {
-            pending.swap_remove(index);
-            if result.is_err() {
-                ctx.catch();
+    // Only evaluation promises reach this point. Declaration and linking
+    // errors are handled at start(). Top-level await can settle a root on
+    // a later turn. Remove it exactly once, even after a recovered rejection.
+    for index in (0..jobs.pending.len()).rev() {
+        if let Some(result) = jobs.pending[index].result::<()>() {
+            jobs.pending.swap_remove(index);
+            if let Err(error) = result {
+                if error.is_exception() && jobs.recover_rejection(ctx.catch()) {
+                    continue;
+                }
                 return Err(format!("module script: {}", failure()));
             }
         }

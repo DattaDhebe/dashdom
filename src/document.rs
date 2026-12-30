@@ -298,21 +298,42 @@ impl Dom {
         self.content = policy;
     }
 
-    pub fn scripts(&self) -> Vec<crate::script::Source> {
-        self.script_plan().0
+    pub(crate) fn scripts(&self, limit: usize) -> Option<Vec<crate::script::Source>> {
+        let mut sources = Vec::new();
+        let mut blocked = false;
+        for (kind, el) in self.eligible_scripts(&mut blocked) {
+            if sources.len() == limit {
+                return None;
+            }
+            let src = el.attr("src").map(str::to_owned);
+            let code = if src.is_none() {
+                el.text().collect()
+            } else {
+                String::new()
+            };
+            sources.push(crate::script::Source { kind, src, code });
+        }
+        Some(sources)
     }
 
-    /// An observation also needs to account for candidates rejected before
-    /// the loader sees them. Ordinary navigation keeps the eligible subset.
-    pub(crate) fn script_plan(&self) -> (Vec<crate::script::Source>, bool) {
+    /// Count the same candidates as the loader without copying their source
+    /// text into the static control. One extra candidate signals overflow.
+    pub(crate) fn script_candidates(&self, limit: usize) -> (usize, bool) {
+        let mut blocked = false;
+        let count = self.eligible_scripts(&mut blocked).take(limit + 1).count();
+        (count, blocked)
+    }
+
+    fn eligible_scripts<'a>(
+        &'a self,
+        blocked: &'a mut bool,
+    ) -> impl Iterator<Item = (crate::script::Kind, ElementRef<'a>)> + 'a {
         use crate::script::Kind;
         let mut seen_module = false;
-        let mut blocked = false;
-        let scripts = self
-            .html
+        self.html
             .root_element()
             .select(&SCRIPT)
-            .filter_map(|el| {
+            .filter_map(move |el| {
                 let kind = el.attr("type").unwrap_or("").trim().to_ascii_lowercase();
                 let kind = match kind.as_str() {
                     "module" => Kind::Module,
@@ -330,8 +351,7 @@ impl Dom {
                 {
                     return None;
                 }
-                let src = el.attr("src").map(str::to_owned);
-                if let Some(path) = &src {
+                if let Some(path) = el.attr("src") {
                     if self.resolve_url(path).is_ok_and(|url| {
                         !self.content.request(
                             crate::content_policy::Destination::Script,
@@ -339,24 +359,16 @@ impl Dom {
                             &url,
                         )
                     }) {
-                        blocked = true;
+                        *blocked = true;
                         return None;
                     }
                 } else if !self.content.inline(el.attr("nonce"), false) {
-                    blocked = true;
+                    *blocked = true;
                     return None;
                 }
                 seen_module |= kind == Kind::Module;
-                let code = if src.is_none() {
-                    el.text().collect()
-                } else {
-                    String::new()
-                };
-                Some(crate::script::Source { kind, src, code })
+                Some((kind, el))
             })
-            .take(65)
-            .collect();
-        (scripts, blocked)
     }
 
     fn is_base(el: &ElementRef<'_>) -> bool {

@@ -8,7 +8,11 @@ on:
         type: boolean
         default: false
   push:
-    branches: [codex/dashdom-v1-stability, codex/cluster-2-0, codex/crawl-recovery-2-0-1]
+    branches:
+      - codex/dashdom-v1-stability
+      - codex/cluster-2-0
+      - codex/crawl-recovery-2-0-1
+      - codex/crawl-script-budget-2-1-0
 
 permissions:
   contents: read
@@ -17,9 +21,12 @@ jobs:
   public-read:
     if: >-
       github.repository == 'DattaDhebe/dashdom' &&
+      github.ref != 'refs/heads/codex/crawl-script-budget-2-1-0' &&
+      !contains(github.event.head_commit.message, '[script-counts]') &&
       (github.event_name == 'workflow_dispatch' ||
        contains(github.event.head_commit.message, '[live-compat]') ||
        contains(github.event.head_commit.message, '[live-recover]'))
+    concurrency: dashdom-public-reads
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -49,5 +56,45 @@ jobs:
         with:
           name: public-js-read
           path: target/public-js-read.json
+          if-no-files-found: error
+          retention-days: 30
+
+  script-counts:
+    if: >-
+      github.repository == 'DattaDhebe/dashdom' &&
+      github.event_name == 'push' && !github.event.deleted &&
+      github.ref == 'refs/heads/codex/crawl-script-budget-2-1-0' &&
+      github.run_attempt == '1' &&
+      contains(github.event.head_commit.message, '[script-counts]') &&
+      !contains(github.event.head_commit.message, '[live-compat]') &&
+      !contains(github.event.head_commit.message, '[live-recover]')
+    concurrency: dashdom-public-reads
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Verify paired plan and crawler offline
+        run: |
+          python -B benchmarks/compat/test_live_workflows.py
+          python -B benchmarks/compat/script_counts.py
+          python -B benchmarks/compat/test_script_counts.py
+          cargo test --locked --release --lib crawl::
+          cargo build --release --locked --bin dashdom
+      - name: Compare default and raised script counts on three sites
+        run: >-
+          python -B benchmarks/compat/script_counts.py --live
+          --dashdom target/release/dashdom --output target/public-script-counts.json
+      - name: Save first attempts including incomplete runs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: public-script-counts
+          path: target/public-script-counts.json
           if-no-files-found: error
           retention-days: 30

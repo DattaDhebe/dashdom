@@ -122,21 +122,32 @@ GET can repeat. The [interruption test](../scripts/check_crawl_exports.py)
 compares every recovered file with an uninterrupted crawl. See the
 [crawl guide](CRAWLING.md) for the options and limits.
 
+The export settings digest also identifies the per-page script limit.
+The default of 64 keeps the previous digest. Changing that limit requires
+a new export and fingerprint baseline. A queue-only checkpoint remembers
+the JavaScript mode and relies on the caller to repeat the limit.
+
 ## How the compatibility runner reads a page
 
 The development [public read suite](../benchmarks/compat/live_workflows.py)
 starts a fresh, confined Linux process for each site. Each worker receives
 one task and makes anonymous HTTPS requests. Its scripted and static reads
 share the same document response, including the response content policy.
+The separate [script count study](../benchmarks/compat/SCRIPT_COUNTS.md)
+uses this worker on three selected sites with 64 and 256 slots. Each visit
+gets a fresh response. The two sets of observations stay separate from
+the original 100-site results.
 
 ```mermaid
 flowchart TD
-    Plan[100 declared tasks] --> Worker[One confined worker per site]
+    Plan[Fixed read tasks] --> Worker[Fresh confined worker per visit]
     Worker --> Gate[HTTPS, origin, robots and request budgets]
     Gate --> Response[One HTML response]
-    Response --> Before[Extract original text]
+    Response --> Before[Extract original text and count candidates]
     Before --> Release[Drop the control tree]
-    Release --> Active[Live document and QuickJS]
+    Release --> Scan{Initial scripts fit?}
+    Scan -->|No| Failure[Page error]
+    Scan -->|Yes| Active[Live document and QuickJS]
     Active --> Assets[Checked script requests]
     Assets --> Active
     Active --> Listeners[Dispatch startup events and process late scripts]
@@ -144,10 +155,14 @@ flowchart TD
     Ready --> After[Read matched text, links and script issue counts]
     Before --> Compare[Classify the outcome]
     After --> Compare
-    Assets --> Missing[Cache failed module imports]
+    Assets --> Missing[Missing or denied static module source]
     Missing -->|Recovery enabled| Skip[Skip dependent module root]
     Skip --> Active
-    Missing -->|Strict| Failure[Page error]
+    Missing -->|Strict| Failure
+    Active --> Rejected[Rejected module evaluation promise]
+    Rejected -->|Eligible recovery| Partial[Count one exception]
+    Partial --> Active
+    Rejected -->|Strict or ineligible| Failure
     Listeners -->|Fatal error or exhausted budget| Failure
     Failure --> Compare
     Gate --> Denied[Unavailable or blocked]
@@ -155,11 +170,32 @@ flowchart TD
     Compare --> Report[Counts and categories without page content]
 ```
 
-The [partial read option](CRAWLING.md#partial-reads) shares one exception
-budget across classic scripts and startup listeners. Only browser-generated
-readiness events use the recovery callback. Each failed module root counts
-once even when it reuses a cached refusal. A late script reports its result
-on the page thread before its handlers run.
+The [document scanner](../src/document.rs) uses the same eligibility
+checks for the static count and the live loader. The control counts up
+to one beyond the limit without copying script bodies. The loader stops
+on overflow before fetching assets. The [module graph](../src/script/modules.rs)
+shares the page's slots across classic scripts, inline maps, module
+dependencies and late insertions. A linked module can serve several roots.
+The crawl's shared GET budget and the page's source byte limit apply
+independently of the [script count](CRAWLING.md#script-count-per-page).
+
+During [partial reads](CRAWLING.md#partial-reads), each root skipped for
+a missing or denied static source counts once, even on a cached refusal.
+For roots that link, the [page loop](../src/script.rs) removes a settled
+evaluation promise exactly once. A top-level `await` can settle it on a
+later turn. Classic scripts, module rejections and browser-generated
+startup listeners share a 64-exception allowance per page.
+
+The native runtime checks that a rejected value is a catchable error and
+excludes proxies. A private [installer closure](../src/web.js) checks its
+direct prototype and tracks host refusals by identity. This path never
+reads a page-defined error name, message or stack. The
+[dynamic import bridge](../src/script/dynamic.rs) separately tracks
+loader rejections so a failed `await import()` cannot become an ordinary
+module exception. If the bridge cannot record a new entry after dropping
+resolved promises from its 64-entry buffer, it stops recovering module
+rejections for the page. See the
+[module rules](SPEC.md#javascript-modules) for eligible errors.
 
 The [dashboard](compatibility.html) reads one of four archived runs.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each

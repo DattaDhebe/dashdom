@@ -57,6 +57,7 @@ pub async fn crawl_with_button(
         || options.delay_ms < 2_000
         || settings.retries != 0
         || settings.recover_scripts
+        || settings.max_scripts.is_some()
         || settings.sitemaps
         || settings.canonical
         || settings.pagination

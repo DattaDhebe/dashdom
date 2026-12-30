@@ -16,6 +16,8 @@ mod maps;
 mod module_recovery_tests;
 mod pacing;
 mod paths;
+#[cfg(test)]
+mod script_budget_tests;
 use pacing::Pace;
 pub use pacing::PacingStats;
 mod robots;
@@ -106,6 +108,8 @@ pub struct CrawlSettings {
     pub extract: Option<CrawlExtraction>,
     /// Continue after recoverable script and startup listener failures, with explicit counters.
     pub recover_scripts: bool,
+    /// Per-document script slots (1–256, default 64). Separate from the shared GET budget.
+    pub max_scripts: Option<usize>,
     /// Execute JS in a fresh, anonymous tab for each HTML document.
     pub javascript: Option<ScriptOptions>,
     /// Additional attempts per document URL on a transient GET failure (0–3).
@@ -180,7 +184,7 @@ pub struct ScriptIssues {
 #[derive(Debug, Serialize)]
 pub struct StaticControl {
     pub texts: Vec<String>,
-    /// Script candidates after content policy checks, before network fetches.
+    /// Eligible candidates before network fetches, capped at the script limit plus one.
     pub script_candidates: usize,
     /// Distinguish initialization failures from subsequent readiness failures.
     pub initialized: bool,
@@ -208,6 +212,9 @@ impl Default for ScriptOptions {
 
 #[derive(Debug, Serialize)]
 pub struct ScriptStats {
+    /// Only emitted for a nondefault per-document limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_scripts: Option<usize>,
     pub subrequests: usize,
     pub blocked_by_robots: usize,
     pub over_budget: usize,
@@ -315,6 +322,7 @@ pub(crate) struct Access {
     track_content: bool,
     relations: Option<Relations>,
     recover_scripts: bool,
+    pub(crate) script_limit: usize,
     origin: url::Origin,
     path_prefix: Option<String>,
     outside: AtomicUsize,
@@ -523,10 +531,10 @@ async fn visit(
             let mut dom =
                 Dom::new(url.clone(), status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
             dom.apply_policy(content.clone());
-            let (scripts, blocked) = dom.script_plan();
+            let (script_candidates, blocked) = dom.script_candidates(access.script_limit);
             page.control = Some(StaticControl {
                 texts: extraction.texts(&dom),
-                script_candidates: scripts.len(),
+                script_candidates,
                 initialized: false,
             });
             if blocked && access.button.is_some() {
@@ -824,6 +832,15 @@ async fn run_crawl(
     if settings.recover_scripts && settings.javascript.is_none() {
         return Err(invalid("script recovery requires JavaScript"));
     }
+    if settings.max_scripts.is_some() && settings.javascript.is_none() {
+        return Err(invalid("a script limit requires JavaScript"));
+    }
+    let script_limit = settings
+        .max_scripts
+        .unwrap_or(crate::script::DEFAULT_SCRIPT_LIMIT);
+    if !(1..=256).contains(&script_limit) {
+        return Err(invalid("expected max_scripts between 1 and 256"));
+    }
     let mut seed = policy.parse_url(seed)?;
     seed.set_fragment(None);
     if seed.as_str().len() > MAX_URL {
@@ -874,6 +891,7 @@ async fn run_crawl(
         track_content: settings.track_content(),
         relations: settings.relations(),
         recover_scripts: settings.recover_scripts,
+        script_limit,
         origin: seed.origin(),
         path_prefix: settings.path_prefix,
         outside: AtomicUsize::new(0),
@@ -1006,6 +1024,8 @@ async fn run_crawl(
         let over_budget = access.excess.load(Ordering::Relaxed);
         report.truncated |= over_budget > 0;
         report.javascript = Some(ScriptStats {
+            max_scripts: (access.script_limit != crate::script::DEFAULT_SCRIPT_LIMIT)
+                .then_some(access.script_limit),
             subrequests: access.requests.load(Ordering::Relaxed),
             blocked_by_robots: access.denied.load(Ordering::Relaxed),
             over_budget,

@@ -535,13 +535,11 @@ impl Browser {
         history.load(url.clone(), generation, dom.revision, at);
         dom.history = history;
         let scripts = if javascript {
-            dom.scripts()
+            dom.scripts(network.script_limit())
+                .ok_or_else(|| BrowserError::Script("too many scripts".into()))?
         } else {
             Vec::new()
         };
-        if scripts.len() > 64 {
-            return Err(BrowserError::Script("too many scripts".into()));
-        }
         // Modules are deferred. QuickJS loads their roots and imports through
         // the same checked transport, sharing a module map for this page.
         let mut sources = scripts;
