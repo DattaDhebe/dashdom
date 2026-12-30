@@ -150,7 +150,9 @@ passed in all four engines. Framework coverage and additional web
 standards work remain open. A [held-open stream](results/web-api/#server-sent-events)
 checks incremental server-sent events. The [dedicated worker test](results/web-api/#dedicated-workers)
 checks startup, message ordering and snapshot copies in both directions.
-Stream reconnection, WebSocket clients and module workers remain open.
+The [WebSocket test](results/web-api/#websocket-text-messages) verifies
+two text messages and a clean close. Stream reconnection, binary
+WebSocket messages and module workers remain open.
 
 The [runtime evaluation](results/web-api/cost/#runtime-decision) keeps
 the pinned QuickJS bindings. The [two-build comparison](results/web-api/cost/)

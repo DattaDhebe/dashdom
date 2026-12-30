@@ -18,6 +18,7 @@ pub(crate) enum Destination {
     Ancestor,
     Form,
     Connect,
+    WebSocket,
     Script,
     Module,
     Worker,
@@ -36,12 +37,12 @@ impl Destination {
             Self::Script | Self::Module => &["script-src-elem", "script-src", "default-src"],
             Self::Worker => &["worker-src", "child-src", "script-src", "default-src"],
             Self::Handler => &["script-src-attr", "script-src", "default-src"],
-            Self::Connect => &["connect-src", "default-src"],
+            Self::Connect | Self::WebSocket => &["connect-src", "default-src"],
         }
     }
 }
 
-fn http_source(source: &str, kind: Destination, target: &Url) -> bool {
+fn host_source(source: &str, kind: Destination, target: &Url) -> bool {
     // A URL parser can normalize an invalid source into a different, broader
     // permission. Keep the literal path and check it against the parsed URL.
     if source.starts_with('\'')
@@ -60,7 +61,11 @@ fn http_source(source: &str, kind: Destination, target: &Url) -> bool {
     let Ok(url) = Url::parse(source) else {
         return false;
     };
-    if !matches!(url.scheme(), "http" | "https") || url.origin() != target.origin() {
+    let supported = match kind {
+        Destination::WebSocket => matches!(url.scheme(), "ws" | "wss"),
+        _ => matches!(url.scheme(), "http" | "https"),
+    };
+    if !supported || url.origin() != target.origin() {
         return false;
     }
     if path.is_empty() || path == "/" {
@@ -71,7 +76,11 @@ fn http_source(source: &str, kind: Destination, target: &Url) -> bool {
     // to require an explicit origin without a path.
     if !matches!(
         kind,
-        Destination::Connect | Destination::Script | Destination::Module | Destination::Worker
+        Destination::Connect
+            | Destination::WebSocket
+            | Destination::Script
+            | Destination::Module
+            | Destination::Worker
     ) || path != url.path()
         || path.contains("//")
         || !path
@@ -133,9 +142,9 @@ impl Policy {
         !self.blocked
             && self.lists.iter().all(|policy| {
                 if let Some(sandbox) = policy.get("sandbox") {
-                    // Without allow-same-origin the sandbox has an opaque
-                    // origin and cannot start a same-origin worker.
-                    if matches!(kind, Destination::Worker)
+                    // An opaque sandbox cannot open a same-origin worker
+                    // or socket, even with script execution enabled.
+                    if matches!(kind, Destination::Worker | Destination::WebSocket)
                         && !sandbox
                             .iter()
                             .any(|s| s.eq_ignore_ascii_case("allow-same-origin"))
@@ -147,6 +156,7 @@ impl Policy {
                         Destination::Script
                         | Destination::Module
                         | Destination::Worker
+                        | Destination::WebSocket
                         | Destination::Handler => "allow-scripts",
                         Destination::Form => "allow-forms",
                         _ => "",
@@ -200,7 +210,35 @@ impl Policy {
         })
     }
 
+    // Match the original socket URL before mapping it to an HTTP upgrade.
+    // Keep the two transport schemes distinct for explicit CSP sources.
+    pub(crate) fn web_socket(&self, document: &Url, target: &Url) -> bool {
+        if !matches!(
+            (document.scheme(), target.scheme()),
+            ("http", "ws") | ("https", "wss")
+        ) || document.host() != target.host()
+            || document.port_or_known_default() != target.port_or_known_default()
+            || !target.username().is_empty()
+            || target.password().is_some()
+            || target.fragment().is_some()
+        {
+            return false;
+        }
+        self.allows(Destination::WebSocket, |list| {
+            list.iter()
+                .any(|source| match source.to_ascii_lowercase().as_str() {
+                    "'self'" | "*" => true,
+                    "ws:" => target.scheme() == "ws",
+                    "wss:" => target.scheme() == "wss",
+                    _ => host_source(source, Destination::WebSocket, target),
+                })
+        })
+    }
+
     pub fn request(&self, kind: Destination, document: &Url, target: &Url) -> bool {
+        if matches!(kind, Destination::WebSocket) {
+            return self.web_socket(document, target);
+        }
         self.allows(kind, |list| {
             // We cannot infer trust propagation for strict-dynamic.
             if matches!(
@@ -217,7 +255,7 @@ impl Policy {
                 "*" => matches!(target.scheme(), "http" | "https"),
                 "http:" => matches!(target.scheme(), "http" | "https"),
                 "https:" => target.scheme() == "https",
-                _ => http_source(s, kind, target),
+                _ => host_source(s, kind, target),
             })
         })
     }
@@ -286,6 +324,81 @@ mod tests {
         assert!(p.request(Destination::Connect, &page, &page));
         for kind in [Destination::Base, Destination::Form, Destination::Frame] {
             assert!(!p.request(kind, &page, &page));
+        }
+    }
+
+    #[test]
+    fn socket_fallback_and_scheme_sources_are_separate_from_fetch() {
+        let page = Url::parse("https://example.org/start").unwrap();
+        let socket = Url::parse("wss://example.org/chat").unwrap();
+        let http = page.join("/chat").unwrap();
+        for (rule, allowed) in [
+            ("default-src 'none'", false),
+            ("default-src 'self'", true),
+            ("default-src 'none'; connect-src 'self'", true),
+            ("default-src *; connect-src 'none'", false),
+            ("connect-src", false),
+            ("connect-src 'none'; connect-src *", false),
+            ("connect-src ws:", false),
+            ("connect-src WSS:", true),
+            ("connect-src https:", false),
+            ("connect-src https://example.org/chat", false),
+            ("connect-src WSS://EXAMPLE.org:443/chat", true),
+            ("connect-src wss://example.org:8443", false),
+            ("sandbox allow-scripts; connect-src *", false),
+            (
+                "sandbox allow-scripts allow-same-origin; connect-src *",
+                true,
+            ),
+        ] {
+            let mut policy = Policy::default();
+            policy.add(rule);
+            assert_eq!(policy.web_socket(&page, &socket), allowed, "{rule}");
+        }
+        let mut policy = Policy::default();
+        policy.add("connect-src wss://example.org/chat");
+        assert!(policy.web_socket(&page, &socket));
+        assert!(!policy.request(Destination::Connect, &page, &http));
+        policy.add("default-src 'none'");
+        assert!(!policy.web_socket(&page, &socket));
+    }
+
+    #[test]
+    fn socket_sources_require_the_same_origin_pair_and_literal_path() {
+        let page = Url::parse("http://example.org:8123/app").unwrap();
+        let mut policy = Policy::default();
+        policy.add("connect-src ws://example.org:8123/Room/ ws://example.org:8123/exact");
+        let allowed = |path| {
+            policy.web_socket(
+                &page,
+                &Url::parse(&format!("ws://example.org:8123{path}")).unwrap(),
+            )
+        };
+        assert!(allowed("/Room/a?topic=1"));
+        assert!(allowed("/exact"));
+        for path in [
+            "/Room",
+            "/room/a",
+            "/Room-new/a",
+            "/Room/%61",
+            "/exact/path",
+        ] {
+            assert!(!allowed(path), "{path}");
+        }
+        let mut wildcard = Policy::default();
+        wildcard.add("connect-src *");
+        for target in [
+            "ws://example.org/Room/",
+            "ws://other.example.org:8123/Room/",
+            "wss://example.org:8123/Room/",
+            "http://example.org:8123/Room/",
+            "ws://user@example.org:8123/Room/",
+            "ws://example.org:8123/Room/#fragment",
+        ] {
+            assert!(
+                !wildcard.web_socket(&page, &Url::parse(target).unwrap()),
+                "{target}"
+            );
         }
     }
 

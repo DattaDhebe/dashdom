@@ -2372,6 +2372,10 @@
             });
         }
     }
+    const {WebSocket, CloseEvent} = installWebSocket({
+        observing, rejectObservation, EventTarget, MessageEvent, Event, DOMException,
+        invoke, enqueue, cancelTask, tasks:() => tasks, pending, utf8Encode, URL
+    });
     // One worker owns a cancellable host task until termination, failure or
     // a normal close. Message deliveries leave that task in the pending map.
     const workers = new WeakMap();
@@ -2901,7 +2905,8 @@
         IdleDeadline, PageTransitionEvent,
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });
-    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource, MessageEvent, Worker});
+    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource,
+        MessageEvent, Worker, WebSocket, CloseEvent});
     return message => {
         const event = parse(message);
         if (event.type === "ready") {
@@ -2919,7 +2924,7 @@
             traverse(event.delta);
         } else if (event.type === "fragment") {
             changeFragment(event.url);
-        } else if (event.type === "eventSource" || event.type === "workerMessage") {
+        } else if (event.type === "eventSource" || event.type === "workerMessage" || event.type === "webSocket") {
             pending.get(event.id)?.callback(event);
         } else if (event.type === "task") {
             const task = pending.get(event.id);

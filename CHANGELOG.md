@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Exchange [WebSocket text messages](docs/SPEC.md#websocket-text-messages)
+  on one same-origin connection per page. Handle open, message, error
+  and close events, and cancel pending connections. Automatic crawls
+  keep sockets disabled.
+
 - Run one [dedicated worker](docs/SPEC.md#dedicated-workers) per page
   at a time. Queue messages during startup, exchange snapshots with a
   same-origin classic script and terminate it from the page. Each worker

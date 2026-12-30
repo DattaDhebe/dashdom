@@ -175,6 +175,33 @@ python -B benchmarks/compat/web_api.py --suite locale --compare \
   docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
 ```
 
+## WebSocket text messages
+
+The [loopback departures board](../../../benchmarks/compat/web_socket.py)
+requests two updates over a single connection. The server checks the
+origin, request path, handshake and masked messages. The page receives
+`Café Central 08:12` and `東京 08:47`, then observes a clean close with
+code 1000 and reason `complete`. The server independently checks the
+client's close acknowledgment.
+
+| Windows build | Scripts off | Upgrade | Both replies and close |
+| --- | --- | --- | --- |
+| [DashDOM before](socket-before.json) | Page only | Missing | Failed |
+| [DashDOM after](socket-after.json) | Page only | Passed | Passed |
+| Chrome for Testing 159.0.8154.112 | Page only | Passed | Passed |
+| Edge 159.0.4402.78 | Page only | Passed | Passed |
+| Playwright Firefox 162.0.1 | Page only | Passed | Passed |
+
+The baseline is the Windows GNU debug build from `09ccbe8` used in the
+[worker test](worker-after.json). The candidate includes the WebSocket
+client. Each report includes the executable and fixture SHA-256 digests.
+The same three reference versions passed before and after the change.
+This is one local `ws` comparison. It covers neither a TLS deployment
+nor public website workflows. It adds no cases to the local API table.
+
+See [limits](../../SPEC.md#websocket-text-messages) and
+[reproduction instructions](../../../benchmarks/compat/WEB_API.md#websocket-text-messages).
+
 ## Dedicated workers
 
 The [local route planner](../../../benchmarks/compat/dedicated_worker.py)

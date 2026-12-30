@@ -1,6 +1,8 @@
 //! Exercise cancellation in a live QuickJS page, including the HTTP transport.
 #[path = "abort/event_source.rs"]
 mod event_source;
+#[path = "abort/web_socket.rs"]
+mod web_socket;
 #[path = "abort/worker.rs"]
 mod worker;
 

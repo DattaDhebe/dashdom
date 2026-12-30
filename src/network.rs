@@ -2,9 +2,11 @@
 mod event_source;
 mod events;
 mod revalidation;
+mod web_socket;
 mod worker;
 pub(crate) use event_source::EventStream;
 pub(crate) use revalidation::StoredDocument;
+pub(crate) use web_socket::{SocketCommand, WebSocket};
 #[cfg(test)]
 mod resource_tests;
 use encoding_rs::{CoderResult, Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1252, X_USER_DEFINED};

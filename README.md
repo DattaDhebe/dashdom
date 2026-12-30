@@ -237,6 +237,11 @@ also passed in all four engines. It queues a message during startup and
 checks that later edits on either side leave the posted values intact.
 DashDOM runs one same-origin classic worker at a time per page.
 
+In the [WebSocket test](docs/results/web-api/#websocket-text-messages),
+all four engines exchanged two text messages and acknowledged a clean
+close. DashDOM limits connections to the page origin and disables them
+during automated crawls.
+
 ### JavaScript interactions
 
 DashDOM, Chrome, Edge and Firefox each passed **57 of 57**

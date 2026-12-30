@@ -86,6 +86,10 @@ impl RequestLog {
         self.start_as(request, Some(origin), "Worker")
     }
 
+    pub(super) fn web_socket(&self, request: &Request, origin: &Url) -> Option<InFlight<'_>> {
+        self.start_as(request, Some(origin), "WebSocket")
+    }
+
     pub(crate) fn read(&self, after: u64, scheduled: bool) -> Option<Value> {
         let journal = self.0.lock().unwrap();
         if after > journal.sequence {

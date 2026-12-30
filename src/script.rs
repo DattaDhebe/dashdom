@@ -30,7 +30,7 @@ use url::Url;
 use crate::{
     browser::BrowserError,
     document::Dom,
-    network::{EventStream, Network, Request},
+    network::{EventStream, Network, Request, SocketCommand, WebSocket},
 };
 
 // Only the bundled installer may use the longer cold-start budget.
@@ -194,6 +194,10 @@ struct Task {
     worker: Option<String>,
     #[serde(rename = "workerPost")]
     worker_post: Option<String>,
+    #[serde(default, rename = "webSocket")]
+    web_socket: bool,
+    #[serde(rename = "socketCommand")]
+    socket_command: Option<SocketCommand>,
     #[serde(default)]
     cancellable: bool,
 }
@@ -363,6 +367,7 @@ impl PageLoop {
             // callback, including its microtasks, finishes before the next read.
             let (streams, mut deliveries) = mpsc::channel(1);
             let mut workers = HashMap::<u32, mpsc::Sender<String>>::new();
+            let mut sockets = HashMap::<u32, mpsc::Sender<SocketCommand>>::new();
             let mut cancellations = HashMap::<u32, CancellationToken>::new();
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
@@ -408,6 +413,7 @@ impl PageLoop {
                     if let Some(id) = event["id"].as_u64() {
                         cancellations.remove(&(id as u32));
                         workers.remove(&(id as u32));
+                        sockets.remove(&(id as u32));
                     }
                 }
                 activated |= event["observeButton"] == true;
@@ -443,6 +449,7 @@ impl PageLoop {
                 // POST from being sent. Later aborts drop the transport future.
                 for id in &result.aborted {
                     workers.remove(id);
+                    sockets.remove(id);
                     if let Some(token) = cancellations.remove(id) {
                         token.cancel();
                     }
@@ -453,7 +460,7 @@ impl PageLoop {
                 let scheduled = result
                     .tasks
                     .iter()
-                    .filter(|t| t.worker_post.is_none())
+                    .filter(|t| t.worker_post.is_none() && t.socket_command.is_none())
                     .count();
                 if tasks.len() + requests.len() + scheduled > 32 {
                     return Err(String::from("too many pending tasks"));
@@ -478,6 +485,17 @@ impl PageLoop {
                 }
                 for task in result.tasks {
                     let id = task.id;
+                    if let Some(command) = task.socket_command {
+                        if let Some(sender) = sockets.get(&id) {
+                            if matches!(
+                                sender.try_send(command),
+                                Err(mpsc::error::TrySendError::Full(_))
+                            ) {
+                                return Err("socket queue full".into());
+                            }
+                        }
+                        continue;
+                    }
                     if let Some(payload) = task.worker_post {
                         // A worker can close while its final reply is queued.
                         // Further posts to a closed channel are discarded.
@@ -500,20 +518,26 @@ impl PageLoop {
                     }
                     let request = task.request.is_some();
                     let cancellable = task.cancellable;
-                    let worker = if task.worker.is_some() {
+                    let transport = if task.worker.is_some() {
                         if !self.javascript || !workers.is_empty() || !request || !cancellable {
                             return Err("worker unavailable".into());
                         }
                         let (port, sender) = worker::Port::new(id, streams.clone());
                         workers.insert(id, sender);
-                        Some(port)
+                        Some(Transport::Worker(port))
+                    } else if task.web_socket {
+                        if !self.javascript || !sockets.is_empty() || !request || !cancellable {
+                            return Err("socket unavailable".into());
+                        }
+                        let (socket, sender) =
+                            WebSocket::new(EventStream::new(id, streams.clone()));
+                        sockets.insert(id, sender);
+                        Some(Transport::Socket(socket))
                     } else {
-                        None
+                        task.event_source
+                            .then(|| Transport::Events(EventStream::new(id, streams.clone())))
                     };
-                    let stream = task
-                        .event_source
-                        .then(|| EventStream::new(id, streams.clone()));
-                    let job = task.run(self.network.clone(), url.clone(), stream, worker);
+                    let job = task.run(self.network.clone(), url.clone(), transport);
                     if cancellable {
                         let token = CancellationToken::new();
                         cancellations.insert(id, token.clone());
@@ -684,6 +708,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
             "const installLocale = ",
             include_str!("script/locale.js"),
             ";\n",
+            "const installWebSocket = ",
+            include_str!("script/web_socket.js"),
+            ";\n",
             "const installIndexedDB = ",
             include_str!("script/indexed.js"),
             ";\nexport default ",
@@ -827,24 +854,41 @@ fn dispatch_turn<'js>(
     serde_json::from_str(&result).map_err(|_| "invalid page action".to_owned())
 }
 
+enum Transport {
+    Events(EventStream),
+    Worker(worker::Port),
+    Socket(WebSocket),
+}
+
 impl Task {
-    async fn run(
-        self,
-        network: Arc<Network>,
-        origin: Url,
-        stream: Option<EventStream>,
-        worker: Option<worker::Port>,
-    ) -> Value {
+    async fn run(self, network: Arc<Network>, origin: Url, transport: Option<Transport>) -> Value {
         let id = self.id;
         if let Some(request) = self.request {
-            if let (Some(port), Some(name)) = (worker, self.worker) {
-                return if port.run(network, origin, request.url, name).await.is_ok() {
+            if let Some(Transport::Socket(socket)) = transport {
+                return match socket.run(&network, &origin, &request.url).await {
+                    Ok((code, reason)) => {
+                        json!({"type":"task","id":id,"status":101,"code":code,"reason":reason})
+                    }
+                    Err(()) => json!({"type":"task","id":id,"error":"socket unavailable"}),
+                };
+            }
+            if let Some(Transport::Worker(port)) = transport {
+                return if port
+                    .run(
+                        network,
+                        origin,
+                        request.url,
+                        self.worker.unwrap_or_default(),
+                    )
+                    .await
+                    .is_ok()
+                {
                     json!({"type":"task","id":id,"status":200})
                 } else {
                     json!({"type":"task","id":id,"error":"worker unavailable"})
                 };
             }
-            if let Some(stream) = stream {
+            if let Some(Transport::Events(stream)) = transport {
                 // An open or message turn keeps the request active. Only
                 // this terminal task (or cancellation) retires the request.
                 let _ = network.event_source(request, &origin, &stream).await;

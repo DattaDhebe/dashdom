@@ -12,7 +12,7 @@ const DEADLINE: Duration = Duration::from_secs(5);
 type Delivery = (Value, oneshot::Sender<()>);
 
 pub(crate) struct EventStream {
-    id: u32,
+    pub(super) id: u32,
     sender: mpsc::Sender<Delivery>,
 }
 
@@ -88,8 +88,8 @@ impl EventStream {
         Self { id, sender }
     }
 
-    async fn deliver(&self, event: Value) -> Result<(), BrowserError> {
-        let closed = || BrowserError::Script("EventSource delivery cancelled".into());
+    pub(super) async fn deliver(&self, event: Value) -> Result<(), BrowserError> {
+        let closed = || BrowserError::Script("stream delivery cancelled".into());
         let (ack, wait) = oneshot::channel();
         self.sender.send((event, ack)).await.map_err(|_| closed())?;
         wait.await.map_err(|_| closed())

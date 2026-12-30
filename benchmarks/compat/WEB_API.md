@@ -99,6 +99,26 @@ These are focused local API checks. They contribute zero public website
 passes. They do not exercise network fetches, live streaming, binary
 response bodies or the full set of DOM mutation algorithms.
 
+### WebSocket text messages
+
+The [socket fixture](web_socket.py) serves one loopback document. With
+scripting off it expects only the page GET. With scripting on the server
+requires a single upgrade at the expected URL with the document's
+origin. It checks two masked client messages, returns two Unicode
+replies and requires a masked close acknowledgment. A clean close
+in the DOM and an acknowledgment on the wire must both be present.
+
+```sh
+python -B benchmarks/compat/web_socket.py --dashdom target/release/dashdom \
+  --browser chrome --browser edge --browser firefox
+python -B benchmarks/compat/test_web_socket.py
+cargo test --test abort web_socket::
+```
+
+The [paired reports](../../docs/results/web-api/#websocket-text-messages)
+compare one local text workflow. The native tests also cover rejected
+upgrades, cancellation, ping/pong and a client-initiated close.
+
 ### Dedicated workers
 
 The [worker fixture](dedicated_worker.py) serves one document on loopback.

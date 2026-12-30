@@ -1137,6 +1137,50 @@ Storage remains in memory by default. Only preferences selected in an
 explicit origin-bound profile can survive a process restart. There is
 no cross-tab sharing or storage-event delivery.
 
+### WebSocket text messages
+
+The v1.6 development build supports one active
+[WebSocket](https://websockets.spec.whatwg.org/) per page. Read a
+live update from the same origin and close as soon as it arrives.
+
+```js
+const feed = new WebSocket("/room");
+feed.onopen = () => feed.send("board");
+feed.onmessage = event => {
+    document.querySelector("output").textContent = event.data;
+    feed.close(1000, "done");
+};
+feed.onerror = () => {
+    document.querySelector("output").textContent = "Live updates unavailable";
+};
+```
+
+Relative URLs resolve against the document base. The client uses
+`ws` on HTTP pages and `wss` on HTTPS pages. It requires the same host
+and effective port. The HTTP equivalent must pass the process network
+policy, origin allowlist and frame restrictions. The socket URL must pass
+CSP `connect-src`, with `default-src` as fallback. Credentials in the
+URL, fragments, redirects and automatic crawl connections are rejected.
+The HTTP/1.1 upgrade uses the page cookie jar. Only a verified upgrade
+can set cookies. The journal records the equivalent HTTP endpoint and
+upgrade status, omitting query parameters and messages.
+
+| Limit | Behavior |
+| --- | --- |
+| Lifetime | Five seconds including the handshake, callbacks and close |
+| Text | 16 KiB UTF-8 per message, 32 messages and 64 KiB total per direction |
+| Input | 128 KiB of frames after upgrade, up to 32 ping or pong messages |
+| Close | Code 1000 or 3000 through 4999, reason up to 123 UTF-8 bytes |
+
+Check `readyState` or wait for `open` before sending. `bufferedAmount`
+tracks queued bytes. The receiver handles fragmented text and ping/pong.
+Closing while connecting cancels the upgrade. An unsuccessful connection
+or transport failure dispatches `error`, then `close` with code 1006,
+an empty reason and `wasClean` set to false. An open connection keeps
+the page busy, so wait for the answer or close the socket before waiting
+for idle. Binary messages, subprotocols and extensions are unsupported.
+See the [local browser comparison](results/web-api/#websocket-text-messages).
+
 ### Dedicated workers
 
 The v1.6 development build can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)

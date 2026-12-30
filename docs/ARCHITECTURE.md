@@ -287,6 +287,39 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### WebSocket text messages
+
+The [socket task](../src/network/web_socket.rs) checks the original
+`ws` or `wss` URL against the page policy. It maps the URL to HTTP or
+HTTPS for network admission, DNS pinning, TLS, cookies and the upgrade.
+Automatic crawls cannot open a socket. After a verified HTTP 101,
+Tungstenite handles masking, frame reassembly and control frames.
+
+```mermaid
+sequenceDiagram
+    participant P as Page
+    participant T as Socket task
+    participant S as Same-origin service
+    P->>T: Request a connection
+    T->>S: Upgrade with the page origin
+    S-->>T: HTTP 101 with matching accept value
+    T-->>P: Dispatch open
+    P->>T: Queue text
+    T->>S: Send a masked frame
+    T-->>P: Update bufferedAmount
+    S-->>T: Send a text message
+    T-->>P: Dispatch message
+    P->>T: Finish callbacks and request close
+    T->>S: Send close
+    S-->>T: Acknowledge close
+    T-->>P: Retire the task and dispatch close
+```
+
+Each delivery uses the same acknowledgment path as server-sent events.
+The page has a bounded command queue. Only the pending socket task owns
+the connection. Cancellation drops the transport and discards further
+deliveries. See [limits and error behavior](SPEC.md#websocket-text-messages).
+
 ### Dedicated workers
 
 The page owns the [script loader](../src/network/worker.rs). Only the
