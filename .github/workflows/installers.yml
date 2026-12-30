@@ -8,13 +8,13 @@ on:
       - .github/workflows/installers.yml
       - scripts/package_wheel.py
       - scripts/package_linux.sh
-      - docs/winget/DattaDhebe.DashDOM/1.8.0/**
+      - docs/winget/DattaDhebe.DashDOM/1.9.0/**
 
 permissions:
   contents: read
 
 concurrency:
-  group: dashdom-installers-v1.8.0
+  group: dashdom-installers-v1.9.0
   cancel-in-progress: false
 
 jobs:
@@ -30,12 +30,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.8.0 --dir source -p SHA256SUMS \
-            -p 'dashdom-1.8.0-aarch64-apple-darwin.tar.gz' \
-            -p 'dashdom-1.8.0-x86_64-apple-darwin.tar.gz' \
-            -p 'dashdom-1.8.0-aarch64-unknown-linux-gnu.tar.gz' \
-            -p 'dashdom-1.8.0-x86_64-unknown-linux-gnu.tar.gz' \
-            -p 'dashdom-1.8.0-x86_64-pc-windows-msvc.zip'
+          gh release download v1.9.0 --dir source -p SHA256SUMS \
+            -p 'dashdom-1.9.0-aarch64-apple-darwin.tar.gz' \
+            -p 'dashdom-1.9.0-x86_64-apple-darwin.tar.gz' \
+            -p 'dashdom-1.9.0-aarch64-unknown-linux-gnu.tar.gz' \
+            -p 'dashdom-1.9.0-x86_64-unknown-linux-gnu.tar.gz' \
+            -p 'dashdom-1.9.0-x86_64-pc-windows-msvc.zip'
           python3 -B scripts/package_wheel.py source --verify-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -75,12 +75,12 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           python -B scripts/package_wheel.py source "$PLATFORM"
-          python -m pip install --no-index --no-deps --find-links dist dashdom==1.8.0
+          python -m pip install --no-index --no-deps --find-links dist dashdom==1.9.0
           python - <<'PY'
           import pathlib, shutil, subprocess
           cli = pathlib.Path(shutil.which("dashdom"))
           assert cli.read_bytes() == (pathlib.Path("staging") / cli.name).read_bytes()
-          assert subprocess.check_output([cli, "--version"], text=True).strip() == "dashdom 1.8.0"
+          assert subprocess.check_output([cli, "--version"], text=True).strip() == "dashdom 1.9.0"
           PY
       - name: Build and verify Debian and RPM packages
         if: runner.os == 'Linux'
@@ -92,11 +92,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          manifest=docs/winget/DattaDhebe.DashDOM/1.8.0
+          manifest=docs/winget/DattaDhebe.DashDOM/1.9.0
           sha=$(sha256sum source/*.zip | cut -d' ' -f1)
-          grep -F "InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v1.8.0/dashdom-1.8.0-x86_64-pc-windows-msvc.zip" "$manifest"/*.installer.yaml
+          grep -F "InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v1.9.0/dashdom-1.9.0-x86_64-pc-windows-msvc.zip" "$manifest"/*.installer.yaml
           grep -iF "InstallerSha256: $sha" "$manifest"/*.installer.yaml
-          python -m zipfile -c dist/dashdom-1.8.0-winget.zip "$manifest"/*.yaml
+          python -m zipfile -c dist/dashdom-1.9.0-winget.zip "$manifest"/*.yaml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: installer-${{ matrix.platform }}
@@ -107,17 +107,21 @@ jobs:
 
   publish:
     needs: build
+    if: github.repository == 'DattaDhebe/dashdom' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: installer-*
           path: dist
           merge-multiple: true
-      - name: Add verified installers without replacing any published assets
+      - name: Check installer outputs and existing release files
+        id: prepare
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,9 +130,20 @@ jobs:
           test "$(find . -name '*.whl' | wc -l)" -eq 5
           test "$(find . -name '*.deb' | wc -l)" -eq 2
           test "$(find . -name '*.rpm' | wc -l)" -eq 2
-          sha256sum *.whl *.deb *.rpm dashdom-1.8.0-winget.zip > SHA256SUMS-installers
+          sha256sum *.whl *.deb *.rpm dashdom-1.9.0-winget.zip > SHA256SUMS-installers
           sha256sum --check --strict SHA256SUMS-installers
-          gh release view v1.8.0 --repo "$GITHUB_REPOSITORY" --json assets > ../release.json
+          test -s dashdom-1.9.0-1.aarch64.rpm
+          test -s dashdom-1.9.0-1.x86_64.rpm
+          test -s dashdom-1.9.0-py3-none-macosx_10_12_x86_64.whl
+          test -s dashdom-1.9.0-py3-none-macosx_11_0_arm64.whl
+          test -s dashdom-1.9.0-py3-none-manylinux_2_35_aarch64.whl
+          test -s dashdom-1.9.0-py3-none-manylinux_2_35_x86_64.whl
+          test -s dashdom-1.9.0-py3-none-win_amd64.whl
+          test -s dashdom-1.9.0-winget.zip
+          test -s dashdom_1.9.0-1_amd64.deb
+          test -s dashdom_1.9.0-1_arm64.deb
+          test "$(find . -mindepth 1 | wc -l)" -eq 11
+          gh release view v1.9.0 --repo "$GITHUB_REPOSITORY" --json assets > ../release.json
           if jq -e 'any(.assets[]; .name == "SHA256SUMS-installers")' ../release.json >/dev/null; then
             for file in *.whl *.deb *.rpm *.zip; do
               jq -e --arg file "$file" 'any(.assets[]; .name == $file)' ../release.json >/dev/null
@@ -146,7 +161,56 @@ jobs:
               files+=("$file")
             fi
           done
+          : > ../pending
+          for file in "${files[@]}"; do
+            echo "$file" >> ../pending
+          done
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+      - name: Sign the checked release files
+        if: steps.prepare.outputs.publish == 'true'
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: 'dist/*'
+          create-storage-record: false
+      - name: Verify every signed file against this workflow and source revision
+        if: steps.prepare.outputs.publish == 'true'
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          test -s "$BUNDLE"
+          for asset in dist/*; do
+            test -s "$asset"
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --bundle "$BUNDLE" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/installers.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
+              --deny-self-hosted-runners
+          done
+          cp -- "$BUNDLE" installers.jsonl
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+      - name: Retain the verified release provenance bundle
+        if: steps.verify.outputs.verified == 'true'
+        id: retain
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: provenance-installers-${{ github.run_id }}-${{ github.run_attempt }}
+          path: installers.jsonl
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload verified files without overwriting existing downloads
+        if: steps.verify.outputs.verified == 'true' && steps.retain.outputs.artifact-id != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum --check --strict SHA256SUMS-installers
+          mapfile -t files < ../pending
           if (( ${#files[@]} )); then
-            gh release upload v1.8.0 --repo "$GITHUB_REPOSITORY" "${files[@]}"
+            gh release upload v1.9.0 --repo "$GITHUB_REPOSITORY" "${files[@]}"
           fi
-          gh release upload v1.8.0 --repo "$GITHUB_REPOSITORY" SHA256SUMS-installers
+          gh release upload v1.9.0 --repo "$GITHUB_REPOSITORY" SHA256SUMS-installers

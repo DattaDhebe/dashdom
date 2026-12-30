@@ -357,6 +357,11 @@ was rebuilt and compares both digests. This exercises one job with a warm
 dependency cache. Compare results from separate jobs before making wider
 claims about reproducibility.
 
+The [v1.9.0 comparison](results/rebuilds/v1.9.0/) matched on all six
+platforms across separate candidate and release runs of the same commit.
+These are hashes of the native executables. Archive metadata, installer
+packages and independently provisioned toolchains are outside this check.
+
 On [development revision 511c332](https://github.com/DattaDhebe/dashdom/commit/511c3324d253c51492219cb3717dcd24f4dc31b4),
 both Windows jobs produced the same bytes on the second link. Each
 digest also matches the executable used for that job's startup test.

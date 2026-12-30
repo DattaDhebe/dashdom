@@ -239,6 +239,10 @@ on Linux and Windows. OTLP export writes a local file.
 
 ## v1.9.0 · Production readiness
 
+The [release checks](results/v1.9.0/) measured five launches per platform.
+All six runners met the targets for startup, idle memory and executable size.
+The Windows browser comparison measures a separate local workload.
+
 The [short session test](results/engine-8fd8e8d/) verified ten rounds
 of 100 concurrent sessions. It also reports local task latency and
 sampled memory separately. The [rebuild comparison](results/rebuilds/v1.5.0/)
