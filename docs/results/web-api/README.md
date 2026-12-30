@@ -22,6 +22,36 @@ separately. The first set took longer on both schedules and used 124 KiB
 more sampled private memory. In the later [real-time API trial](cost/#event-streams-workers-and-sockets),
 both timing intervals included zero change.
 
+## Definition timing
+
+A page can register a `whenDefined()` handler before the matching class
+exists. When the class is registered, the browser runs upgrade callbacks
+synchronously. The waiting handler runs after `define()` returns but before
+the promise jobs those callbacks scheduled.
+
+Four additional [local cases](../../../benchmarks/compat/definition_cases.py)
+tested that order on two Windows GNU development builds. They are separate
+from the 74 historical tests. The older HTML replacement difference remains.
+
+| Case | [388e558](definition-before.json) | [7f672c9](definition-after.json) | Chrome, Edge and Firefox in both runs |
+| --- | --- | --- | --- |
+| Constructor and connection jobs | Mismatch | Pass | Pass |
+| Multiple handlers and attribute changes | Mismatch | Pass | Pass |
+| Nested element registration | Mismatch | Pass | Pass |
+| No existing element | Pass | Pass | Pass |
+
+[Before](https://github.com/DattaDhebe/dashdom/commit/388e558e92e8c0852d56dfcdab720357500e2d98) and
+[after](https://github.com/DattaDhebe/dashdom/commit/7f672c9feed3e4126a51652107e76c6f97f3f0a7) used
+the same four documents. Each engine loaded each document twice, with
+scripts disabled and enabled. Chrome for Testing 159.0.8154.112, Edge
+159.0.4402.78 and Playwright Firefox 162.0.1 returned the expected arrays
+in both trials. These reports record pass or mismatch against the full
+array. The comparisons exercise local behavior only.
+
+```sh
+python -B benchmarks/compat/web_api.py --suite definition --compare docs/results/web-api/definition-before.json docs/results/web-api/definition-after.json
+```
+
 ## MutationObserver and Response
 
 The original engine matched **0 of 16** expected answers. The updated

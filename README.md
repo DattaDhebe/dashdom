@@ -319,6 +319,11 @@ eight SPA history cases, eight in-memory IndexedDB cases and
 [ten locale checks](docs/results/web-api/#locale-identifiers).
 The tests run on local documents and add no public website passes.
 
+The v2.0 candidate also matched Chrome, Edge and Firefox on all four
+[custom element timing checks](docs/results/web-api/#definition-timing).
+The previous build matched one. These checks cover the order of pending
+`whenDefined()` handlers and promise jobs created during element upgrades.
+
 In a [separate event stream test](docs/results/web-api/#server-sent-events),
 all four delivered two messages while the server kept the response open.
 DashDOM supports one bounded, same-origin subscription

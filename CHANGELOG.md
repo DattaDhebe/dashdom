@@ -6,6 +6,9 @@ Existing CLI and MCP integrations keep the [1.x contract](docs/STABILITY.md).
 This release adds a small Rust interface and optional host tools for running
 multiple static readers. A local installation still runs on its own.
 
+- Run pending custom element definition handlers before promise jobs
+  from constructors and lifecycle callbacks. The [four timing checks](docs/results/web-api/#definition-timing)
+  now agree with Chrome, Edge and Firefox.
 - Embed a [Rust reader](docs/RUST.md) with a fixed HTTPS origin and a
   bounded text window. The [2.x guarantee](docs/RUST.md#compatibility-in-2x)
   covers this interface. Pin other Rust internals to a tested revision.

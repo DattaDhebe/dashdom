@@ -1,0 +1,71 @@
+{
+  "format": "dashdom-local-definition-v1",
+  "started_utc": "2026-12-30T10:23:32.096395+00:00",
+  "suite_sha256": "0f118c84136f313ffc183f97ae9aa0a26415c58f50da18680cee502766fc56ab",
+  "dashdom_sha256": "5d2ceb7b32d41589c395f39b34ae61beafc0677b264e16cbffa95f6a23f48f46",
+  "versions": {
+    "dashdom": "dashdom 2.0.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 4,
+    "results": {
+      "dashdom": {
+        "pass": 4
+      },
+      "chrome": {
+        "pass": 4
+      },
+      "edge": {
+        "pass": 4
+      },
+      "firefox": {
+        "pass": 4
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": 4,
+    "verified_by_all_four": 4
+  },
+  "cases": [
+    {
+      "id": "definition-pending",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "definition-observed",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "definition-nested",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "definition-empty",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

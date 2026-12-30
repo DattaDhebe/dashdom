@@ -105,6 +105,7 @@ jobs:
           python -B benchmarks/compat/web_api.py --compare docs/results/web-api/before.json docs/results/web-api/after.json
           python -B benchmarks/compat/web_api.py --suite data --compare docs/results/web-api/data-before.json docs/results/web-api/data-after.json
           python -B benchmarks/compat/web_api.py --suite locale --compare docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
+          python -B benchmarks/compat/web_api.py --suite definition --compare docs/results/web-api/definition-before.json docs/results/web-api/definition-after.json
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q
@@ -639,6 +640,7 @@ jobs:
 
           ## New in 2.0.0
 
+          * Match the three reference browsers on four [custom element timing checks](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/web-api#definition-timing).
           * Embed the [Rust static reader](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/docs/RUST.md). Use [Go](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/go) or [Java](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/java) clients. The 1.x CLI and MCP contracts continue in 2.x. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/docs/MIGRATION.md#upgrade-to-200).
           * Share approved reading lists through a [static worker queue](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/cluster) with roles, quotas and retention controls. Each read starts a fresh worker with JavaScript disabled.
           * Add [human review](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/integrations/workflows/APPROVALS.md) to a button action on a separate interactive tab.

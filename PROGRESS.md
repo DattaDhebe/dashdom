@@ -4,6 +4,10 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 2.0.0
 
+The [custom element trial](docs/results/web-api/#definition-timing) improved
+from one to four matches in four tests. The updated build also passed
+all 74 earlier local API tests and replayed the v1.0.0 clients locally.
+
 The [six-browser trial](docs/results/engine-4275478/) recorded 1,600
 correct answers per browser. For 20 tasks the DashDOM median was
 107.0 ms. The highest private memory sample in a separate run was
