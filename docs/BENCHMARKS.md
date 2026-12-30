@@ -15,6 +15,7 @@ all three parts of each study. The downloadable Windows build uses MSVC.
 
 | Development build | Median | Highest sampled private memory | All six browsers |
 | --- | ---: | ---: | --- |
+| [v1.9 · 8fd8e8d](results/engine-8fd8e8d/) | 107.6 ms | 7.9 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=8fd8e8d) |
 | [v1.8 · 113c270](results/engine-113c270/) | 123.2 ms | 8.1 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=113c270) |
 | [v1.7 · 9831804](results/engine-9831804/) | 172.0 ms | 8.5 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=9831804) |
 | [v1.6 · 679d0c7](results/engine-679d0c7/) | 232.5 ms | 8.3 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=679d0c7) |
@@ -27,11 +28,11 @@ all three parts of each study. The downloadable Windows build uses MSVC.
 
 Machine load varied. These cross-run differences cannot isolate an engine
 change. Two endurance tests ran at one-minute intervals during
-the latest study. The 95th percentile for DashDOM was 179.5 ms.
-The [report](results/engine-113c270/timing/report.json) includes the
+the latest study. The 95th percentile for DashDOM was 176.1 ms.
+The [report](results/engine-8fd8e8d/timing/report.json) includes the
 distribution for every browser. Speedups compare medians within one run.
 
-[Short concurrency trials](results/engine-113c270/#concurrent-sessions-and-connections)
+[Short concurrency trials](results/engine-8fd8e8d/#concurrent-sessions-and-connections)
 measure overlap and working sets across four processes. The
 [static CLI study](results/cli-5c0e7ed/) compares fresh processes
 on two page sizes. Each study uses a different memory measure.

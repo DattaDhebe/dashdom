@@ -305,6 +305,21 @@ published checksums separately from signature verification. Verify that
 both checks pass. Provenance identifies the build workflow and source.
 It gives no independent assessment of the software or its isolation.
 
+## Compare native builds
+
+Run [the comparator](../scripts/compare_rebuilds.py) with the six candidate
+and six tag measurements for one source revision. It rejects a reused
+workflow run, duplicate jobs and platform changes. Add `--require-all`
+to require identical SHA-256 digests on every platform.
+
+The [v1.5.0 pair](results/rebuilds/v1.5.0/) matched on Linux and macOS.
+Both Windows binaries differed. The v1.9 workflow passes `/Brepro` to the
+MSVC linker and [repeats the link](../scripts/check_windows_relink.ps1)
+after changing only the input modification time. CI checks that the output
+was rebuilt and compares both digests. This exercises one job with a warm
+dependency cache. Compare results from separate jobs before making wider
+claims about reproducibility.
+
 ## Publishing each version
 
 1. Put one release version, its changelog, limitations and source changes
