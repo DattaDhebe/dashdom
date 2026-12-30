@@ -215,6 +215,10 @@ See the [upgrade checks](CLIENTS.md#verify-installed-python-and-node-sdks) for b
 
 ## v1.8.0 · Developer tools
 
+The [release checks](results/v1.8.0/) measured five launches per platform.
+All six runners met the targets for startup, idle memory and executable size.
+The Windows browser comparison measures a separate local workload.
+
 The [Windows comparison](results/engine-113c270/) includes the inspector
 fields in the executable. The timed workload left diagnostics off. Use
 [benchmark history](history.html) to review individual studies.
