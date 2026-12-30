@@ -1,0 +1,23 @@
+{
+  "source": "85e66eac7ff9fb0496274fdcb392f3e8ec319538",
+  "run": "https://github.com/DattaDhebe/dashdom/actions/runs/52723032396/job/163173326139",
+  "docker": {
+    "status": "passed",
+    "image": "sha256:e6e3b66218a2fa3dc8e8684097a165188c96bac48b565957155da9f5b697fef9",
+    "executable_sha256": "ef24c596524739f6be5386e520a5fbdcda392a50ba9f39b5b27baca321f2b6ae",
+    "uid": 65532,
+    "network": "none",
+    "mismatched_binding": "rejected",
+    "reserved_destination": "failed_closed"
+  },
+  "legacy": {
+    "schema": "dashdom-legacy-clients-v1",
+    "status": "passed",
+    "baseline": "1.0.0",
+    "baseline_commit": "a135112c697a57ea57decbb577737683bdc0d5ee",
+    "phase": "complete",
+    "executable_sha256": "ef24c596524739f6be5386e520a5fbdcda392a50ba9f39b5b27baca321f2b6ae",
+    "tool_schemas": 22,
+    "client_loopback_requests": 11
+  }
+}

@@ -15,7 +15,9 @@ The [native overlap trial](docs/results/static-sessions/) passed with
 loopback reads on a single Windows workstation. The [worker coordinator](integrations/cluster/)
 and [human review helper](integrations/workflows/APPROVALS.md) have separate
 checks. The coordinator completed two public project page reads and
-skipped duplicate jobs. Container deployment remains unverified.
+skipped duplicate jobs. The [Linux Docker test](docs/results/worker-85e66ea/)
+verified an unprivileged reader with networking disabled. Kubernetes
+and live multi-host deployment remain unverified.
 
 The [Rust reader](docs/RUST.md), [Go client](integrations/go/) and
 [Java client](integrations/java/) each read the public install page.

@@ -258,7 +258,8 @@ The development branch includes an [embedded reader](RUST.md),
 [Go](../integrations/go/) and [Java](../integrations/java/) integrations
 and a [static read coordinator](../integrations/cluster/). Its in-memory
 queue admits named resources and tracks bounded usage by workspace.
-[Deployment examples](../integrations/cluster/deploy/) have offline checks.
+The [Linux Docker check](results/worker-85e66ea/) exercised one network-disabled
+worker. The [Kubernetes example](../integrations/cluster/deploy/) has offline checks.
 Two [native session checks](results/static-sessions/) reached 500
 simultaneous static tabs on one Windows host. A separate
 [human approval checkpoint](../integrations/workflows/APPROVALS.md)
