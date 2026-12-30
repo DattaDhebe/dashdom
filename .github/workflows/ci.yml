@@ -127,6 +127,7 @@ jobs:
         run: |
           python -B benchmarks/compat/sessions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/test_soak.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/test_seven_day.py --dashdom target/release/dashdom --version "$(target/release/dashdom --version | cut -d' ' -f2)" -v
           python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
@@ -547,7 +548,7 @@ jobs:
 
           DashDOM supports a subset of browser APIs. The standard binary has no built-in OS sandbox. Keep private networking off for untrusted sites. The Python integrations are distributed in the source archive.
 
-          [Install and verify](https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md) · [Connect an agent](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md) · [Browser limits](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md)
+          [Install and verify](https://github.com/DattaDhebe/dashdom/blob/main/docs/INSTALL.md) Â· [Connect an agent](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md) Â· [Browser limits](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md)
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "DashDOM $GITHUB_REF_NAME" --notes-file notes.md

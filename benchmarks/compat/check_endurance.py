@@ -17,16 +17,16 @@ def number(value, low, high):
     return value
 
 
-def release_means(memory, peak, rounds):
+def release_means(memory, peak, rounds, *, hours=24):
     # Older v1 reports contain only the final release and the global peak.
-    if "release_hours" not in memory:
+    if hours == 24 and "release_hours" not in memory:
         return []
-    buckets = memory["release_hours"]
-    require(isinstance(buckets, list) and len(buckets) == 24, "Missing hourly memory observations")
+    buckets = memory.get("release_hours")
+    require(isinstance(buckets, list) and len(buckets) == hours, "Missing hourly memory observations")
     total_count = 0
     means = []
     for hour, bucket in enumerate(buckets, 1):
-        require(number(bucket["hour"], 1, 24) == hour, "Unordered memory observations")
+        require(number(bucket["hour"], 1, hours) == hour, "Unordered memory observations")
         count = number(bucket["count"], 1, rounds)
         total_count += count
         low = number(bucket["minimum"], 1, peak)
@@ -39,24 +39,26 @@ def release_means(memory, peak, rounds):
     return means
 
 
-def verify(data, digest, max_mib):
+def verify(data, digest, max_mib, *, hours=24):
+    require(hours in (24, 168), "Unsupported duration")
+    seconds = hours * 3600
     require(data["schema"] == "dashdom-soak-v1" and data["origin"] == "loopback"
             and re.fullmatch("[0-9a-f]{64}", digest) and digest == data["executable_sha256"],
             "Expected one loopback trial with the specified executable digest")
     require(data["status"] == "passed" and data["phase"] == "complete" and data["clean_exit"] is True
             and "reason" not in data,
             "Trial has not completed successfully with a clean exit")
-    require(data["requested_seconds"] == 86400 and data["requested_rounds"] is None
+    require(data["requested_seconds"] == seconds and data["requested_rounds"] is None
             and data["sessions_per_worker"] == [25] * 4 and data["sessions"] == 100
             and data["peak_pending_initial_requests"] == data["peak_open_sessions"] == 100,
-            "Expected 24 hours with 100 overlapping sessions on four workers")
+            f"Expected {hours} hours with 100 overlapping sessions on four workers")
 
     timeout = number(data["round_timeout_seconds"], 1, 30)
     spacing = number(data["interval_ms"], 100, 60000)
     elapsed = data["elapsed_seconds"]
-    require(type(elapsed) in (float, int) and math.isfinite(elapsed) and elapsed >= 86400,
+    require(type(elapsed) in (float, int) and math.isfinite(elapsed) and elapsed >= seconds,
             "Short or invalid duration")
-    rounds = number(data["rounds_passed"], 1, 864002)
+    rounds = number(data["rounds_passed"], 1, seconds * 10 + 2)
     active = number(data["active_ms"], 1, math.ceil(elapsed * 1000 + rounds / 2))
     gap = number(data["max_start_gap_ms"], 1, spacing + timeout * 1000)
     # Include one startup-to-first-round gap and the last round's deadline.
@@ -89,7 +91,7 @@ def verify(data, digest, max_mib):
         number(memory[key], 1, peak)
     return dict(sha256=digest, seconds=elapsed, active_ms=active, rounds=rounds, sessions_per_round=100,
                 samples=samples, requests=data["requests"], peak_sampled_bytes=peak,
-                hourly_mean_release_bytes=release_means(memory, peak, rounds),
+                hourly_mean_release_bytes=release_means(memory, peak, rounds, hours=hours),
                 final_release_bytes=memory["last_release"], max_gap_ms=gap)
 
 
