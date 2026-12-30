@@ -530,6 +530,10 @@ impact of adding the reader to the executable. Try an
 [agent framework example](integrations/frameworks/) for LangChain,
 LlamaIndex, CrewAI, AutoGen, Ollama or a self-hosted n8n workflow.
 
+For repeated reads, [record a plan](integrations/workflows/) with named
+resources. The host supplies the URLs and chooses a byte limit for the
+reply. Each replay validates every step before fetching a page.
+
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)
 
 **For public pages**, [set up DashDOM Reader once](https://dattadhebe.github.io/dashdom/agents.html?agent=reader)

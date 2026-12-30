@@ -1,16 +1,17 @@
 """Test both clients offline. Supply a source build to add a real loopback workflow."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import chdir
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
-from threading import Thread
+from threading import Event, Thread
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -121,6 +122,121 @@ class Clients(unittest.TestCase):
                 self.assertEqual(restored["two"]["url"], "https://example.test/news")
                 with self.assertRaises(ValueError):
                     browser.restore_profile("bad.json")
+
+
+class StepTests(unittest.TestCase):
+    def browser(self, click_fields=None):
+        tools = [{"name": "dashdom_navigate", "inputSchema": {"properties": {}}}]
+        if click_fields is not None:
+            tools.append({"name": "dashdom_click", "inputSchema": {"properties": click_fields}})
+        replies = [{"protocolVersion": "2025-11-25"}, {"tools": tools}]
+        lines = b"".join((json.dumps(dict(id=i, jsonrpc="2.0", result=r)) + "\n").encode()
+                         for i, r in enumerate(replies, 1))
+        client = self.enterContext(DashDOM(_child=Mock(stdout=BytesIO(lines))))
+        client._request = Mock(return_value={"structuredContent": {}})
+        return client
+
+    def setUp(self):
+        self.client = self.browser({"revision": {"type": ["integer", "null"]}})
+        self.tab = self.client.tab("one")
+        self.stale = {"isError": True, "structuredContent": {"error": "changed",
+                      "diagnostic": {"code": "stale_reference"}}}
+
+    def test_text_revision_restart_keeps_query_and_limit(self):
+        page = {"revision": 9, "offset": 0, "text": "東京 57"}
+        args = dict(query="東京   57", limit=5, session_id="one")
+        self.client._request.side_effect = [self.stale, {"structuredContent": page}]
+        result = self.tab.text_window(query="東京   57", limit=5, offset=20, revision=8)
+        self.assertEqual(result, {"restarted": True, "page": page})
+        self.assertEqual(self.client._request.call_args_list, [
+            call("tools/call", name="dashdom_text", arguments=dict(args, offset=20, revision=8)),
+            call("tools/call", name="dashdom_text", arguments=dict(args, offset=0)),
+        ])
+
+    def test_text_uses_only_the_structured_code_and_restarts_at_most_once(self):
+        for revision, reply, count in [
+            (None, self.stale, 1), (8, self.stale, 2),
+            (8, {"isError": True, "structuredContent": {"error": "stale_reference"}}, 1),
+            (8, {"isError": True, "structuredContent": {"diagnostic": {"code": "limit"}}}, 1),
+            (8, DashDOMError("stale_reference", "stale_reference"), 1),
+            (8, TimeoutError(), 1),
+        ]:
+            self.client._request = Mock(side_effect=[reply, reply])
+            with self.subTest(reply=reply), self.assertRaises((DashDOMError, TimeoutError)):
+                self.tab.text_window(revision=revision)
+            self.assertEqual(self.client._request.call_count, count)
+
+    def test_unexpected_pinned_text_revision_fails_without_retry(self):
+        for page in ({}, {"revision": 2}, {"revision": True}):
+            self.client._request = Mock(return_value={"structuredContent": page})
+            with self.assertRaises(DashDOMError) as exc:
+                self.tab.text_window(revision=1)
+            self.assertEqual(exc.exception.diagnostic["code"], "revision_mismatch")
+            self.client._request.assert_called_once()
+
+    def test_validation_precedes_click_reservation_and_text_dispatch(self):
+        for options in (dict(limit=0), dict(limit=4001), dict(query=" "), dict(query=1),
+                        dict(query="日" * 342), dict(query="two", limit=2), dict(offset=1),
+                        dict(offset=-1), dict(offset=True), dict(offset=2**53, revision=1),
+                        dict(revision=False), dict(revision=0), dict(revision=2**53)):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.tab.text_window(**options)
+        valid = dict(action_id="save_1.2-3", role="button", name="Save", revision=1)
+        for changes in (dict(action_id=""), dict(action_id="a\n"), dict(action_id="x" * 129),
+                        dict(action_id=1), dict(role="bad"), dict(name=" "), dict(name="日" * 342),
+                        dict(revision=0), dict(revision=True), dict(revision=2**53), dict(view="bad")):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.tab.click_once(**{**valid, **changes})
+        self.client._request.assert_not_called()
+        self.tab.click_once(**valid)
+        self.client._request.assert_called_once_with("tools/call", name="dashdom_click",
+            arguments=dict(target=dict(role="button", name="Save"), revision=1, view="overview", session_id="one"))
+
+    def test_unadvertised_click_revision_fails_before_reservation(self):
+        for fields in (None, {}, {"revision": None}):
+            browser = self.browser(fields)
+            with self.assertRaises(DashDOMError) as exc:
+                browser.tab().click_once("save", "button", "Save", revision=1)
+            self.assertEqual(exc.exception.diagnostic["code"], "unsupported_revision")
+            self.assertFalse(browser._click_ids)
+            browser._request.assert_not_called()
+
+    def test_duplicate_in_flight_and_after_lost_reply(self):
+        entered, release = Event(), Event()
+
+        def uncertain(*args, **kwargs):
+            entered.set()
+            self.assertTrue(release.wait(timeout=5))
+            raise TimeoutError("No reply")
+
+        self.client._request.side_effect = uncertain
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(self.tab.click_once, "save", "button", "Save", revision=1)
+            try:
+                self.assertTrue(entered.wait(timeout=5))
+                with self.assertRaises(DashDOMError) as exc:
+                    self.client.tab("two").click_once("save", "button", "Other", revision=2)
+                self.assertEqual(exc.exception.diagnostic["code"], "duplicate_action")
+                self.assertFalse(first.done())
+            finally:
+                release.set()
+            with self.assertRaises(TimeoutError):
+                first.result(timeout=5)
+        with self.assertRaises(DashDOMError) as exc:
+            self.tab.click_once("save", "button", "Save", revision=1)
+        self.assertEqual(exc.exception.diagnostic["code"], "duplicate_action")
+        self.client._request.assert_called_once()
+
+    def test_click_limit_never_evicts_an_old_id(self):
+        for index in range(1024):
+            self.tab.click_once(str(index), "button", "Save", revision=1)
+        for key, code in (("1024", "action_limit"), ("0", "duplicate_action")):
+            with self.assertRaises(DashDOMError) as exc:
+                self.client.tab("two").click_once(key, "button", "Save", revision=2)
+            self.assertEqual(exc.exception.diagnostic,
+                             {"code": code, "stage": "interaction", "hint": str(exc.exception)})
+        self.assertEqual(self.client._request.call_count, 1024)
+        self.browser({"revision": {}}).tab().click_once("0", "button", "Save", revision=1)
 
 
 class ReaderTests(unittest.TestCase):
@@ -245,6 +361,67 @@ class Fixture(BaseHTTPRequestHandler):
 
 
 class LiveClients(unittest.TestCase):
+    def test_click_once_and_text_recovery(self):
+        if BINARY is None:
+            self.skipTest("Supply a source-built DashDOM executable for live tests")
+
+        class Order(Fixture):
+            def do_GET(self):
+                self.respond("Before")
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                self.respond("After")
+
+            def respond(self, state):
+                self.server.requests.append((self.command, self.path))
+                page = (f'<title>Order</title><p>{state} saving</p>'
+                        '<form action="/save" method="post"><button>Save</button></form>').encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Order) as site:
+            origin = f"http://127.0.0.1:{site.server_port}"
+            site.requests = []
+            thread = Thread(target=site.serve_forever, args=(0.05,), daemon=True)
+            thread.start()
+            try:
+                with DashDOM(BINARY, allow_private_network=True, allow_origins=[origin]) as browser:
+                    tab = browser.tab()
+                    revision = tab.read(origin + "/order")["revision"]
+                    first = tab.text_window(limit=6)
+                    self.assertFalse(first["restarted"])
+                    self.assertEqual(first["page"]["text"], "Before")
+                    offset = first["page"]["next_offset"]
+                    continuation = tab.text_window(offset=offset, revision=revision)
+                    self.assertFalse(continuation["restarted"])
+                    self.assertEqual(continuation["page"]["offset"], offset)
+
+                    current = tab.click_once("order.save", "button", "Save", revision=revision)["revision"]
+                    self.assertNotEqual(current, revision)
+                    restart = tab.text_window(offset=offset, revision=revision, limit=5)
+                    self.assertTrue(restart["restarted"])
+                    page = restart["page"]
+                    self.assertEqual((page["revision"], page["offset"], page["text"]), (current, 0, "After"))
+                    with self.assertRaises(DashDOMError) as exc:
+                        tab.click_once("expired", "button", "Save", revision=revision)
+                    self.assertEqual(exc.exception.diagnostic["code"], "stale_reference")
+                    for key in ("order.save", "expired"):
+                        with self.assertRaises(DashDOMError) as exc:
+                            browser.tab().click_once(key, "button", "Save", revision=current, view="text")
+                        self.assertEqual(exc.exception.diagnostic["code"], "duplicate_action")
+                    tab.close()
+                    with self.assertRaises(DashDOMError) as exc:
+                        browser.tab().click_once("order.save", "button", "Save", revision=current)
+                    self.assertEqual(exc.exception.diagnostic["code"], "duplicate_action")
+                self.assertEqual(site.requests, [("GET", "/order"), ("POST", "/save")])
+            finally:
+                site.shutdown()
+                thread.join()
+
     def test_reader(self):
         if BINARY is None:
             self.skipTest("Supply a source-built DashDOM executable for live tests")

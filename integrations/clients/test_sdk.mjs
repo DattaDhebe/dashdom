@@ -19,9 +19,14 @@ function reply(method, params, reader) {
   };
   if (method === "tools/list") return reader ? advertised : {tools: [
     {name: "dashdom_navigate", inputSchema: {properties: {view: {enum: ["overview"]}}}},
-    {name: "fixture_extension", description: "Extra metadata", inputSchema: {type: "object"}}
+    {name: "fixture_extension", description: "Extra metadata", inputSchema: {type: "object"}},
+    ...actionTools
   ]};
   assert.equal(method, "tools/call");
+  if (!reader && ["dashdom_click", "dashdom_text"].includes(params.name)) {
+    calls.push(params);
+    if (outcomes.length) return outcomes.shift();
+  }
   if (reader) reads.push(params);
   if (reader && params.arguments.query === "fail") return {
     isError: true, structuredContent: {error: "Reader failed", diagnostic: {code: "limit"}}
@@ -33,6 +38,8 @@ function reply(method, params, reader) {
 const launches = [];
 const active = new Set();
 const reads = [];
+const actionTools = [], calls = [], outcomes = [];
+const lostReply = Symbol("worker exited without replying");
 const schema = {
   type: "object", required: ["url"], additionalProperties: false,
   properties: {url: {}, format: {}, language: {}, offset: {}, limit: {}, index: {}, query: {}, selector: {}}
@@ -52,7 +59,8 @@ childProcess.spawn = (binary, args, options) => {
       const {id, method, params} = JSON.parse(data);
       if (id) {
         const result = reply(method, params, reader);
-        queueMicrotask(() => child.stdout.write(JSON.stringify({jsonrpc: "2.0", id, result}) + "\n"));
+        if (result === lostReply) queueMicrotask(() => child.emit("close"));
+        else queueMicrotask(() => child.stdout.write(JSON.stringify({jsonrpc: "2.0", id, result}) + "\n"));
       }
       done();
     },
@@ -69,6 +77,7 @@ childProcess.spawn = (binary, args, options) => {
 syncBuiltinESMExports();
 const {DashDOM, DashDOMError, readPage} = await import(packaged ? "dashdom" : "./dashdom.mjs");
 assert.ok(new DashDOMError("test") instanceof Error);
+const diagnostic = code => error => error instanceof DashDOMError && error.diagnostic?.code === code;
 
 const origins = ["https://example.invalid", "https://second.invalid:9443/"];
 for (const allowOrigins of [[], origins[0], Array(65).fill(origins[0]), [undefined],
@@ -96,10 +105,14 @@ try {
   assert.deepEqual(two, {session_id: "two"});
   const article = await browser.tab("one").read(origins[0], {view: undefined});
   assert.equal(article.view, "overview");
+  await assert.rejects(browser.tab().clickOnce("submit", "button", "Pay", {revision: 1}),
+    diagnostic("unsupported_revision"));
+  assert.deepEqual(calls, []);
 } finally {
   await browser.close();
 }
 const binary = "custom executable";
+actionTools.push({name: "dashdom_click", inputSchema: {properties: {target: {}}}});
 const scoped = await DashDOM.open(binary, {
   httpsOnly: true, allowOrigins: origins, profileDir: "my profile", profileOrigin: origins[0], persistKeys: ["theme"]
 });
@@ -108,8 +121,16 @@ try {
     "--https-only", "--allow-origin=" + origins[0], "--allow-origin=" + origins[1],
     "--profile-dir", "my profile", "--profile-origin", origins[0], "--persist-key", "theme", "mcp"
   ]});
+  // A legacy worker can still click, but cannot promise revision checks.
+  await assert.rejects(scoped.tab().clickOnce("submit", "button", "Pay", {revision: 1}),
+    diagnostic("unsupported_revision"));
+  assert.deepEqual(calls, []);
+  await scoped.tab().click("button", "Pay");
+  assert.deepEqual(calls.splice(0), [{name: "dashdom_click",
+    arguments: {session_id: "default", target: {role: "button", name: "Pay"}}}]);
 } finally {
   await scoped.close();
+  actionTools.pop();
 }
 const local = await DashDOM.open(undefined, {allowPrivateNetwork: true, allowOrigins: ["http://127.0.0.1:8000"]});
 try {
@@ -120,6 +141,96 @@ try {
 }
 
 const url = origins[0] + "/schedule";
+actionTools.push({name: "dashdom_text"}, {name: "dashdom_click", inputSchema: {
+  properties: {revision: {type: ["integer", "null"]}}
+}});
+const stale = {isError: true, structuredContent: {error: "Changed", diagnostic: {code: "stale_reference"}}};
+const session = await DashDOM.open();
+launches.pop();
+try {
+  const tab = session.tab("one");
+  for (const fields of [null, [], {query: " "}, {query: "é".repeat(513)}, {query: "long", limit: 3},
+    {limit: 0}, {limit: 4001}, {limit: 0.5}, {offset: -1}, {offset: 1}, {offset: 2 ** 53, revision: 9},
+    {revision: null}, {revision: 0}, {revision: false}, {revision: 2 ** 53}, {session_id: "two"}]) {
+    await assert.rejects(tab.textWindow(fields), TypeError);
+  }
+  assert.deepEqual(calls, []);
+  const first = {url, revision: 4, text: "Old", offset: 0, total: 3, next_offset: null, match_offset: null};
+  outcomes.push({structuredContent: first});
+  assert.deepEqual(await tab.textWindow(), {restarted: false, page: first});
+  assert.deepEqual(calls.pop(), {name: "dashdom_text", arguments: {session_id: "one", limit: 4000, offset: 0}});
+  const next = {...first, text: "ld", offset: 1};
+  outcomes.push({structuredContent: next});
+  assert.deepEqual(await tab.textWindow({offset: 1, revision: 4}), {restarted: false, page: next});
+  assert.deepEqual(calls.pop().arguments, {session_id: "one", offset: 1, limit: 4000, revision: 4});
+
+  const query = "🍵   x";
+  const updated = {...first, text: "🍵 x", revision: 5, match_offset: 0};
+  const pinned = Object.freeze({query, limit: 3, offset: 1, revision: 4});
+  outcomes.push(stale, {structuredContent: updated});
+  assert.deepEqual(await tab.textWindow(pinned), {restarted: true, page: updated});
+  assert.deepEqual(calls.splice(0), [
+    {name: "dashdom_text", arguments: {session_id: "one", ...pinned}},
+    {name: "dashdom_text", arguments: {session_id: "one", query, limit: 3, offset: 0}}
+  ]);
+  for (const [fields, replies, expected] of [
+    [{}, [stale], diagnostic("stale_reference")],
+    [pinned, [stale, stale], diagnostic("stale_reference")],
+    [pinned, [{isError: true, structuredContent: {error: "stale_reference"}}], /stale_reference/],
+    [pinned, [{isError: true, structuredContent: {diagnostic: {code: "timeout"}}}], diagnostic("timeout")],
+    [pinned, [{structuredContent: updated}], diagnostic("revision_mismatch")],
+    [pinned, [{structuredContent: {}}], diagnostic("revision_mismatch")]
+  ]) {
+    outcomes.push(...replies);
+    await assert.rejects(tab.textWindow(fields), expected);
+    assert.equal(calls.splice(0).length, replies.length);
+  }
+
+  const opts = {revision: 5};
+  for (const fields of [undefined, {}, null, {revision: true}, {revision: 0}, {revision: -1},
+    {revision: 1.5}, {revision: 2 ** 53}, {...opts, view: "invalid"}, {...opts, capture_popup: true}]) {
+    await assert.rejects(tab.clickOnce("submit", "button", "Pay", fields), TypeError);
+  }
+  for (const id of ["", "a".repeat(129), "a/b", 3])
+    await assert.rejects(tab.clickOnce(id, "button", "Pay", opts), TypeError);
+  for (const [role, label] of [["unknown", "Pay"], ["button", " "], ["button", "é".repeat(513)]])
+    await assert.rejects(tab.clickOnce("submit", role, label, opts), TypeError);
+  assert.deepEqual(calls, []);
+  const pending = tab.clickOnce("submit", "button", "Pay", opts);
+  await assert.rejects(session.tab("two").clickOnce("submit", "button", "Pay", opts), diagnostic("duplicate_action"));
+  await pending;
+  await tab.close();
+  await assert.rejects(session.tab("one").clickOnce("submit", "link", "New", opts), diagnostic("duplicate_action"));
+  assert.deepEqual(calls.splice(0), [{name: "dashdom_click", arguments: {
+    session_id: "one", target: {role: "button", name: "Pay"}, revision: 5, view: "overview"
+  }}]);
+  outcomes.push(stale);
+  await assert.rejects(tab.clickOnce("old", "button", "Pay", {...opts, view: "text"}), diagnostic("stale_reference"));
+  await assert.rejects(tab.clickOnce("old", "button", "Pay", opts), diagnostic("duplicate_action"));
+  assert.equal(calls.length, 1);
+  assert.equal(calls.pop().arguments.view, "text");
+  for (let i = 0; i < 1022; ++i) await tab.clickOnce("item-" + i, "button", "Pay", opts);
+  await assert.rejects(tab.clickOnce("last", "button", "Pay", opts), diagnostic("action_limit"));
+  await assert.rejects(tab.clickOnce("submit", "button", "Pay", opts), diagnostic("duplicate_action"));
+  assert.equal(calls.splice(0).length, 1022);
+} finally {
+  await session.close();
+}
+
+// A separate browser has its own ID set. An uncertain outcome still consumes the ID.
+const disconnected = await DashDOM.open();
+launches.pop();
+try {
+  const send = () => disconnected.tab().clickOnce("submit", "button", "Pay", {revision: 1});
+  outcomes.push(lostReply);
+  await assert.rejects(send(), /exited before replying/);
+  await assert.rejects(send(), diagnostic("duplicate_action"));
+  assert.equal(calls.length, 1);
+  assert.equal(outcomes.length, 0);
+} finally {
+  await disconnected.close();
+}
+
 for (const fields of [{url}, {javascript: true}, {session_id: "two"}, {allowPrivateNetwork: true},
   {binary}, {allowOrigins: origins}, {httpsOnly: true}, null, [], {index: 0}, {offset: 2 ** 53},
   {format: "table", query: "name"}, {format: "article", selector: "h1"}, {format: "table", index: -1},

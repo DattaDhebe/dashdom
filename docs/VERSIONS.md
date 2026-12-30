@@ -181,6 +181,9 @@ browser workload.
 The [adapter tests](../integrations/frameworks/#verification) cover five
 installed framework libraries. The Ollama and n8n examples have local
 protocol tests. Live deployments remain unverified.
+The [read plan helper](../integrations/workflows/) validates up to eight
+static reads before dispatch. [Session helpers](../integrations/clients/#handling-changing-pages)
+recover stale text reads and reject reused click IDs within a single client.
 The current stable release predates these changes.
 
 1. Provide a single installation command with discovery, an explicit
