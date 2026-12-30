@@ -20,6 +20,18 @@ seven local Next.js sessions, so the precise CI timing remains unknown.
 The [week-long test](benchmarks/compat/SEVEN_DAY.md) has passed its
 two-session smoke check only.
 
+On the [patched Windows build](docs/results/engine-8fd8e8d/) all six
+engines answered all 1,600 tasks each. DashDOM took 107.6 ms per 20
+tasks at the median. Peak sampled private memory was 7.9 MiB. Both
+missed the v1.9 goals of 55 ms and 6 MiB. Separately, 1,000 sessions
+passed in ten rounds of 100 overlapping requests. The [earlier run](docs/results/engine-9f45728/)
+predates the fix. Load on the shared machine varied between runs.
+
+The [v1.5.0 rebuild comparison](docs/results/rebuilds/v1.5.0/) matched
+four of six executables. Windows x64 and ARM64 differed. The Windows
+jobs now request reproducible linking and compare a second link in the
+same checkout. Cross-run equality still needs separate verification.
+
 ## Version 1.8 in development
 
 The [Windows trial](docs/results/engine-113c270/) verified all 9,600
