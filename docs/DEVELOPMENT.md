@@ -320,6 +320,16 @@ was rebuilt and compares both digests. This exercises one job with a warm
 dependency cache. Compare results from separate jobs before making wider
 claims about reproducibility.
 
+On [development revision 511c332](https://github.com/DattaDhebe/dashdom/commit/511c3324d253c51492219cb3717dcd24f4dc31b4),
+both Windows jobs produced the same bytes on the second link. Each
+digest also matches the executable used for that job's startup test.
+The ARM64 executable is tested in CI only.
+
+| Job | SHA-256 before and after relinking |
+| --- | --- |
+| [Windows x64](https://github.com/DattaDhebe/dashdom/actions/runs/52719266254/job/163160623891) | `6d3460d4780f9a2bff1e601abf28d0dc655f358b16d7cee99d8bbb1a5a6eadab` |
+| [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52719266254/job/163160623151) | `5d20dd203451b91183a63e5fd282270f4e9817118b7ed4550fc01f0ccb1e01bd` |
+
 ## Publishing each version
 
 1. Put one release version, its changelog, limitations and source changes
