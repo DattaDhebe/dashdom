@@ -63,9 +63,10 @@ def static_reads(base):
 
 
 PUBLIC_RUNS = {
-    "strict": ("baseline", "strict", "Strict"),
-    "recover": ("recovery", "recover", "Earlier recovery"),
+    "strict": ("baseline", "strict", "v1.0.0 strict"),
+    "recover": ("recovery", "recover", "v1.0.0 recovery"),
     "ac42533": ("ac42533", "recover", "v2 preview recovery"),
+    "988061b": ("988061b", "recover", "v2.0.1 recovery"),
 }
 
 
@@ -102,7 +103,8 @@ def script_reads(base, run):
                     "Missing control or invalid completed read")
     counts = report["summary"]
     require(counts["planned"] == 100, "Expected all 100 public reads")
-    return dict(source=source, selected=counts["planned"], controls=counts["pages_with_control"],
+    return dict(source=source, version=report["version"], policy=policy,
+                selected=counts["planned"], controls=counts["pages_with_control"],
                 clean=counts["matched"], partial=counts.get("partial_matches", 0),
                 clean_only_after_scripts=counts["appeared_after_scripts"])
 
@@ -192,9 +194,9 @@ def markdown(data):
         f"{audit['selected']} pages. All four engines passed the same {audit['original']['shared']} "
         f"original checks and {audit['reviewed']['shared']} reviewed checks. Both counts keep unavailable "
         "pages in the denominator. JavaScript was disabled.", "",
-        "The three DashDOM runs below fetched separate responses for the same 100 sites. "
+        "All four DashDOM runs fetched separate responses for the same 100 sites. "
         "Each HTML control used the response from its own scripted read.", "",
-        "| Script policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |",
+        "| Build and policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
     for name, row in data["scripted"].items():
@@ -203,7 +205,11 @@ def markdown(data):
         lines.append(f"| [{label}](results/{row['source']}) | {row['controls']}/{n} | {row['clean']}/{n} "
                      f"| {row['partial']}/{n} | {row['clean_only_after_scripts']}/{n} |")
     lines += [
-        "", "A partial match followed a recorded script issue. These runs tested text retrieval only. "
+        "", "A clean match found the phrase without a recorded script issue. "
+        "Partial matches found it despite an issue and stay out of the clean count. "
+        "The v2.0.1 run used wider diagnostics for failed module dependencies, delayed script failures "
+        "and startup listener errors. Both reporting coverage and live responses can change the counts. "
+        "These runs tested text retrieval only. "
         "The [300-workflow study](../benchmarks/compat/ROSTER.md) needs separate first attempts with all four engines.",
         "", "## Local checks", "",
         "Each row counts matches to a fixed expectation. The last column counts cases passed by every engine. "

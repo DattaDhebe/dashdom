@@ -300,21 +300,20 @@ includes the matching Python bridge and optional workers.
 
 ### Public reads with JavaScript
 
-The [v2.0 preview](docs/results/web-reads/#v20-preview) found the expected
-text on **18 of 100 sites** without a recorded startup failure. Another
-**33 reads** matched after a script issue. All 51 phrases were already
-in the original HTML. The broader website compatibility target remains
-unverified.
+The [v2.0.1 study](docs/results/web-reads/#v201-recovery) found **16 clean
+matches, 48 partial matches and 36 misses** across 100 sites. All 64
+matches were already in the original HTML. These results do not verify
+the broader website compatibility target.
 
-[![The v2.0 preview found 18 clean matches, 33 partial matches and 49 missed or unavailable sites. Each mark represents a single site.](assets/public-reads-ac42533.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=ac42533)
+[![Each mark represents a site. Of 100 reads, 16 matched cleanly, 48 matched after a script issue and 36 missed or were unavailable.](assets/public-reads-988061b.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=988061b)
 
-[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=ac42533) ·
-[Compare the earlier run](docs/results/web-reads/#read-recovery) ·
-[Download the results](docs/results/web-reads/ac42533.json)
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=988061b) ·
+[Compare with the v2.0 preview](docs/results/web-reads/#changes-since-the-v20-preview) ·
+[Download the results](docs/results/web-reads/988061b.json)
 
-The earlier recovery run had 16 clean matches and 32 partial matches.
-All runs used the same tasks and fetched fresh responses. Network
-conditions and changes to the sites can affect the results.
+JavaScript failures fell from 23 to 10. Two previously clean reads
+reported blocked scripts. The patch records more kinds of failures,
+and each run fetched fresh pages. These differences limit comparisons.
 
 The [300-task study](benchmarks/compat/ROSTER.md) adds two questions.
 Can JavaScript produce an answer missing from the original HTML? Can

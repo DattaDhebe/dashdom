@@ -6,15 +6,16 @@ These historical runs used different builds and tasks. The broader 90% website t
 
 The [v1.0.0 static replay](results/v1.0.0/first.json) obtained 74 of 100 pages. All four engines passed the same 63 original checks and 73 reviewed checks. Both counts keep unavailable pages in the denominator. JavaScript was disabled.
 
-The three DashDOM runs below fetched separate responses for the same 100 sites. Each HTML control used the response from its own scripted read.
+All four DashDOM runs fetched separate responses for the same 100 sites. Each HTML control used the response from its own scripted read.
 
-| Script policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |
+| Build and policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |
 | --- | ---: | ---: | ---: | ---: |
-| [Strict](results/web-reads/baseline.json) | 83/100 | 17/100 | 0/100 | 0/100 |
-| [Earlier recovery](results/web-reads/recovery.json) | 85/100 | 16/100 | 32/100 | 0/100 |
+| [v1.0.0 strict](results/web-reads/baseline.json) | 83/100 | 17/100 | 0/100 | 0/100 |
+| [v1.0.0 recovery](results/web-reads/recovery.json) | 85/100 | 16/100 | 32/100 | 0/100 |
 | [v2 preview recovery](results/web-reads/ac42533.json) | 86/100 | 18/100 | 33/100 | 0/100 |
+| [v2.0.1 recovery](results/web-reads/988061b.json) | 86/100 | 16/100 | 48/100 | 0/100 |
 
-A partial match followed a recorded script issue. These runs tested text retrieval only. The [300-workflow study](../benchmarks/compat/ROSTER.md) needs separate first attempts with all four engines.
+A clean match found the phrase without a recorded script issue. Partial matches found it despite an issue and stay out of the clean count. The v2.0.1 run used wider diagnostics for failed module dependencies, delayed script failures and startup listener errors. Both reporting coverage and live responses can change the counts. These runs tested text retrieval only. The [300-workflow study](../benchmarks/compat/ROSTER.md) needs separate first attempts with all four engines.
 
 ## Local checks
 

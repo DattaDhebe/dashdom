@@ -2,6 +2,42 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## v2.0.1 recovery
+
+The [fourth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/52761524248)
+used [988061b](https://github.com/DattaDhebe/dashdom/commit/988061b09bb71f1d93e01fd607a937331a406894)
+and the same 100 read tasks, policies, selectors and request budgets.
+The [results](988061b.json) preserve every first attempt and the worker
+digest. [Filter by outcome](../../compatibility.html?run=988061b).
+
+![The patch recorded 16 clean matches, 48 partial matches and 36 other outcomes across 100 sites.](../../../assets/public-reads-988061b.svg)
+
+The worker captured 86 HTML controls. Of the 82 containing the phrase,
+16 matched cleanly and 48 matched after a script issue. Nine stopped
+on JavaScript errors, seven timed out and two lost the phrase. No match
+required scripts to reveal the text.
+
+### Changes since the v2.0 preview
+
+| Previous result | Now clean | Now partial | Now missed | Previous total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 16 | 2 | 0 | 18 |
+| Partial | 0 | 32 | 1 | 33 |
+| Missed | 0 | 14 | 35 | 49 |
+| **Total** | **16** | **48** | **36** | **100** |
+
+JavaScript failures decreased from 23 to 10. Fourteen of the earlier
+failures returned partial matches, including Dart, Vue and Open Library.
+NIST moved from a partial match to a JavaScript failure. The web.dev
+and Angular reads each reported a blocked source and moved from clean
+to partial. Both still returned the expected phrase.
+
+The [recovery counters](../../CRAWLING.md#partial-reads) now include
+skipped static module roots, ordinary startup listener errors and late
+classic script failures. Each run fetched fresh pages. The counts alone
+cannot distinguish engine changes from changes to those pages or their
+availability. Partial matches receive no credit toward website compatibility.
+
 ## v2.0 preview
 
 The [third run](https://github.com/DattaDhebe/dashdom/actions/runs/52731477219)
@@ -9,8 +45,7 @@ tested [ac42533](https://github.com/DattaDhebe/dashdom/commit/ac42533ee5f6c7c11b
 on Linux with the same recovery settings as [5fd2016](recovery.json).
 The [report](ac42533.json) preserves the ordered site classifications,
 worker digest, script policy, frozen plan hash and times recorded by CI.
-The [dashboard](../../compatibility.html?run=ac42533) initially shows
-this run. Select an earlier run to inspect its filters and raw data.
+[Open this run](../../compatibility.html?run=ac42533) to inspect its filters and raw data.
 
 ![The v2.0 preview recorded 18 clean matches, 33 partial matches and 49 other outcomes across 100 sites.](../../../assets/public-reads-ac42533.svg)
 

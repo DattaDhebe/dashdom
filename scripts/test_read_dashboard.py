@@ -28,7 +28,7 @@ class ReadReports(unittest.TestCase):
                 report = dashboard.validate(self.folder / f"{name}.json", policy)
                 self.assertEqual(report["summary"]["matched"], count)
 
-    def test_outcomes_on_the_same_100_hosts(self):
+    def test_v2_preview_outcomes_on_the_same_100_hosts(self):
         latest = dashboard.validate(self.folder / "ac42533.json", "recover")
         earlier = dashboard.validate(self.folder / "recovery.json", "recover")
         kinds = {"matched": "clean", "partial_match": "partial"}
@@ -42,6 +42,41 @@ class ReadReports(unittest.TestCase):
             ("missed", "clean"): 2, ("missed", "partial"): 2, ("missed", "missed"): 48,
         })
         self.assertEqual(latest["summary"]["partial_already_in_html"], 33)
+
+    def test_v201_preserves_the_ordered_plan_and_records_separate_outcomes(self):
+        self.assertEqual(dashboard.LATEST, "988061b")
+        previous = dashboard.validate(self.folder / "ac42533.json", "recover")
+        current = dashboard.validate(self.folder / "988061b.json", "recover")
+        self.assertEqual(current["binary_sha256"], "ec611b5af4d7fdf1ae7057840015ef4d39b725a8b132961839f9c2a0bce18441")
+        kinds = {"matched": "clean", "partial_match": "partial"}
+        pairs = {}
+        for old, new in zip(previous["cases"], current["cases"], strict=True):
+            self.assertEqual(old["id"], new["id"])
+            key = tuple(kinds.get(row["result"], "missed") for row in (old, new))
+            pairs[key] = pairs.get(key, 0) + 1
+        self.assertEqual(pairs,
+            {('clean', 'clean'): 16,
+             ('clean', 'partial'): 2,
+             ('missed', 'missed'): 35,
+             ('missed', 'partial'): 14,
+             ('partial', 'missed'): 1,
+             ('partial', 'partial'): 32})
+        summary = current["summary"]
+        self.assertEqual(summary["already_in_html"], 16)
+        self.assertEqual(summary["partial_already_in_html"], 48)
+
+    def test_v201_cannot_reuse_an_earlier_recovery_report(self):
+        self.report = json.loads((self.folder / "ac42533.json").read_bytes())
+        with self.assertRaises(ValueError):
+            self.verify_copy(dashboard.LATEST)
+        self.report = json.loads((self.folder / "988061b.json").read_bytes())
+        for field in ("github_sha", "github_run_id", "version"):
+            with self.subTest(field=field):
+                original = self.report[field]
+                self.report[field] = json.loads((self.folder / "ac42533.json").read_bytes())[field]
+                with self.assertRaises(ValueError):
+                    self.verify_copy(dashboard.LATEST)
+                self.report[field] = original
 
     def test_recovery_runs_cannot_be_substituted(self):
         with self.assertRaises(ValueError):

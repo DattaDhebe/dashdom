@@ -19,6 +19,7 @@ GROUPS = {
 REPORTS = {
     "recovery": ROOT / "assets/public-reads.svg",
     "ac42533": ROOT / "assets/public-reads-ac42533.svg",
+    "988061b": ROOT / "assets/public-reads-988061b.svg",
 }
 
 
@@ -28,6 +29,9 @@ def render(report):
         raise ValueError("Expected ten distinct groups of ten sites")
     summary = report["summary"]
     matched, partial = summary["matched"], summary["partial_matches"]
+    wider = report["version"] == "dashdom 2.0.1"
+    policy = "v2.0.1 · Recovery with wider diagnostics" if wider else "JavaScript on · Recovery enabled"
+    clean = "No recorded script issue" if wider else "No recorded startup failure"
     missed = len(rows) - matched - partial
     prior = summary["already_in_html"] + summary["partial_already_in_html"]
     caption = f"{prior} of {matched + partial} matched phrases were in the original HTML."
@@ -51,7 +55,7 @@ text{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;fill:#fff6e2}}
 <text x="36" y="40" class="eyebrow">DASHDOM  /  PUBLIC READS</text>
 <text x="904" y="40" class="small" text-anchor="end">{report["finished"][:10]} · {report["github_sha"][:7]}</text>
 <text x="36" y="85" font-size="34" font-weight="700">Finding text on 100 sites</text>
-<text x="904" y="83" class="small" text-anchor="end">JavaScript on · Recovery enabled</text>
+<text x="904" y="83" class="small" text-anchor="end">{policy}</text>
 <path d="M36 105H904 M36 434H904" stroke="#34585a"/>
 <path d="M514 127V412" stroke="#34585a"/>"""]
     for index, (group, label) in enumerate(GROUPS.items()):
@@ -64,7 +68,7 @@ text{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;fill:#fff6e2}}
                          f'<title>{escape(row["id"])} · {escape(row["result"].replace("_", " "))}</title>'
                          f'<use href="#{symbol}"/></g>')
     for index, (number, symbol, label, detail) in enumerate([
-            (matched, "ok", "Clean matches", "No recorded startup failure"),
+            (matched, "ok", "Clean matches", clean),
             (partial, "partial", "Partial matches", "Text found despite a script failure"),
             (missed, "miss", "Missed or unavailable", "Kept in the total")]):
         y = 165 + index * 101

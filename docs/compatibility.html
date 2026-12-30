@@ -94,6 +94,7 @@ details p {max-width:78ch}
   <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
   <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
   <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=988061b" id="988061b">v2.0.1 · Recovery</a>
     <a href="?run=ac42533" id="ac42533">v2 preview · Recovery</a>
     <a href="?run=recovery" id="recovery">Earlier recovery</a>
     <a href="?run=baseline" id="baseline">Strict baseline</a>
@@ -106,7 +107,7 @@ details p {max-width:78ch}
 <aside>
   <p id="note">Loading the recorded run…</p>
   <a id="run" hidden>CI run</a>
-  <a id="raw" href="results/web-reads/ac42533.json">Download JSON</a>
+  <a id="raw" href="results/web-reads/988061b.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
 <section id="explore" hidden aria-labelledby="title">
@@ -121,7 +122,8 @@ details p {max-width:78ch}
     <summary>What counts as a match?</summary>
     <p>Each task specifies a site, language, selector and expected phrase. DashDOM checks the first 100 matches after 300 ms of quiet. Missing pages, blocked requests and timeouts remain in the total. A dash means no measurement was available.</p>
     <p>Eligible scripts are candidates before loading. Some may fail or be blocked. A phrase present in the initial HTML can still be found without JavaScript. A match after scripts alone does not establish that an entire application works.</p>
-    <p>In recovery mode a partial match means the expected text was found after a classic script was blocked, failed to load or threw an exception. Those reads are excluded from the headline score. Script diagnostics cover startup only.</p>
+    <p>The score counts clean matches. DashDOM found the phrase without recording a script issue. In recovery mode, a partial match found the phrase despite a blocked script, a failed load or an exception. Partial matches stay separate.</p>
+    <p>The v2.0.1 run also records failed module dependencies, delayed script failures and startup listener errors through the captured document revision. Earlier recovery runs covered fewer issues. Counts can shift when the same failure becomes visible.</p>
     <p>All runs kept the same 100 tasks. Each run fetched new responses. Website changes and network conditions can affect the results.</p>
     <p>The sample favors public information and documentation. It excludes login, checkout and other account actions. Local interaction tests are reported separately.</p>
   </details>
@@ -138,13 +140,14 @@ details p {max-width:78ch}
 "use strict";
 const get = id => document.getElementById(id);
 const runs = {
-  ac42533: ["ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "recover"],
-  recovery: ["5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "recover"],
-  baseline: ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict"]
+  "988061b": ["988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "recover", "dashdom 2.0.1"],
+  "ac42533": ["ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "recover", "dashdom 2.0.0"],
+  "recovery": ["5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "recover", "dashdom 1.0.0"],
+  "baseline": ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict", "dashdom 1.0.0"]
 };
 const requested = new URLSearchParams(location.search).get("run");
-const runName = Object.hasOwn(runs, requested) ? requested : "ac42533";
-const [revision, workflow, policy] = runs[runName];
+const runName = Object.hasOwn(runs, requested) ? requested : "988061b";
+const [revision, workflow, policy, version] = runs[runName];
 get(runName).setAttribute("aria-current","page");
 get("raw").href = "results/web-reads/"+runName+".json";
 const groups = {language:"Languages", web:"Web tools", infra:"Infrastructure", community:"Community",
@@ -181,20 +184,32 @@ function draw(report) {
   const matched = rows.filter(r => r.result === "matched");
   const original = matched.filter(r => r.static_match).length;
   const partial = rows.filter(r => r.result === "partial_match").length;
-  if (report.mode !== "public_js_read" || (report.script_policy ?? "strict") !== policy ||
+  const issues = ["exceptions", "failed_sources", "blocked_sources"];
+  const valid = row => {
+    const success = row.result === "matched" || row.result === "partial_match";
+    if (success && (typeof row.static_match !== "boolean" || !row.initialized ||
+        !(row.http >= 200 && row.http < 300) || !Number.isInteger(row.matches) ||
+        row.matches < 1 || row.matches > 100)) return false;
+    if (policy === "strict") return row.result !== "partial_match" && issues.every(k => !(k in row));
+    if (typeof row.static_match === "boolean" &&
+        !issues.every(k => Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= 64)) return false;
+    return !success || issues.some(k => row[k] > 0) === (row.result === "partial_match");
+  };
+  if (report.schema !== 1 || report.version !== version || !rows.every(valid) ||
+      report.mode !== "public_js_read" || (report.script_policy ?? "strict") !== policy ||
       report.github_sha !== revision || report.github_run_id !== workflow ||
       report.plan_sha256 !== "3a54392143d9735f2a1345f2c3de7cf39b1139f3457920bbc0f67799eb588659" ||
       total !== 100 || new Set(rows.map(r => r.id)).size !== total ||
       matched.length !== report.summary.matched || original !== report.summary.already_in_html ||
       partial !== (report.summary.partial_matches ?? 0)) throw Error("Report mismatch");
-  get("stamp").textContent = report.finished.slice(0,10)+" · "+report.github_sha.slice(0,7);
+  get("stamp").textContent = "v"+version.split(" ")[1]+" · "+report.finished.slice(0,10)+" · "+revision.slice(0,7);
   get("run").href = "https://github.com/DattaDhebe/dashdom/actions/runs/"+report.github_run_id;
   get("run").hidden = false;
-  get("score").setAttribute("aria-label",matched.length+" of "+total+" reads matched");
+  get("score").setAttribute("aria-label",matched.length+" of "+total+" clean matches");
   add(get("score"),"span",matched.length);
   get("score").append("/"+total);
   for (const [kind,count,label] of [
-    ["static",original,"matched both"],["dynamic",matched.length-original,"appeared after scripts"],
+    ["static",original,"clean matches also in HTML"],["dynamic",matched.length-original,"clean matches only after scripts"],
     ["partial",partial,"partial matches"], ["failed",total-matched.length-partial,"missed or unavailable"]
   ]) {
     if (kind === "partial" && report.script_policy !== "recover") continue;
@@ -208,6 +223,7 @@ function draw(report) {
   get("chart").hidden = false;
   get("note").textContent = rows.filter(r=>typeof r.static_match === "boolean").length +
     " sites supplied a control. " + (partial ? "The headline excludes "+partial+" partial matches. " : "") +
+    (runName === "988061b" ? "This run uses wider script diagnostics than earlier runs. " : "") +
     "All 100 sites stay in the total. Broader website compatibility is unverified.";
   options(get("group"),rows.map(r=>r.group),key=>groups[key]||key);
   options(get("outcome"),rows.map(category),format);

@@ -36,6 +36,15 @@ class ReportTests(unittest.TestCase):
             self.assertEqual((row["selected"], row["clean"], row["partial"]), (100, clean, partial))
             self.assertEqual(row["clean_only_after_scripts"], 0)
         self.assertEqual(result["scripted"]["ac42533"]["controls"], 86)
+        self.assertEqual(tuple(result["scripted"]), ("strict", "recover", "ac42533", "988061b"))
+        for name, row in result["scripted"].items():
+            key, policy, _ = compat.PUBLIC_RUNS[name]
+            self.assertEqual(row["version"], compat.check_read_dashboard.RUNS[key].version)
+            self.assertEqual(row["policy"], policy)
+        latest = result["scripted"]["988061b"]
+        self.assertEqual((latest["controls"], latest["clean"], latest["partial"],
+                          latest["clean_only_after_scripts"], latest["selected"]),
+                         (86, 16, 48, 0, 100))
         self.assertEqual(result["local"]["definition"]["shared"], 4)
         self.assertEqual(result["local"]["interactions"]["shared"], 57)
         self.assertEqual(result["local"]["encoding"]["shared"], 17)
@@ -93,6 +102,8 @@ class ReportTests(unittest.TestCase):
         report = json.loads(stdout.getvalue())
         text = compat.markdown(report)
         self.assertIn("116/117", text)
+        self.assertIn("[v2.0.1 recovery](results/web-reads/988061b.json)", text)
+        self.assertIn("wider diagnostics", text)
         self.assertIn("Chrome and Edge differed", text)
         self.assertIn("90% website target remains unverified", text)
         links = re.findall(r"\]\(([^)]+)\)", text)

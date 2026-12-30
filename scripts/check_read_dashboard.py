@@ -24,11 +24,12 @@ class Run(NamedTuple):
     version: str
 
 
-LATEST = "ac42533"
+LATEST = "988061b"
 RUNS = {
     "baseline": Run("strict", "c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "dashdom 1.0.0"),
     "recovery": Run("recover", "5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "dashdom 1.0.0"),
-    LATEST: Run("recover", "ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "dashdom 2.0.0"),
+    "ac42533": Run("recover", "ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "dashdom 2.0.0"),
+    LATEST: Run("recover", "988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "dashdom 2.0.1"),
 }
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
 
@@ -63,7 +64,7 @@ def validate(path, policy):
             if type(row["static_match"]) is not bool or type(row.get("initialized")) is not bool:
                 raise ValueError("Invalid HTML control")
             if policy == "recover" and not ISSUES.issubset(row):
-                raise ValueError("Missing startup diagnostics for recovery mode")
+                raise ValueError("Missing script diagnostics for recovery mode")
         for key in ISSUES.intersection(row):
             live.count(row[key], 64)
         if row["result"] in {"matched", "partial_match"}:
@@ -97,7 +98,7 @@ def check_ui(reports, chromium):
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin)
                            else route.abort())
                 page.goto(origin + "compatibility.html")
-                for index, name in enumerate((LATEST, "recovery", "baseline", LATEST)):
+                for index, name in enumerate((*reversed(RUNS), LATEST)):
                     report = reports[name]
                     if index:
                         page.locator(f'[id="{name}"]').press("Enter")
@@ -109,6 +110,9 @@ def check_ui(reports, chromium):
                         "rows => rows.map(row => row.cells[0].firstChild.textContent)")
                     assert hosts == [row["id"] for row in report["cases"]]
                     assert page.locator("#score").text_content() == f'{report["summary"]["matched"]}/100'
+                    assert "clean" in page.locator("#score").get_attribute("aria-label")
+                    assert report["version"].split()[1] in page.locator("#stamp").text_content()
+                    assert ("wider" in page.locator("#note").text_content()) == (name == LATEST)
                     assert page.locator("#run").get_attribute("href") == (
                         "https://github.com/DattaDhebe/dashdom/actions/runs/" + report["github_run_id"])
                     assert page.locator("#raw").evaluate("a => a.href") == origin + f"results/web-reads/{name}.json"
@@ -121,7 +125,8 @@ def check_ui(reports, chromium):
                     assert page.locator("#empty").is_visible()
                     page.locator("button[type=reset]").press("Enter")
                     page.wait_for_function("document.querySelectorAll('#sites tr').length === 100")
-                    for key, count in (("static", "already_in_html"), ("partial_match", "partial_matches")):
+                    for key, count in (("static", "already_in_html"), ("dynamic", "appeared_after_scripts"),
+                                       ("partial_match", "partial_matches")):
                         expected = report["summary"].get(count, 0)
                         if expected:
                             page.select_option("#outcome", key)

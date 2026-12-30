@@ -161,11 +161,11 @@ readiness events use the recovery callback. Each failed module root counts
 once even when it reuses a cached refusal. A late script reports its result
 on the page thread before its handlers run.
 
-The [dashboard](compatibility.html) reads one of three archived runs.
+The [dashboard](compatibility.html) reads one of four archived runs.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each
 run ID, source revision, script policy and ordered task list, then
-recomputes the counts. The [site comparison](results/web-reads/#how-the-same-sites-changed)
-uses the same hosts in both recovery runs. Opening the dashboard
+recomputes the counts. The [site comparison](results/web-reads/#changes-since-the-v20-preview)
+uses the same hosts in consecutive recovery runs. Opening the dashboard
 contacts none of the tested sites. The headline excludes partial matches.
 
 ### A single reviewed interaction
