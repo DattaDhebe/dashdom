@@ -82,3 +82,30 @@ async fn definition_limits_and_document_local_registry() {
     )
     .await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pending_definition_handlers_run_before_upgrade_promise_jobs() {
+    check(
+        r#"
+        root.innerHTML = "<x-item></x-item>";
+        const log = [];
+        customElements.whenDefined("x-item").then(() => log.push("defined"));
+        class Item extends HTMLElement {
+            constructor() {
+                super();
+                log.push("ctor");
+                Promise.resolve().then(() => log.push("ctor-job"));
+            }
+            connectedCallback() {
+                log.push("in");
+                Promise.resolve().then(() => log.push("in-job"));
+            }
+        }
+        customElements.define("x-item", Item);
+        log.push("return");
+        Promise.resolve().then(() => done(log));
+        "#,
+        json!(["ctor", "in", "return", "defined", "ctor-job", "in-job"]),
+    )
+    .await;
+}

@@ -163,6 +163,7 @@ jobs:
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --suite definition --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom

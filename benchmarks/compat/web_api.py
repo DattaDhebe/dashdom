@@ -13,13 +13,15 @@ from interactions import REFERENCES, summarize
 from run import engines, measure, replay
 from web_api_cases import cases
 from component_cases import cases as components
+from definition_cases import cases as definitions
 from data_cases import cases as data_cases
 from history_cases import cases as history_cases
 from indexed_cases import cases as indexed_cases
 from locale_cases import cases as locale_cases
 
 SUITES = {"web-api": cases, "components": components, "data": data_cases,
-          "history": history_cases, "indexed": indexed_cases, "locale": locale_cases}
+          "history": history_cases, "indexed": indexed_cases, "locale": locale_cases,
+          "definition": definitions}
 
 
 def attempt(server, adapter, task, html):

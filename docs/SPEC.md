@@ -955,7 +955,9 @@ import nodes across frames or copy JavaScript listeners when cloning.
 
 Register a class that extends `HTMLElement` with `customElements.define()`.
 Use `get()`, `getName()` and `whenDefined()` to inspect the page's
-registry. Definitions upgrade existing matching HTML elements in place,
+registry. A handler attached to a pending `whenDefined()` promise runs
+after `define()` returns and before promise jobs the upgrade callbacks
+schedule. Definitions upgrade existing matching HTML elements in place,
 including elements in shadow roots. Use `upgrade(fragment)` for detached
 content. A template's contents stay inert until cloned or moved.
 

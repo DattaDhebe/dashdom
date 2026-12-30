@@ -44,6 +44,7 @@ class LocalAPI(unittest.TestCase):
 
     def test_fixtures_are_distinct_and_dynamic(self):
         groups = {"web-api": ("mutation", "response"), "components": ("component",),
+                  "definition": ("definition",),
                   "data": ("storage", "encoding", "stream"), "history": ("history",),
                   "indexed": ("indexed",), "locale": ("locale",)}
         self.assertEqual(set(web_api.SUITES), set(groups))
@@ -56,7 +57,7 @@ class LocalAPI(unittest.TestCase):
         self.assertEqual(len({html for _, html in plan}), len(plan))
         for group in (group for names in groups.values() for group in names):
             self.assertEqual(sum(row["group"] == group for row, _ in plan),
-                             10 if group == "locale" else 8)
+                             {"locale": 10, "definition": 4}.get(group, 8))
         for row, html in plan:
             self.assertIsInstance(json.loads(row["contains"]), list)
             self.assertLess(len(row["contains"]), 1000)

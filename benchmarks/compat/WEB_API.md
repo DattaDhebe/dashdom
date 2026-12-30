@@ -32,6 +32,12 @@ templates and HTML replacement. Chrome and Edge can report a different
 callback order during replacement. The runner counts that difference
 as a mismatch and exits with an error even if DashDOM passes.
 
+Use `--suite definition` for [four separate checks](definition_cases.py)
+of promise ordering when a class is registered. The checks cover a
+pending handler, multiple waiting handlers with observed attributes,
+a nested definition and a registry with no matching nodes. Compare two
+reports with `--suite definition --compare BEFORE.json AFTER.json`.
+
 The [data suite](data_cases.py) adds eight cases in each of three groups.
 Use `--suite data` for both the browser run and the offline comparison.
 

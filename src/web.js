@@ -1179,11 +1179,13 @@
             const existing = candidates(-1, false, name);
             customDefinitions.set(name, definition);
             constructors.set(ctor, definition);
-            for (const element of existing) upgradeElement(element);
+            // Queue existing whenDefined handlers before promise jobs created
+            // by upgrade reactions. The reactions themselves run synchronously.
             if (waiting.has(name)) {
                 waiting.get(name).resolve(ctor);
                 waiting.delete(name);
             }
+            for (const element of existing) upgradeElement(element);
         }
         get(name) { return customDefinitions.get(String(name))?.ctor; }
         getName(ctor) { return constructors.get(ctor)?.name ?? null; }
