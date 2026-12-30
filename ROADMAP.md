@@ -22,7 +22,7 @@ steps, tests and proposed targets for every release. Compare the
 | v1.7.0 | Integrate agents and SDKs | [Project setup](docs/CLIENTS.md#project-setup), [framework adapters](integrations/frameworks/), [static read workflows](integrations/workflows/) and [browser measurements](docs/results/engine-9831804/) |
 | v1.8.0 | Make failures and timings inspectable | An optional inspector with redacted traces and reproducible reports |
 | v1.9.0 | Prove release readiness | 1,000 tasks, seven continuous days and signed packages |
-| v2.0.0 | Orchestrate isolated browser workers | Multi-tenant deployments, 2,000 tasks and 500+ sessions |
+| v2.0.0 | Orchestrate isolated browser workers | [500 simultaneous static sessions](docs/results/static-sessions/) on one host. Multi-host deployment and 2,000 website tasks remain open. |
 
 ## Version 1.0.0 and next steps
 

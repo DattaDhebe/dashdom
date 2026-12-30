@@ -25,6 +25,17 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scale.verify(plan, scale.plan(args))
 
+    def test_pinned_digest_can_only_verify(self):
+        sha = "c" * 64
+        for flags in (["--sha256", sha, "--run"], ["--sha256", sha],
+                      ["--sha256", "x", "--check", "data.json"],
+                      ["--sha256", sha, "--dashdom", __file__, "--check", "data.json"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                scale.options(flags)
+        config = scale.options(["--sha256", sha, "--check", "data.json"])
+        with patch.object(scale, "digest", side_effect=AssertionError):
+            self.assertEqual(scale.plan(config)["executable_sha256"], sha)
+
     def test_caps(self):
         for flags in ("--sessions 501", "--sessions 0", "--tabs-per-worker 26",
                       "--sessions 21 --tabs-per-worker 1", "--timeout-seconds 31",

@@ -22,7 +22,9 @@ PHASES = ("open", "snapshot", "revisit", "close", "reopen", "release")
 
 def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dashdom", type=Path, required=True)
+    identity = parser.add_mutually_exclusive_group(required=True)
+    identity.add_argument("--dashdom", type=Path)
+    identity.add_argument("--sha256", help="trusted executable digest for offline --check only")
     parser.add_argument("--sessions", type=int, default=4)
     parser.add_argument("--tabs-per-worker", type=int, default=25)
     parser.add_argument("--max-rss-mib", type=int, default=512)
@@ -31,6 +33,8 @@ def options(argv=None):
     mode.add_argument("--run", action="store_true", help="launch the planned trial")
     mode.add_argument("--check", type=Path, help="verify a saved summary without launching workers")
     args = parser.parse_args(argv)
+    if args.sha256 is not None and (not args.check or not re.fullmatch("[0-9a-f]{64}", args.sha256)):
+        parser.error("--sha256 requires --check and a lowercase SHA-256 digest")
     if not (1 <= args.sessions <= 500 and 1 <= args.tabs_per_worker <= 25
             and args.sessions <= 20 * args.tabs_per_worker):
         parser.error("choose 1-500 sessions on up to 20 workers with 1-25 tabs each")
@@ -47,7 +51,7 @@ def digest(binary):
 def plan(args):
     n, size = args.sessions, args.tabs_per_worker
     layout = [min(size, n - offset) for offset in range(0, n, size)]
-    return dict(schema="dashdom-static-scale-v1", executable_sha256=digest(args.dashdom),
+    return dict(schema="dashdom-static-scale-v1", executable_sha256=args.sha256 or digest(args.dashdom),
                 origin="loopback", javascript=False, sessions=n, processes=len(layout),
                 sessions_per_worker=layout, expected_gets=n * 3, expected_tool_calls=n * len(PHASES),
                 rss_limit_mib=args.max_rss_mib, timeout_seconds=args.timeout_seconds)

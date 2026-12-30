@@ -1,0 +1,53 @@
+{
+  "schema": "dashdom-static-scale-v1",
+  "executable_sha256": "c95c656a266c7a76f7e5a15f873f0243a78bc0fa3e1f88f5bd97b0dd39e68608",
+  "origin": "loopback",
+  "javascript": false,
+  "sessions": 100,
+  "processes": 4,
+  "sessions_per_worker": [
+    25,
+    25,
+    25,
+    25
+  ],
+  "expected_gets": 300,
+  "expected_tool_calls": 600,
+  "rss_limit_mib": 512,
+  "timeout_seconds": 30,
+  "status": "passed",
+  "phase": "complete",
+  "checks": {
+    "open": 100,
+    "snapshot": 100,
+    "revisit": 100,
+    "close": 100,
+    "reopen": 100,
+    "release": 100
+  },
+  "started_utc": "2026-12-30T08:51:59.574833+00:00",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "verified_live_sessions": 100,
+  "sampled_worker_rss_bytes": {
+    "samples": 7,
+    "unavailable": 0,
+    "startup": 34979840,
+    "peak": 52432896,
+    "open": 52101120,
+    "snapshot": 52326400,
+    "revisit": 51843072,
+    "close": 49209344,
+    "reopen": 52432896,
+    "release": 49590272
+  },
+  "version": "1.4.0",
+  "trial_ms": 309,
+  "workers_started": 4,
+  "workers_reaped": 4,
+  "clean_exit": true,
+  "requests": 300,
+  "verified_requests": 300,
+  "peak_pending_initial_requests": 100,
+  "fixture_errors": 0
+}

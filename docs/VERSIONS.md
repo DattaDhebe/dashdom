@@ -250,6 +250,10 @@ The development branch includes an [embedded reader](RUST.md),
 and a [static read coordinator](../integrations/cluster/). Its in-memory
 queue admits named resources and tracks bounded usage by workspace.
 [Deployment examples](../integrations/cluster/deploy/) have offline checks.
+Two [native session checks](results/static-sessions/) reached 500
+simultaneous static tabs on one Windows host. A separate
+[human approval checkpoint](../integrations/workflows/APPROVALS.md)
+checks a button's identity and revision before dispatch.
 Live multi-host deployment, durable recovery and interactive session
 handoff remain open.
 

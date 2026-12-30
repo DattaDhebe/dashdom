@@ -2,6 +2,20 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 2.0 in development
+
+The [native overlap trial](docs/results/static-sessions/) passed with
+500 simultaneous tabs across 20 processes. It used JavaScript-off
+loopback reads on a single Windows workstation. The [worker coordinator](integrations/cluster/)
+and [human review helper](integrations/workflows/APPROVALS.md) have separate
+checks. The coordinator completed two public project page reads and
+skipped duplicate jobs. Container deployment remains unverified.
+
+The [Rust reader](docs/RUST.md), [Go client](integrations/go/) and
+[Java client](integrations/java/) each read the public install page.
+All reported 1,569 body characters. Go and Java returned matching first
+500 characters. These checks use the project's own page.
+
 ## Version 1.9 in development
 
 The [SDKs](integrations/clients/README.md#closing-a-worker) bound pending

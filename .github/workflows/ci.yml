@@ -137,6 +137,10 @@ jobs:
           python -B benchmarks/compat/sessions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/test_soak.py --dashdom target/release/dashdom
           python -B benchmarks/compat/test_scale.py --dashdom target/release/dashdom -v
+          python -B benchmarks/compat/scale.py --sha256 c95c656a266c7a76f7e5a15f873f0243a78bc0fa3e1f88f5bd97b0dd39e68608 --sessions 100 --check docs/results/static-sessions/scale-100-a66b029.json
+          python -B benchmarks/compat/scale.py --sha256 c95c656a266c7a76f7e5a15f873f0243a78bc0fa3e1f88f5bd97b0dd39e68608 --sessions 500 --check docs/results/static-sessions/scale-500-a66b029.json
+          python -B benchmarks/compat/scale.py --sha256 fc16f5e937ff9a411940bb1614ffdf88da3c506981834e2b502dcf6ff17d5956 --sessions 100 --check docs/results/static-sessions/scale-100-4275478.json
+          python -B benchmarks/compat/scale.py --sha256 fc16f5e937ff9a411940bb1614ffdf88da3c506981834e2b502dcf6ff17d5956 --sessions 500 --check docs/results/static-sessions/scale-500-4275478.json
           python -B benchmarks/compat/test_seven_day.py --dashdom target/release/dashdom --version "$(target/release/dashdom --version | cut -d' ' -f2)" -v
           python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom
