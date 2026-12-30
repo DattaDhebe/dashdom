@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: DattaDhebe.DashDOM
+PackageVersion: 2.0.2
+PackageLocale: en-US
+Publisher: DattaDhebe
+PublisherUrl: https://github.com/DattaDhebe
+PublisherSupportUrl: https://github.com/DattaDhebe/dashdom/issues
+PackageName: DashDOM
+PackageUrl: https://github.com/DattaDhebe/dashdom
+License: MIT
+LicenseUrl: https://github.com/DattaDhebe/dashdom/blob/v2.0.2/LICENSE
+ShortDescription: A local headless browser with a command-line interface and a Model Context Protocol server.
+Description: DashDOM lets agents navigate web pages, fill multilingual forms, wait for JavaScript updates and extract content with CSS selectors. The executable includes a JavaScript engine and an MCP server that communicates over standard input and output.
+Moniker: dashdom
+Tags:
+- automation
+- browser
+- cli
+- headless
+- mcp
+ReleaseNotesUrl: https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.2
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0
