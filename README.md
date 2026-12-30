@@ -7,7 +7,7 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=4275478) · [Website compatibility](#website-compatibility) · [Rust API](docs/RUST.md)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0) · [Website compatibility](#website-compatibility) · [Rust API](docs/RUST.md)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -17,25 +17,23 @@ MCP. One executable runs without a separate browser, model account or API key.
 [Review compatibility results](docs/compat-summary.md) ·
 [Inspect a local session](integrations/devtools/)
 
-On Windows 11, the [v2.0 development build](docs/results/engine-4275478/) took
-**107.0 ms** for 20 local tasks at the median. Chrome for Testing took
-**10.3×** as long, Edge **13.5×** and Playwright Firefox **16.2×**.
+On Windows 11, [DashDOM v2.0.0](docs/results/v2.0.0/) from the published ZIP took
+**134.4 ms** for 20 local tasks at the median. Chrome for Testing took
+**9.5×** as long, Edge **13.2×** and Playwright Firefox **15.7×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 10.3×, Edge 13.5×, Brave 12.0×, Playwright Firefox 16.2× and Playwright WebKit 8.9×.](docs/results/engine-4275478/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=4275478)
+[![DashDOM speedup on this workload. Chrome 9.5×, Edge 13.2×, Brave 11.8×, Playwright Firefox 15.7× and Playwright WebKit 8.1×.](docs/results/release-windows/v2.0.0/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=4275478) ·
-[Timings and methodology](docs/results/engine-4275478/#windows-timing-and-memory) ·
-[Raw samples](docs/results/engine-4275478/timing/raw.jsonl.gz)
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0) ·
+[Compare three Windows releases](docs/results/release-windows/) ·
+[Raw samples](docs/results/release-windows/v2.0.0/timing/raw.jsonl.gz)
 
-The test used optimized Windows GNU build `4275478` over MCP and Playwright
-for the other browsers. The 80 rounds exclude startup. In a separate run,
-the highest sampled private memory was **8.0 MiB** for DashDOM and
-**643.1 MiB** for Chrome, including child processes. Brief peaks may be
-higher. Two endurance tests ran every minute on this workstation.
-The results describe this local workload under shared load. Firefox varied
-widely, with a [95th percentile](docs/results/engine-4275478/#windows-timing-and-memory)
-of 3.29 seconds per round.
+The test used DashDOM over MCP and Playwright for the other browsers.
+The 80 rounds exclude startup. In a separate run, the highest sampled
+private memory was **8.0 MiB** for DashDOM and
+**691.5 MiB** for Chrome, including child processes. Brief peaks
+may be higher. Background endurance tests shared the machine.
+The [development build](docs/results/engine-4275478/) has separate measurements.
 
 In a [separate concurrency trial](docs/results/engine-4275478/#concurrent-sessions-and-connections),
 four persistent workers handled 100 simultaneous sessions across ten rounds.
@@ -46,14 +44,22 @@ That test ran on one machine and measured a single round.
 The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
 stopped after 6 h 52 min when two revisits failed. The full day remains unverified.
 
-<details>
-<summary>Earlier v1.0.0 desktop study and hosted startup measurements</summary>
+### Startup on six platforms
 
-[Replay v1.0.0](https://dattadhebe.github.io/dashdom/browsers.html) ·
+[![DashDOM v2.0.0 on six shared GitHub runners. Median startup ranged from 2.81 ms to 13.18 ms over five launches per runner.](docs/results/v2.0.0/hosted.svg)](docs/results/v2.0.0/#hosted-process-measurements)
+
+The [30 startup samples](docs/results/v2.0.0/hosted.json) include MCP
+initialization and tool discovery. Idle memory measures a process with
+no page loaded. Windows ARM64 was tested in CI only.
+
+<details>
+<summary>Explore the original v1.0.0 desktop study</summary>
+
+[Replay v1.0.0](https://dattadhebe.github.io/dashdom/browsers.html?build=v1.0.0) ·
 [How we measured speedup](#measured-performance) · [MCP reply sizes](#compact-mcp-replies)
 
 <p align="center">
-  <a href="https://dattadhebe.github.io/dashdom/browsers.html"><img src="./assets/chrome-time.svg" width="390" alt="Median round time. DashDOM 81.1 ms and Chrome for Testing 903.6 ms. DashDOM speedup of 11.1×."></a>
+  <a href="https://dattadhebe.github.io/dashdom/browsers.html?build=v1.0.0"><img src="./assets/chrome-time.svg" width="390" alt="Median round time. DashDOM 81.1 ms and Chrome for Testing 903.6 ms. DashDOM speedup of 11.1×."></a>
   <a href="docs/BENCHMARKS.md#private-memory-on-windows"><img src="./assets/chrome-memory.svg" width="390" alt="Highest sampled private memory. DashDOM 7.2 MiB and Chrome for Testing 715.0 MiB. DashDOM used 99.0% less."></a>
 </p>
 
@@ -61,12 +67,6 @@ In a [separate Windows run](docs/BENCHMARKS.md#private-memory-on-windows),
 the highest sampled private memory was **7.2 MiB** for DashDOM and
 **715.0 MiB** for Chrome for Testing. Samples include child processes
 after each task. Brief peaks between samples could be higher.
-
-[![DashDOM v2.0.0 on six shared GitHub runners. Median startup ranged from 2.81 ms to 13.18 ms over five launches per runner.](docs/results/v2.0.0/hosted.svg)](docs/results/v2.0.0/#hosted-process-measurements)
-
-The [30 startup samples](docs/results/v2.0.0/hosted.json) include MCP
-initialization and tool discovery. Idle memory measures a process with
-no page loaded. Windows ARM64 was tested in CI only.
 
 </details>
 
@@ -99,6 +99,9 @@ review a button action on an interactive tab.
 [Upgrade from 1.x](docs/MIGRATION.md#upgrade-to-200) ·
 [Review the 500-tab test](docs/results/static-sessions/) ·
 [Check the Linux worker](docs/results/worker-85e66ea/)
+
+<details>
+<summary>Earlier releases and measurements from v1.1 to v1.9</summary>
 
 ## Earlier v1.9.0 checks
 
@@ -251,6 +254,8 @@ public reads, framework updates and reliable form actions. DashDOM supports
 [late controls and exact-text waits](docs/SPEC.md),
 [scripted crawling](docs/CRAWLING.md) and [four framework checks](tests/spa/).
 See the [changelog](CHANGELOG.md) for scope and remaining limitations.
+
+</details>
 
 ## Stable CLI and MCP
 
@@ -780,7 +785,7 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 
 Each row of the [Windows chart](#benchmarks) summarizes 80 warm rounds.
 The animation plays the measured medians at one-fifth speed. With reduced
-motion enabled, the chart shows time bars and the [interactive replay](https://dattadhebe.github.io/dashdom/browsers.html)
+motion enabled, the chart shows time bars and the [interactive replay](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0)
 lets you step through the finishes.
 The speedup divides each browser’s median time by DashDOM’s median before
 rounding. P95 is the time within which 95% of rounds finished.
@@ -789,7 +794,7 @@ including its own Firefox and WebKit builds. The chart measures local
 automation time. Startup, public websites and visual rendering quality
 are outside this comparison.
 
-[Compare by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html) · [Versions and method](docs/BENCHMARKS.md#browser-comparison-on-windows) · [Raw observations](docs/results/desktop-windows/raw.jsonl.gz)
+[Compare by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0) · [Versions and method](docs/BENCHMARKS.md#published-windows-downloads) · [Raw observations](docs/results/release-windows/v2.0.0/timing/raw.jsonl.gz)
 
 ### Compact MCP replies
 

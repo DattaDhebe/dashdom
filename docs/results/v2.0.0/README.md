@@ -6,8 +6,8 @@ The [release workflow](https://github.com/DattaDhebe/dashdom/actions/runs/527509
 The [candidate](https://github.com/DattaDhebe/dashdom/actions/runs/52748824353) and tagged builds passed on six platforms.
 The full server retained its [22-tool MCP contract](../../STABILITY.md).
 
-The [legacy replay](../../STABILITY.md#replay-the-v100-clients)
-exercises the original v1.0.0 Python and Node clients against the
+The [Windows legacy check](legacy-windows.json) and [legacy replay](../../STABILITY.md#replay-the-v100-clients)
+exercise the original v1.0.0 Python and Node clients against the
 extracted executable. The [500-session test](../static-sessions/)
 used 20 native workers on a single Windows machine. That trial used
 static loopback pages with JavaScript disabled. Interactive multi-host
@@ -70,6 +70,11 @@ Verify the signing workflow and source revision in a separate step.
 
 ### Build provenance
 
+A [separate GitHub job](https://github.com/DattaDhebe/dashdom/actions/runs/52754471812)
+downloaded all 30 published files and verified the SHA-256 digests and
+signing provenance of each file. All five [SDK upgrade jobs](https://github.com/DattaDhebe/dashdom/actions/runs/52754471841)
+also passed on Windows x64, Linux x64 and ARM64, and macOS x64 and ARM64.
+
 The tag workflow signed the 15 primary downloads, including the
 CycloneDX inventory. The [installer](https://github.com/DattaDhebe/dashdom/actions/runs/52753419144) and
 [image export](https://github.com/DattaDhebe/dashdom/actions/runs/52753418957) workflows used
@@ -108,6 +113,12 @@ Shared runner load varies.
 
 Run `python -B scripts/render_hosted.py docs/results/v2.0.0 --check`
 to compare the chart and table with the samples.
+
+## Released Windows executable
+
+The [Windows x64 trial](../release-windows/#v200) used the published
+ZIP with the fixed local workload. The replay verifies matching file
+digests across the timing, memory, session, package and runner records.
 
 ## Separate development measurements
 

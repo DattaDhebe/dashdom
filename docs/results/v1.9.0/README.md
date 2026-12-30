@@ -59,6 +59,11 @@ Verify the signing workflow and source revision in a separate step.
 
 ### Build provenance
 
+A [separate GitHub job](https://github.com/DattaDhebe/dashdom/actions/runs/52748496942)
+downloaded all 30 published files and verified the SHA-256 digests and
+signing provenance of each file. All five [SDK upgrade jobs](https://github.com/DattaDhebe/dashdom/actions/runs/52748496894)
+also passed on Windows x64, Linux x64 and ARM64, and macOS x64 and ARM64.
+
 The tag workflow signed the 15 primary downloads, including the
 CycloneDX inventory. The [installer](https://github.com/DattaDhebe/dashdom/actions/runs/52747494717) and
 [image export](https://github.com/DattaDhebe/dashdom/actions/runs/52747494854) workflows used

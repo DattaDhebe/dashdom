@@ -6,6 +6,21 @@ The chart separates Windows development builds from hosted release jobs.
 Run `python -B scripts/benchmark_history.py` to regenerate
 [`results/history.json`](results/history.json) after adding a study.
 
+## Published Windows downloads
+
+The [three Windows release comparisons](results/release-windows/) use
+the executables from the x64 ZIPs. Each row includes a separate run of
+all five reference browsers. [Replay v2.0.0](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.0)
+or inspect the raw timings and memory samples in each release folder.
+
+Check all three reports and the main comparison with
+`python -B scripts/compare_windows_releases.py --readme README.md`.
+With Playwright 1.66.1 and Chromium available, run
+`python -B scripts/test_browser_replay_ui.py`. Use `--executable PATH` to
+select a local Chrome binary. The interface test serves only local files,
+checks all 15 selections and verifies the error messages for mismatched
+reports. No live website is required.
+
 ## Latest development measurements
 
 Each study used the same 20-task workload on a shared Windows workstation.
@@ -85,7 +100,7 @@ below remain specific to their recorded builds and environments.
 
 ## Browser comparison on Windows
 
-[Replay the benchmark](https://dattadhebe.github.io/dashdom/browsers.html) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)
+[Replay the benchmark](https://dattadhebe.github.io/dashdom/browsers.html?build=v1.0.0) · [Raw timings](results/desktop-windows/raw.jsonl.gz) · [Report](results/desktop-windows/report.json)
 
 **2026-12-29 UTC · Windows 11 x64 · Playwright 1.66.1 · Python 3.13.11**
 

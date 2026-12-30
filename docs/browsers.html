@@ -26,7 +26,21 @@
   .intro {margin:clamp(1rem,2.5vw,1.55rem) 0; flex-wrap:wrap}
   h1 {font-size:clamp(1.85rem,4.5vw,3.25rem); line-height:1.06; letter-spacing:-.055em; font-weight:780; margin-bottom:.45rem}
   .intro p,.notes p {color:var(--secondary)}
-  #runs a {white-space:nowrap}
+  .intro>div {flex:1 1 40rem; min-width:0}
+  #runs {margin:.8rem 0 .45rem; font-size:.92rem; color:var(--secondary)}
+  #runs a {white-space:nowrap; display:inline-flex; align-items:center; min-height:2rem}
+  #runs [aria-current] {font-weight:750; text-decoration-thickness:2px}
+  #releases {display:flex; flex-wrap:wrap; gap:.35rem; align-items:center}
+  #releases a {padding:.38rem .8rem; border-radius:.55rem; color:var(--ink);
+               border:1px solid var(--line); text-decoration:none; font-variant-numeric:tabular-nums}
+  #releases a:hover {text-decoration:underline}
+  #releases [aria-current] {background:var(--ink); color:var(--cream); border-color:var(--ink); outline-color:var(--ink)}
+  #source-builds {margin-top:.35rem}
+  #source-builds summary {width:fit-content; cursor:pointer; padding:.3rem 0}
+  #source-builds div {display:flex; flex-wrap:wrap; gap:0 1.1rem}
+  @media (pointer:coarse) {
+    #runs a,#source-builds summary {min-height:2.75rem}
+  }
   #verified {border-left:2px solid #df6926; padding-left:1rem; font-size:.9rem}
   #verified strong {display:block; font-size:1.32rem; letter-spacing:-.035em; color:var(--ink)}
   .panel {
@@ -206,26 +220,36 @@
     <div>
       <h1>Browser benchmark replay</h1>
       <p>Six browsers, the same local automation tasks. Measured on Windows with warm sessions.</p>
-      <p><strong id="build-label">Release v1.0.0</strong> · <a href="history.html">Compare builds and releases</a></p>
-      <p id="runs" aria-label="Benchmark history">
-        <a data-build="" href="browsers.html">v1.0.0</a> ·
-        <a data-build="5fd2016" href="?build=5fd2016">v1.1 development</a> ·
-        <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a> ·
-        <a data-build="20b7a85" href="?build=20b7a85">v1.3 development</a> ·
-        <a data-build="1638528" href="?build=1638528">v1.4 development</a> ·
-        <a data-build="5c0e7ed" href="?build=5c0e7ed">v1.5 · 5c0e7ed</a> ·
-        <a data-build="991a76e" href="?build=991a76e">v1.5 · 991a76e</a> ·
-        <a data-build="679d0c7" href="?build=679d0c7">v1.6 · 679d0c7</a> ·
-        <a data-build="9831804" href="?build=9831804">v1.7 · 9831804</a> ·
-        <a data-build="113c270" href="?build=113c270">v1.8 · 113c270</a> ·
-        <a data-build="8fd8e8d" href="?build=8fd8e8d">v1.9 · 8fd8e8d</a> ·
-        <a data-build="4275478" href="?build=4275478">v2.0 · 4275478</a>
-      </p>
+      <nav id="runs" aria-label="Benchmark runs">
+        <div id="releases" role="group" aria-label="Windows x64 ZIP releases">
+          <a data-build="v2.0.0" href="?build=v2.0.0">v2.0.0</a>
+          <a data-build="v1.9.0" href="?build=v1.9.0">v1.9.0</a>
+          <a data-build="v1.8.0" href="?build=v1.8.0">v1.8.0</a>
+        </div>
+        <details id="source-builds">
+          <summary>Original study and development builds</summary>
+          <div>
+            <a data-build="v1.0.0" href="?build=v1.0.0">v1.0.0 · GNU</a>
+            <a data-build="5fd2016" href="?build=5fd2016">v1.1 development</a>
+            <a data-build="cf23c3d" href="?build=cf23c3d">v1.2 development</a>
+            <a data-build="20b7a85" href="?build=20b7a85">v1.3 development</a>
+            <a data-build="1638528" href="?build=1638528">v1.4 development</a>
+            <a data-build="5c0e7ed" href="?build=5c0e7ed">v1.5 · 5c0e7ed</a>
+            <a data-build="991a76e" href="?build=991a76e">v1.5 · 991a76e</a>
+            <a data-build="679d0c7" href="?build=679d0c7">v1.6 · 679d0c7</a>
+            <a data-build="9831804" href="?build=9831804">v1.7 · 9831804</a>
+            <a data-build="113c270" href="?build=113c270">v1.8 · 113c270</a>
+            <a data-build="8fd8e8d" href="?build=8fd8e8d">v1.9 · 8fd8e8d</a>
+            <a data-build="4275478" href="?build=4275478">v2.0 · 4275478</a>
+          </div>
+        </details>
+      </nav>
+      <p><strong id="build-label">Windows x64 ZIP · v2.0.0</strong> · <a href="history.html">Compare builds and releases</a></p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
   </div>
   <section class="panel" aria-label="Browser finish times">
-    <noscript>Enable JavaScript for the chart or <a href="results/desktop-windows/report.json">read the timing data</a>.</noscript>
+    <noscript>Enable JavaScript for the chart or <a href="results/release-windows/v2.0.0/timing/report.json">read the v2.0.0 timing data</a>.</noscript>
     <p id="loading" role="status"></p>
     <div id="chart" hidden>
       <div class="controls">
@@ -300,7 +324,8 @@
 <footer>
   <span id="host">Windows benchmark</span>
   <a href="install.html">Install DashDOM</a>
-  <a id="report-link" href="results/desktop-windows/report.json">Source data (JSON)</a>
+  <a id="report-link" href="results/release-windows/v2.0.0/timing/report.json">Source data (JSON)</a>
+  <a id="package-link" hidden>Package hashes (JSON)</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/scripts/browser_bench.py">Benchmark code</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/BENCHMARKS.md#browser-logos">Logo credits</a>
 </footer>
@@ -317,22 +342,47 @@
   const fmt = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2});
   const count = n => n.toLocaleString('en-US');
 
-  const selected = new URLSearchParams(location.search).get('build');
-  const development = Array.from(byId('runs').querySelectorAll('a[data-build]'))
-    .find(item => item.dataset.build === selected)?.dataset.build || '';
-  const link = byId('runs').querySelector('[data-build="' + development + '"]');
-  link.setAttribute('aria-current', 'page');
-  link.style.fontWeight = 'bold';
-  if (development) {
-    byId('build-label').textContent = 'Development build ' + development;
-    byId('report-link').href = 'results/engine-' + development + '/timing/report.json';
+  // Only the listed builds can supply paths. The original GNU study predates the ZIP comparisons.
+  const selected = new URLSearchParams(location.search).get('build') ?? 'v2.0.0';
+  const link = Array.from(byId('runs').querySelectorAll('a[data-build]'))
+    .find(item => item.dataset.build === selected);
+  const build = link?.dataset.build;
+  const release = byId('releases').contains(link ?? null);
+  const original = build === 'v1.0.0';
+  const development = !release && !original ? build : '';
+  if (link) {
+    link.setAttribute('aria-current', 'page');
+    byId('source-builds').open = !release;
+    if (release) {
+      byId('build-label').textContent = 'Windows x64 ZIP · ' + build;
+      byId('report-link').href = 'results/release-windows/' + build + '/timing/report.json';
+      byId('package-link').href = 'results/' + build + '/packages.json';
+      byId('package-link').hidden = false;
+    } else if (original) {
+      byId('build-label').textContent = 'Original GNU build · v1.0.0';
+      byId('report-link').href = 'results/desktop-windows/report.json';
+    } else {
+      byId('build-label').textContent = 'Development build ' + development;
+      byId('report-link').href = 'results/engine-' + development + '/timing/report.json';
+    }
   }
-  function validate(report) {
+
+  function validate(report, packages) {
     const total = report.measured_blocks * report.tasks_per_block;
     if (report.measured_blocks !== 80 || report.tasks_per_block !== 20 ||
-        report.trials.length !== 2 || !report.host.os.startsWith('Windows') ||
+        report.host.workload !== '3e6f9fe366b62c26139c2066141f63904d777189d7d05eb28d5d83345c00d7ca' ||
+        !Array.isArray(report.trials) || report.trials.length !== 2 || !report.host.os.startsWith('Windows') ||
         !report.host.playwright || !Number.isFinite(Date.parse(report.host.recorded_utc))) {
       throw new Error('Unexpected test setup');
+    }
+    const executable = report.browsers.dashdom;
+    if (release && (packages.version !== build.slice(1) || executable.version !== packages.version ||
+        !/^[a-f0-9]{64}$/.test(executable.sha256) || executable.sha256 !== packages.executables['win32-x64'])) {
+      throw new Error('Mismatched Windows release');
+    }
+    if (original && (executable.version !== '1.0.0' ||
+        executable.sha256 !== '06af51ea1bb815cc83190f86c58c3ad22c231761ea8e0776c160b592f14c10ac')) {
+      throw new Error('Mismatched original study');
     }
     for (const key of Object.keys(names)) {
       const result = report.results[key];
@@ -495,16 +545,28 @@
     byId('chart').hidden = false;
   }
 
+  async function readJSON(id) {
+    const response = await fetch(byId(id).href);
+    if (!response.ok) throw new Error('Data unavailable');
+    return response.json();
+  }
+
   async function load() {
+    if (!link) {
+      byId('report-link').hidden = true;
+      byId('build-label').textContent = 'Unknown build';
+      byId('loading').textContent = 'Choose a release or source build from the list above.';
+      return;
+    }
     byId('loading').textContent = 'Reading the benchmark report…';
     try {
-      const response = await fetch(byId('report-link').href);
-      if (!response.ok) throw new Error('Report unavailable');
-      const report = await response.json();
-      validate(report);
+      const [report, packages] = await Promise.all([
+        readJSON('report-link'), release ? readJSON('package-link') : null
+      ]);
+      validate(report, packages);
       display(report);
     } catch {
-      byId('loading').textContent = 'The complete benchmark report could not be loaded. Open this page over HTTP and check the source data below.';
+      byId('loading').textContent = 'This benchmark could not be loaded or verified. Open this page over HTTP and check the source data below.';
     }
   }
   load();
