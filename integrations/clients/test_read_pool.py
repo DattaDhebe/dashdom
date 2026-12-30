@@ -3,7 +3,7 @@
 import argparse
 from concurrent.futures import wait
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from io import BytesIO
 import json
 from pathlib import Path
@@ -15,7 +15,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "devtools")]
+from dashdom_devtools import LoopbackServer
 import read_pool as pool
 
 
@@ -185,7 +187,7 @@ def site():
             self.end_headers()
             self.wfile.write(data)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackServer(Handler) as server:
         server.origin = f"http://127.0.0.1:{server.server_port}"
         server.trace, server.arrived, server.release = [], Event(), Event()
         thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)

@@ -2,14 +2,18 @@
 import argparse
 from collections import Counter
 import csv
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import io
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from threading import Barrier, BrokenBarrierError, Event, Thread
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integrations" / "devtools"))
+from dashdom_devtools import LoopbackServer
 
 
 DOCUMENTS = ("/seed", "/first", "/pending")
@@ -235,7 +239,7 @@ def main():
     parser.add_argument("--deltas", action="store_true", help="Exercise changed-only export recovery")
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
-    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Site) as site:
+    with tempfile.TemporaryDirectory() as tmp, LoopbackServer(Site) as site:
         site.origin = f"http://127.0.0.1:{site.server_port}"
         site.routes = routes(site.origin)
         thread = Thread(target=site.serve_forever, daemon=True)

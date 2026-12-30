@@ -4,7 +4,7 @@ import argparse
 from contextlib import contextmanager
 import io
 import json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +13,9 @@ from threading import Event, Thread
 import unittest
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "devtools")]
+from dashdom_devtools import LoopbackServer
 import crawl_pool as cp
 
 ROOT = Path(__file__).resolve().parents[2] / "target"
@@ -178,7 +180,7 @@ def local_site(robots=200):
             self.end_headers()
             self.wfile.write(body)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackServer(Handler) as server:
         server.origin = "http://127.0.0.1:" + str(server.server_port)
         server.requests, server.release = [], Event()
         thread = Thread(target=server.serve_forever, args=(0.05,))
