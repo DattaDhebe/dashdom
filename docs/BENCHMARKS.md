@@ -15,6 +15,9 @@ all three parts of each study. The downloadable Windows build uses MSVC.
 
 | Development build | Median | Highest sampled private memory | All six browsers |
 | --- | ---: | ---: | --- |
+| [v1.7 · 9831804](results/engine-9831804/) | 172.0 ms | 8.5 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=9831804) |
+| [v1.6 · 679d0c7](results/engine-679d0c7/) | 232.5 ms | 8.3 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=679d0c7) |
+| [v1.5 · 991a76e](results/engine-991a76e/) | 172.2 ms | 7.1 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=991a76e) |
 | [v1.5 · 5c0e7ed](results/engine-5c0e7ed/) | 141.5 ms | 7.9 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) |
 | [v1.4 · 1638528](results/engine-1638528/) | 190.5 ms | 7.7 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=1638528) |
 | [v1.3 · 20b7a85](results/engine-20b7a85/) | 106.2 ms | 7.9 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85) |
@@ -22,17 +25,20 @@ all three parts of each study. The downloadable Windows build uses MSVC.
 | [v1.1 · 5fd2016](results/engine-5fd2016/) | 142.9 ms | 8.4 MiB | [Replay](https://dattadhebe.github.io/dashdom/browsers.html?build=5fd2016) |
 
 Machine load varied. These cross-run differences cannot isolate an engine
-change. A separate endurance test ran at one-minute intervals during
-the latest study. The 95th percentile for DashDOM was 364.7 ms.
-The [report](results/engine-5c0e7ed/timing/report.json) includes the
+change. Two endurance tests ran at one-minute intervals during
+the latest study. The 95th percentile for DashDOM was 411.3 ms.
+The [report](results/engine-9831804/timing/report.json) includes the
 distribution for every browser. Speedups compare medians within one run.
 
-[Short concurrency trials](results/engine-5c0e7ed/#concurrent-sessions-and-connections)
+[Short concurrency trials](results/engine-9831804/#concurrent-sessions-and-connections)
 measure overlap and working sets across four processes. The
 [static CLI study](results/cli-5c0e7ed/) compares fresh processes
 on two page sizes. Each study uses a different memory measure.
 
 ## Release studies
+
+The [v1.5.0 release measurements](results/v1.5.0/#hosted-process-measurements)
+cover six runners and five packaged binaries. [Download all 30 samples](results/v1.5.0/hosted.json).
 
 The [v1.4.0 release measurements](results/v1.4.0/#hosted-process-measurements)
 cover six runners and five packaged binaries. [Download all 30 samples](results/v1.4.0/hosted.json).

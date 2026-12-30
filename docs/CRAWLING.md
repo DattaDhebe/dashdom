@@ -1,7 +1,9 @@
 # Crawl one site
 
-Use DashDOM v1.4.0 or a [source build](DEVELOPMENT.md) for all the options
-below. Choose an origin you are allowed to crawl.
+This guide covers the [v1.5.0 source build](DEVELOPMENT.md).
+The [reviewed button mode](#one-reviewed-button-source-build) requires
+v1.5.0. The three examples below also work with v1.4.0.
+Choose an origin you are allowed to crawl.
 The first command reads static HTML. The second runs page scripts and
 collects the links they add.
 
@@ -47,6 +49,8 @@ Resume an interrupted site separately from its own checkpoint.
 | `--extract` | unset | Return the text of each CSS match in document order |
 | `--limit` | 100 | Return 1–100 matches per page. Requires `--extract` |
 | `--compare-static` | off | Add a before-script control. Requires `--extract` and `--javascript` |
+| `--observe-button NAME` | unset | Observe [one reviewed button](#one-reviewed-button-source-build) on a single document. Requires `--compare-static` and an explicit `--max-subrequests` |
+| `--expect-before TEXT`, `--expect-absent` | unset | Require one matching text or no matching element before the click. Choose exactly one with `--observe-button` |
 | `--recover-scripts` | off | Continue a partial read after certain classic scripts fail. Requires `--javascript` |
 | `--javascript` | off | Use a fresh JavaScript tab for every HTML page |
 | `--max-subrequests` | 32 | 0–128 script requests across the run. Requires `--javascript` |
@@ -279,14 +283,24 @@ dashdom crawl "$REVIEWED_URL" --max-pages 1 --max-depth 0 --concurrency 1 \
   --observe-button 'Show departures' --expect-before 'Choose'
 ```
 
-Start from one direct URL without a query or fragment. Allow at least
-2,000 ms between starts. Set `--max-subrequests` to the **exact** number
-of successful script and data GETs expected before activation (0 to 8).
-Wait for 300 ms or more of quiet twice, before and after dispatch.
-Use `--expect-absent` instead of `--expect-before` when the target is
-inserted on demand. Match a single standalone HTML `<button type="button">`
-by its accessible name. No retry, checkpoint, export, recovery, additional
-discovery, structured extraction or selector wait can be combined with it.
+Start from one direct URL without a query or fragment. Keep the single-page,
+depth and concurrency settings shown above. Allow at least 2,000 ms between
+starts. Set `--max-subrequests` to the **exact** number of script and data
+GETs expected before activation (0 to 8, including redirect hops). Each
+request must finish successfully. Set `--idle-ms` to 300–5,000 for both
+the initial read and the post-click wait.
+
+Keep the extraction limit at 100. The selector must match exactly one
+element with the expected text after whitespace normalization, or no
+element when using `--expect-absent`. The latter covers content inserted
+on demand. Choose a visible, enabled HTML `<button type="button">` with
+a unique accessible name, outside forms and links, without form overrides.
+
+DashDOM closes network access for this page before dispatching one click.
+A new request attempt, a second click, a popup, a form submission or a
+route change invalidates the observation. This mode excludes retries,
+checkpoints, exports, script recovery, additional discovery, structured
+extraction and selector waits.
 
 On success, `observation.initial` contains the pre-click extraction,
 `observation.clicks` is 1 and `observation.network_sealed` is true.

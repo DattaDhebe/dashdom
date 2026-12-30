@@ -101,6 +101,10 @@ three formats with full and changed-only output.
 
 ## v1.5.0 · Throughput and memory
 
+The [release checks](results/v1.5.0/) measured five launches per platform.
+All six runners met the startup, idle memory and binary size targets.
+The Windows browser comparison below measures a different workload.
+
 Source builds support [conditional static GETs](SPEC.md#conditional-static-navigation-source-build)
 and [DNS rechecks](SPEC.md#dns-rechecks-source-build). The [JavaScript setup
 experiment](results/quickjs-installer/) measured the built-in bindings in
@@ -113,7 +117,7 @@ page used 0.5% more memory.
 
 The [Python pool](../integrations/clients/READ_POOL.md) schedules independent
 reads with a per-origin limit. The [batch scheduler](../integrations/clients/CRAWL_POOL.md)
-limits parallel crawls by domain. The [short overlap trial](results/engine-5c0e7ed/#concurrent-sessions-and-connections)
+limits parallel crawls by domain. The [short overlap trial](results/engine-991a76e/#concurrent-sessions-and-connections)
 used four persistent MCP processes and a separate driver. It checks 100
 simultaneous sessions on loopback. The [first day-long trial](results/engine-5c0e7ed/#endurance)
 ended early at round 413. Both the 24-hour and 300-workflow targets
@@ -123,9 +127,10 @@ and interactions. The [first-attempt collector](../benchmarks/compat/COLLECT_ROS
 supports all three cohorts, including one approved local-state button
 per interaction. Missing cases receive no credit.
 
-The [matched browser trial](results/engine-5c0e7ed/#windows-timing-and-memory)
-measured 141.5 ms and 7.9 MiB on shared Windows hardware. It missed the
-proposed time, memory and speedup targets. Verify the
+The [matched browser trial](results/engine-991a76e/#windows-timing-and-memory)
+measured 172.2 ms and 7.1 MiB on shared Windows hardware. The Firefox
+ratio reached the target in this run. The time, memory, Chrome and Edge
+targets remain open. Verify the
 [full endurance report](../benchmarks/compat/SOAK.md) independently.
 
 1. Measure cold and warm execution separately. Profile JavaScript startup,
@@ -141,7 +146,8 @@ proposed time, memory and speedup targets. Verify the
 
 ## v1.6.0 · JavaScript and web APIs
 
-The [development comparisons](results/web-api/) cover module resolution,
+The [local comparisons](results/web-api/) found agreement on 73 of 74
+cases across four engines. The tests cover module resolution,
 mutation observers, buffered responses, custom elements, Web Storage,
 UTF-8, SPA history, in-memory IndexedDB and [locale identifiers](SPEC.md#locale-identifiers).
 Chrome and Edge delivered
