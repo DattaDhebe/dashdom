@@ -235,6 +235,14 @@ tagged run. The seven-day trial and independent workflow review remain open.
 
 ## v2.0.0 · Production-scale infrastructure
 
+The development branch includes an [embedded reader](RUST.md),
+[Go](../integrations/go/) and [Java](../integrations/java/) integrations
+and a [static read coordinator](../integrations/cluster/). Its in-memory
+queue admits named resources and tracks bounded usage by workspace.
+[Deployment examples](../integrations/cluster/deploy/) have offline checks.
+Live multi-host deployment, durable recovery and interactive session
+handoff remain open.
+
 1. Separate the Rust engine, session manager and scheduler behind stable
    extension interfaces. Keep independent contexts and optimized DOM and
    JavaScript execution available locally. Expand standards coverage.

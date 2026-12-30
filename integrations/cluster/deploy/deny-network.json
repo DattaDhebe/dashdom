@@ -1,0 +1,11 @@
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {"name": "dashdom-deny", "namespace": "dashdom-workers"},
+  "spec": {
+    "podSelector": {"matchLabels": {"app": "dashdom-reader"}},
+    "policyTypes": ["Ingress", "Egress"],
+    "ingress": [],
+    "egress": []
+  }
+}

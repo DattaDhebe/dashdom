@@ -1,0 +1,7 @@
+**
+!LICENSE
+!target/release/dashdom
+!target/release/THIRD-PARTY-NOTICES.txt
+!integrations/clients/dashdom.py
+!integrations/cluster/worker.py
+!integrations/cluster/scheduler.py

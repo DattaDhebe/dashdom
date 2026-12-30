@@ -99,3 +99,8 @@ compiles without sending a request.
 cargo test --offline --locked --lib reader::tests::
 cargo test --offline --locked --doc
 ```
+
+For a live read of the DashDOM installation page, run
+`cargo run --offline --locked --example static_reader -- --live`.
+The [example](../examples/static_reader.rs) prints the HTTP status,
+character counts and a title comparison. Without the flag it makes no request.

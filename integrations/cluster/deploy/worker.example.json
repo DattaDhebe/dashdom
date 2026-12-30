@@ -1,0 +1,7 @@
+{
+  "workspace": "team",
+  "revision": "run1",
+  "resources": {
+    "guide": "https://docs.example.invalid/start"
+  }
+}

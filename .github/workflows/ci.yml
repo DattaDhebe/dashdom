@@ -269,6 +269,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_v1_contract.py $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/cluster/test_scheduler.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/cluster/test_coordinator.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/cluster/test_worker.py --dashdom $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/cluster/deploy/test_deploy.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_agent_setup.py $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B benchmarks/compat/js_snapshots.py --project --dashdom $env:DASHDOM_BIN

@@ -6,6 +6,37 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 
 ![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
 
+## Optional static read coordinator
+
+An application can embed the [Rust reader](RUST.md) or submit named
+resources through the [Python scheduler](../integrations/cluster/).
+Both paths use fresh, script-free sessions. The coordinator runs outside
+the native executable. The embedding service authenticates actors and
+controls worker configuration.
+
+```mermaid
+sequenceDiagram
+    participant Agent
+    participant Host as Authenticated host
+    participant Queue as Workspace queue
+    participant Slot as Worker process
+    participant Engine as Native reader
+    Agent->>Host: Request a named resource
+    Host->>Queue: Check actor, revision, quota and job ID
+    Queue->>Slot: Claim a slot within the origin limit
+    Slot->>Slot: Verify catalog digest
+    Slot->>Engine: One fresh HTTPS read
+    Engine-->>Slot: Bounded title and body
+    Slot-->>Queue: Projected result after process exit
+    Queue-->>Host: Result for an authorized reader
+    Host-->>Agent: Text and truncation flag
+```
+
+The queue stores only bounded replies. Lost claims expire without
+redelivery. The optional audit history records changes in counts per
+workspace. [Container and Kubernetes examples](../integrations/cluster/deploy/)
+use existing operator transports. They expose no public browser listener.
+
 ## Optional inspection
 
 The [recorder](../integrations/devtools/) wraps calls on a single Python

@@ -9,6 +9,14 @@ are enabled and when approval is required.
 | Run page scripts, edit forms or preserve a session | [Full browser](#full-browser) | The v1.4.0 executable with [22 MCP tools](../docs/SPEC.md#mcp-contract) |
 | Use Playwright or separate tab processes | [Python integrations](#python-integrations) | Optional local adapters from the matching source archive |
 
+## Embed a static reader
+
+For one HTTPS origin, use the [Rust API](../docs/RUST.md) or the [Go](go/)
+and [Java](java/) source clients. For independent agents sharing a list of
+approved resources, use the [Python coordinator](cluster/). The coordinator
+can invoke [worker containers](cluster/deploy/) over an existing trusted
+transport. These APIs do not change host permissions.
+
 ## Automatic public page reads
 
 Install **DashDOM Reader** once in the environment where your agent runs.
