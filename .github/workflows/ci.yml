@@ -265,6 +265,28 @@ jobs:
             $binary = Join-Path $install 'dashdom'
           }
           python -B scripts/check_codex.py $binary --client-archive $client
+      - name: Fetch the original v1.0.0 contract and client sources
+        uses: actions/checkout@v7
+        with:
+          ref: a135112c697a57ea57decbb577737683bdc0d5ee
+          persist-credentials: false
+          path: target/legacy-v1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/check_v1_contract.py
+            /scripts/v1_contract.json
+            /integrations/clients/dashdom.py
+            /integrations/clients/dashdom.mjs
+            /integrations/clients/test_clients.py
+            /integrations/clients/test_clients.mjs
+      - name: Run v1.0.0 clients against the extracted package
+        shell: pwsh
+        run: |
+          python -B scripts/test_legacy_clients.py -q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $name = if ($IsWindows) { 'dashdom.exe' } else { 'dashdom' }
+          $binary = Join-Path $env:RUNNER_TEMP 'dashdom-codex-install' $name
+          python -B scripts/check_legacy_clients.py $binary --source target/legacy-v1
       - name: Verify multi-select, module requests and history in both languages
         run: >-
           python -B scripts/compare_routes.py

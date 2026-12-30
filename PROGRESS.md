@@ -16,6 +16,13 @@ The [Rust reader](docs/RUST.md), [Go client](integrations/go/) and
 All reported 1,569 body characters. Go and Java returned matching first
 500 characters. These checks use the project's own page.
 
+The [original v1.0.0 clients](docs/STABILITY.md#replay-the-v100-clients)
+[passed locally](docs/results/engine-4275478/legacy-clients.json) on
+the Windows development build. The CLI and 22 tool schemas passed the
+original contract check. The Python and Node clients completed all 11
+loopback requests, including the form action and profile restoration.
+These tests exercise specific workflows across the version boundary.
+
 ## Version 1.9 in development
 
 The [SDKs](integrations/clients/README.md#closing-a-worker) bound pending
