@@ -11,7 +11,7 @@ from compare_windows_releases import RESULTS, TAGS, identity
 
 class PublishedReleaseTests(unittest.TestCase):
     def test_each_windows_zip_matches_its_own_measurements(self):
-        self.assertEqual(TAGS, ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1"))
+        self.assertEqual(TAGS, ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2"))
         for tag in TAGS:
             with self.subTest(tag=tag):
                 release = RESULTS / tag
@@ -23,13 +23,15 @@ class PublishedReleaseTests(unittest.TestCase):
                 identity(tag, package, hosted, timing, session)
 
     def test_previous_zip_cannot_supply_patch_measurements(self):
-        release = RESULTS / "v2.0.1"
-        earlier = RESULTS / "release-windows/v2.0.0"
-        with self.assertRaisesRegex(ValueError, "Timing run uses a different executable"):
-            identity("v2.0.1", json.loads((release / "packages.json").read_bytes()),
-                     json.loads((release / "hosted.json").read_bytes()),
-                     json.loads((earlier / "timing/report.json").read_bytes()),
-                     json.loads((earlier / "sessions-windows.json").read_bytes()))
+        for previous, tag in zip(TAGS, TAGS[1:]):
+            release = RESULTS / tag
+            earlier = RESULTS / "release-windows" / previous
+            with self.subTest(tag=tag, previous=previous):
+                with self.assertRaisesRegex(ValueError, "Timing run uses a different executable"):
+                    identity(tag, json.loads((release / "packages.json").read_bytes()),
+                             json.loads((release / "hosted.json").read_bytes()),
+                             json.loads((earlier / "timing/report.json").read_bytes()),
+                             json.loads((earlier / "sessions-windows.json").read_bytes()))
 
 
 class ReleaseIdentityTests(unittest.TestCase):

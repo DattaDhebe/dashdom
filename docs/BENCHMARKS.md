@@ -8,18 +8,24 @@ Run `python -B scripts/benchmark_history.py` to regenerate
 
 ## Published Windows downloads
 
-The [four Windows release comparisons](results/release-windows/) use
+The [five Windows release comparisons](results/release-windows/) use
 the executables from the x64 ZIPs. Each row includes a separate run of
-all five reference browsers. [Replay v2.0.1](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.1)
+all five reference browsers. [Replay v2.0.2](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.2)
 or inspect the raw timings and memory samples in each release folder.
 
-Check all four reports and the main comparison with
+Check all five reports and the main comparison with
 `python -B scripts/compare_windows_releases.py --readme README.md`.
 With Playwright 1.66.1 and Chromium available, run
 `python -B scripts/test_browser_replay_ui.py`. Use `--executable PATH` to
 select a local Chrome binary. The interface test serves only local files,
-checks all 16 selections and verifies the error messages for mismatched
+checks all 17 selections and verifies the error messages for mismatched
 reports. No live website is required.
+
+The [two 40-round schedules](results/v2.0.2/#variation-between-the-two-schedules)
+produced different medians for all six browsers. The replay covers every
+measured round. The [ten-session comparison](results/v2.0.2/#ten-concurrent-javascript-opens)
+instead pairs v2.0.1 with v2.0.2 on one local page in fresh processes.
+See the [protocol and replay instructions](../benchmarks/compat/STARTUP.md).
 
 ## Latest development measurements
 
@@ -54,6 +60,9 @@ measure overlap and working sets across four processes. The
 on two page sizes. Each study uses a different memory measure.
 
 ## Release studies
+
+The [v2.0.2 release measurements](results/v2.0.2/#hosted-process-measurements)
+cover six runners and five packaged executables. [Download all 30 samples](results/v2.0.2/hosted.json).
 
 The [v2.0.1 release measurements](results/v2.0.1/#hosted-process-measurements)
 cover six runners and five packaged executables. [Download all 30 samples](results/v2.0.1/hosted.json).

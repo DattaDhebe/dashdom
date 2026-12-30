@@ -6,6 +6,7 @@ by DashDOM's median **within the same run**. For example, 10× means ten times a
 
 | Release | Median | P95 | Private memory | Chrome | Edge | Brave | Firefox | WebKit |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [v2.0.2](#v202) | 128.2 ms | 331.5 ms | 9.1 MiB | 9.2× | 12.5× | 11.6× | 14.7× | 7.5× |
 | [v2.0.1](#v201) | 135.7 ms | 189.7 ms | 7.8 MiB | 9.0× | 12.3× | 11.8× | 15.1× | 7.7× |
 | [v2.0.0](#v200) | 134.4 ms | 290.7 ms | 8.0 MiB | 9.5× | 13.2× | 11.8× | 15.7× | 8.1× |
 | [v1.9.0](#v190) | 147.9 ms | 226.7 ms | 7.7 MiB | 10.2× | 13.3× | 13.1× | 19.0× | 8.4× |
@@ -16,8 +17,8 @@ Chrome for Testing, Edge, Brave, Playwright Firefox and Playwright WebKit used
 Playwright. Startup is excluded. Private memory is the highest sampled private
 commit in a separate trial. Short peaks can fall between samples.
 
-All four trials shared a Windows 11 machine with
-background endurance tests. All four trials used the same Playwright version.
+All five Windows 11 trials shared a machine with background endurance tests.
+All five trials used the same Playwright version.
 All five reference browser executables had matching hashes across the runs.
 System load varied. Differences between rows cannot isolate the effect of a code change.
 The ratios describe this [local workload](../../../benchmarks/workload.py) only.
@@ -26,6 +27,15 @@ Read the [method](../../BENCHMARKS.md) before comparing releases.
 The separate [Playwright checks](../../../integrations/cdp/matrix/) use a matching
 bridge and require a pass in both Python and Node. The [Chrome reference](../playwright/chromium.json)
 passed all 117 operations. This measures the fixed non-rendering API set only.
+
+## v2.0.2
+
+![v2.0.2 on Windows. Median time relative to DashDOM. Chrome for Testing 9.2×, Microsoft Edge 12.5×, Brave 11.6×, Firefox (Playwright) 14.7×, WebKit (Playwright) 7.5×.](v2.0.2/browser-times.svg)
+
+[Package hashes](../v2.0.2/packages.json) · [Independent sessions](v2.0.2/sessions-windows.json) ·
+[Playwright 116/117](v2.0.2/playwright.json) ·
+[Timing](v2.0.2/timing/report.json) · [Raw tasks](v2.0.2/timing/raw.jsonl.gz) ·
+[Memory](v2.0.2/memory/report.json) · [Raw memory samples](v2.0.2/memory/samples.jsonl.gz)
 
 ## v2.0.1
 

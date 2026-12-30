@@ -2,6 +2,19 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 2.0.2
+
+The [six tagged executables](docs/results/rebuilds/v2.0.2/) matched their
+candidate builds byte for byte. Median launch time through MCP discovery
+ranged from 3.47 to 11.90 ms across the [six hosted runners](docs/results/v2.0.2/).
+
+For ten simultaneous JavaScript sessions on Windows, v2.0.2 completed
+all opens sooner in [30 of 30 pairs](docs/results/v2.0.2/#ten-concurrent-javascript-opens)
+against v2.0.1. The median time from releasing the pages to the final
+verified reply fell from 108.3 to 51.7 ms. Median private memory sampled
+after that reply fell from 18.71 to 15.27 MiB. These figures cover a
+fresh worker on local pages. The public website study is still at v2.0.1.
+
 ## Version 2.0.1
 
 All six [native builds](docs/results/v2.0.1/) passed. The startup medians

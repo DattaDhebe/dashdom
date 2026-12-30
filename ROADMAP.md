@@ -28,6 +28,11 @@ The [v2.0.1 patch](docs/results/v2.0.1/) expands opt-in
 [partial reads](docs/CRAWLING.md#partial-reads). The [100-page audit](docs/results/web-reads/#v201-recovery)
 and [local recovery checks](docs/results/recovery/) measure different tasks.
 
+The [v2.0.2 patch](docs/results/v2.0.2/) focuses on simultaneous JavaScript
+startup and skips a redundant crawl snapshot. The [ten-session comparison](docs/results/v2.0.2/#ten-concurrent-javascript-opens)
+measures the first opens in fresh processes. The [browser comparison](docs/results/release-windows/)
+uses warm sessions.
+
 ## Version 1.0.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.

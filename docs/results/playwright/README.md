@@ -2,16 +2,17 @@
 
 The [searchable matrix](https://dattadhebe.github.io/dashdom/playwright.html)
 covers 117 predefined non-rendering operations. The Windows x64 download
-for v2.0.1 passed **116/117 (99.1%)** in both Playwright clients. The 90% API
+for v2.0.2 passed **116/117 (99.1%)** in both Playwright clients. The 90% API
 target requires 106 paired passes. Each run used the bridge from the matching
 source and the executable extracted from the published ZIP. The
 [replay check](../../../scripts/compare_windows_releases.py) verifies the binary
-digest against each package record. All four Windows releases matched the individual
+digest against each package record. All five Windows releases matched the individual
 outcomes from the v1.4 development run. Repeating the Chrome comparison returned
 the same binary digest and all 234 client results as the saved reference.
 
 | Windows x64 run | Python | Node.js | Passed in both |
 | --- | ---: | ---: | ---: |
+| [DashDOM v2.0.2 ZIP](../release-windows/v2.0.2/playwright.json) | 116 | 116 | 116 |
 | [DashDOM v2.0.1 ZIP](../release-windows/v2.0.1/playwright.json) | 116 | 116 | 116 |
 | [DashDOM v2.0.0 ZIP](../release-windows/v2.0.0/playwright.json) | 116 | 116 | 116 |
 | [DashDOM v1.9.0 ZIP](../release-windows/v1.9.0/playwright.json) | 116 | 116 | 116 |

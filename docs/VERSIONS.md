@@ -264,6 +264,16 @@ tagged run. The seven-day trial and independent workflow review remain open.
    verification. Require all stable contract tests to pass and resolve
    known critical release blockers before tagging.
 
+## v2.0.2 · Concurrent JavaScript startup
+
+The [candidate and release builds](results/rebuilds/v2.0.2/) produced
+identical executables on all six targets. Median launch time through
+MCP tool discovery ranged from 3.47 to 11.90 ms across the [hosted runners](results/v2.0.2/).
+The [Windows test](results/v2.0.2/#ten-concurrent-javascript-opens) starts
+ten sessions together and checks each session's state after opening,
+revisiting, closing and reopening a page. It uses one fresh process per
+version in each pair.
+
 ## v2.0.1 · Partial reads
 
 The [release checks](results/v2.0.1/) measured five launches per runner.

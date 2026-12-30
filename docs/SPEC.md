@@ -1,4 +1,4 @@
-# DashDOM v2.0.1 reference
+# DashDOM v2.0.2 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -13,6 +13,11 @@ to identify a local build. The [conditional static reads](#conditional-static-na
 [DNS rechecks](#dns-rechecks-source-build) and
 [reviewed button observations](CRAWLING.md#one-reviewed-button-source-build)
 are opt-in. Earlier versions retain their original defaults.
+
+When several tabs open together in one process, they share the first
+successful compilation of the built-in browser APIs. Each tab runs its
+own copy in a separate JavaScript runtime. The [upgrade guide](MIGRATION.md#upgrade-to-202)
+explains how the crawler waits for its first snapshot.
 
 ## Native reader
 

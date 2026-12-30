@@ -106,3 +106,20 @@ hashes, raw file digest, worker order, counters, timing records, resource
 samples and recomputed summary. It checks the recorded outcomes without
 repeating the MCP exchange. The files alone cannot establish who produced
 the measurements.
+
+## Check the published ten-session comparison
+
+The [v2.0.2 report](../../docs/results/v2.0.2/#ten-concurrent-javascript-opens)
+compares two Windows x64 downloads. Each step in the chart marks the
+median time to the first, second or subsequent verified reply. The last
+step marks the tenth reply. The displayed ratio uses the median of
+the within-pair ratios, which can differ from dividing the two final
+step times.
+
+The renderer replays the observations and checks both executable hashes
+against the release package records. Run from the repository root.
+
+```sh
+python -B scripts/render_startup.py docs/results/v2.0.2/startup --baseline 2.0.1 --check
+python -B scripts/test_render_startup.py
+```

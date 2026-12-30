@@ -12,7 +12,7 @@ from render_browsers import LABELS, render
 from replay_windows_build import ENGINES, verified
 
 RESULTS = Path(__file__).resolve().parents[1] / "docs/results"
-TAGS = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1")
+TAGS = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2")
 sys.path.insert(0, str(RESULTS.parents[1] / "integrations/cdp/matrix"))
 from results import load_report, regressions
 
@@ -84,7 +84,7 @@ The test used DashDOM over MCP and Playwright for the other browsers.
 The 80 rounds exclude startup. In a separate run, the highest sampled
 private memory was **{private['dashdom']/2**20:.1f} MiB** for DashDOM and
 **{private['chrome']/2**20:.1f} MiB** for Chrome, including child processes. Brief peaks
-may be higher. All four releases shared the machine with endurance tests.
+may be higher. Background work and system load varied between release runs.
 The [development build](docs/results/engine-4275478/) has separate measurements."""
 
 
@@ -94,11 +94,15 @@ def comparison(root, tags, readme=None):
     rows = ["| " + " | ".join(headings) + " |", "| --- |" + " ---: |" * (len(headings) - 1)]
     details = []
     reference = None
+    playwright = None
     for tag in reversed(tags):
         timing, memory = trial(root, tag)
         browsers = {k: v for k, v in timing["browsers"].items() if k != "dashdom"}
         require(reference is None or browsers == reference, "Reference browser changed between trials")
         reference = browsers
+        version = timing["host"]["playwright"]
+        require(playwright is None or version == playwright, "Playwright version changed between trials")
+        playwright = version
         if readme is not None and tag == tags[-1]:
             lead = readme.split("## Benchmarks\n", 1)[1].split("<details>", 1)[0]
             require(lead.count(headline(tag, timing, memory)) == 1, "README differs from the latest release")
@@ -133,8 +137,8 @@ def comparison(root, tags, readme=None):
         "Chrome for Testing, Edge, Brave, Playwright Firefox and Playwright WebKit used\n"
         "Playwright. Startup is excluded. Private memory is the highest sampled private\n"
         "commit in a separate trial. Short peaks can fall between samples.",
-        "All four trials shared a Windows 11 machine with\n"
-        "background endurance tests. All four trials used the same Playwright version.\n"
+        "All five Windows 11 trials shared a machine with background endurance tests.\n"
+        "All five trials used the same Playwright version.\n"
         "All five reference browser executables had matching hashes across the runs.\n"
         "System load varied. Differences between rows cannot isolate the effect of a code change.\n"
         "The ratios describe this [local workload](../../../benchmarks/workload.py) only.\n"

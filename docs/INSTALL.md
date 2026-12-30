@@ -77,7 +77,7 @@ configurations. To write one, use a specific agent name and `--apply`,
 for example `dashdom setup --agent codex --apply`. Existing files are
 preserved. The default enables one static read tool. Request
 `--access browser` for JavaScript, tab management and form actions.
-Your host still controls approval. See the [setup guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/docs/CLIENTS.md#project-setup).
+Your host still controls approval. See the [setup guide](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md#project-setup).
 
 Choose **stdio** in a host that supports local MCP servers. Use the absolute
 path in `$binary` from the version check as the command. Supply one argument,
@@ -143,7 +143,7 @@ The Python adapters are separate from the native executable. Use your
 matching checkout or the [v2.0.2 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v2.0.2.zip).
 The Python wheel includes the CLI and Python SDK. The npm archive
 includes the Node client and TypeScript declarations. See the
-[SDK guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.2/integrations/clients/README.md)
+[SDK guide](https://github.com/DattaDhebe/dashdom/blob/main/integrations/clients/README.md)
 for offline installation and one-page reads.
 
 With Python 3.11+ and the executable on PATH, run the following from

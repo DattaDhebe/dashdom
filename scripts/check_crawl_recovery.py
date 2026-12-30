@@ -1,4 +1,4 @@
-"""Check two saved Windows crawl reports offline. Only --publish creates a new archive."""
+"""Verify the original Windows crawl study or a later ZIP against the same cases."""
 import argparse
 import hashlib
 import json
@@ -74,7 +74,7 @@ def check(raw, version, cases):
         raise ValueError(f"v{version} binary does not match the published Windows executable")
     if data["fixture_sha256"] != FIXTURES:
         raise ValueError(f"v{version} fixture digest mismatch")
-    release = version == AFTER
+    release = version != BEFORE
     engines = {
         "dashdom": dict(version="dashdom " + version, passed=release,
                         cases={k: dict(strict="pass", recover="pass" if release else BASELINE[k])
@@ -169,7 +169,19 @@ def main():
     parser.add_argument("--baseline", type=Path, help="Check a saved v2.0.0 DashDOM-only report")
     parser.add_argument("--release", type=Path, help="Also check a saved v2.0.1 five-browser report")
     parser.add_argument("--publish", action="store_true", help="Write both checked inputs to a new archive")
+    parser.add_argument("--verify-release", metavar="VERSION",
+                        help="Verify docs/results/vVERSION/recovery.json against that release's ZIP")
     args = parser.parse_args()
+    if args.verify_release is not None:
+        version = args.verify_release
+        if args.publish or args.baseline or args.release:
+            parser.error("--verify-release must be used alone")
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or version == BEFORE:
+            parser.error("Expected a release version with recovery support, for example 2.0.2")
+        source = RESULTS / ("v" + version) / "recovery.json"
+        check(source.read_bytes(), version, load_fixtures())
+        print(f"Verified v{version} ZIP identity, fixture digest, strict controls, recovery and five references")
+        return
     if args.release and not args.baseline or args.publish and not (args.baseline and args.release):
         parser.error("--release needs --baseline and --publish needs both reports")
     cases = load_fixtures()

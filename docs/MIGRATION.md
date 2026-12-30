@@ -22,6 +22,10 @@ you collect content that appears after a timer, keep using an explicit
 selector. A quiet network alone cannot predict the next DOM update.
 An ordinary navigation still returns its initial snapshot.
 
+The [Windows comparison](results/v2.0.2/#ten-concurrent-javascript-opens)
+uses the v2.0.1 and v2.0.2 ZIPs. Follow the [benchmark guide](../benchmarks/compat/STARTUP.md)
+to repeat the ten-session test on your own hardware.
+
 ## Upgrade to 2.0.1
 
 Existing commands and SDK calls work unchanged. If a crawl uses
