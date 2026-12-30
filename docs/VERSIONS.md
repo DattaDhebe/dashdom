@@ -146,6 +146,10 @@ targets remain open. Verify the
 
 ## v1.6.0 · JavaScript and web APIs
 
+The [release checks](results/v1.6.0/) measured five launches per platform.
+All six runners met the targets for startup, idle memory and executable size.
+The Windows browser comparison measures a separate local workload.
+
 The [local comparisons](results/web-api/) found agreement on 73 of 74
 cases across four engines. The tests cover module resolution,
 mutation observers, buffered responses, custom elements, Web Storage,
