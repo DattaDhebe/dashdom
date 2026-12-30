@@ -8,13 +8,13 @@ on:
       - .github/workflows/installers.yml
       - scripts/package_wheel.py
       - scripts/package_linux.sh
-      - docs/winget/DattaDhebe.DashDOM/2.0.0/**
+      - docs/winget/DattaDhebe.DashDOM/2.0.1/**
 
 permissions:
   contents: read
 
 concurrency:
-  group: dashdom-installers-v2.0.0
+  group: dashdom-installers-v2.0.1
   cancel-in-progress: false
 
 jobs:
@@ -30,12 +30,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v2.0.0 --dir source -p SHA256SUMS \
-            -p 'dashdom-2.0.0-aarch64-apple-darwin.tar.gz' \
-            -p 'dashdom-2.0.0-x86_64-apple-darwin.tar.gz' \
-            -p 'dashdom-2.0.0-aarch64-unknown-linux-gnu.tar.gz' \
-            -p 'dashdom-2.0.0-x86_64-unknown-linux-gnu.tar.gz' \
-            -p 'dashdom-2.0.0-x86_64-pc-windows-msvc.zip'
+          gh release download v2.0.1 --dir source -p SHA256SUMS \
+            -p 'dashdom-2.0.1-aarch64-apple-darwin.tar.gz' \
+            -p 'dashdom-2.0.1-x86_64-apple-darwin.tar.gz' \
+            -p 'dashdom-2.0.1-aarch64-unknown-linux-gnu.tar.gz' \
+            -p 'dashdom-2.0.1-x86_64-unknown-linux-gnu.tar.gz' \
+            -p 'dashdom-2.0.1-x86_64-pc-windows-msvc.zip'
           python3 -B scripts/package_wheel.py source --verify-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -75,12 +75,12 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           python -B scripts/package_wheel.py source "$PLATFORM"
-          python -m pip install --no-index --no-deps --find-links dist dashdom==2.0.0
+          python -m pip install --no-index --no-deps --find-links dist dashdom==2.0.1
           python - <<'PY'
           import pathlib, shutil, subprocess
           cli = pathlib.Path(shutil.which("dashdom"))
           assert cli.read_bytes() == (pathlib.Path("staging") / cli.name).read_bytes()
-          assert subprocess.check_output([cli, "--version"], text=True).strip() == "dashdom 2.0.0"
+          assert subprocess.check_output([cli, "--version"], text=True).strip() == "dashdom 2.0.1"
           PY
       - name: Build and verify Debian and RPM packages
         if: runner.os == 'Linux'
@@ -92,11 +92,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          manifest=docs/winget/DattaDhebe.DashDOM/2.0.0
+          manifest=docs/winget/DattaDhebe.DashDOM/2.0.1
           sha=$(sha256sum source/*.zip | cut -d' ' -f1)
-          grep -F "InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.0/dashdom-2.0.0-x86_64-pc-windows-msvc.zip" "$manifest"/*.installer.yaml
+          grep -F "InstallerUrl: https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.1/dashdom-2.0.1-x86_64-pc-windows-msvc.zip" "$manifest"/*.installer.yaml
           grep -iF "InstallerSha256: $sha" "$manifest"/*.installer.yaml
-          python -m zipfile -c dist/dashdom-2.0.0-winget.zip "$manifest"/*.yaml
+          python -m zipfile -c dist/dashdom-2.0.1-winget.zip "$manifest"/*.yaml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: installer-${{ matrix.platform }}
@@ -130,20 +130,20 @@ jobs:
           test "$(find . -name '*.whl' | wc -l)" -eq 5
           test "$(find . -name '*.deb' | wc -l)" -eq 2
           test "$(find . -name '*.rpm' | wc -l)" -eq 2
-          sha256sum *.whl *.deb *.rpm dashdom-2.0.0-winget.zip > SHA256SUMS-installers
+          sha256sum *.whl *.deb *.rpm dashdom-2.0.1-winget.zip > SHA256SUMS-installers
           sha256sum --check --strict SHA256SUMS-installers
-          test -s dashdom-2.0.0-1.aarch64.rpm
-          test -s dashdom-2.0.0-1.x86_64.rpm
-          test -s dashdom-2.0.0-py3-none-macosx_10_12_x86_64.whl
-          test -s dashdom-2.0.0-py3-none-macosx_11_0_arm64.whl
-          test -s dashdom-2.0.0-py3-none-manylinux_2_35_aarch64.whl
-          test -s dashdom-2.0.0-py3-none-manylinux_2_35_x86_64.whl
-          test -s dashdom-2.0.0-py3-none-win_amd64.whl
-          test -s dashdom-2.0.0-winget.zip
-          test -s dashdom_2.0.0-1_amd64.deb
-          test -s dashdom_2.0.0-1_arm64.deb
+          test -s dashdom-2.0.1-1.aarch64.rpm
+          test -s dashdom-2.0.1-1.x86_64.rpm
+          test -s dashdom-2.0.1-py3-none-macosx_10_12_x86_64.whl
+          test -s dashdom-2.0.1-py3-none-macosx_11_0_arm64.whl
+          test -s dashdom-2.0.1-py3-none-manylinux_2_35_aarch64.whl
+          test -s dashdom-2.0.1-py3-none-manylinux_2_35_x86_64.whl
+          test -s dashdom-2.0.1-py3-none-win_amd64.whl
+          test -s dashdom-2.0.1-winget.zip
+          test -s dashdom_2.0.1-1_amd64.deb
+          test -s dashdom_2.0.1-1_arm64.deb
           test "$(find . -mindepth 1 | wc -l)" -eq 11
-          gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" --json assets > ../release.json
+          gh release view v2.0.1 --repo "$GITHUB_REPOSITORY" --json assets > ../release.json
           if jq -e 'any(.assets[]; .name == "SHA256SUMS-installers")' ../release.json >/dev/null; then
             for file in *.whl *.deb *.rpm *.zip; do
               jq -e --arg file "$file" 'any(.assets[]; .name == $file)' ../release.json >/dev/null
@@ -211,6 +211,6 @@ jobs:
           sha256sum --check --strict SHA256SUMS-installers
           mapfile -t files < ../pending
           if (( ${#files[@]} )); then
-            gh release upload v2.0.0 --repo "$GITHUB_REPOSITORY" "${files[@]}"
+            gh release upload v2.0.1 --repo "$GITHUB_REPOSITORY" "${files[@]}"
           fi
-          gh release upload v2.0.0 --repo "$GITHUB_REPOSITORY" SHA256SUMS-installers
+          gh release upload v2.0.1 --repo "$GITHUB_REPOSITORY" SHA256SUMS-installers

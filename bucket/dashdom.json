@@ -1,12 +1,12 @@
 {
-    "version": "2.0.0",
+    "version": "2.0.1",
     "description": "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.",
     "homepage": "https://github.com/DattaDhebe/dashdom",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DattaDhebe/dashdom/releases/download/v2.0.0/dashdom-2.0.0-x86_64-pc-windows-msvc.zip",
-            "hash": "2170edab0241057f9748f992ff23dba625f33cade048b6422de5f242cc6790ef"
+            "url": "https://github.com/DattaDhebe/dashdom/releases/download/v2.0.1/dashdom-2.0.1-x86_64-pc-windows-msvc.zip",
+            "hash": "e72cd97ee3d10d00efd7e3a0aee700cd5cfcda130cc17a642c783ba09ac0f49f"
         }
     },
     "bin": "dashdom.exe"
