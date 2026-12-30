@@ -4,6 +4,14 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.6 in development
 
+The [shared Windows trial](docs/results/engine-679d0c7/) checked 9,600
+answers across six browsers. DashDOM took 232.5 ms at the median for 20
+tasks. Its highest sampled private memory was 8.3 MiB. On this workload
+Chrome took 8.9× as long, Edge 10.2× and Playwright Firefox 27.4×.
+The separate concurrency check passed all 1,000 sessions at up to 100
+simultaneous opens. The workstation was also compiling code and running
+two endurance trials. The results describe this run only.
+
 Across successive builds, all four engines agreed on [63 of 64 local
 API cases](docs/results/web-api/). The difference was the ordering of
 custom element callbacks during HTML replacement. Storage, UTF-8 and
