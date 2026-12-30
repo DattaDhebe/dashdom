@@ -4,6 +4,13 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.7 in development
 
+The [Windows comparison](docs/results/engine-9831804/) checked 1,600
+answers per engine. DashDOM took 172.0 ms per 20 tasks at the median.
+Chrome took 10.1× as long, Edge 13.2× and Playwright Firefox 20.9×.
+DashDOM reached 8.5 MiB of sampled private memory in a separate run.
+All 1,000 sessions passed in ten rounds of 100. Shared workstation
+load varied between studies.
+
 The [setup command](docs/CLIENTS.md#project-setup) generated five
 project configurations. The [local check](scripts/check_agent_setup.py)
 parsed each one, started its command and discovered only
