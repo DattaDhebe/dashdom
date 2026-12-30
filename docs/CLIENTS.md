@@ -377,3 +377,36 @@ See [the verification log](../PROGRESS.md#agent-interoperability) for versions
 and tested platforms. The test runs its local site in a dedicated process
 with private networking enabled. That flag relaxes policy for the entire
 browser process. Keep it out of general agent settings.
+
+### Verify installed Python and Node SDKs
+
+Use Python 3.11+ with `venv` and pip, plus Node.js 20+ and npm. If your
+Python installation lacks pip, append `--uv /path/to/uv` to use a local uv
+executable. The [SDK check](../scripts/check_installed_sdk.py) installs
+packages offline in a temporary directory and runs their bundled workers
+against a loopback site. Run it on each platform you want to verify.
+
+For development, pass a native executable to build temporary packages
+from the current SDK sources. On Windows add `.exe` to the binary path.
+
+```sh
+python -B scripts/check_installed_sdk.py target/release/dashdom
+```
+
+After publication of a stable release starting with v1.7.0, place its
+matching platform wheel and `dashdom-VERSION.tgz` in `downloads`. Use a
+trusted copy of the same release's `packages.json` from the repository or
+the output of the [full release check](../scripts/check_release.py).
+For example, once the v1.7.0 files and report are available, run
+
+```sh
+python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json
+```
+
+The report selects the version. Both archives must match its SHA-256
+digests before installation. Both installed executables must match its
+native digest for this host before either SDK runs. The check uses the
+packaged clients to discover tools, read static content, perform one
+click, reject a duplicate click and restart a stale text read. It does
+not fetch packages, authenticate the report or verify registry availability.
+Only run it with a report and packages from sources you trust.

@@ -1,9 +1,12 @@
-"""Install disposable single-host package fixtures offline and launch their own native workers."""
+"""Install local SDK fixtures or verified release packages offline and exercise their native workers."""
 import argparse
+from hashlib import file_digest
 from http.server import ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_npm as npm
 import package_wheel as wheels
 from check_agent_setup import Handler
+from check_release import inventory, require
 
 
 class Fixture(Handler):
@@ -117,24 +121,78 @@ console.log('Installed Node SDK checked both MCP access modes.');
 """
 
 
-def check(binary, uv, python_frameworks=None, node_frameworks=None):
+def verify_digest(path, expected):
+    require(path.is_file() and not path.is_symlink(), f'Missing regular file: {path}')
+    with path.open('rb') as stream:
+        actual = file_digest(stream, 'sha256').hexdigest()
+    require(actual == expected, f'SHA-256 mismatch for {path}')
+
+
+def stage_release(folder, record, root, host):
+    """Check the exact files passed to the installers against a trusted check_release.py report."""
+    report = json.loads(record.read_bytes())
+    require(isinstance(report, dict) and isinstance(report.get('version'), str),
+            'Expected a check_release.py report with a stable version')
+    version = report['version']
+    inventory(version)  # Stable numeric version only, before constructing paths.
+    require(npm.release_version(version) >= (1, 7, 0), 'Bundled SDKs require DashDOM v1.7.0 or later')
+
+    def digest(group, key):
+        entries = report.get(group)
+        value = entries.get(key) if isinstance(entries, dict) else None
+        require(isinstance(value, str) and re.fullmatch('[0-9a-f]{64}', value),
+                f'Missing or invalid {group} digest for {key}')
+        return value
+
+    worker = digest('executables', host)
+    prefix = f'dashdom-{version}'
+    wheel = root / f'{prefix}-py3-none-{wheels.TAGS[host]}.whl'
+    tarball = root / f'{prefix}.tgz'
+    for package in (wheel, tarball):
+        source = folder / package.name
+        expected = digest('assets', package.name)
+        require(source.is_file() and not source.is_symlink(), f'Missing regular release asset: {source}')
+        shutil.copyfile(source, package)
+        verify_digest(package, expected)
+    return wheel, tarball, version, worker
+
+
+def verify_workers(root, host, digest):
+    binary = 'dashdom.exe' if host == 'win32-x64' else 'dashdom'
+    # pip relocates .data/scripts into a venv. uv --target uses a separate
+    # installation layout. Both must contain one native DashDOM executable.
+    site = root / 'python'
+    workers = [path for path in site.rglob(binary) if path.is_file()]
+    require(len(workers) == 1, 'Expected exactly one installed Python DashDOM executable')
+    node = root / 'node_modules' / 'dashdom'
+    for base, path in ((site, workers[0]), (node, node / 'native' / host / binary)):
+        require(base.resolve().is_relative_to(root.resolve()) and path.resolve().is_relative_to(base.resolve()),
+                f'Executable outside its installation: {path}')
+        verify_digest(path, digest)
+
+
+def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published=None, record=None):
+    require((binary is not None) != (published is not None), 'Choose a binary or --published')
+    require((published is None) == (record is None), 'Use --published and --record together')
     machine = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}
-    host = sys.platform + '-' + machine[platform.machine().lower()]
+    host = sys.platform + '-' + machine.get(platform.machine().lower(), 'unknown')
     npm_cli = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
     node = shutil.which('node')
     if not npm_cli or not node or host not in wheels.TAGS:
         raise RuntimeError("Expected Node, npm and a supported native distribution platform")
-    # Test the forthcoming SDK layout even while Cargo.toml names an earlier stable release.
-    # These single-host fixtures stay in this temporary directory for the entire run.
     # Node resolves optional dependencies from the consumer's parent.
     with TemporaryDirectory(prefix='dashdom-sdk-', dir=node_frameworks) as folder:
         root = Path(folder)
-        source = binary.read_bytes()
-        version = '1.7.0'
-        with patch.object(wheels, 'VERSION', version):
-            wheel = wheels.build_wheel(root, host, source, b'fixture', b'fixture')
-        with patch.object(npm, 'read_archives', return_value=[(host, source, b'fixture')]):
-            tarball = npm.package(root, version)
+        if published is not None:
+            wheel, tarball, version, worker = stage_release(published, record, root, host)
+        else:
+            # Exercise the SDK layout even when Cargo.toml names an earlier release.
+            source = binary.read_bytes()
+            version = '1.7.0'
+            with patch.object(wheels, 'VERSION', version):
+                wheel = wheels.build_wheel(root, host, source, b'fixture', b'fixture')
+            with patch.object(npm, 'read_archives', return_value=[(host, source, b'fixture')]):
+                tarball = npm.package(root, version)
         env = dict(os.environ, PIP_NO_INDEX='1', UV_OFFLINE='1', UV_CACHE_DIR=str(root / 'uv-cache'),
                    npm_config_cache=str(root / 'npm-cache'), npm_config_offline='true')
         if uv:
@@ -154,6 +212,8 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None):
         subprocess.run([npm_cli, 'install', '--offline', '--ignore-scripts', '--no-audit',
                         '--no-fund', '--no-package-lock', '--prefix', '.', './' + tarball.name],
                        cwd=root, env=env, check=True, timeout=120)
+        if published is not None:
+            verify_workers(root, host, worker)
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
         with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server:
@@ -181,14 +241,23 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None):
             subprocess.run([python, '-I', '-B', str(adapters / 'test_adapters.py'),
                             '--installed', str(root / 'python'), '--libs', str(python_frameworks)],
                            cwd=root, env=env, check=True, timeout=750)
+        if published is not None:
+            print(f'Checked v{version} on {host} against {record} with native SHA-256 {worker}.')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('binary', type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('binary', type=Path, nargs='?', help='Build temporary fixtures from this native executable')
+    mode.add_argument('--published', type=Path, help='Local release directory with the host wheel and npm .tgz')
+    parser.add_argument('--record', type=Path, help='Trusted local packages.json produced by check_release.py')
     parser.add_argument('--uv', type=Path, help='Optional local uv binary for Python without pip')
     parser.add_argument('--python-frameworks', type=Path, help='Trusted optional framework site-packages directory')
     parser.add_argument('--node-frameworks', type=Path, help='Trusted consumer directory containing node_modules')
     opts = parser.parse_args()
-    check(*(path.resolve(strict=True) if path else None
-            for path in (opts.binary, opts.uv, opts.python_frameworks, opts.node_frameworks)))
+    try:
+        check(*(path.resolve(strict=True) if path else None
+                for path in (opts.binary, opts.uv, opts.python_frameworks, opts.node_frameworks)),
+              published=opts.published, record=opts.record)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.error(str(error))
