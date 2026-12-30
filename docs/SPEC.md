@@ -1135,6 +1135,47 @@ Storage remains in memory by default. Only preferences selected in an
 explicit origin-bound profile can survive a process restart. There is
 no cross-tab sharing or storage-event delivery.
 
+### IndexedDB in a browser session
+
+`indexedDB.open()` and `deleteDatabase()` return asynchronous requests. Handle
+`upgradeneeded` to create and remove stores. An open connection can receive
+`versionchange` and call `close()` to let a blocked upgrade or deletion finish.
+Transactions run serially and accept new work in their creation turn and during
+their request callbacks, including microtasks. A successful write request is
+provisional until the transaction's `complete` event. Explicit aborts, uncanceled
+request errors, thrown request handlers and failed quota checks roll back pending
+writes.
+
+The host binds storage to the original HTTP or HTTPS page origin, including
+the port. Same-origin documents in the same browser session can reopen a
+committed database. Other origins and independent tabs have separate state.
+The data lives in memory, stays out of saved profiles and disappears when the
+browser session ends.
+
+- Read and write through `readonly`, `readwrite` and upgrade transactions.
+  Supported store methods include `add`, `put`, `get`, `getKey`, `getAll`,
+  `getAllKeys`, `count`, `delete` and `clear`.
+- Use string or finite numeric keys, simple single-property key paths and
+  optional auto-increment keys. Records may contain JSON scalars, dense
+  arrays and plain objects. Use fresh objects for each branch. Cycles, shared
+  references, accessors, binary values, dates, negative zero and non-finite
+  numbers fall outside this subset.
+- Cursors, indexes, compound paths, explicit transaction commits and
+  `indexedDB.databases()` report `NotSupportedError`. Removing a store with
+  pending requests is unsupported. Key ranges, cross-tab coordination, full
+  structured cloning, event bubbling between database objects and durable
+  disk storage remain outside this implementation. Listen for errors on
+  individual requests and for `abort` on the transaction.
+
+Per session the host allows up to 32 databases and 512 KiB, including up to
+eight databases and 128 KiB per origin. Quotas count UTF-8 bytes in the
+serialized database names and snapshots, including metadata. Each database
+allows 16 stores of up to 256 rows. Names are limited to 128 UTF-16 units,
+string keys to 256 and each input record to 16,384 serialized UTF-16 units,
+512 values and nesting depth 16. A transaction can submit 64 requests. A
+page allows 16 open connections, 64 queued opens or transactions and 128
+pending store operations. Script time, heap and task budgets still apply.
+
 ### UTF-8 text codecs
 
 `TextEncoder.encode()` returns a `Uint8Array`. `encodeInto(text, destination)`

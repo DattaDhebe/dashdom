@@ -14,6 +14,8 @@ mod fixtures;
 mod forms;
 #[path = "mcp_stdio/history.rs"]
 mod history;
+#[path = "mcp_stdio/indexed.rs"]
+mod indexed;
 #[path = "mcp_stdio/keyboard.rs"]
 mod keyboard;
 #[path = "mcp_stdio/lifecycle.rs"]

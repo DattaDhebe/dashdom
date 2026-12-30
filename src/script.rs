@@ -3,6 +3,7 @@
 //! as a single turn, including when inspected by a different MCP request.
 mod dynamic;
 mod import_map;
+mod indexed;
 mod modules;
 pub(crate) use modules::{Kind, Source};
 
@@ -39,6 +40,7 @@ const MAX_TASKS: usize = 512;
 #[derive(Default)]
 pub(crate) struct Stores {
     pub(crate) data: HashMap<String, [HashMap<String, String>; 2]>,
+    indexed: indexed::Databases,
 }
 
 impl Stores {
@@ -538,6 +540,11 @@ impl PageLoop {
             ctx.clone(),
             move |op: String, index: i32, key: String, value: String| {
                 let result = match op.as_str() {
+                    "idbLoad" | "idbCommit" | "idbDelete" => stores
+                        .lock()
+                        .unwrap()
+                        .indexed
+                        .access(&scope, &op, index, key, value),
                     "parseQuery" => {
                         if key.len() > 256 * 1024 || key.matches('&').count() >= 4096 {
                             Err("query size limit exceeded".to_owned())
@@ -590,7 +597,12 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
     })));
     let context = Context::full(&compiler)?;
     context.with(|ctx| {
-        let source = concat!("export default ", include_str!("web.js"));
+        let source = concat!(
+            "const installIndexedDB = ",
+            include_str!("script/indexed.js"),
+            ";\nexport default ",
+            include_str!("web.js")
+        );
         let module = Module::declare(ctx, "dashdom:web", source)?;
         module.write(rquickjs::module::WriteOptions {
             strip_source: true,

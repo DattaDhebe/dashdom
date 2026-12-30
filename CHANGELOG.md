@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Store JSON records in a bounded, [in-memory IndexedDB](docs/SPEC.md#indexeddb-in-a-browser-session)
+  database. Upgrade a schema, run serialized transactions and roll back
+  failed writes. Data stays in its browser session and origin.
+
 - Let [SPA routers](docs/SPEC.md#single-page-navigation) wrap
   `History.prototype` and share the active state with `PopStateEvent`.
   Fragment changes after a second `#` now trigger `HashChangeEvent`.

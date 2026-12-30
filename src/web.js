@@ -2725,6 +2725,10 @@
         Object.defineProperty(object, "location", {get:() => location, set:url => changeFragment(String(url))});
     for (const key of ["onpopstate","onhashchange"])
         Object.defineProperty(globalThis, key, { get:() => windowEvents[key], set:fn => { windowEvents[key] = fn; } });
+    // An IndexedDB transaction stays active through the creating turn's
+    // microtasks, then only during its own request dispatch turns.
+    let turn = 0;
+    installIndexedDB({invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn});
     // SPA routers may reset the scroll position on Back and Forward.
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
@@ -2812,6 +2816,7 @@
                 emitInput(el);
             }
         } else if (event.type === "flush") {
+            ++turn;
             const output = stringify({tasks,navigation,aborted,popup});
             tasks = [];
             aborted = [];

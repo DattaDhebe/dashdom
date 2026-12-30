@@ -243,6 +243,13 @@ chunks from that buffer through the same encoder as
 and locks. Releasing a lock preserves the cursor. No reader starts another
 network request.
 
+The [IndexedDB binding](../src/script/indexed.js) runs request callbacks
+on the page task queue. It edits a private transaction snapshot. The
+[native store](../src/script/indexed.rs) checks the original origin,
+revision and byte limits before replacing the committed snapshot.
+Aborting a transaction drops its changes. Closing a session drops the
+databases. Profiles exclude this data.
+
 ### Custom element upgrades
 
 Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).
