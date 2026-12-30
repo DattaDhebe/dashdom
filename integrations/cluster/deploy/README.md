@@ -50,7 +50,10 @@ export READER_IMAGE=$(docker image inspect --format '{{.Id}}' dashdom-reader:loc
 The [Dockerfile-specific ignore file](Dockerfile.dockerignore) allows
 only the trusted executable, notices, license and three Python modules into
 the build. The image checks the native MCP reader handshake as UID 65532.
-It contains no workspace configuration. On the coordinator host set
+The handshake only discovers tools. The native origin policy rejects the
+reserved example hostname during startup, so the smoke check supplies
+that origin only when it expects a denial. The image contains no
+workspace configuration. On the coordinator host set
 `WORKER_CONFIG` to the absolute path of your JSON copy. For the Docker
 bind mount, make that file readable by UID 65532. A mode 0444 file inside
 a private operator directory is one option.

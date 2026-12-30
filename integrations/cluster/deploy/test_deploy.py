@@ -123,6 +123,11 @@ class DeploymentTests(unittest.TestCase):
         for command in (json.loads(s[4:]) for s in lines if s.startswith("RUN [")):
             if "-c" in command:
                 compile(command[-1], "Dockerfile", "exec")
+                # Keep the reserved sample hostname out of startup. The native
+                # origin policy rejects it before the MCP initialize request.
+                self.assertNotIn("--allow-origin", command[-1])
+                self.assertNotIn("https://", command[-1])
+                self.assertIn("_check_reader", command[-1])
 
     def test_operator_command_limits(self):
         docker, kube = examples()
