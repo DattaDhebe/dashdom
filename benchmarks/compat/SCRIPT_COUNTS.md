@@ -15,6 +15,10 @@ Anonymous same-origin HTTPS requests follow robots rules, at least two seconds
 of spacing, zero link depth, three document requests including redirects,
 eight script subrequests, 300 ms of quiet and an 80-second worker deadline.
 
+See the [paired results](../../docs/results/v2.1.0/#three-public-pages) and
+[local boundary checks](../../docs/results/v2.1.0/#script-limits-and-module-recovery).
+The local checks use identical inputs and require no public network access.
+
 ## Verify offline
 
 ```sh
@@ -25,6 +29,25 @@ python -B benchmarks/compat/test_script_counts.py
 The plan pins the original tasks, selection report, ordered commands, timing
 and script limits. Its SHA-256 is
 `3a162d9cf6ab44339740d35c880611595f6515196d1e45be0d5429770814b3e5`.
+
+## Repeat the local checks
+
+Use Python 3.11 or newer. Set the two executable paths to the verified
+Windows downloads. The fixture server binds only to loopback. Omit any
+reference browser flags for a DashDOM-only run. The archived check uses
+all five references, including the Playwright Firefox and WebKit builds.
+
+```sh
+python -B benchmarks/compat/script_limits.py --baseline --dashdom OLD_EXE --output before.json
+python -B benchmarks/compat/script_limits.py --dashdom NEW_EXE --output after.json
+python -B scripts/check_script_limits.py --zips OLD_ZIP NEW_ZIP
+```
+
+For the reference runs, install Playwright and add
+`--chrome CHROME_EXE --edge EDGE_EXE --brave BRAVE_EXE --browser firefox --browser webkit`
+to **both** fixture commands. The third command checks the committed results
+against the two original archives. The fixture commands require fresh output
+paths and do not edit the committed reports.
 
 ## Collect and interpret
 

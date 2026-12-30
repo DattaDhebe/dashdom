@@ -264,6 +264,15 @@ tagged run. The seven-day trial and independent workflow review remain open.
    verification. Require all stable contract tests to pass and resolve
    known critical release blockers before tagging.
 
+## v2.1.0 · Script limits and module recovery
+
+The crawler supports [1–256 scripts per page](CRAWLING.md#script-count-per-page).
+The default is 64. With partial reads enabled, an ordinary module error
+can leave usable text even after top-level `await`. Check the error counters
+before accepting it. See the [migration notes](MIGRATION.md#upgrade-to-210)
+and [release checks](results/v2.1.0/). The three-site comparison tests a
+specific failure mode and contributes no new public workflow scores.
+
 ## v2.0.2 · Concurrent JavaScript startup
 
 The [candidate and release builds](results/rebuilds/v2.0.2/) produced

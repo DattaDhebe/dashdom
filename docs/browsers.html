@@ -222,6 +222,7 @@
       <p>Six browsers, the same local automation tasks. Measured on Windows with warm sessions.</p>
       <nav id="runs" aria-label="Benchmark runs">
         <div id="releases" role="group" aria-label="Windows x64 ZIP releases">
+          <a data-build="v2.1.0" href="?build=v2.1.0">v2.1.0</a>
           <a data-build="v2.0.2" href="?build=v2.0.2">v2.0.2</a>
           <a data-build="v2.0.1" href="?build=v2.0.1">v2.0.1</a>
           <a data-build="v2.0.0" href="?build=v2.0.0">v2.0.0</a>
@@ -246,12 +247,12 @@
           </div>
         </details>
       </nav>
-      <p><strong id="build-label">Windows x64 ZIP · v2.0.2</strong> · <a href="history.html">Compare builds and releases</a></p>
+      <p><strong id="build-label">Windows x64 ZIP · v2.1.0</strong> · <a href="history.html">Compare builds and releases</a></p>
     </div>
     <p id="verified" hidden><strong id="score"></strong>correct tasks per browser</p>
   </div>
   <section class="panel" aria-label="Browser finish times">
-    <noscript>Enable JavaScript for the chart or <a href="results/release-windows/v2.0.2/timing/report.json">read the v2.0.2 timing data</a>.</noscript>
+    <noscript>Enable JavaScript for the chart or <a href="results/release-windows/v2.1.0/timing/report.json">read the v2.1.0 timing data</a>.</noscript>
     <p id="loading" role="status"></p>
     <div id="chart" hidden>
       <div class="controls">
@@ -326,7 +327,7 @@
 <footer>
   <span id="host">Windows benchmark</span>
   <a href="install.html">Install DashDOM</a>
-  <a id="report-link" href="results/release-windows/v2.0.2/timing/report.json">Source data (JSON)</a>
+  <a id="report-link" href="results/release-windows/v2.1.0/timing/report.json">Source data (JSON)</a>
   <a id="package-link" hidden>Package hashes (JSON)</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/scripts/browser_bench.py">Benchmark code</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/BENCHMARKS.md#browser-logos">Logo credits</a>
@@ -345,7 +346,7 @@
   const count = n => n.toLocaleString('en-US');
 
   // Only the listed builds can supply paths. The original GNU study predates the ZIP comparisons.
-  const selected = new URLSearchParams(location.search).get('build') ?? 'v2.0.2';
+  const selected = new URLSearchParams(location.search).get('build') ?? 'v2.1.0';
   const link = Array.from(byId('runs').querySelectorAll('a[data-build]'))
     .find(item => item.dataset.build === selected);
   const build = link?.dataset.build;

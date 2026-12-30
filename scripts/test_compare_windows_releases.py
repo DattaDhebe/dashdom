@@ -11,7 +11,7 @@ from compare_windows_releases import RESULTS, TAGS, identity
 
 class PublishedReleaseTests(unittest.TestCase):
     def test_each_windows_zip_matches_its_own_measurements(self):
-        self.assertEqual(TAGS, ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2"))
+        self.assertEqual(TAGS, ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2", "v2.1.0"))
         for tag in TAGS:
             with self.subTest(tag=tag):
                 release = RESULTS / tag

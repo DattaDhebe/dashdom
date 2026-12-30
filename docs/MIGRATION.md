@@ -2,7 +2,7 @@
 
 [Español](#español) · [CLI and MCP contract](STABILITY.md) · [SDK examples](../integrations/clients/README.md)
 
-This guide covers v1.9.0 through the v2.1.0 source build.
+This guide covers v1.9.0 through [v2.1.0](results/v2.1.0/).
 It assumes you already have a trusted executable and matching source
 or local packages. The [1.x and 2.x compatibility policy](STABILITY.md)
 covers the core CLI and MCP interfaces. Match SDKs, the Playwright bridge
@@ -257,7 +257,7 @@ sites individually before continuing from a native checkpoint.
 
 ## Español
 
-Esta guía cubre desde la versión 1.9.0 hasta el código fuente de la 2.1.0.
+Esta guía cubre desde la versión 1.9.0 hasta la [2.1.0](results/v2.1.0/).
 Se mantienen los contratos de la CLI y de MCP. En la versión 2.1.0,
 `crawl --javascript` permite ajustar el límite de scripts por página
 con `--max-scripts N` (de 1 a 256, con 64 por defecto). Si activa

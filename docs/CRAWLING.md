@@ -1,6 +1,6 @@
 # Crawl one site
 
-This guide covers the [v2.1.0 source build](DEVELOPMENT.md).
+This guide covers the [v2.1.0 release](INSTALL.md).
 Check `dashdom crawl --help` for the options in your installation.
 The three examples below also work with v1.4.0.
 Choose an origin you are allowed to crawl.

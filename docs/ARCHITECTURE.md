@@ -595,7 +595,7 @@ the initial snapshot and its history copy because no caller reads them.
 Ordinary navigation still returns the initial snapshot. Both paths use
 the same response, script loader and document policy checks.
 
-In the [ten-session experiment](results/v2.0.2/#ten-concurrent-javascript-opens),
+In the [ten-session experiment](results/v2.1.0/#ten-concurrent-javascript-opens),
 each Windows worker starts with an empty bytecode cache. All ten pages
 begin receiving HTML together. The test checks that cookies, JavaScript
 state, storage and session history stay separate.

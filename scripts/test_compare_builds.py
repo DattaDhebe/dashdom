@@ -19,11 +19,16 @@ REPORT = COST / "report.json"
 
 class PublishedWindowsComparisonTests(unittest.TestCase):
     def test_warm_comparison_uses_both_release_executables(self):
+        for before, after in (("2.0.1", "2.0.2"), ("2.0.2", "2.1.0")):
+            with self.subTest(before=before, after=after):
+                self.check_warm_pair(before, after)
+
+    def check_warm_pair(self, before, after):
         results = builds.ROOT / "docs/results"
-        folder = results / "v2.0.2/warm"
+        folder = results / ("v" + after) / "warm"
         report = builds.replay(folder / "observations.jsonl.gz")
         self.assertEqual(report, json.loads((folder / "report.json").read_bytes()))
-        for side, version in (("baseline", "2.0.1"), ("candidate", "2.0.2")):
+        for side, version in (("baseline", before), ("candidate", after)):
             with self.subTest(version=version):
                 package = json.loads((results / ("v" + version) / "packages.json").read_bytes())
                 worker = report["run"]["builds"][side]

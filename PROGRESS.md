@@ -2,6 +2,23 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 2.1.0
+
+[DashDOM v2.1.0](docs/results/v2.1.0/) lets scripted crawls choose
+1–256 script slots per page and recover selected module exceptions.
+The Windows ZIP read four of [five local fixtures](docs/results/v2.1.0/#script-limits-and-module-recovery)
+with recovery and 96 slots. The default stayed at one. Expanding the
+budget to 256 on [three public pages](docs/results/v2.1.0/#three-public-pages)
+produced one partial match and no clean matches. The 100-site score
+remains unchanged.
+
+All six [candidate and release builds](docs/results/rebuilds/v2.1.0/)
+matched byte for byte. Median launch time through MCP discovery ranged
+from 2.57 to 13.49 ms on shared runners. The [paired Windows test](docs/results/v2.1.0/#ten-concurrent-javascript-opens)
+found no clear difference in ten-session startup time. All 30 release
+files passed verification. Windows Python and npm upgrades from v2.0.2
+passed the SDK checks.
+
 ## Version 2.0.2
 
 The [six tagged executables](docs/results/rebuilds/v2.0.2/) matched their

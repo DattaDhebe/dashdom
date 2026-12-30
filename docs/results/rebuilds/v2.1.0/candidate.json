@@ -1,0 +1,338 @@
+{
+  "version": "2.1.0",
+  "commit": "e3e76ec0188861af3aff173d953c8974437f93cb",
+  "run": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747",
+  "environment": "GitHub-hosted runners",
+  "results": [
+    {
+      "runner": "Linux x64",
+      "job": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747/job/163421545271",
+      "release_target": "linux-x64",
+      "measurement": {
+        "status": "measured",
+        "started_utc": "2026-12-30T16:58:34.386271+00:00",
+        "system": "Linux",
+        "architecture": "x86_64",
+        "build_label": "release",
+        "version": "2.1.0",
+        "executable_sha256": "c3de02209fc3fac69402464da1fff72ad7f05e50e0d259e9e1d0f1a59b11f5bb",
+        "startup_scope": "process launch through MCP initialize and tools/list",
+        "idle_metric": "RSS",
+        "idle_delay_ms": 200,
+        "pages_loaded": 0,
+        "samples": [
+          {
+            "startup_ns": 3895195,
+            "idle_resident_bytes": 9936896
+          },
+          {
+            "startup_ns": 4008069,
+            "idle_resident_bytes": 9908224
+          },
+          {
+            "startup_ns": 3967721,
+            "idle_resident_bytes": 9805824
+          },
+          {
+            "startup_ns": 4453752,
+            "idle_resident_bytes": 9838592
+          },
+          {
+            "startup_ns": 5502091,
+            "idle_resident_bytes": 10141696
+          }
+        ],
+        "metrics": {
+          "startup_median_ms": 4.008069,
+          "idle_resident_median_bytes": 9908224,
+          "executable_bytes": 11896672
+        },
+        "targets_strictly_below": {
+          "startup_median_ms": 20,
+          "idle_resident_median_bytes": 20000000,
+          "executable_bytes": 15000000
+        },
+        "met": {
+          "startup_median_ms": true,
+          "idle_resident_median_bytes": true,
+          "executable_bytes": true
+        }
+      }
+    },
+    {
+      "runner": "Linux ARM64",
+      "job": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747/job/163421546382",
+      "release_target": "linux-arm64",
+      "measurement": {
+        "status": "measured",
+        "started_utc": "2026-12-30T16:56:10.018883+00:00",
+        "system": "Linux",
+        "architecture": "aarch64",
+        "build_label": "release",
+        "version": "2.1.0",
+        "executable_sha256": "aff725a5085c82ce4b30c3903b1975ad450bc73aceb67f8d0d9f5d9970cbe121",
+        "startup_scope": "process launch through MCP initialize and tools/list",
+        "idle_metric": "RSS",
+        "idle_delay_ms": 200,
+        "pages_loaded": 0,
+        "samples": [
+          {
+            "startup_ns": 4125662,
+            "idle_resident_bytes": 8282112
+          },
+          {
+            "startup_ns": 3995405,
+            "idle_resident_bytes": 8278016
+          },
+          {
+            "startup_ns": 3998701,
+            "idle_resident_bytes": 8278016
+          },
+          {
+            "startup_ns": 4092375,
+            "idle_resident_bytes": 8261632
+          },
+          {
+            "startup_ns": 4029259,
+            "idle_resident_bytes": 8282112
+          }
+        ],
+        "metrics": {
+          "startup_median_ms": 4.029259,
+          "idle_resident_median_bytes": 8278016,
+          "executable_bytes": 10821464
+        },
+        "targets_strictly_below": {
+          "startup_median_ms": 20,
+          "idle_resident_median_bytes": 20000000,
+          "executable_bytes": 15000000
+        },
+        "met": {
+          "startup_median_ms": true,
+          "idle_resident_median_bytes": true,
+          "executable_bytes": true
+        }
+      }
+    },
+    {
+      "runner": "macOS x64",
+      "job": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747/job/163421545771",
+      "release_target": "darwin-x64",
+      "measurement": {
+        "status": "measured",
+        "started_utc": "2026-12-30T17:03:09.701817+00:00",
+        "system": "Darwin",
+        "architecture": "x86_64",
+        "build_label": "release",
+        "version": "2.1.0",
+        "executable_sha256": "7cf03e793e4bda04c878719756cb25feda1e59bf9ab3fbeb335b58b636d7546b",
+        "startup_scope": "process launch through MCP initialize and tools/list",
+        "idle_metric": "RSS",
+        "idle_delay_ms": 200,
+        "pages_loaded": 0,
+        "samples": [
+          {
+            "startup_ns": 9857917,
+            "idle_resident_bytes": 4235264
+          },
+          {
+            "startup_ns": 9364427,
+            "idle_resident_bytes": 4247552
+          },
+          {
+            "startup_ns": 9647147,
+            "idle_resident_bytes": 4280320
+          },
+          {
+            "startup_ns": 10586263,
+            "idle_resident_bytes": 4276224
+          },
+          {
+            "startup_ns": 9088000,
+            "idle_resident_bytes": 4280320
+          }
+        ],
+        "metrics": {
+          "startup_median_ms": 9.647147,
+          "idle_resident_median_bytes": 4276224,
+          "executable_bytes": 11535472
+        },
+        "targets_strictly_below": {
+          "startup_median_ms": 20,
+          "idle_resident_median_bytes": 20000000,
+          "executable_bytes": 15000000
+        },
+        "met": {
+          "startup_median_ms": true,
+          "idle_resident_median_bytes": true,
+          "executable_bytes": true
+        }
+      }
+    },
+    {
+      "runner": "macOS ARM64",
+      "job": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747/job/163421545999",
+      "release_target": "darwin-arm64",
+      "measurement": {
+        "status": "measured",
+        "started_utc": "2026-12-30T16:58:10.394162+00:00",
+        "system": "Darwin",
+        "architecture": "arm64",
+        "build_label": "release",
+        "version": "2.1.0",
+        "executable_sha256": "f1f156631ac898c5a1c3405c8cf711627b917e9e0a35e9fcc4f7ddc7b0a1e424",
+        "startup_scope": "process launch through MCP initialize and tools/list",
+        "idle_metric": "RSS",
+        "idle_delay_ms": 200,
+        "pages_loaded": 0,
+        "samples": [
+          {
+            "startup_ns": 9068458,
+            "idle_resident_bytes": 6356992
+          },
+          {
+            "startup_ns": 6486959,
+            "idle_resident_bytes": 6438912
+          },
+          {
+            "startup_ns": 36639292,
+            "idle_resident_bytes": 6045696
+          },
+          {
+            "startup_ns": 14046167,
+            "idle_resident_bytes": 6389760
+          },
+          {
+            "startup_ns": 11417750,
+            "idle_resident_bytes": 6356992
+          }
+        ],
+        "metrics": {
+          "startup_median_ms": 11.41775,
+          "idle_resident_median_bytes": 6356992,
+          "executable_bytes": 11343184
+        },
+        "targets_strictly_below": {
+          "startup_median_ms": 20,
+          "idle_resident_median_bytes": 20000000,
+          "executable_bytes": 15000000
+        },
+        "met": {
+          "startup_median_ms": true,
+          "idle_resident_median_bytes": true,
+          "executable_bytes": true
+        }
+      }
+    },
+    {
+      "runner": "Windows x64",
+      "job": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747/job/163421545938",
+      "release_target": "win32-x64",
+      "measurement": {
+        "status": "measured",
+        "started_utc": "2026-12-30T16:59:17.507659+00:00",
+        "system": "Windows",
+        "architecture": "AMD64",
+        "build_label": "release",
+        "version": "2.1.0",
+        "executable_sha256": "4f6000663065b32b16ce29e09d5e0c00f4a2625dba9c03311042db8934dd574d",
+        "startup_scope": "process launch through MCP initialize and tools/list",
+        "idle_metric": "working set",
+        "idle_delay_ms": 200,
+        "pages_loaded": 0,
+        "samples": [
+          {
+            "startup_ns": 12359800,
+            "idle_resident_bytes": 8048640
+          },
+          {
+            "startup_ns": 11125900,
+            "idle_resident_bytes": 8101888
+          },
+          {
+            "startup_ns": 12318100,
+            "idle_resident_bytes": 8065024
+          },
+          {
+            "startup_ns": 13100000,
+            "idle_resident_bytes": 8040448
+          },
+          {
+            "startup_ns": 10454300,
+            "idle_resident_bytes": 8081408
+          }
+        ],
+        "metrics": {
+          "startup_median_ms": 12.3181,
+          "idle_resident_median_bytes": 8065024,
+          "executable_bytes": 12132864
+        },
+        "targets_strictly_below": {
+          "startup_median_ms": 20,
+          "idle_resident_median_bytes": 20000000,
+          "executable_bytes": 15000000
+        },
+        "met": {
+          "startup_median_ms": true,
+          "idle_resident_median_bytes": true,
+          "executable_bytes": true
+        }
+      }
+    },
+    {
+      "runner": "Windows ARM64",
+      "job": "https://github.com/DattaDhebe/dashdom/actions/runs/52796117747/job/163421545998",
+      "release_target": null,
+      "measurement": {
+        "status": "measured",
+        "started_utc": "2026-12-30T16:54:38.099539+00:00",
+        "system": "Windows",
+        "architecture": "ARM64",
+        "build_label": "release",
+        "version": "2.1.0",
+        "executable_sha256": "fab4253413fc920f6a83a4aa1f53878d04e8d42a71f4b87e269aa6e1f1799934",
+        "startup_scope": "process launch through MCP initialize and tools/list",
+        "idle_metric": "working set",
+        "idle_delay_ms": 200,
+        "pages_loaded": 0,
+        "samples": [
+          {
+            "startup_ns": 10597400,
+            "idle_resident_bytes": 9457664
+          },
+          {
+            "startup_ns": 7414800,
+            "idle_resident_bytes": 9441280
+          },
+          {
+            "startup_ns": 7548900,
+            "idle_resident_bytes": 9441280
+          },
+          {
+            "startup_ns": 7300400,
+            "idle_resident_bytes": 9449472
+          },
+          {
+            "startup_ns": 8527400,
+            "idle_resident_bytes": 9515008
+          }
+        ],
+        "metrics": {
+          "startup_median_ms": 7.5489,
+          "idle_resident_median_bytes": 9449472,
+          "executable_bytes": 10930688
+        },
+        "targets_strictly_below": {
+          "startup_median_ms": 20,
+          "idle_resident_median_bytes": 20000000,
+          "executable_bytes": 15000000
+        },
+        "met": {
+          "startup_median_ms": true,
+          "idle_resident_median_bytes": true,
+          "executable_bytes": true
+        }
+      }
+    }
+  ]
+}

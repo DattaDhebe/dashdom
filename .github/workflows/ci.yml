@@ -58,6 +58,9 @@ jobs:
           python -B scripts/check_read_dashboard.py
           python -B scripts/check_crawl_recovery.py
           python -B scripts/check_crawl_recovery.py --verify-release 2.0.2
+          python -B scripts/check_crawl_recovery.py --verify-release 2.1.0
+          python -B scripts/test_check_script_limits.py
+          python -B scripts/check_script_limits.py
           python -B scripts/test_compat_summary.py -v
           python -B scripts/compat_summary.py --markdown --check docs/compat-summary.md
           python -B scripts/test_benchmark_history.py -v
@@ -73,6 +76,7 @@ jobs:
           python -B scripts/render_hosted.py docs/results/v2.0.0 --check
           python -B scripts/render_hosted.py docs/results/v2.0.1 --check
           python -B scripts/render_hosted.py docs/results/v2.0.2 --check
+          python -B scripts/render_hosted.py docs/results/v2.1.0 --check
           python -B scripts/test_check_release.py
           python -B scripts/test_verify_published.py
           python -B scripts/test_source_sbom.py
@@ -80,6 +84,8 @@ jobs:
           python -B scripts/test_compare_startup.py
           python -B scripts/test_render_startup.py
           python -B scripts/render_startup.py docs/results/v2.0.2/startup --baseline 2.0.1 --check
+          python -B scripts/render_startup.py docs/results/v2.1.0/startup --baseline 2.0.2 --check
+          python -B scripts/compare_rebuilds.py docs/results/rebuilds/v2.1.0/candidate.json docs/results/v2.1.0/hosted.json --check docs/results/rebuilds/v2.1.0/comparison.json
           python -B scripts/compare_rebuilds.py docs/results/rebuilds/v2.0.2/candidate.json docs/results/v2.0.2/hosted.json --check docs/results/rebuilds/v2.0.2/comparison.json
           python -B scripts/compare_rebuilds.py docs/results/rebuilds/v1.5.0/candidate.json docs/results/v1.5.0/hosted.json --check docs/results/rebuilds/v1.5.0/comparison.json
           python -B scripts/test_check_installed_sdk.py

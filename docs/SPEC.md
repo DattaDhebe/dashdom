@@ -8,7 +8,7 @@ See the [1.x and 2.x stability policy](STABILITY.md) for the CLI and MCP guarant
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
-This reference describes the v2.1.0 source build. Use `dashdom --version`
+This reference describes the [v2.1.0 release](INSTALL.md). Use `dashdom --version`
 and `dashdom crawl --help` to check a local installation. See the
 [upgrade guide](MIGRATION.md#upgrade-to-210) for the new script count
 option and changes to module recovery. The [conditional static reads](#conditional-static-navigation-source-build),

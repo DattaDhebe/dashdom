@@ -33,6 +33,11 @@ startup and skips a redundant crawl snapshot. The [ten-session comparison](docs/
 measures the first opens in fresh processes. The [browser comparison](docs/results/release-windows/)
 uses warm sessions.
 
+The [v2.1.0 release](docs/results/v2.1.0/) adds a script budget per page
+and extends opt-in recovery to module evaluation errors. The
+[paired study](docs/results/v2.1.0/#three-public-pages) revisits three of
+the original sites. It leaves the compatibility target open.
+
 ## Version 1.0.0 and next steps
 
 The [development guide](docs/DEVELOPMENT.md) describes how to run each check.

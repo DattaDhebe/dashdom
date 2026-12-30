@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="512" viewBox="0 0 960 512" role="img" aria-labelledby="title desc">
+<title id="title">Ten concurrent JavaScript tabs on Windows</title>
+<desc id="desc">Median time from releasing ten local pages to each verified reply. Tenth reply for v2.0.2 · 16.8 ms and v2.1.0 · 16.6 ms. The median of the paired time ratios was 1.010 with a 95% bootstrap interval of 0.923 to 1.128. Each step summarizes 30 fresh workers per version. Smaller times are better.</desc>
+<style>
+text{font:22px Arial,sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+svg{--bg:#f9faf5;--ink:#16383e;--quiet:#476165;--rule:#cad8d6;--old:#9a482d;--new:#03705e}
+@media(prefers-color-scheme:dark){svg{--bg:#102c30;--ink:#f1f6f0;--quiet:#c8d9da;--rule:#426168;--old:#f5ae88;--new:#76e0c7}}
+.small{font-size:19px;fill:var(--quiet)}.bold{font-size:25px;font-weight:700}
+.head{font-size:35px;font-weight:700}.before{color:var(--old)}.after{color:var(--new)}
+.sweep{opacity:0}.trail{fill:none;stroke:currentColor;stroke-width:4}
+@media screen and (prefers-reduced-motion:no-preference){
+.sweep{animation:clock 8s linear infinite}.mask{animation:cover 8s linear infinite}
+@keyframes clock{0%{transform:translateX(0px);opacity:0}5%{opacity:.8}70%{transform:translateX(810px);opacity:.8}73%,100%{transform:translateX(810px);opacity:0}}
+@keyframes cover{0%{transform:translateX(0px);opacity:.85}70%,98%{transform:translateX(810px);opacity:.85}99%,100%{opacity:0}}}
+</style>
+<rect width="960" height="512" rx="20" fill="var(--bg)"/>
+<text class="head" x="36" y="51">Ten sessions opening together</text>
+<text class="small" x="920" text-anchor="end" y="48">Windows x64 · 30 pairs</text>
+<text x="36" y="91">Median time from HTTP release to each verified reply</text>
+<text class="small" x="920" y="91" text-anchor="end">Earlier is better</text>
+<path class="before" stroke="currentColor" stroke-width="4" stroke-dasharray="8 5" d="M43 132h49"/>
+<path class="after" stroke="currentColor" stroke-width="4" d="M485 132h49"/>
+<text x="108" y="140" class="bold">v2.0.2 · 16.8 ms</text>
+<text x="550" y="140" class="bold">v2.1.0 · 16.6 ms</text>
+<text x="88" y="180" class="small">Replies</text>
+<path d="M88 196V386M88 386H898" fill="none" stroke="var(--rule)"/>
+<text x="88" y="418" class="small" text-anchor="middle">0 ms</text>
+<text x="66" y="393" class="small" text-anchor="end">0</text>
+<path d="M250 196V386M88 348H898" fill="none" stroke="var(--rule)"/>
+<text x="250" y="418" class="small" text-anchor="middle">4 ms</text>
+<text x="66" y="355" class="small" text-anchor="end">2</text>
+<path d="M412 196V386M88 310H898" fill="none" stroke="var(--rule)"/>
+<text x="412" y="418" class="small" text-anchor="middle">8 ms</text>
+<text x="66" y="317" class="small" text-anchor="end">4</text>
+<path d="M574 196V386M88 272H898" fill="none" stroke="var(--rule)"/>
+<text x="574" y="418" class="small" text-anchor="middle">12 ms</text>
+<text x="66" y="279" class="small" text-anchor="end">6</text>
+<path d="M736 196V386M88 234H898" fill="none" stroke="var(--rule)"/>
+<text x="736" y="418" class="small" text-anchor="middle">16 ms</text>
+<text x="66" y="241" class="small" text-anchor="end">8</text>
+<path d="M898 196V386M88 196H898" fill="none" stroke="var(--rule)"/>
+<text x="898" y="418" class="small" text-anchor="middle">20 ms</text>
+<text x="66" y="203" class="small" text-anchor="end">10</text>
+<svg x="88" y="186" width="820" height="210" overflow="hidden">
+<g class="before"><path d="M0 200H660.31V181H661.38V162H664.65V143H665.93V124H667.84V105H671.13V86H672.02V67H675.04V48H677.09V29H679.77V10" class="trail" stroke-dasharray="8 5"/>
+<circle cx="660.31" cy="181" r="5" fill="currentColor"/>
+<circle cx="661.38" cy="162" r="5" fill="currentColor"/>
+<circle cx="664.65" cy="143" r="5" fill="currentColor"/>
+<circle cx="665.93" cy="124" r="5" fill="currentColor"/>
+<circle cx="667.84" cy="105" r="5" fill="currentColor"/>
+<circle cx="671.13" cy="86" r="5" fill="currentColor"/>
+<circle cx="672.02" cy="67" r="5" fill="currentColor"/>
+<circle cx="675.04" cy="48" r="5" fill="currentColor"/>
+<circle cx="677.09" cy="29" r="5" fill="currentColor"/>
+<circle cx="679.77" cy="10" r="5" fill="currentColor"/>
+</g>
+<g class="after"><path d="M0 200H650.03V181H654.44V162H658.00V143H658.98V124H661.19V105H662.80V86H665.12V67H667.06V48H668.73V29H674.13V10" class="trail"/>
+<path d="M650.03 175l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M654.44 156l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M658.00 137l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M658.98 118l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M661.19 99l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M662.80 80l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M665.12 61l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M667.06 42l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M668.73 23l6 6-6 6-6-6Z" fill="currentColor"/>
+<path d="M674.13 4l6 6-6 6-6-6Z" fill="currentColor"/>
+</g>
+<rect class="mask" width="820" height="210" fill="var(--bg)" opacity="0"/>
+<path class="sweep" d="M1 1V209" stroke="var(--quiet)" stroke-width="2"/></svg>
+<path d="M36 442H924" stroke="var(--rule)"/>
+<text class="bold" x="36" y="485">10th reply · Median paired ratio 1.010×</text>
+<text class="small" x="922" y="484" text-anchor="end">95% bootstrap interval 0.923× to 1.128×</text>
+</svg>

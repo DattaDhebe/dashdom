@@ -121,5 +121,6 @@ against the release package records. Run from the repository root.
 
 ```sh
 python -B scripts/render_startup.py docs/results/v2.0.2/startup --baseline 2.0.1 --check
+python -B scripts/render_startup.py docs/results/v2.1.0/startup --baseline 2.0.2 --check
 python -B scripts/test_render_startup.py
 ```
