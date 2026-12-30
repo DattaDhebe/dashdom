@@ -58,6 +58,16 @@ impl Stores {
             .ok_or("invalid storage")?;
         match op {
             "length" => return Ok(json!(store.len())),
+            "storageKeys" => {
+                // Keep key(i) and named-property enumeration in one stable
+                // order, including preferences restored from a profile.
+                let mut names: Vec<_> = store.keys().collect();
+                names.sort_unstable();
+                if key.is_empty() {
+                    return Ok(json!(names));
+                }
+                return Ok(json!(key.parse::<usize>().ok().and_then(|i| names.get(i))));
+            }
             "getItem" => return Ok(json!(store.get(&key))),
             "setItem" => {
                 let bytes: usize = store
@@ -542,10 +552,12 @@ impl PageLoop {
                         cookies.store(&state.dom.lock().unwrap().url, &key, true);
                         Ok(Value::Null)
                     }
-                    "getItem" | "setItem" | "removeItem" | "clear" | "length" => stores
-                        .lock()
-                        .unwrap()
-                        .access(&scope, &op, index, key, value),
+                    "getItem" | "setItem" | "removeItem" | "clear" | "length" | "storageKeys" => {
+                        stores
+                            .lock()
+                            .unwrap()
+                            .access(&scope, &op, index, key, value)
+                    }
                     _ => state.dom.lock().unwrap().call(&op, index, &key, &value),
                 };
                 match result {

@@ -260,12 +260,12 @@
         get code() {
             return this.name === "HierarchyRequestError" ? 3 : this.name === "NotFoundError" ? 8 :
                 this.name === "NotSupportedError" ? 9 : this.name === "InvalidStateError" ? 11 : this.name === "AbortError" ? 20 :
-                this.name === "TimeoutError" ? 23 : 0;
+                this.name === "QuotaExceededError" ? 22 : this.name === "TimeoutError" ? 23 : 0;
         }
     }
     for (const target of [DOMException, DOMException.prototype])
         for (const [key, value] of Object.entries({HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
-            NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}))
+            NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11, ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23}))
             Object.defineProperty(target, key, {value, enumerable:true});
 
     // Cancellation runs before the abort event, independent of application
@@ -1845,14 +1845,94 @@
     const submitting = new Set(), resetting = new Set();
     let submissions = 0;
     const windowEvents = new EventTarget();
+    // Native Stores owns the values and quotas. Keep only the receiver's
+    // area here so named access sees the same data as the explicit methods.
+    const storageAreas = new WeakMap();
+    function storageArea(receiver, count = 0, required = 0) {
+        if (!storageAreas.has(receiver)) throw new TypeError("Invalid Storage receiver");
+        if (count < required) throw new TypeError("Missing Storage argument");
+        return storageAreas.get(receiver);
+    }
+    function storeString(index, key, value) {
+        try { invoke("setItem", index, key, value); }
+        catch (error) {
+            if (error.message !== "storage quota exceeded") throw error;
+            throw new DOMException(error.message, "QuotaExceededError");
+        }
+    }
+    class Storage {
+        constructor() { throw new TypeError("Illegal constructor"); }
+        get length() { return invoke("length", storageArea(this)); }
+        key(index) {
+            const area = storageArea(this, arguments.length, 1);
+            return invoke("storageKeys", area, index >>> 0);
+        }
+        getItem(key) {
+            const area = storageArea(this, arguments.length, 1);
+            return invoke("getItem", area, `${key}`);
+        }
+        setItem(key, value) {
+            const area = storageArea(this, arguments.length, 2);
+            storeString(area, `${key}`, `${value}`);
+        }
+        removeItem(key) {
+            const area = storageArea(this, arguments.length, 1);
+            invoke("removeItem", area, `${key}`);
+        }
+        clear() { invoke("clear", storageArea(this)); }
+    }
+    Object.defineProperty(Storage.prototype, Symbol.toStringTag, {value:"Storage", configurable:true});
+    for (const key of ["length", "key", "getItem", "setItem", "removeItem", "clear"])
+        Object.defineProperty(Storage.prototype, key, {enumerable:true});
     function storage(index) {
-        return {
-            getItem(key) { return invoke("getItem", index, key); },
-            setItem(key, value) { invoke("setItem", index, key, value); },
-            removeItem(key) { invoke("removeItem", index, key); },
-            clear() { invoke("clear", index); },
-            get length() { return invoke("length", index); }
-        };
+        // Prototype members hide colliding storage keys. The stored strings
+        // remain available through getItem and key, including "__proto__".
+        const proxy = new Proxy(Object.create(Storage.prototype), {
+            get(target, key, receiver) {
+                if (typeof key !== "string" || Reflect.has(target, key))
+                    return Reflect.get(target, key, receiver);
+                return invoke("getItem", index, key) ?? undefined;
+            },
+            has(target, key) {
+                return Reflect.has(target, key) ||
+                    (typeof key === "string" && invoke("getItem", index, key) !== null);
+            },
+            set(target, key, value, receiver) {
+                if (typeof key !== "string" || receiver !== proxy)
+                    return Reflect.set(target, key, value, receiver);
+                storeString(index, key, `${value}`);
+                return true;
+            },
+            deleteProperty(target, key) {
+                if (typeof key !== "string" || Reflect.has(target, key))
+                    return Reflect.deleteProperty(target, key);
+                invoke("removeItem", index, key);
+                return true;
+            },
+            ownKeys(target) {
+                return invoke("storageKeys", index).filter(key => !Reflect.has(target, key))
+                    .concat(Reflect.ownKeys(target));
+            },
+            getOwnPropertyDescriptor(target, key) {
+                if (typeof key !== "string" || Reflect.has(target, key))
+                    return Reflect.getOwnPropertyDescriptor(target, key);
+                const value = invoke("getItem", index, key);
+                if (value !== null) return {value, writable:true, enumerable:true, configurable:true};
+            },
+            defineProperty(target, key, descriptor) {
+                if (typeof key !== "string") return Reflect.defineProperty(target, key, descriptor);
+                // A virtual entry cannot satisfy a non-configurable descriptor.
+                if (descriptor.configurable === false || !("value" in descriptor)) return false;
+                storeString(index, key, `${descriptor.value}`);
+                return true;
+            },
+            preventExtensions() { return false; }
+        });
+        storageAreas.set(proxy, index);
+        return proxy;
+    }
+    for (const [key, area] of [["localStorage", storage(0)], ["sessionStorage", storage(1)]]) {
+        Object.defineProperty(globalThis, key, {get:() => area, enumerable:true, configurable:true});
     }
 
     let next = 0, navigation = null, tasks = [], aborted = [];
@@ -1889,6 +1969,165 @@
         id = Number(id);
         if (pending.get(id)?.timer) cancelTask(id);
     }
+    // At most three UTF-8 bytes per UTF-16 code unit, including lone
+    // surrogates. A supplementary scalar consumes two units atomically.
+    const maxEncodeUnits = 65536, Utf8Bytes = Uint8Array;
+    const encoders = new WeakSet(), decoders = new WeakMap();
+    function codecText(value) {
+        if (typeof value === "symbol") throw new TypeError("expected text");
+        const text = String(value);
+        if (text.length > maxEncodeUnits) throw new RangeError("encoding input too large");
+        return text;
+    }
+    function writeUtf8(text, output, capacity) {
+        let read = 0, written = 0;
+        while (read < text.length && written < capacity) {
+            let point = text.codePointAt(read);
+            if (point >= 0xd800 && point <= 0xdfff) point = 0xfffd;
+            const width = point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+            if (written + width > capacity) break;
+            if (width === 1) {
+                output[written++] = point;
+            } else {
+                if (width === 4) output[written++] = 0xf0 | (point >> 18);
+                if (width >= 3) output[written++] = (width === 3 ? 0xe0 : 0x80) | ((point >> 12) & 63);
+                output[written++] = (width === 2 ? 0xc0 : 0x80) | ((point >> 6) & 63);
+                output[written++] = 0x80 | (point & 63);
+            }
+            read += width === 4 ? 2 : 1;
+        }
+        return {read, written};
+    }
+    function utf8Encode(value) {
+        const text = codecText(value);
+        const output = new Utf8Bytes(text.length * 3);
+        const {written} = writeUtf8(text, output, output.length);
+        return written === output.length ? output : output.slice(0, written);
+    }
+
+    // Use the actual windows of typed arrays and DataViews, even when a
+    // page has added properties named byteLength, byteOffset or buffer.
+    const typedArray = Object.getPrototypeOf(Utf8Bytes.prototype);
+    const codecGetter = (proto, key) => Object.getOwnPropertyDescriptor(proto, key).get;
+    const typedName = codecGetter(typedArray, Symbol.toStringTag);
+    const bufferLength = codecGetter(ArrayBuffer.prototype, "byteLength");
+    function viewFields(proto) {
+        return {buffer:codecGetter(proto, "buffer"), offset:codecGetter(proto, "byteOffset"),
+            size:codecGetter(proto, "byteLength")};
+    }
+    const typedFields = viewFields(typedArray), dataFields = viewFields(DataView.prototype);
+    function inputBytes(input) {
+        if (input === undefined) return new Utf8Bytes(0);
+        if (!ArrayBuffer.isView(input)) return new Utf8Bytes(input, 0, bufferLength.call(input));
+        const fields = typedName.call(input) === undefined ? dataFields : typedFields;
+        return new Utf8Bytes(fields.buffer.call(input), fields.offset.call(input), fields.size.call(input));
+    }
+    function requireEncoder(target) {
+        if (!encoders.has(target)) throw new TypeError("expected TextEncoder");
+    }
+    class TextEncoder {
+        constructor() { encoders.add(this); }
+        get [Symbol.toStringTag]() { return "TextEncoder"; }
+        get encoding() { requireEncoder(this); return "utf-8"; }
+        encode(input = "") {
+            requireEncoder(this);
+            return utf8Encode(input);
+        }
+        encodeInto(source, destination) {
+            requireEncoder(this);
+            const text = codecText(source);
+            if (typedName.call(destination) !== "Uint8Array") throw new TypeError("expected Uint8Array");
+            return writeUtf8(text, destination, typedFields.size.call(destination));
+        }
+    }
+
+    function codecOptions(value) {
+        if (value != null && typeof value !== "object" && typeof value !== "function")
+            throw new TypeError("expected codec options");
+        return value ?? {};
+    }
+    function decoderState(target) {
+        const state = decoders.get(target);
+        if (!state) throw new TypeError("expected TextDecoder");
+        return state;
+    }
+    // Encoding labels allow only ASCII whitespace at their edges.
+    const utf8Label = /^[\t\n\f\r ]*(utf-8|utf8|unicode-1-1-utf-8|unicode11utf8|unicode20utf8|x-unicode20utf8)[\t\n\f\r ]*$/i;
+    class TextDecoder {
+        constructor(label = "utf-8", options = {}) {
+            if (!utf8Label.test(codecText(label)))
+                throw new RangeError("only UTF-8 decoding is supported");
+            options = codecOptions(options);
+            decoders.set(this, {fatal:!!options.fatal, ignoreBOM:!!options.ignoreBOM});
+        }
+        get [Symbol.toStringTag]() { return "TextDecoder"; }
+        get encoding() { decoderState(this); return "utf-8"; }
+        get fatal() { return decoderState(this).fatal; }
+        get ignoreBOM() { return decoderState(this).ignoreBOM; }
+        decode(input = undefined, options = {}) {
+            const state = decoderState(this);
+            const bytes = inputBytes(input);
+            const stream = !!codecOptions(options).stream;
+            if (bytes.length > maxEncodeUnits * 3) throw new RangeError("decoding input too large");
+            // Keep only an unfinished scalar and BOM status between calls.
+            // Boundary bytes exclude overlong sequences, surrogates and values above U+10FFFF.
+            let {need = 0, point = 0, low = 0x80, high = 0xbf, seen = false} = state.pending ?? {};
+            state.pending = stream ? {seen} : null;
+            const parts = [], points = [];
+            for (let i = 0; i < bytes.length; ++i) {
+                const byte = bytes[i];
+                if (need) {
+                    if (byte < low || byte > high) {
+                        // A bad continuation ends the current subsequence.
+                        // Decode that byte again as a possible leading byte.
+                        --i;
+                        need = 0;
+                        point = -1;
+                    } else {
+                        point = (point << 6) | (byte & 63);
+                        --need;
+                    }
+                    low = 0x80;
+                    high = 0xbf;
+                    if (need) continue;
+                } else if (byte < 0x80) {
+                    point = byte;
+                } else if (byte >= 0xc2 && byte <= 0xf4) {
+                    need = byte < 0xe0 ? 1 : byte < 0xf0 ? 2 : 3;
+                    point = byte & (63 >> need);
+                    if (byte === 0xe0) low = 0xa0;
+                    if (byte === 0xed) high = 0x9f;
+                    if (byte === 0xf0) low = 0x90;
+                    if (byte === 0xf4) high = 0x8f;
+                    continue;
+                } else {
+                    point = -1;
+                }
+                if (point < 0) {
+                    if (state.fatal) throw new TypeError("invalid UTF-8");
+                    point = 0xfffd;
+                }
+                if (!seen) {
+                    seen = true;
+                    if (!state.ignoreBOM && point === 0xfeff) continue;
+                }
+                points.push(point);
+                if (points.length === 256) {
+                    parts.push(String.fromCodePoint(...points));
+                    points.length = 0;
+                }
+            }
+            if (stream) {
+                state.pending = {need, point, low, high, seen};
+            } else if (need) {
+                if (state.fatal) throw new TypeError("incomplete UTF-8");
+                points.push(0xfffd);
+            }
+            parts.push(String.fromCodePoint(...points));
+            return parts.join("");
+        }
+    }
+
     const resolved = Promise.resolve();
     function queueMicrotask(callback) {
         if (typeof callback !== "function") throw new TypeError("expected function");
@@ -1921,24 +2160,141 @@
     }
     // The host already supplies bounded UTF-8 text. A clone shares only
     // immutable data and cancellation, never the consumed flag.
-    const responses = new WeakMap();
+    const responses = new WeakMap(), streams = new WeakMap(), readers = new WeakMap();
     function initResponse(target, status, body, url = "", signal = null) {
-        responses.set(target, {status, body, url, signal, used:false});
+        // A null stream means a response without a body. A consumed body
+        // still exposes its original stream, even after releasing the text.
+        // Stream data never references its own WeakMap key.
+        const data = {body, signal, used:false, offset:0, reader:null, error:undefined};
+        responses.set(target, {status, url, data, stream:body === null ? null : undefined});
         return target;
     }
     function nullBody(status) {
         return status === 101 || status === 103 || status === 204 || status === 205 || status === 304;
     }
-    function readResponse(target) {
-        const state = responses.get(target);
-        if (state.used) throw new TypeError("response body already used");
-        const {body, signal} = state;
-        if (body === null) return "";
-        // Claim the body before parsing or settling the promise, including
-        // when JSON parsing fails. Release our reference to the buffer.
-        state.used = true;
+    function finishBody(state, error) {
+        const reader = state.reader;
+        if (reader && reader !== true && reader.reject) {
+            state.signal?.algorithms.delete(reader.reject);
+            if (error === undefined) reader.resolve();
+            else reader.reject(error);
+            reader.resolve = reader.reject = null;
+        }
         state.body = state.signal = null;
-        if (signal?.reason !== undefined) throw signal.reason;
+        state.error = error;
+    }
+    function checkBody(state) {
+        if (state.error !== undefined) throw state.error;
+        if (state.signal?.reason !== undefined) {
+            finishBody(state, state.signal.reason);
+            throw state.error;
+        }
+    }
+    function cancelBody(state) {
+        state.used = true;
+        checkBody(state);
+        finishBody(state);
+    }
+    function activeReader(reader) {
+        const {owner} = readers.get(reader);
+        if (!owner) throw new TypeError("reader lock released");
+        return owner;
+    }
+    class ReadableStream {
+        constructor() { throw new TypeError("only buffered Response streams are available"); }
+        get [Symbol.toStringTag]() { return "ReadableStream"; }
+        get locked() { return streams.get(this).reader !== null; }
+        getReader(options) {
+            if (options != null && typeof options !== "object" && typeof options !== "function")
+                throw new TypeError("expected reader options");
+            if (options?.mode !== undefined) throw new TypeError("only default readers are available");
+            return new ReadableStreamDefaultReader(this);
+        }
+        async cancel() {
+            const state = streams.get(this);
+            if (state.reader) throw new TypeError("stream is locked");
+            cancelBody(state);
+        }
+    }
+    class ReadableStreamDefaultReader {
+        constructor(stream) {
+            const owner = streams.get(stream);
+            if (!owner || owner.reader) throw new TypeError("expected an unlocked Response stream");
+            const reader = {owner, closed:null, resolve:null, reject:null};
+            readers.set(this, reader);
+            owner.reader = reader;
+        }
+        get [Symbol.toStringTag]() { return "ReadableStreamDefaultReader"; }
+        get closed() {
+            const reader = readers.get(this);
+            if (!reader.closed) {
+                reader.closed = new Promise((resolve, reject) => {
+                    const {owner} = reader;
+                    if (!owner) throw new TypeError("reader lock released");
+                    if (owner.error !== undefined) throw owner.error;
+                    if (owner.signal?.reason !== undefined) throw owner.signal.reason;
+                    if (owner.body === null) return resolve();
+                    reader.resolve = resolve;
+                    reader.reject = reject;
+                    owner.signal?.algorithms.add(reject);
+                });
+                // Lock release may reject this promise without a page handler.
+                reader.closed.catch(() => {});
+            }
+            return reader.closed;
+        }
+        async read() {
+            const state = activeReader(this);
+            state.used = true;
+            // Serial promise jobs advance one shared cursor. Releasing the
+            // reader before a pending pull settles must leave the bytes intact.
+            await resolved;
+            activeReader(this);
+            checkBody(state);
+            const {body, offset} = state;
+            if (body === null || offset === body.length) {
+                finishBody(state);
+                return {value:undefined, done:true};
+            }
+            // Encode at most 4096 code units per pull (12 KiB UTF-8). Keep
+            // a trailing high surrogate with the next slice's low surrogate.
+            let end = Math.min(offset + 4096, body.length);
+            const last = body.charCodeAt(end - 1);
+            if (end < body.length && last >= 0xd800 && last <= 0xdbff) end--;
+            let value;
+            try { value = utf8Encode(body.slice(offset, end)); }
+            catch (error) { finishBody(state, error); throw error; }
+            state.offset = end;
+            if (end === body.length) finishBody(state);
+            return {value, done:false};
+        }
+        async cancel() { cancelBody(activeReader(this)); }
+        releaseLock() {
+            const reader = readers.get(this), state = reader.owner;
+            if (!state) return;
+            if (reader.reject) {
+                state.signal?.algorithms.delete(reader.reject);
+                reader.reject(new TypeError("reader lock released"));
+                reader.resolve = reader.reject = null;
+            }
+            if (state.body === null || state.signal?.reason !== undefined) reader.closed = null;
+            state.reader = reader.owner = null;
+        }
+    }
+    function unread(target) {
+        const state = responses.get(target);
+        if (state.data.used || state.data.reader) throw new TypeError("response body locked or already used");
+        return state;
+    }
+    function readResponse(target) {
+        const {data:state, stream} = unread(target);
+        if (stream === null) return "";
+        // Whole-body consumers take an internal, permanent reader lock.
+        state.used = true;
+        state.reader = true;
+        checkBody(state);
+        const {body} = state;
+        finishBody(state);
         return body.startsWith("\uFEFF") ? body.slice(1) : body;
     }
     class Response {
@@ -1970,11 +2326,25 @@
             const {status} = responses.get(this);
             return status >= 200 && status < 300;
         }
-        get bodyUsed() { return responses.get(this).used; }
-        clone() {
+        get body() {
             const state = responses.get(this);
-            if (state.used) throw new TypeError("response body already used");
-            return initResponse(Object.create(Response.prototype), state.status, state.body, state.url, state.signal);
+            if (state.stream === undefined) {
+                state.stream = Object.create(ReadableStream.prototype);
+                streams.set(state.stream, state.data);
+            }
+            return state.stream;
+        }
+        get bodyUsed() { return responses.get(this).data.used; }
+        clone() {
+            const state = unread(this);
+            if (state.stream) {
+                // The original exposed stream is now locked by the split.
+                // Both response objects pull from independent fresh cursors.
+                streams.set(state.stream, {reader:true});
+                state.stream = undefined;
+            }
+            const {status, url, data} = state;
+            return initResponse(Object.create(Response.prototype), status, data.body, url, data.signal);
         }
         async text() { return readResponse(this); }
         async json() { return parse(readResponse(this)); }
@@ -2318,17 +2688,19 @@
         MutationObserver, MutationRecord, customElements, CustomElementRegistry,
         document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
+        TextEncoder, TextDecoder,
         Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){},
-        localStorage:storage(0), sessionStorage:storage(1), fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
+        Storage, fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         IdleDeadline, PageTransitionEvent,
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });
+    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader});
     return message => {
         const event = parse(message);
         if (event.type === "ready") {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Use [Web Storage](docs/SPEC.md#web-storage) through property names or
+  methods. Both paths respect the same per-origin quota.
+- Encode and incrementally decode [UTF-8](docs/SPEC.md#utf-8-text-codecs).
+  Read buffered Fetch text in chunks with `response.body.getReader()`.
+  Network delivery still completes before the first read.
+
 - Register [autonomous custom elements](docs/SPEC.md#autonomous-custom-elements)
   and observe connection, removal and attribute changes. Existing nodes
   keep their listeners when their definition arrives.

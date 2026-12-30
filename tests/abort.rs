@@ -334,3 +334,131 @@ async fn abort_before_reading_propagates_to_each_buffered_clone() {
     reply(accept(&listener, "/data").await, "42").await;
     settled(&tab, "true|true|true|true").await;
 }
+
+#[tokio::test]
+async fn response_reader_locks_without_disturbing_until_first_read() {
+    let (tab, _) = page(
+        r#"
+        (async () => {
+            const response = Response.json({answer:42}), stream = response.body;
+            const reader = stream.getReader(), closed = reader.closed.catch(e => e.name);
+            const log = [stream instanceof ReadableStream, reader instanceof ReadableStreamDefaultReader,
+                response.body === stream, stream.locked, response.bodyUsed];
+            for (const action of [() => stream.getReader(), () => response.clone()]) {
+                try { action(); } catch (e) { log.push(e.name); }
+            }
+            log.push(await response.text().catch(e => e.name), await stream.cancel().catch(e => e.name));
+            reader.releaseLock();
+            reader.releaseLock();
+            log.push(await closed, stream.locked, response.bodyUsed, await reader.read().catch(e => e.name),
+                await reader.cancel().catch(e => e.name));
+            try { stream.getReader({mode:'byob'}); } catch (e) { log.push(e.name); }
+            log.push((await response.json()).answer, response.bodyUsed, stream.locked);
+            output.textContent = log.join('|');
+        })();
+        "#,
+    )
+    .await;
+    settled(
+        &tab,
+        "true|true|true|true|false|TypeError|TypeError|TypeError|TypeError|TypeError|false|false|TypeError|TypeError|TypeError|42|true|true",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn response_reader_resumes_on_unicode_boundaries_without_affecting_a_clone() {
+    let (tab, _) = page(
+        r#"
+        (async () => {
+            const text = 'A'.repeat(4095) + '\u{1f4a7}\u00e9';
+            const response = new Response(text), original = response.body, copy = response.clone();
+            const reader = response.body.getReader(), pending = reader.read();
+            const log = [original.locked, original !== response.body, response.bodyUsed, copy.bodyUsed];
+            const first = await pending;
+            log.push(first.done, first.value instanceof Uint8Array, first.value.length);
+            first.value[0] = 0;
+            reader.releaseLock();
+            log.push(await response.json().catch(e => e.name));
+            try { response.clone(); } catch (e) { log.push(e.name); }
+            const next = new ReadableStreamDefaultReader(response.body);
+            const [last, end] = await Promise.all([next.read(), next.read()]);
+            log.push(last.done, last.value.join(','), end.done, end.value === undefined,
+                await next.closed === undefined, await copy.text() === text);
+            next.releaseLock();
+            log.push((await response.body.getReader().read()).done);
+            const large = new Response('\u96ea'.repeat(70000)).body.getReader();
+            log.push((await large.read()).value.byteLength);
+            await large.cancel();
+            output.textContent = log.join('|');
+        })();
+        "#,
+    )
+    .await;
+    settled(
+        &tab,
+        "true|true|true|false|false|true|4095|TypeError|TypeError|false|240,159,146,167,195,169|true|true|true|true|true|12288",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn empty_cancelled_and_released_response_readers_keep_distinct_states() {
+    let (tab, _) = page(
+        r#"
+        (async () => {
+            const empty = new Response(''), emptyReader = empty.body.getReader();
+            const log = [new Response().body === null, new Response(null,{status:204}).body === null,
+                (await emptyReader.read()).done, empty.bodyUsed, await emptyReader.closed === undefined];
+            const response = new Response('A'), copy = response.clone(), cancelled = response.clone();
+            const reader = response.body.getReader(), first = reader.read().catch(e => e.name);
+            reader.releaseLock();
+            log.push(await first, response.bodyUsed, (await response.body.getReader().read()).value[0]);
+            const owner = copy.body.getReader(), pending = owner.read();
+            await owner.cancel();
+            log.push((await pending).done, await owner.closed === undefined, copy.body.locked, copy.bodyUsed);
+            owner.releaseLock();
+            await cancelled.body.cancel();
+            log.push(cancelled.body.locked, cancelled.bodyUsed, await cancelled.text().catch(e => e.name),
+                (await cancelled.body.getReader().read()).done);
+            output.textContent = log.join('|');
+        })();
+        "#,
+    )
+    .await;
+    settled(
+        &tab,
+        "true|true|true|true|true|TypeError|true|65|true|true|true|true|false|true|TypeError|true",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn buffered_fetch_reader_aborts_with_original_reason_without_reissuing_requests() {
+    let (tab, listener) = page(
+        r#"
+        const ctrl = new AbortController(), reason = {stop:true};
+        fetch('/stream', {signal:ctrl.signal}).then(async response => {
+            const other = response.clone(), finished = response.clone().body.getReader();
+            const chunk = await finished.read();
+            const reader = response.body.getReader(), same = error => error === reason;
+            const closed = reader.closed.catch(same), pending = reader.read().catch(same);
+            ctrl.abort(reason);
+            const log = [chunk.value.join(','), (await finished.read()).done, await closed,
+                await pending, await reader.read().catch(same), await other.text().catch(same),
+                response.bodyUsed, other.bodyUsed];
+            output.textContent = log.join('|');
+        });
+        "#,
+    )
+    .await;
+    reply(accept(&listener, "/stream").await, "\u{feff}ok").await;
+    settled(
+        &tab,
+        "239,187,191,111,107|true|true|true|true|true|true|true",
+    )
+    .await;
+    assert!(timeout(Duration::from_millis(50), listener.accept())
+        .await
+        .is_err());
+}

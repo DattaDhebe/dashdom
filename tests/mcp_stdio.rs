@@ -7,6 +7,8 @@ mod cors;
 mod custom_elements;
 #[path = "mcp_stdio/dynamic_scripts.rs"]
 mod dynamic_scripts;
+#[path = "mcp_stdio/encoding.rs"]
+mod encoding;
 mod fixtures;
 #[path = "mcp_stdio/forms.rs"]
 mod forms;
@@ -28,6 +30,8 @@ mod mutation_observers;
 mod select;
 #[path = "mcp_stdio/shadow.rs"]
 mod shadow;
+#[path = "mcp_stdio/storage_api.rs"]
+mod storage_api;
 #[path = "mcp_stdio/text.rs"]
 mod text;
 #[path = "mcp_stdio/waits.rs"]

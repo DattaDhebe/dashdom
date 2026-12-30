@@ -230,6 +230,19 @@ current state before repeating an action that may have submitted a form.
    guarded actions. The engine has no CSS layout, pixel hit testing or
    screenshot output.
 
+### Page storage and buffered data
+
+The page's [Storage objects](SPEC.md#web-storage) route property access
+and method calls to the same Rust store. The session supplies the origin
+and maintains separate local and session areas. Each write must fit the
+area's byte and key limits before it replaces a value.
+
+Fetch passes decoded text into QuickJS. A default reader pulls UTF-8
+chunks from that buffer through the same encoder as
+[`TextEncoder`](SPEC.md#utf-8-text-codecs). Clones have independent cursors
+and locks. Releasing a lock preserves the cursor. No reader starts another
+network request.
+
 ### Custom element upgrades
 
 Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).

@@ -1031,8 +1031,22 @@ the complete example with different catalogs and both response orders.
   Page code can construct local responses with `new Response(body, {status})`
   using text, `URLSearchParams` or null, and `Response.json(value, {status})`
   serializes a local JSON value. The existing same-origin, cancellation,
-  size and execution limits still apply. Streams, raw binary readers,
-  response headers, status text, type and redirect metadata are unavailable.
+  size and execution limits still apply.
+- **Response streams.** A null response body exposes `body === null`.
+  An empty text body exposes a stream whose first read finishes immediately.
+  Use `response.body.getReader()` to pull `Uint8Array` chunks of at most
+  12 KiB. Each pull encodes up to 4,096 UTF-16 code units, keeping surrogate
+  pairs together. DashDOM first buffers and decodes the response as UTF-8.
+  The resulting bytes can differ from the wire data for malformed UTF-8.
+  Network limits and the ordinary script budget still apply.
+  An active reader locks the stream. Before any read, `releaseLock()` allows
+  cloning or whole-body reads again. A read or cancellation sets `bodyUsed`.
+  After a partial read, a new reader can continue from the same cursor.
+  `reader.closed`, `reader.cancel()` and unlocked `stream.cancel()` are
+  supported. Cancellation discards only the remaining buffered data for
+  that response. User-defined sources, BYOB readers, piping, async iteration,
+  streaming network delivery, raw binary readers, response headers, status
+  text, type and redirect metadata remain unavailable.
 - **Document lifecycle.** `document.readyState` starts at `loading` and
   changes to `interactive` before `DOMContentLoaded`. Each state change
   dispatches `readystatechange`. After microtasks and pending dynamic
@@ -1079,6 +1093,55 @@ the complete example with different catalogs and both response orders.
   select state, timers and web storage. Large frameworks and pages that
   require unsupported script APIs can fail. Use an explicit scripts-off load
   for server-rendered content. There is no automatic fallback.
+
+### Web Storage
+
+Each tab has separate `localStorage` and `sessionStorage` areas for each
+origin. Scripts can use the `Storage` methods or named properties. The
+two forms of access share one native store.
+
+```js
+localStorage.theme = "dark";
+localStorage.getItem("theme");  // "dark"
+Object.keys(localStorage);      // visible names
+delete localStorage.theme;
+localStorage.getItem("theme");  // null
+```
+
+`length` counts every stored key. `key(index)` uses a stable lexical order
+and returns `null` outside the stored range. Prototype members take
+precedence over names such as `getItem`, `length` and `constructor`. Use
+`getItem` and `removeItem` for those names. They still count toward the
+quota and are available to `key(index)`.
+
+Visible names expose writable, enumerable, configurable string values.
+Accessor descriptors and explicitly non-configurable named entries are
+unsupported. Symbol properties stay on the page object. Each area accepts
+at most 256 entries and 128 KiB of UTF-8 keys and values. A quota failure
+raises `QuotaExceededError` and leaves the previous value intact.
+
+Storage remains in memory by default. Only preferences selected in an
+explicit origin-bound profile can survive a process restart. There is
+no cross-tab sharing or storage-event delivery.
+
+### UTF-8 text codecs
+
+`TextEncoder.encode()` returns a `Uint8Array`. `encodeInto(text, destination)`
+writes whole Unicode scalar values into a `Uint8Array` and reports UTF-16 code
+units read and bytes written. Both methods replace lone surrogates with U+FFFD
+and accept at most 65,536 UTF-16 code units per call.
+
+`TextDecoder` accepts UTF-8 labels, `ArrayBuffer` input and typed array or
+`DataView` byte ranges up to 196,608 bytes per call. Use
+`decode(chunk, {stream: true})` for each chunk and a final `decode()` to
+flush an incomplete sequence. The decoder strips one leading byte-order mark
+unless `ignoreBOM` is true. Malformed input produces U+FFFD or a `TypeError`
+with `fatal` enabled. Only an unfinished character and the leading mark state
+carry across chunks.
+
+Unsupported encoding labels and oversized inputs raise `RangeError`. Existing
+script time and memory limits still apply. Legacy encodings, `TextEncoderStream`
+and `TextDecoderStream` remain outside this scope.
 
 ### Mutation observers
 
