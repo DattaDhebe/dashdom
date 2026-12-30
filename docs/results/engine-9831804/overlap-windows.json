@@ -1,0 +1,670 @@
+{
+  "schema": "dashdom-soak-v1",
+  "status": "passed",
+  "phase": "complete",
+  "started_utc": "2026-12-30T07:32:55.628915+00:00",
+  "executable_sha256": "7a320ada900e36544136fe54e029651a6a31db6e5a68a20e7322994c5a720a37",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "origin": "loopback",
+  "sessions": 100,
+  "sessions_per_worker": [
+    25,
+    25,
+    25,
+    25
+  ],
+  "requested_seconds": null,
+  "requested_rounds": 10,
+  "interval_ms": 5000,
+  "round_timeout_seconds": 30,
+  "rss_limit_mib": 512,
+  "sampled_worker_rss_bytes": {
+    "samples": 21,
+    "unavailable": 0,
+    "initial": 36311040,
+    "peak": 183013376,
+    "last_open": 179617792,
+    "last_release": 109953024,
+    "release_hours": [
+      {
+        "hour": 1,
+        "count": 10,
+        "minimum": 88305664,
+        "maximum": 111861760,
+        "total": 1035964416
+      }
+    ]
+  },
+  "peak_open_sessions": 100,
+  "rounds_started": 10,
+  "rounds_passed": 10,
+  "last_samples": [
+    {
+      "slot": 0,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3688
+    },
+    {
+      "slot": 1,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3688
+    },
+    {
+      "slot": 2,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3688
+    },
+    {
+      "slot": 3,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3688
+    },
+    {
+      "slot": 4,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3737
+    },
+    {
+      "slot": 5,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3735
+    },
+    {
+      "slot": 6,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3705
+    },
+    {
+      "slot": 7,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3708
+    },
+    {
+      "slot": 8,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3737
+    },
+    {
+      "slot": 9,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3738
+    },
+    {
+      "slot": 10,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3692
+    },
+    {
+      "slot": 11,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3700
+    },
+    {
+      "slot": 12,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3737
+    },
+    {
+      "slot": 13,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3739
+    },
+    {
+      "slot": 14,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3768
+    },
+    {
+      "slot": 15,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3697
+    },
+    {
+      "slot": 16,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3740
+    },
+    {
+      "slot": 17,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3740
+    },
+    {
+      "slot": 18,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3768
+    },
+    {
+      "slot": 19,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3696
+    },
+    {
+      "slot": 20,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3741
+    },
+    {
+      "slot": 21,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3742
+    },
+    {
+      "slot": 22,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3708
+    },
+    {
+      "slot": 23,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3704
+    },
+    {
+      "slot": 24,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3742
+    },
+    {
+      "slot": 25,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3743
+    },
+    {
+      "slot": 26,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3697
+    },
+    {
+      "slot": 27,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 28,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3742
+    },
+    {
+      "slot": 29,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3743
+    },
+    {
+      "slot": 30,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3701
+    },
+    {
+      "slot": 31,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3769
+    },
+    {
+      "slot": 32,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3761
+    },
+    {
+      "slot": 33,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3744
+    },
+    {
+      "slot": 34,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3696
+    },
+    {
+      "slot": 35,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 36,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 37,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3745
+    },
+    {
+      "slot": 38,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3710
+    },
+    {
+      "slot": 39,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3705
+    },
+    {
+      "slot": 40,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3783
+    },
+    {
+      "slot": 41,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3761
+    },
+    {
+      "slot": 42,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3804
+    },
+    {
+      "slot": 43,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3707
+    },
+    {
+      "slot": 44,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 45,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3805
+    },
+    {
+      "slot": 46,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3760
+    },
+    {
+      "slot": 47,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3710
+    },
+    {
+      "slot": 48,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3792
+    },
+    {
+      "slot": 49,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 50,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 51,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 52,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3745
+    },
+    {
+      "slot": 53,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 54,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3706
+    },
+    {
+      "slot": 55,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 56,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3792
+    },
+    {
+      "slot": 57,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3882
+    },
+    {
+      "slot": 58,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 59,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3701
+    },
+    {
+      "slot": 60,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3744
+    },
+    {
+      "slot": 61,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3863
+    },
+    {
+      "slot": 62,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3707
+    },
+    {
+      "slot": 63,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3708
+    },
+    {
+      "slot": 64,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3782
+    },
+    {
+      "slot": 65,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3860
+    },
+    {
+      "slot": 66,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 67,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3705
+    },
+    {
+      "slot": 68,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 69,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3779
+    },
+    {
+      "slot": 70,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 71,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3704
+    },
+    {
+      "slot": 72,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3810
+    },
+    {
+      "slot": 73,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3888
+    },
+    {
+      "slot": 74,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3769
+    },
+    {
+      "slot": 75,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3705
+    },
+    {
+      "slot": 76,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 77,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3745
+    },
+    {
+      "slot": 78,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3708
+    },
+    {
+      "slot": 79,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3768
+    },
+    {
+      "slot": 80,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3743
+    },
+    {
+      "slot": 81,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3746
+    },
+    {
+      "slot": 82,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 83,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3703
+    },
+    {
+      "slot": 84,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3742
+    },
+    {
+      "slot": 85,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3745
+    },
+    {
+      "slot": 86,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3705
+    },
+    {
+      "slot": 87,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3708
+    },
+    {
+      "slot": 88,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3742
+    },
+    {
+      "slot": 89,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3804
+    },
+    {
+      "slot": 90,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3703
+    },
+    {
+      "slot": 91,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 92,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3745
+    },
+    {
+      "slot": 93,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3747
+    },
+    {
+      "slot": 94,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3698
+    },
+    {
+      "slot": 95,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3709
+    },
+    {
+      "slot": 96,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3688
+    },
+    {
+      "slot": 97,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3688
+    },
+    {
+      "slot": 98,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3696
+    },
+    {
+      "slot": 99,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 3702
+    }
+  ],
+  "checks": {
+    "open": 1000,
+    "interact": 1000,
+    "revisit": 1000,
+    "close": 1000,
+    "reopen": 1000,
+    "release": 1000
+  },
+  "version": "1.4.0",
+  "worker_startup_ms": 191,
+  "max_start_gap_ms": 2088,
+  "active_ms": 16611,
+  "requests": 3000,
+  "peak_pending_initial_requests": 100,
+  "clean_exit": true,
+  "elapsed_seconds": 16.61124,
+  "samples_started": 1000,
+  "samples_passed": 1000,
+  "samples_failed": 0,
+  "samples_incomplete": 0,
+  "session_completion_ms": {
+    "count": 1000,
+    "p50": 1405,
+    "p95": 3737,
+    "p99": 3783
+  }
+}
