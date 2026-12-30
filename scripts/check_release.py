@@ -121,15 +121,21 @@ def check_source_inventory(folder, version, commit):
         require(source.read(len(expected) + 1) == expected, "Inventory differs from the tagged Cargo sources")
 
 
-def verify(folder, metadata, hosted, registry):
-    version = hosted["version"]
-    hashes = check_assets(version, metadata, folder)
+def check_measurements(hosted):
     list(render_hosted.rows(hosted))
     for row in hosted["results"]:
         measurement = row["measurement"]
         actual = {key: measurement["metrics"][key] < limit for key, limit in TARGETS_BELOW.items()}
-        require(measurement["targets_strictly_below"] == TARGETS_BELOW and measurement["met"] == actual,
+        require(measurement["targets_strictly_below"] == TARGETS_BELOW
+                and set(measurement["met"]) == set(actual)
+                and all(measurement["met"][k] is v for k, v in actual.items()),
                 f"Incorrect targets or results for {row['runner']}")
+
+
+def verify(folder, metadata, hosted, registry):
+    version = hosted["version"]
+    hashes = check_assets(version, metadata, folder)
+    check_measurements(hosted)
     commit = subprocess.check_output(["git", "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}"],
                                      cwd=render_hosted.ROOT, text=True).strip()
     require(hosted["commit"] == commit, "Local tag and measured source differ")
