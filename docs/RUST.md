@@ -6,6 +6,16 @@ application's process. It requires a Tokio runtime with I/O and time enabled.
 It leaves the existing [browser API](../src/browser.rs) available for
 applications that need sessions, scripts or interactions.
 
+## Compatibility in 2.x
+
+The supported Rust interface in 2.x consists of `StaticReader::new`,
+`read`, `read_window`, the fields listed below and the named `ReadError`
+variants and codes. Applications can clone a reader and move it into
+a Tokio task. Handle additional errors and result fields. The
+[consumer test](../tests/reader_contract.rs) compiles against the public
+crate and checks both methods with inputs rejected before navigation.
+Keep dependencies pinned for lower-level browser internals.
+
 ## Connect a local checkout
 
 In a separate Rust application, point the path dependency at the directory
@@ -97,6 +107,7 @@ compiles without sending a request.
 
 ```sh
 cargo test --offline --locked --lib reader::tests::
+cargo test --offline --locked --test reader_contract
 cargo test --offline --locked --doc
 ```
 

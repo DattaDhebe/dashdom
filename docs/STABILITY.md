@@ -1,7 +1,10 @@
-# DashDOM 1.x compatibility
+# DashDOM 1.x and 2.x compatibility
 
-The stable interfaces are the CLI commands and MCP calls described
-below. An agent connecting to an existing installation should inspect
+DashDOM 2.0 retains the 1.x CLI and MCP interfaces below. The same
+compatibility policy applies to those interfaces throughout 2.x.
+The [Rust static reader](RUST.md#compatibility-in-2x) has a separate
+contract starting in 2.0. An agent connecting to an existing installation
+should inspect
 `tools/list` before using optional features. Read the [tool reference](SPEC.md)
 for parameter limits and the [client guide](CLIENTS.md) for setup.
 
