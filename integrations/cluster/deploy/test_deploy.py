@@ -1,16 +1,20 @@
 """Offline deployment contract checks. No container daemon, Kubernetes client or network."""
 import asyncio
-from io import BytesIO
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import BytesIO, StringIO
 import json
+import os
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 from integrations.cluster import coordinator, worker
-from integrations.cluster.deploy import endpoints
+from integrations.cluster.deploy import check_docker, endpoints
 
 CONFIG = HERE / "worker.example.json"
 IMAGE = "sha256:" + "1" * 64
@@ -28,6 +32,76 @@ def examples():
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_offline_docker_smoke_uses_bounded_transport_and_real_entrypoint(self):
+        docker, _ = examples()
+        with patch.object(endpoints, "docker", return_value=docker) as select, \
+                patch.object(coordinator, "_exchange", side_effect=[
+                    coordinator.FAILED, coordinator.FAILED, b"verified"]) as exchange:
+            result = asyncio.run(check_docker.check(IMAGE, CONFIG))
+        self.assertEqual(result["status"], "passed")
+        select.assert_called_once_with(CONFIG, IMAGE)
+        first, second, probe = exchange.await_args_list
+        base = (docker.command[0], "--host=unix:///var/run/docker.sock", *docker.command[1:])
+        self.assertEqual(first.args[0], base)
+        self.assertEqual(second.args[0], base)
+        self.assertEqual(probe.args[0][:len(base) - 1], base[:-1])
+        self.assertEqual(probe.args[0][-5:], endpoints.READ_ONCE[-5:])
+        self.assertEqual(probe.args[0][-6], result["executable_sha256"])
+        for invocation in exchange.await_args_list:
+            self.assertEqual(invocation.args[2], 35)
+            self.assertIn("--network=none", invocation.args[0])
+            self.assertLess(len(invocation.args[1]), 1024)
+            self.assertNotIn(b"https://", invocation.args[1])
+        claim = json.loads(second.args[1])
+        self.assertEqual(claim["binding"], worker.binding(**load(CONFIG)))
+        self.assertEqual(json.loads(first.args[1]), dict(claim, binding="0" * 64))
+        self.assertEqual(probe.args[1], second.args[1])
+
+    def test_docker_smoke_rejects_unconfirmed_or_unexpected_replies(self):
+        docker, _ = examples()
+        for replies, phase in [([None], "mismatch"), ([coordinator.FAILED, b"unexpected"], "offline"),
+                               ([coordinator.FAILED] * 3, "probe")]:
+            with self.subTest(phase=phase), patch.object(endpoints, "docker", return_value=docker), \
+                    patch.object(coordinator, "_exchange", side_effect=replies) as exchange:
+                result = asyncio.run(check_docker.check(IMAGE, CONFIG))
+                self.assertEqual(result, dict(status="failed", phase=phase))
+                self.assertEqual(exchange.await_count, len(replies))
+        with patch.object(check_docker, "CONFIG", HERE / "pod.json"), \
+                patch.object(coordinator, "_exchange") as exchange, self.assertRaises(ValueError):
+            asyncio.run(check_docker.check(IMAGE, CONFIG))
+        exchange.assert_not_awaited()
+
+    def test_diagnostic_checks_identity_digest_and_launch_count_without_docker(self):
+        # Execute the image-side check against the real manifest and worker
+        # parser. Only the OS identity and native launch are simulated.
+        digest = sha256(CONFIG.read_bytes()).hexdigest()
+        claim = dict(workspace="team", revision="run1", slot="guide",
+                     binding=worker.binding(**load(CONFIG)), timeout_ms=30000)
+
+        def probe(uid=65532, expected=digest, launched=True):
+            def offline(binary, origin, url, deadline):
+                if launched:
+                    command = [str(binary), "--https-only", "--allow-origin", origin, "mcp", "--access", "reader"]
+                    observe.call_args.args[0]("subprocess.Popen", (str(binary), command))
+                raise ValueError
+
+            argv = ["-c", expected, worker.__file__, "--config", str(CONFIG), "--binary", str(CONFIG)]
+            stdin = SimpleNamespace(buffer=BytesIO(json.dumps(claim).encode() + b"\n"))
+            with patch.object(sys, "path", sys.path.copy()), patch.dict(sys.modules, worker=worker), \
+                    patch.object(sys, "argv", argv), patch.object(sys, "stdin", stdin), \
+                    patch.object(os, "geteuid", return_value=uid, create=True), \
+                    patch.object(os, "getegid", return_value=65532, create=True), \
+                    patch.object(os, "access", side_effect=lambda path, mode: mode == os.X_OK), \
+                    patch.object(sys, "addaudithook") as observe, patch.object(worker, "_read", offline), \
+                    redirect_stdout(StringIO()) as output:
+                exec(check_docker.PROBE, {})
+                return output.getvalue()
+
+        self.assertEqual(probe(), "verified\n")
+        for options in [dict(uid=0), dict(expected="0" * 64), dict(launched=False)]:
+            with self.subTest(options=options), self.assertRaises(SystemExit):
+                probe(**options)
+
     def test_build_context_and_entrypoint(self):
         lines = (HERE / "Dockerfile").read_text(encoding="utf-8").splitlines()
         allowed = (HERE / "Dockerfile.dockerignore").read_text(encoding="utf-8").splitlines()

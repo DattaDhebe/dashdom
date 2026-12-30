@@ -24,8 +24,8 @@ python3 -B integrations/cluster/deploy/test_deploy.py -v
 
 This checks the image inputs, command vectors, Pod settings and network
 policy. It sends a claim through the real coordinator and worker parser
-in memory with a simulated native read. It does not build an image, contact
-a control plane or establish that a cluster enforces its policies.
+in memory with a simulated native read. It also tests the smoke check with
+a simulated Docker client. This command requires no running daemon.
 
 ## Build the Linux worker
 
@@ -54,6 +54,36 @@ It contains no workspace configuration. On the coordinator host set
 `WORKER_CONFIG` to the absolute path of your JSON copy. For the Docker
 bind mount, make that file readable by UID 65532. A mode 0444 file inside
 a private operator directory is one option.
+
+## Check the local Docker image with networking disabled
+
+Run the [smoke check](check_docker.py) after building the image above.
+It requires Python 3.11+, the local Linux Docker socket at
+`/var/run/docker.sock` and the CLI at `/usr/bin/docker`. Use the same
+local daemon for the build and check. Keep `worker.example.json` unchanged
+and readable by UID 65532. No live destination or credentials are needed.
+
+~~~sh
+python3 -B integrations/cluster/deploy/check_docker.py \
+  --image "$READER_IMAGE" --binary target/release/dashdom
+~~~
+
+Two disposable containers receive a single bounded claim through the
+ordinary entrypoint. A mismatched configuration digest and a correctly
+bound offline request must each return exactly `{"ok":false}` and exit
+successfully. The checker uses the coordinator's bounded transport and
+requires an exact reply, so a timeout or failed container start fails
+the check.
+
+A third container runs a diagnostic with the same limits, read-only
+mount and network settings. It checks UID and GID 65532, the configuration
+digest and the native executable SHA-256 against the local build.
+A Python audit hook counts native launches through the worker parser.
+The mismatched claim must start none. The correctly bound request must
+start one reader pinned to the reserved origin. All three runs use
+`--network=none` and `--pull=never`. A pass checks local deployment and
+failure handling only. Successful external reads and Kubernetes policy
+enforcement need separate verification.
 
 ## Choose one transport
 

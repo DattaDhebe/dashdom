@@ -204,6 +204,18 @@ jobs:
           cp target/release/dashdom target/isolation-build/
           docker build -f integrations/isolation/Dockerfile -t dashdom-worker:test target/isolation-build
           python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --image dashdom-worker:test -v
+      - name: Test an isolated static reader using the Linux release build
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        env:
+          PYTHON_IMAGE: python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+        run: |
+          deploy=integrations/cluster/deploy
+          docker pull "$PYTHON_IMAGE"
+          pwsh -NoProfile -File scripts/notices.ps1 -Target x86_64-unknown-linux-gnu -OutputPath target/release/THIRD-PARTY-NOTICES.txt
+          docker build --network=none --build-arg PYTHON_IMAGE="$PYTHON_IMAGE" -f "$deploy/Dockerfile" -t dashdom-reader:local .
+          image=$(docker image inspect --format '{{.Id}}' dashdom-reader:local)
+          python -B "$deploy/check_docker.py" --image "$image" --binary target/release/dashdom
       - name: Check independent MCP Inspector client and pinned URL and Encoding tests
         if: matrix.os == 'ubuntu-24.04'
         run: |
