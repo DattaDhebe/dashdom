@@ -103,6 +103,10 @@ with a configurable reply budget. Replaying a plan fetches fresh pages.
 
 ## Version 1.6.0
 
+The [tagged builds](docs/results/v1.6.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 3.28 to 12.76 ms.
+All five packaged executables matched the runner hashes.
+
 The [shared Windows trial](docs/results/engine-679d0c7/) checked 9,600
 answers across six browsers. DashDOM took 232.5 ms at the median for 20
 tasks. Its highest sampled private memory was 8.3 MiB. On this workload
