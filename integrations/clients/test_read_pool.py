@@ -4,13 +4,16 @@ import argparse
 from concurrent.futures import wait
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+import json
 from pathlib import Path
+import subprocess
 import sys
 from threading import Event, Thread
 import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import read_pool as pool
@@ -66,6 +69,42 @@ class StaticTests(unittest.TestCase):
                 self.assertNotIn("private", str(error.exception))
             self.assertEqual(Worker.reads, 2)
             self.assertEqual(reader.stats()["retired_error"], 2)
+
+    def test_worker_auto_close_failure_reaches_pool_retirement(self):
+        # Use the real SDK, worker and broker call path with an offline child.
+        tools = [{"name": "dashdom_navigate", "inputSchema": {"properties": {}}}]
+        results = [{"protocolVersion": "2025-11-25"}, {"tools": tools}]
+        lines = b"".join((json.dumps(dict(id=i, jsonrpc="2.0", result=r)) + "\n").encode()
+                         for i, r in enumerate(results, 1))
+        child = Mock(stdout=BytesIO(lines))
+        child.poll.return_value = None
+        child.wait.side_effect = subprocess.TimeoutExpired("private arguments", 3)
+        sent = []
+
+        def write(line):
+            frame = json.loads(line)
+            if frame["method"] == "tools/call":
+                sent.append(frame["params"]["name"])
+                raise BrokenPipeError
+
+        child.stdin.write.side_effect = write
+        with patch("isolated_worker.subprocess.Popen", return_value=child) as launch:
+            reader = pool.ReadPool(binary=sys.executable, workers=1)
+            try:
+                with self.assertRaises(pool.ReadError):
+                    reader.submit("https://example.org/").result(5)
+            finally:
+                with self.assertRaisesRegex(pool.ReadError, "Worker cleanup failed"):
+                    reader.close()
+            launch.assert_called_once()
+        self.assertEqual(sent, ["dashdom_navigate"])
+        self.assertEqual(reader.stats()["cleanup_errors"], 1)
+        self.assertEqual(reader.stats()["failed"], 1)
+        self.assertEqual(reader.stats().get("retired_error", 0), 0)
+        child.kill.assert_called_once()
+        child.stdin.close.assert_called_once()
+        with self.assertRaises(RuntimeError):
+            reader.submit("https://example.org/again")
 
     def test_shutdown_cancels_waiters_but_drains_the_active_job(self):
         entered, release = Event(), Event()

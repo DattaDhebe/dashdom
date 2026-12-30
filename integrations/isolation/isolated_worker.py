@@ -152,6 +152,7 @@ class Worker(DashDOM):
         self._macos_limits = None
         self._closing = Lock()
         self._closed = False
+        self._cleanup_failed = False
         self.folder = tempfile.TemporaryDirectory(prefix="dashdom-worker-")
         self._proc = None
         try:
@@ -229,8 +230,8 @@ class Worker(DashDOM):
                 self._job.attach(self._proc)
             super().__init__(_child=self._proc)
             self.isolated_reads = isolated_reads
-        except BaseException:
-            self.close()
+        except BaseException as error:
+            self._close_after_error(error)
             raise
 
     def _listen(self):
@@ -251,8 +252,13 @@ class Worker(DashDOM):
     def close(self):
         with self._closing:
             if self._closed:
+                if self._cleanup_failed:
+                    raise RuntimeError("DashDOM worker cleanup failed")
                 return
             self._closed = True
+            # An SDK write failure may close this worker before pool retirement.
+            # Remember unsuccessful cleanup without storing the original error.
+            self._cleanup_failed = True
             try:
                 if self._proc is not None:
                     if hasattr(self, "_thread"):
@@ -276,3 +282,4 @@ class Worker(DashDOM):
                             self._guard.communicate(input=b"x", timeout=12)
                     finally:
                         self.folder.cleanup()
+            self._cleanup_failed = False

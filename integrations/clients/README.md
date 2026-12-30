@@ -16,6 +16,27 @@ It uses the matching source checkout and a local DashDOM executable.
 For native crawls across multiple sites, the [crawl scheduler](CRAWL_POOL.md)
 limits concurrent sites per domain and keeps separate exports and checkpoints.
 
+## Closing a worker
+
+Use a Python `with` block or call `await browser.close()` in a Node
+`finally` block. Finish or cancel application work first. In the v1.9
+development clients, closing rejects pending calls and prevents new writes.
+The 70-second transport deadline includes sending the request. A transport
+failure ends this client. Start a fresh client to continue.
+
+Python allows three seconds for a normal exit, then waits up to three
+seconds after termination and one second for each pipe thread. Node
+allows three seconds for a graceful exit and up to half a second after
+each of two termination signals. Node skips the grace period after a
+transport timeout. Explicit close reports an unconfirmed exit.
+
+Where available, check the diagnostic stage `transport` and code
+`transport_closed`, `transport_error` or `transport_timeout`. In Python,
+keep handling `TimeoutError` separately from `DashDOMError`. A legacy
+end-of-stream error can have no diagnostic. A failed call can already
+have changed the site. Check its outcome before deciding to send a
+replacement. Opening a fresh client discards local click IDs.
+
 ## Try the v1.7 SDKs in development
 
 The development wheel and npm tarball include the client and a native

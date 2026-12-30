@@ -6,13 +6,14 @@ from pathlib import Path
 from queue import Empty, Queue
 import re
 from subprocess import PIPE, Popen, TimeoutExpired
-from threading import Lock, Thread
+from threading import Condition, Lock, Thread
 from time import monotonic
 from urllib.parse import urlsplit
 
 __all__ = ["DashDOM", "DashDOMError", "Tab", "read_page"]
 
 _MAX_SAFE_INTEGER = 2**53 - 1
+_MCP_TIMEOUT = 70
 _ID = re.compile(r"[a-zA-Z0-9_.-]{1,128}")
 
 
@@ -89,6 +90,14 @@ def _interaction_error(code, hint):
     return DashDOMError(hint, {"code": code, "stage": "interaction", "hint": hint})
 
 
+def _transport_error(code, message):
+    # Preserve the synchronous client's TimeoutError contract.
+    error = TimeoutError(message) if code == "transport_timeout" else DashDOMError(message)
+    error.diagnostic = {"stage": "transport", "code": code,
+                        "hint": "Check any uncertain action outcome before starting a new browser."}
+    return error
+
+
 def _check_query(query, limit):
     if query is not None:
         if not isinstance(query, str) or not query.strip() or len(query.encode()) > 1024:
@@ -133,8 +142,13 @@ class _Stdio:
     def __init__(self, binary, flags, *, reader=False, _child=None):
         self._ids = 0
         self._stdio_closed = False
+        self._shutdown = Lock()
+        self._writing = Condition()
+        self._outgoing = None
+        self._write_failed = False
         self._messages = Queue()
-        self._thread = Thread(target=self._listen, daemon=True)
+        self._thread = Thread(target=self._receive, daemon=True)
+        self._writer = Thread(target=self._write_loop, daemon=True)
         if _child is not None:
             if flags or reader:
                 raise ValueError("Launch options cannot be applied to an existing worker")
@@ -145,6 +159,7 @@ class _Stdio:
             self._proc = Popen([executable, *flags, "mcp", *access], stdin=PIPE, stdout=PIPE, shell=False)
         try:
             self._thread.start()
+            self._writer.start()
             version = "2025-11-25"
             info = self.server_info = self._request("initialize", protocolVersion=version, capabilities={},
                                  clientInfo={"name": "dashdom-python", "version": "1.0"})
@@ -152,9 +167,16 @@ class _Stdio:
                 raise DashDOMError("Unsupported MCP protocol")
             self._send(method="notifications/initialized")
             self._catalog = self._request("tools/list")
-        except BaseException:
-            self.close()
+        except BaseException as error:
+            self._close_after_error(error)
             raise
+
+    def _receive(self):
+        # The isolation broker overrides _listen to bound the reply stream.
+        try:
+            self._listen()
+        finally:
+            self._proc.stdout.close()
 
     def _listen(self):
         try:
@@ -163,23 +185,85 @@ class _Stdio:
         finally:
             self._messages.put(None)
 
-    def _send(self, **fields):
-        line = json.dumps(dict(jsonrpc="2.0", **fields), allow_nan=False)
-        self._proc.stdin.write((line + "\n").encode())
-        self._proc.stdin.flush()
+    def _write_loop(self):
+        # Only this thread touches buffered stdin. Closing a pipe from another
+        # thread can block on a write holding the stream's internal lock.
+        stream = self._proc.stdin
+        try:
+            while True:
+                with self._writing:
+                    self._writing.wait_for(lambda: self._stdio_closed or self._outgoing is not None)
+                    if self._stdio_closed:
+                        return
+                    line, deadline = self._outgoing
+                    if monotonic() >= deadline:
+                        self._outgoing = None
+                        self._writing.notify_all()
+                        return
+                stream.write(line)
+                stream.flush()
+                del line
+                with self._writing:
+                    self._outgoing = None
+                    self._writing.notify_all()
+        except (OSError, ValueError):
+            with self._writing:
+                self._write_failed = True
+                self._writing.notify_all()
+        finally:
+            try:
+                stream.close()
+            except OSError:
+                # An already exited worker can report EINVAL on Windows.
+                pass
+
+    def _send(self, *, _deadline=None, **fields):
+        if _deadline is None:
+            _deadline = monotonic() + _MCP_TIMEOUT
+        line = (json.dumps(dict(jsonrpc="2.0", **fields), allow_nan=False) + "\n").encode()
+        # The synchronous transport has a single caller and one write slot.
+        # Its shutdown gate is independent of the Tab.call lock.
+        with self._writing:
+            if self._stdio_closed:
+                raise _transport_error("transport_closed", "DashDOM is closed")
+            failed = False
+            remaining = _deadline - monotonic()
+            if remaining > 0:
+                self._outgoing = (line, _deadline)
+                self._writing.notify_all()
+                sent = self._writing.wait_for(
+                    lambda: self._outgoing is None or self._write_failed, timeout=remaining)
+                if self._stdio_closed:
+                    raise _transport_error("transport_closed", "DashDOM is closed")
+                if sent and monotonic() < _deadline:
+                    if not self._write_failed:
+                        return
+                    failed = True
+                # Withdraw an expired write before the writer can claim it.
+                self._outgoing = None
+        if failed:
+            raise self._close_after_error(_transport_error("transport_error", "DashDOM pipe write failed"))
+        raise self._close_after_error(_transport_error("transport_timeout", "DashDOM MCP timeout"))
 
     def _request(self, method, **params):
         self._ids += 1
-        self._send(id=self._ids, method=method, params=params)
-        deadline = monotonic() + 70
+        deadline = monotonic() + _MCP_TIMEOUT
+        self._send(_deadline=deadline, id=self._ids, method=method, params=params)
         while True:
             try:
-                raw = self._messages.get(timeout=max(0, deadline - monotonic()))
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise Empty
+                raw = self._messages.get(timeout=remaining)
+                # A notified reader can reacquire the queue lock after expiry.
+                if monotonic() >= deadline:
+                    raise Empty
             except Empty:
-                self.close()
-                raise TimeoutError("DashDOM MCP timeout") from None
+                raise self._close_after_error(_transport_error("transport_timeout", "DashDOM MCP timeout")) from None
+            if self._stdio_closed:
+                raise _transport_error("transport_closed", "DashDOM is closed")
             if raw is None:
-                raise DashDOMError("DashDOM exited before replying")
+                raise self._close_after_error(DashDOMError("DashDOM exited before replying"))
             message = json.loads(raw)
             if "id" not in message and message.get("method", "").startswith("notifications/"):
                 continue
@@ -189,29 +273,56 @@ class _Stdio:
                 raise DashDOMError(message["error"]["message"])
             return message["result"]
 
+    def _close_after_error(self, error):
+        # A secondary cleanup failure must not replace the caller's original
+        # transport diagnostic or expose subprocess arguments.
+        try:
+            self.close()
+        except Exception:
+            note = "DashDOM worker cleanup also failed."
+            if note not in getattr(error, "__notes__", ()):
+                error.add_note(note)
+        return error
+
     def close(self):
-        if self._stdio_closed:
-            return
-        self._stdio_closed = True
-        try:
-            self._proc.stdin.close()
-        except OSError:
-            # A worker which already exited can report EINVAL on Windows.
-            pass
-        try:
-            self._proc.wait(timeout=3)
-        except TimeoutExpired:
-            self._proc.kill()
-            self._proc.wait()
-        if self._thread.ident is not None:
-            self._thread.join(timeout=1)
-        self._proc.stdout.close()
+        """Stop new calls and wake waiters. In-flight actions may already have run."""
+        with self._shutdown:
+            with self._writing:
+                if self._stdio_closed:
+                    return
+                self._stdio_closed = True
+                self._outgoing = None
+                self._writing.notify_all()
+            self._messages.put(None)
+            # Handle partial startup before either pipe thread took ownership.
+            if self._writer.ident is None:
+                self._proc.stdin.close()
+            if self._thread.ident is None:
+                self._proc.stdout.close()
+            try:
+                try:
+                    self._proc.wait(timeout=3)
+                except TimeoutExpired:
+                    self._proc.kill()
+                    try:
+                        self._proc.wait(timeout=3)
+                    except TimeoutExpired:
+                        raise _transport_error("transport_error", "DashDOM did not exit") from None
+            finally:
+                for thread in (self._writer, self._thread):
+                    if thread.ident is not None:
+                        thread.join(timeout=1)
+            if self._writer.is_alive() or self._thread.is_alive():
+                raise _transport_error("transport_error", "DashDOM pipe shutdown timed out")
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_):
-        self.close()
+    def __exit__(self, kind, error, _):
+        if kind is None:
+            self.close()
+        else:
+            self._close_after_error(error)
 
 
 def _check_reader(info, catalog, fields):
@@ -293,8 +404,8 @@ class DashDOM(_Stdio):
             click = next((t.get("inputSchema") for t in self.tools if t["name"] == "dashdom_click"), None)
             fields = click.get("properties") if isinstance(click, dict) else None
             self._click_revision = isinstance(fields, dict) and isinstance(fields.get("revision"), dict)
-        except BaseException:
-            self.close()
+        except BaseException as error:
+            self._close_after_error(error)
             raise
 
     def tab(self, name="default"):

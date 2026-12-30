@@ -67,29 +67,40 @@ function networkArgs({allowPrivateNetwork = false, httpsOnly = false, allowOrigi
   return args;
 }
 
+function transportError(code, message) {
+  const hint = "Check the outcome of any pending action before opening a new browser.";
+  return new DashDOMError(message, {code, stage: "transport", hint});
+}
+
 // The browser and the one-shot reader share only the MCP transport.
 class Stdio {
   #id = 0;
   #pending = new Map();
   #child;
   #closed;
+  #exited = false;
+  #terminal;
+  #shutdown;
 
   constructor(binary, args) {
     const child = this.#child = spawn(binary, args, {
       stdio: ["pipe", "pipe", "inherit"], windowsHide: true, shell: false
     });
-    const fail = error => {
-      for (const waiter of this.#pending.values()) waiter.reject(error);
-      this.#pending.clear();
-    };
+    const exited = () => transportError("transport_error", "DashDOM exited before replying");
+    child.once("exit", () => { this.#exited = true; });
     this.#closed = new Promise(resolve => child.once("close", () => {
-      fail(new DashDOMError("DashDOM exited before replying"));
-      resolve();
+      this.#exited = true;
+      this.#rejectAll(exited());
+      resolve(true);
     }));
+    const fail = () => this.#stop(transportError("transport_error", "DashDOM MCP transport failed"));
     child.on("error", fail);
     child.stdin.on("error", fail);
     const lines = createInterface({input: child.stdout, crlfDelay: Infinity});
+    lines.on("error", fail);
+    lines.once("close", () => this.#stop(exited()));
     lines.on("line", line => {
+      if (this.#terminal) return;
       try {
         const msg = JSON.parse(line);
         if (!("id" in msg) && msg.method?.startsWith("notifications/")) return;
@@ -98,11 +109,57 @@ class Stdio {
         this.#pending.delete(msg.id);
         if (msg.error) waiter.reject(new DashDOMError(msg.error.message));
         else waiter.resolve(msg.result);
-      } catch (error) {
-        fail(error);
-        child.kill();
+      } catch {
+        this.#stop(transportError("transport_error", "Mismatched MCP response"));
       }
     });
+  }
+
+  #rejectAll(error) {
+    if (this.#terminal) return;
+    this.#terminal = error;
+    for (const waiter of this.#pending.values()) waiter.reject(error);
+    this.#pending.clear();
+  }
+
+  #stop(error, graceful = false) {
+    if (!this.#terminal) {
+      this.#rejectAll(error);
+      // Event handlers start shutdown without awaiting it. Only an explicit
+      // close should report a cleanup failure to the caller.
+      this.#shutdown = this.#terminate(graceful).then(() => true, () => false);
+    }
+    return this.#shutdown ?? this.#closed;
+  }
+
+  #hasExited() {
+    return this.#exited || this.#child.exitCode != null || this.#child.signalCode != null;
+  }
+
+  #waitForClose(ms) {
+    let timer;
+    const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(false), ms); });
+    return Promise.race([this.#closed, deadline]).finally(() => clearTimeout(timer));
+  }
+
+  async #terminate(graceful) {
+    const child = this.#child;
+    if (graceful) {
+      try {
+        child.stdin.end();
+        if (await this.#waitForClose(3000)) return;
+      } catch { /* A broken pipe still needs process cleanup. */ }
+    }
+    child.stdin.destroy();
+    // A successful kill() only means the signal was sent. Unix peers can
+    // ignore SIGTERM, and inherited pipes can outlive the child itself.
+    for (const signal of ["SIGTERM", "SIGKILL"]) {
+      if (this.#hasExited()) break;
+      try { child.kill(signal); } catch { /* The child may have exited. */ }
+      if (await this.#waitForClose(500)) return;
+    }
+    child.stdout.destroy();
+    child.unref();
   }
 
   async initialize() {
@@ -127,19 +184,31 @@ class Stdio {
   }
 
   async close() {
-    this.#child.stdin.end();
-    const timeout = setTimeout(() => this.#child.kill(), 3000);
-    try { await this.#closed; } finally { clearTimeout(timeout); }
+    const cleaned = await this.#stop(transportError("transport_closed", "DashDOM is closed"), true);
+    if (!cleaned || !this.#hasExited())
+      throw transportError("transport_error", "Could not confirm DashDOM process cleanup");
   }
 
   #send(message) {
-    if (!this.#child.stdin.writable) throw new DashDOMError("DashDOM is closed");
-    this.#child.stdin.write(JSON.stringify({jsonrpc: "2.0", ...message}) + "\n");
+    // Serialization may invoke a caller's toJSON, including a reentrant close.
+    const line = JSON.stringify({jsonrpc: "2.0", ...message}) + "\n";
+    if (this.#terminal) throw this.#terminal;
+    if (this.#child.stdin.writable) {
+      try {
+        this.#child.stdin.write(line);
+        return;
+      } catch { /* Treat synchronous and asynchronous pipe failures alike. */ }
+    }
+    this.#stop(transportError("transport_error", "DashDOM MCP write failed"));
+    throw this.#terminal;
   }
 
   #request(method, params) {
+    if (this.#terminal) return Promise.reject(this.#terminal);
     const id = ++this.#id;
-    const timeout = setTimeout(() => this.#child.kill(), 70000);
+    const timeout = setTimeout(() => {
+      this.#stop(transportError("transport_timeout", "DashDOM MCP timeout"));
+    }, 70000);
     return new Promise((resolve, reject) => {
       this.#pending.set(id, {resolve, reject});
       this.#send({id, method, params});
@@ -202,12 +271,16 @@ export async function readPage(url, fields = {}, options = {}) {
   optionKeys(options, ["binary", "httpsOnly", "allowOrigins", "allowPrivateNetwork"]);
   const {binary = "dashdom"} = options;
   const client = new Stdio(binary, [...networkArgs(options), "mcp", "--access", "reader"]);
+  let result;
   try {
     checkReader(await client.initialize());
-    return await client.call("dashdom_read", args);
-  } finally {
-    await client.close();
+    result = await client.call("dashdom_read", args);
+  } catch (error) {
+    await client.close().catch(() => {}); // Preserve the initialization or tool error.
+    throw error;
   }
+  await client.close();
+  return result;
 }
 
 function checkRevision(revision) {
@@ -277,7 +350,7 @@ export class DashDOM {
       browser.#clickRevision = revision != null && typeof revision === "object" && !Array.isArray(revision);
       return browser;
     } catch (error) {
-      await browser.close();
+      await browser.close().catch(() => {}); // Preserve the initialization error.
       throw error;
     }
   }

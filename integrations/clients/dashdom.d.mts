@@ -7,6 +7,7 @@ export interface Diagnostic {
 
 export class DashDOMError extends Error {
   constructor(message: string, diagnostic?: Diagnostic);
+  /** Transport diagnostics use transport_timeout, transport_closed or transport_error. */
   readonly diagnostic?: Diagnostic;
 }
 
@@ -374,5 +375,7 @@ export class DashDOM {
   tab(name?: string): Tab;
   saveProfile(path: string): Promise<void>;
   restoreProfile(path: string): Promise<Map<string, PageViews[DefaultView]>>;
+  /** Reject pending calls and shut down with bounded waits. An unconfirmed exit rejects
+   * with a transport_error diagnostic. Repeated calls share the same cleanup attempt. */
   close(): Promise<void>;
 }

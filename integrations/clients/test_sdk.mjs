@@ -277,3 +277,200 @@ for (const list of [{tools: []}, {tools: [other]}, {tools: [...onlyReader.tools,
   assert.equal(active.size, 0);
   assert.equal(reads.length, 4);
 }
+
+// Drive deadlines without sleeping. A peer can ignore EOF, accept SIGTERM
+// without exiting, or leave pipes open after the final signal.
+function peer({exitOn = "SIGKILL", stallInit = false} = {}) {
+  const child = new EventEmitter();
+  child.stdout = new PassThrough();
+  child.frames = [];
+  child.signals = [];
+  child.ends = child.releases = 0;
+  child.unref = () => child.releases++;
+  child.kill = signal => {
+    child.killed = true;
+    child.signals.push(signal);
+    if (signal === exitOn) child.emit("close");
+    return true;
+  };
+  child.stdin = new Writable({
+    write(data, encoding, done) {
+      const frame = JSON.parse(data);
+      child.frames.push(frame);
+      if (!stallInit && ["initialize", "tools/list"].includes(frame.method)) {
+        const result = reply(frame.method, frame.params, false);
+        queueMicrotask(() => child.stdout.write(JSON.stringify({jsonrpc: "2.0", id: frame.id, result}) + "\n"));
+      }
+      done();
+    },
+    final(done) {
+      child.ends++;
+      if (exitOn === "EOF") child.emit("close");
+      done();
+    }
+  });
+  childProcess.spawn = () => child;
+  syncBuiltinESMExports();
+  return child;
+}
+
+const timers = new Map();
+const fire = async ms => {
+  const [timer, delay] = timers.entries().next().value ?? [];
+  assert.equal(delay, ms);
+  timers.delete(timer);
+  timer();
+  await new Promise(resolve => setImmediate(resolve));
+};
+const transport = code => error => diagnostic(code)(error) &&
+  error.diagnostic.stage === "transport" && Boolean(error.diagnostic.hint);
+const {setTimeout, clearTimeout} = globalThis;
+globalThis.setTimeout = (callback, ms) => {
+  timers.set(callback, ms);
+  return callback;
+};
+globalThis.clearTimeout = callback => timers.delete(callback);
+try {
+  const clean = peer({exitOn: "EOF"});
+  const closing = await DashDOM.open();
+  const inflight = assert.rejects(closing.tab().network(), transport("transport_closed"));
+  await Promise.all([closing.close(), closing.close(), inflight]);
+  await assert.rejects(closing.tab().network(), transport("transport_closed"));
+  assert.equal(clean.ends, 1);
+  assert.deepEqual(clean.signals, []);
+  assert.equal(clean.frames.length, 4);
+  assert.equal(timers.size, 0);
+
+  const reentrant = peer({exitOn: "EOF"});
+  const nested = await DashDOM.open();
+  const data = {toJSON() { void nested.close(); return 1; }};
+  await assert.rejects(nested.tab().call("fixture_extension", {data}), transport("transport_closed"));
+  await nested.close();
+  assert.equal(reentrant.frames.length, 3);
+  assert.equal(timers.size, 0);
+
+  const slow = peer();
+  const timed = await DashDOM.open();
+  const pending = Promise.all([
+    assert.rejects(timed.tab("one").textWindow({revision: 1}), transport("transport_timeout")),
+    assert.rejects(timed.tab("two").click("button", "Check"), transport("transport_timeout"))
+  ]);
+  await fire(70000);
+  await pending;
+  assert.deepEqual(slow.signals, ["SIGTERM"]);
+  const cleanup = Promise.all([timed.close(), timed.close()]);
+  slow.stdout.write(JSON.stringify({jsonrpc: "2.0", id: slow.frames.at(-1).id, result: {}}) + "\n");
+  await assert.rejects(timed.tab().network(), transport("transport_timeout"));
+  await fire(500);
+  await cleanup;
+  assert.deepEqual(slow.signals, ["SIGTERM", "SIGKILL"]);
+  assert.deepEqual(slow.frames.filter(f => f.method === "tools/call").map(f => f.params.name),
+    ["dashdom_text", "dashdom_click"]);
+  assert.equal(timers.size, 0);
+
+  const stuck = peer({exitOn: null});
+  const unresponsive = await DashDOM.open();
+  const stopped = assert.rejects(unresponsive.close(), transport("transport_error"));
+  await assert.rejects(unresponsive.tab().network(), transport("transport_closed"));
+  assert.equal(stuck.ends, 1);
+  assert.deepEqual(stuck.signals, []);
+  await fire(3000);
+  await fire(500);
+  await fire(500);
+  await stopped;
+  await assert.rejects(unresponsive.close(), transport("transport_error"));
+  assert.deepEqual(stuck.signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(stuck.releases, 1);
+  assert.ok(stuck.stdin.destroyed && stuck.stdout.destroyed);
+  assert.equal(stuck.frames.length, 3);
+  assert.equal(timers.size, 0);
+  stuck.emit("exit", 0, null);
+  await unresponsive.close(); // Late confirmation, without dispatching another signal.
+  assert.equal(stuck.signals.length, 2);
+
+  // An inherited stdout pipe can prevent close even after process exit.
+  for (const exited of [
+    child => child.emit("exit", 0, null),
+    child => { child.exitCode = 0; },
+    child => { child.signalCode = "SIGTERM"; }
+  ]) {
+    const inherited = peer({exitOn: null});
+    const done = (await DashDOM.open()).close();
+    exited(inherited);
+    await fire(3000);
+    await done;
+    assert.deepEqual(inherited.signals, []);
+    assert.equal(inherited.releases, 1);
+    assert.ok(inherited.stdout.destroyed);
+    assert.equal(timers.size, 0);
+  }
+
+  for (const interrupt of [
+    child => child.stdout.write("invalid reply\n"),
+    child => child.stdin.emit("error", new Error("broken pipe")),
+    child => child.stdout.end()
+  ]) {
+    const broken = peer({exitOn: "SIGTERM"});
+    const interrupted = await DashDOM.open();
+    const request = assert.rejects(interrupted.tab().network(), transport("transport_error"));
+    interrupt(broken);
+    await request;
+    await assert.rejects(interrupted.tab().network(), transport("transport_error"));
+    await interrupted.close();
+    assert.deepEqual(broken.signals, ["SIGTERM"]);
+    assert.equal(broken.frames.length, 4);
+    assert.equal(timers.size, 0);
+  }
+
+  // Automatic cleanup cannot mask an earlier error, even if no exit follows.
+  const hung = peer({stallInit: true, exitOn: null});
+  const once = assert.rejects(readPage(url), transport("transport_timeout"));
+  await fire(70000);
+  await fire(500);
+  await fire(500);
+  await once;
+  assert.deepEqual(hung.signals, ["SIGTERM", "SIGKILL"]);
+  assert.deepEqual(hung.frames.map(frame => frame.method), ["initialize"]);
+  assert.equal(timers.size, 0);
+
+  const old = peer({stallInit: true, exitOn: null});
+  const opening = assert.rejects(DashDOM.open(), /Unsupported MCP protocol/);
+  old.stdout.write(JSON.stringify({jsonrpc: "2.0", id: 1, result: {protocolVersion: "old"}}) + "\n");
+  await new Promise(resolve => setImmediate(resolve));
+  await fire(3000);
+  await fire(500);
+  await fire(500);
+  await opening;
+  assert.equal(old.frames.length, 1);
+  assert.equal(timers.size, 0);
+
+  // A successful one-shot read still requires a confirmed disposal.
+  const retained = peer({stallInit: true, exitOn: null});
+  const result = assert.rejects(readPage(url), transport("transport_error"));
+  for (const reply of [
+    {protocolVersion: "2025-11-25", serverInfo: {name: "dashdom-reader"}},
+    onlyReader, {structuredContent: {text: "done"}}
+  ]) {
+    const id = retained.frames.at(-1).id;
+    retained.stdout.write(JSON.stringify({jsonrpc: "2.0", id, result: reply}) + "\n");
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(retained.frames.at(-1).params.name, "dashdom_read");
+  await fire(3000);
+  await fire(500);
+  await fire(500);
+  await result;
+  assert.equal(timers.size, 0);
+
+  const orphan = peer({exitOn: null});
+  const abandoned = await DashDOM.open();
+  orphan.stdout.write("invalid reply\n");
+  await fire(500);
+  await fire(500);
+  // The unobserved automatic cleanup must not have produced an unhandled rejection.
+  await assert.rejects(abandoned.close(), transport("transport_error"));
+  assert.equal(timers.size, 0);
+} finally {
+  globalThis.setTimeout = setTimeout;
+  globalThis.clearTimeout = clearTimeout;
+}

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import chdir
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+from queue import Empty
 from threading import Event, Thread
 import json
 from pathlib import Path
@@ -122,6 +123,182 @@ class Clients(unittest.TestCase):
                 self.assertEqual(restored["two"]["url"], "https://example.test/news")
                 with self.assertRaises(ValueError):
                     browser.restore_profile("bad.json")
+
+
+class ShutdownTests(unittest.TestCase):
+    def setUp(self):
+        # Deliver both discovery replies, then keep stdout open until the
+        # worker sees EOF or is killed. Tool calls never get a reply.
+        self.eof = eof = Event()
+
+        class Replies(BytesIO):
+            def __iter__(self):
+                yield from self.readlines()
+                eof.wait(10)
+
+        results = [{"protocolVersion": "2025-11-25"},
+                   {"tools": [{"name": "dashdom_navigate", "inputSchema": {"properties": {}}}]}]
+        lines = b"".join((json.dumps(dict(id=i, jsonrpc="2.0", result=r)) + "\n").encode()
+                         for i, r in enumerate(results, 1))
+        self.child = Mock(stdout=Replies(lines))
+        self.child.stdin.close.side_effect = eof.set
+        self.browser = self.enterContext(DashDOM(_child=self.child))
+        self.child.stdin.write.reset_mock()
+        self.tab = self.browser.tab()
+
+    def check_terminal(self, writes=1):
+        self.browser.close()
+        with self.assertRaises(DashDOMError) as exc:
+            self.tab.call("dashdom_snapshot")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_closed")
+        self.assertEqual(self.child.stdin.write.call_count, writes)
+        self.child.stdin.close.assert_called_once()
+        self.assertFalse(self.browser._writer.is_alive())
+        self.assertFalse(self.browser._thread.is_alive())
+        self.assertTrue(self.child.stdout.closed)
+
+    def test_close_wakes_pending_and_queued_calls_before_reaping(self):
+        entered, reaping, release = Event(), Event(), Event()
+        receive = self.browser._messages.get
+
+        def pending(timeout):
+            entered.set()
+            return receive(timeout=timeout)
+
+        def wait(timeout):
+            reaping.set()
+            self.assertTrue(release.wait(5))
+            self.eof.set()
+
+        self.child.wait.side_effect = wait
+        self.child.stdin.close.side_effect = None
+        # Keep the listener alive so only close(), not EOF, can wake the caller.
+        with patch.object(self.browser._messages, "get", pending), ThreadPoolExecutor(3) as pool:
+            first = pool.submit(self.tab.wait, "#never")
+            try:
+                self.assertTrue(entered.wait(5))
+                second = pool.submit(self.tab.call, "dashdom_snapshot")
+                closed = pool.submit(self.browser.close)
+                self.assertTrue(reaping.wait(5))
+                for future in (first, second):
+                    with self.assertRaises(DashDOMError) as exc:
+                        future.result(5)
+                    self.assertEqual(exc.exception.diagnostic["code"], "transport_closed")
+            finally:
+                release.set()
+            closed.result(5)
+        self.check_terminal()
+        self.child.wait.assert_called_once_with(timeout=3)
+        self.child.kill.assert_not_called()
+
+    def block_write(self):
+        writing, killed = Event(), Event()
+
+        def write(_):
+            with self.browser._writing:
+                writing.set()
+                self.browser._writing.notify_all()
+            if not killed.wait(5):
+                raise AssertionError("Blocked writer was never interrupted")
+            raise BrokenPipeError
+
+        self.child.stdin.write.side_effect = write
+        self.child.wait.side_effect = [subprocess.TimeoutExpired("dashdom", 3), 1]
+        self.child.kill.side_effect = killed.set
+        return writing
+
+    def test_blocked_write_cannot_prevent_shutdown(self):
+        writing = self.block_write()
+        with ThreadPoolExecutor(1) as pool:
+            first = pool.submit(self.tab.click, "button", "Save")
+            self.assertTrue(writing.wait(5))
+            self.browser.close()
+            with self.assertRaises(DashDOMError) as exc:
+                first.result(5)
+            self.assertEqual(exc.exception.diagnostic["code"], "transport_closed")
+        self.child.kill.assert_called_once()
+        self.assertEqual(self.child.wait.call_args_list, [call(timeout=3), call(timeout=3)])
+        self.check_terminal()
+
+    def test_blocked_write_timeout_is_terminal_and_never_replayed(self):
+        writing = self.block_write()
+        wait = self.browser._writing.wait_for
+
+        def expire(predicate, timeout=None):
+            if timeout is None:  # The writer waiting for work.
+                return wait(predicate)
+            self.assertTrue(wait(writing.is_set, timeout=5))
+            return False  # Expire the sender immediately once its write is blocked.
+
+        with patch.object(self.browser._writing, "wait_for", expire), self.assertRaises(TimeoutError) as exc:
+            self.tab.click("button", "Save")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_timeout")
+        self.child.kill.assert_called_once()
+        self.check_terminal()
+
+    def test_write_and_reply_share_one_deadline(self):
+        with patch("dashdom.monotonic", side_effect=[100, 110, 115, 120, 130]), \
+                patch.object(self.browser._messages, "get", side_effect=Empty) as receive:
+            with self.assertRaises(TimeoutError) as exc:
+                self.tab.click("button", "Save")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_timeout")
+        receive.assert_called_once_with(timeout=40)
+        self.check_terminal()
+
+    def test_deadline_expires_before_writer_claims_request(self):
+        # Start at 100, enqueue at 110, schedule the writer at the deadline.
+        with patch("dashdom.monotonic", side_effect=[100, 110, 170, 171]):
+            with self.assertRaises(TimeoutError) as exc:
+                self.tab.click("button", "Save")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_timeout")
+        self.check_terminal(writes=0)
+
+    def test_reply_delivered_after_deadline_is_not_a_success(self):
+        late = json.dumps({"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"ok": True}}})
+        with patch("dashdom.monotonic", side_effect=[100, 110, 115, 120, 130, 171]), \
+                patch.object(self.browser._messages, "get", return_value=late) as receive:
+            with self.assertRaises(TimeoutError) as exc:
+                self.tab.click("button", "Save")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_timeout")
+        receive.assert_called_once_with(timeout=40)
+        self.check_terminal()
+
+    def test_failed_cleanup_preserves_timeout_in_context_manager(self):
+        self.child.wait.side_effect = subprocess.TimeoutExpired("private arguments", 3)
+        with patch.object(self.browser._messages, "get", side_effect=Empty):
+            with self.assertRaises(TimeoutError) as exc, self.browser:
+                self.tab.click("button", "Save")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_timeout")
+        self.assertEqual(exc.exception.__notes__, ["DashDOM worker cleanup also failed."])
+        self.child.kill.assert_called_once()
+        self.check_terminal()
+
+    def test_failed_cleanup_preserves_eof_diagnostic(self):
+        self.child.wait.side_effect = subprocess.TimeoutExpired("private arguments", 3)
+        self.eof.set()
+        with self.assertRaisesRegex(DashDOMError, "exited before replying") as exc:
+            self.tab.call("dashdom_snapshot")
+        self.assertIsNone(exc.exception.diagnostic)
+        self.assertEqual(exc.exception.__notes__, ["DashDOM worker cleanup also failed."])
+        self.check_terminal()
+
+    def test_pipe_failure_is_terminal(self):
+        self.child.stdin.write.side_effect = BrokenPipeError
+        with self.assertRaises(DashDOMError) as exc:
+            self.tab.click("button", "Save")
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_error")
+        self.check_terminal()
+
+    def test_unresponsive_process_has_a_bounded_post_kill_wait(self):
+        self.child.wait.side_effect = subprocess.TimeoutExpired("dashdom", 3)
+        with self.assertRaises(DashDOMError) as exc:
+            self.browser.close()
+        self.assertEqual(exc.exception.diagnostic["code"], "transport_error")
+        self.child.kill.assert_called_once()
+        self.assertEqual(self.child.wait.call_args_list, [call(timeout=3), call(timeout=3)])
+        with self.assertRaises(DashDOMError):
+            self.tab.call("dashdom_snapshot")
+        self.child.stdin.write.assert_not_called()
 
 
 class StepTests(unittest.TestCase):
