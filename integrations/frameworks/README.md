@@ -1,6 +1,6 @@
 # Read pages from agent frameworks
 
-These examples target the [v1.7 development SDK](../clients/#one-page-reads).
+These examples target the [v1.7 SDK](../clients/#one-page-reads).
 Use a trusted local package and copy the adapter beside your application.
 Install just the framework you use. The native executable needs no model
 account or framework runtime.

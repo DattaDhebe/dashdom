@@ -28,7 +28,7 @@ See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 
-The v1.5.0 source build exposes [22 MCP tools](SPEC.md#mcp-contract).
+The full server exposes [22 MCP tools](SPEC.md#mcp-contract).
 For repeated static reads, opt in to
 [conditional GETs](SPEC.md#conditional-static-navigation-source-build)
 in a single tab. Configure [DNS rechecks](SPEC.md#dns-rechecks-source-build)

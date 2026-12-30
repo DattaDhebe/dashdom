@@ -39,6 +39,8 @@ jobs:
         run: npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
       - name: Check workload and statistical gates
         run: python -B benchmarks/test_bench.py -v
+      - name: Verify loopback fixtures bind without name resolution
+        run: python -B benchmarks/test_fixture_http.py -v
       - name: Check the compatibility runner and local HTTP adapter offline
         shell: bash
         run: |
@@ -58,6 +60,8 @@ jobs:
           python -B scripts/render_hosted.py docs/results/v1.4.0 --check
           python -B scripts/render_hosted.py docs/results/v1.5.0 --check
           python -B scripts/test_check_release.py
+          python -B scripts/test_check_installed_sdk.py
+          python -B scripts/test_sdk_upgrade.py
           python -B scripts/test_package_wheel.py
           python -B docs/results/quickjs-installer/replay.py
           python -B scripts/check_parser_reports.py
@@ -506,18 +510,18 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.6.0
+          ## New in 1.7.0
 
-          * Observe DOM mutations and custom elements, resolve modules and use SPA history, Web Storage, in-memory IndexedDB and locale identifiers.
-          * Read server-sent events incrementally, exchange WebSocket text messages and run a dedicated classic worker. Each page supports one of each, limited to its own origin.
-          * Four engines agreed on [73 of 74 local web API cases](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/web-api). All four passed 17 pinned Encoding tests.
-          * The [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/engine-679d0c7) covered 1,600 tasks per browser and a separate 1,000 sessions across ten rounds of 100. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
+          * Preview [MCP setup](https://github.com/DattaDhebe/dashdom/blob/v1.7.0/docs/CLIENTS.md#project-setup) for Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code with `dashdom setup --agent all`. Use `--apply` to create missing files.
+          * Use the static reader for one page at a time, or select `--access browser` for JavaScript and all 22 browser tools. Existing `dashdom mcp` clients keep browser access.
+          * Install [Python and Node clients with TypeScript declarations](https://github.com/DattaDhebe/dashdom/tree/v1.7.0/integrations/clients). Retry a stale text read, deduplicate clicks within a client and validate read plans before running them.
+          * The [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.7.0/docs/results/engine-9831804) covered 1,600 tasks per browser and a separate 1,000 sessions across ten rounds of 100.
 
           ## Remaining limitations
 
-          * Chrome and Edge differ in one custom element callback sequence. Fetch bodies are buffered. Binary WebSocket messages, automatic EventSource reconnects and module workers remain unsupported.
-          * Full Playwright coverage, a continuous day of operation and the [website compatibility target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
-          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
+          * Agents still follow host permissions. Codex discovered the tools. Other generated configurations need live client checks. The Ollama and n8n examples have local protocol tests only.
+          * Full Playwright support, sustained operation and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
+          * OS worker limits vary, especially on macOS. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.7.0/integrations/isolation/REVIEW.md) is pending.
 
           ## Install
 

@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import chdir
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from io import BytesIO
 from threading import Event, Thread
 import json
@@ -14,8 +14,10 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "benchmarks"))
 sys.path.insert(0, str(HERE))
 from dashdom import DashDOM, DashDOMError, read_page
+from fixture_http import LoopbackServer
 
 
 # Both clients run python mcp using a private working directory for this test.
@@ -383,7 +385,7 @@ class LiveClients(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(page)
 
-        with ThreadingHTTPServer(("127.0.0.1", 0), Order) as site:
+        with LoopbackServer(Order) as site:
             origin = f"http://127.0.0.1:{site.server_port}"
             site.requests = []
             thread = Thread(target=site.serve_forever, args=(0.05,), daemon=True)
@@ -440,7 +442,7 @@ class LiveClients(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(page)
 
-        with ThreadingHTTPServer(("127.0.0.1", 0), Static) as site:
+        with LoopbackServer(Static) as site:
             site.requests = []
             origin = f"http://127.0.0.1:{site.server_port}"
             options = dict(binary=BINARY, allow_private_network=True, allow_origins=[origin])
@@ -470,7 +472,7 @@ class LiveClients(unittest.TestCase):
         if BINARY is None:
             self.skipTest("Supply a source-built DashDOM executable for live tests")
         with tempfile.TemporaryDirectory(dir=HERE) as tmp, chdir(tmp), \
-                ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as site:
+                LoopbackServer(Fixture) as site:
             site.requests = []
             origin = f"http://127.0.0.1:{site.server_port}"
             thread = Thread(target=site.serve_forever, daemon=True)

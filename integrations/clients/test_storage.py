@@ -1,6 +1,6 @@
 """Restart real DashDOM processes on an offline, two-origin preference fixture."""
 from contextlib import ExitStack
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import subprocess
@@ -10,8 +10,10 @@ from threading import Thread
 import unittest
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "benchmarks"))
 sys.path.insert(0, str(HERE))
 from dashdom import DashDOM
+from fixture_http import LoopbackServer
 
 
 class Preferences(BaseHTTPRequestHandler):
@@ -51,7 +53,7 @@ class Persistence(unittest.TestCase):
         self.saved = self.directory / "dashdom-state.json"
 
         def site():
-            httpd = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Preferences))
+            httpd = stack.enter_context(LoopbackServer(Preferences))
             Thread(target=httpd.serve_forever, daemon=True).start()
             stack.callback(httpd.shutdown)
             return f"http://127.0.0.1:{httpd.server_port}"

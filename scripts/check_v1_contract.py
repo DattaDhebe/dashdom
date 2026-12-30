@@ -1,15 +1,17 @@
 """Check the v1 CLI and MCP compatibility floor against a local DashDOM executable."""
 
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import subprocess
 import sys
 from threading import Thread
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integrations" / "clients"))
 from dashdom import DashDOM
+from fixture_http import LoopbackServer
 
 
 # Frozen from tools/list on v0.9.0. Never regenerate from the candidate.
@@ -199,7 +201,7 @@ def main():
     binary = parser.parse_args().binary.resolve(strict=True)
     with DashDOM(binary, allow_private_network=True) as browser:
         check_tools(browser.tools)
-        with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
+        with LoopbackServer(Fixture) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:

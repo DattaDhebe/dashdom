@@ -32,7 +32,7 @@ tables.
 
 ## Client setup and access
 
-In the v1.7 development build, [setup](../src/setup.rs) prepares
+In v1.7.0, [setup](../src/setup.rs) prepares
 project-local configurations. Only an explicit `--apply` creates files.
 The agent host owns trust decisions and starts the selected stdio server.
 
@@ -258,7 +258,7 @@ link destinations. Results remain in document order.
 
 ## Playwright frames and popups
 
-The v1.6.0 source bridge maps each CDP execution context and handle to
+The v1.7.0 source bridge maps each CDP execution context and handle to
 one document. The bridge interprets supported operations without running
 client-supplied function bodies. A frame has a separate session in its
 parent's worker. A popup opened by a permitted click starts a fresh worker.
