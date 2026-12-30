@@ -27,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
           "CARGO_BUILD_TARGET=x86_64-pc-windows-msvc" >> $env:GITHUB_ENV
-          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static" >> $env:GITHUB_ENV
+          "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static -C link-arg=/Brepro" >> $env:GITHUB_ENV
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v7
         with:
@@ -59,6 +59,8 @@ jobs:
           python -B scripts/render_hosted.py docs/results/v1.5.0 --check
           python -B scripts/test_check_release.py
           python -B scripts/test_source_sbom.py
+          python -B scripts/test_compare_rebuilds.py
+          python -B scripts/compare_rebuilds.py docs/results/rebuilds/v1.5.0/candidate.json docs/results/v1.5.0/hosted.json --check docs/results/rebuilds/v1.5.0/comparison.json
           python -B scripts/test_package_wheel.py
           python -B docs/results/quickjs-installer/replay.py
           python -B scripts/check_parser_reports.py
@@ -112,14 +114,18 @@ jobs:
           python -B scripts/test_measure_replies.py -v
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
       - run: cargo fmt --all -- --check
-      - name: Avoid overlapping JavaScript worker deadlines on shared Intel Macs
-        if: matrix.os == 'macos-15-intel'
+      - name: Avoid overlapping JavaScript worker deadlines on shared Windows and Intel Mac runners
+        if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'
         shell: bash
         run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
       - run: cargo test --locked --all-targets
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo build --locked --release
+      - name: Compare Windows executable hashes after a second link
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/check_windows_relink.ps1
       - name: Verify Windows worker containment before MCP startup
         if: runner.os == 'Windows'
         shell: bash
@@ -382,7 +388,7 @@ jobs:
     timeout-minutes: 45
     env:
       CARGO_BUILD_TARGET: aarch64-pc-windows-msvc
-      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static -C link-arg=/Brepro
     steps:
       - uses: actions/checkout@v7
         with:
@@ -395,6 +401,10 @@ jobs:
         with:
           python-version: '3.13'
       - run: cargo build --locked --release
+      - name: Compare Windows executable hashes after a second link
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/check_windows_relink.ps1
       - name: Exercise Windows ARM64 from a native runner
         shell: pwsh
         run: |
