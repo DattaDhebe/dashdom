@@ -3,9 +3,9 @@
 This tool reads local JSON and the frozen public read plan. It contacts no
 sites, launches no browsers and provides no new website measurements.
 The repository supplies 100 read definitions. The optional
-[read collector](COLLECT_ROSTER.md) supports legacy and scripted reads on
-Linux. Completing the study requires 200 more reviewed task definitions,
-an interaction collector and fresh first-attempt evidence.
+[collector](COLLECT_ROSTER.md) supports all three cohorts on Linux.
+Completing the study requires 200 more reviewed task definitions and
+fresh first-attempt evidence.
 
 ## Before collecting
 
@@ -61,6 +61,9 @@ An interaction task also has `"button": "Afficher les horaires"` and
 `"before": "Choisir une destination"`. Use `null` if the target must be
 absent before the click. Use a stable target ID, a unique accessible
 button name and an approved operation that stays within the document.
+The [button collector](COLLECT_ROSTER.md#one-reviewed-button) requires a
+direct document, an explicit `type="button"` and no requests after the
+click. It records multi-document interaction tasks as partial.
 Pin expected document GETs including redirects (1–3) and script GETs
 (0–8), excluding the mandatory robots check. Never submit data or use
 credentials, private content or sensitive values.

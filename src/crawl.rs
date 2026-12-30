@@ -1,9 +1,12 @@
 //! Bounded, anonymous same-origin crawling. Static by default. Scripted pages
 //! share the crawler's request limits, never its neighbors' browser state.
+mod button;
+pub use button::{crawl_with_button, ButtonReport};
 mod checkpoint;
 mod export;
 mod fingerprints;
 mod journal;
+mod observation;
 pub use export::ExportFormat;
 pub use fingerprints::{Change, Fingerprint, FingerprintReport};
 #[cfg(test)]
@@ -305,6 +308,8 @@ fn redirect(response: &Response) -> Result<Url, BrowserError> {
 // Waiting for the next start holds a slot. Return it after the body is
 // consumed and *before* executing scripts, even at concurrency one.
 pub(crate) struct Access {
+    observation: Option<observation::Gate>,
+    button: Option<Arc<button::Plan>>,
     track_content: bool,
     relations: Option<Relations>,
     recover_scripts: bool,
@@ -516,11 +521,15 @@ async fn visit(
             let mut dom =
                 Dom::new(url.clone(), status.as_u16(), &html, 0).map_err(BrowserError::Document)?;
             dom.apply_policy(content.clone());
+            let (scripts, blocked) = dom.script_plan();
             page.control = Some(StaticControl {
                 texts: extraction.texts(&dom),
-                script_candidates: dom.scripts().len(),
+                script_candidates: scripts.len(),
                 initialized: false,
             });
+            if blocked && access.button.is_some() {
+                return Err(invalid("script excluded by document policy"));
+            }
         }
         let mut page_network = network.for_crawl(access.clone());
         let issues = access
@@ -541,7 +550,7 @@ async fn visit(
         if let Some(counts) = issues {
             page.script_issues = Some(counts.lock().unwrap().clone());
         }
-        let tab = loaded?;
+        let mut tab = loaded?;
         if let Some(control) = &mut page.control {
             control.initialized = true;
         }
@@ -553,19 +562,39 @@ async fn visit(
                 Duration::from_secs(10),
             )
             .await?;
+        let ready = if let Some(plan) = &access.button {
+            plan.activate(access, &mut tab, ready.revision, page)
+                .await?
+        } else {
+            ready
+        };
         // Use one revision for the content and its discovered links.
-        return tab.read_page(0, Some(ready.revision), |dom| {
-            page.title = ready.title;
-            page.text = ready.text;
-            if let Some(extraction) = &access.extract {
-                page.texts = Some(extraction.texts(dom));
-            }
-            if access.overview {
-                page.overview = Some(dom.overview()?);
-            }
-            page.structured = access.structured.as_ref().map(|mode| mode.html(dom));
-            Ok(discover(dom, access, follow_links, &page.title))
-        });
+        let (found, texts, overview, structured) =
+            tab.read_page(0, Some(ready.revision), |dom| {
+                if let Some(plan) = &access.button {
+                    plan.check_route(dom)?;
+                }
+                Ok((
+                    discover(dom, access, follow_links, &ready.title),
+                    access
+                        .extract
+                        .as_ref()
+                        .map(|extraction| extraction.texts(dom)),
+                    access.overview.then(|| dom.overview()).transpose()?,
+                    access.structured.as_ref().map(|mode| mode.html(dom)),
+                ))
+            })?;
+        if let Some(gate) = &access.observation {
+            // Dropping the tab cancels queued work and joins its script thread.
+            drop(tab);
+            gate.verify(access.requests.load(Ordering::Relaxed))?;
+        }
+        page.title = ready.title;
+        page.text = ready.text;
+        page.texts = texts;
+        page.overview = overview;
+        page.structured = structured;
+        return Ok(found);
     }
     let mut dom = Dom::new(url, status.as_u16(), html, 0).map_err(BrowserError::Document)?;
     dom.apply_policy(content);
@@ -743,7 +772,17 @@ pub async fn crawl_with(
     seed: &str,
     policy: NetworkPolicy,
     options: CrawlOptions,
+    settings: CrawlSettings,
+) -> Result<CrawlReport, BrowserError> {
+    run_crawl(seed, policy, options, settings, None).await
+}
+
+async fn run_crawl(
+    seed: &str,
+    policy: NetworkPolicy,
+    options: CrawlOptions,
     mut settings: CrawlSettings,
+    button: Option<Arc<button::Plan>>,
 ) -> Result<CrawlReport, BrowserError> {
     if !(1..=MAX_PAGES).contains(&options.max_pages)
         || options.max_depth > 10
@@ -826,6 +865,8 @@ pub async fn crawl_with(
         return Ok(report);
     }
     let access = Arc::new(Access {
+        observation: button.as_ref().map(|_| observation::new()),
+        button,
         track_content: settings.track_content(),
         relations: settings.relations(),
         recover_scripts: settings.recover_scripts,

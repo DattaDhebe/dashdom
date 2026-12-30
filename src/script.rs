@@ -345,6 +345,7 @@ impl PageLoop {
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
             let mut pending_modules = Vec::new();
+            let mut activated = false;
             let mut turn = |event: Value,
                             initial: Vec<Source>,
                             tasks: &mut JoinSet<Value>,
@@ -363,6 +364,9 @@ impl PageLoop {
                     return Err(BrowserError::UnknownRevision.to_string());
                 }
                 if let Some((name, linked)) = lazy {
+                    if !linked {
+                        self.network.observation_rejected();
+                    }
                     imports.settle(name, linked);
                 } else {
                     deadline.set(Instant::now() + TURN_BUDGET);
@@ -375,10 +379,14 @@ impl PageLoop {
                     || (event["type"] == "task"
                         && (event.get("status").is_some() || event.get("error").is_some()));
                 if event["type"] == "task" {
+                    if event.get("error").is_some() {
+                        self.network.observation_rejected();
+                    }
                     if let Some(id) = event["id"].as_u64() {
                         cancellations.remove(&(id as u32));
                     }
                 }
+                activated |= event["observeButton"] == true;
                 let mut result = dispatch_turn(
                     &ctx,
                     &dispatch,
@@ -392,6 +400,17 @@ impl PageLoop {
                     return Err(String::from("background navigation is unsupported"));
                 }
                 let requests = imports.take_new();
+                // A rejected task still counts even if the page catches its
+                // error or aborts it before Tokio polls the transport.
+                if self.network.observing()
+                    && ((activated && !requests.is_empty())
+                        || result.tasks.iter().any(|task| {
+                            (task.request.is_some() || task.classic.is_some())
+                                && (activated || result.aborted.contains(&task.id))
+                        }))
+                {
+                    self.network.observation_rejected();
+                }
                 let queued = requests.len() + result.tasks.len();
                 budget = budget
                     .checked_sub(queued)
@@ -524,10 +543,17 @@ impl PageLoop {
         let origin = url.origin().ascii_serialization();
         let scope = origin.clone();
         let cookies = self.network.cookie_jar.clone();
+        let observation = self.network.observing().then(|| self.network.clone());
         let host = Function::new(
             ctx.clone(),
             move |op: String, index: i32, key: String, value: String| {
                 let result = match op.as_str() {
+                    "observationRejected" => {
+                        if let Some(network) = &observation {
+                            network.observation_rejected();
+                        }
+                        Ok(Value::Null)
+                    }
                     "parseQuery" => {
                         if key.len() > 256 * 1024 || key.matches('&').count() >= 4096 {
                             Err("query size limit exceeded".to_owned())
@@ -562,6 +588,7 @@ impl PageLoop {
             location.to_string(),
             self.network.language.as_str(),
             self.javascript && self.network.content.inline(None, true),
+            self.network.observing(),
         ))
     }
 }

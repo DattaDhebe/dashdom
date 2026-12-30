@@ -1,6 +1,6 @@
 // Installed once per page. The host function and pending work stay private
 // to this closure. Host calls carry data, never interpolated source code.
-(host, locationJSON, language, javascript) => {
+(host, locationJSON, language, javascript, observing) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
     let address = parse(locationJSON);
@@ -11,6 +11,8 @@
     }
 
     const eventState = new WeakMap();
+    const rejectObservation = () => host("observationRejected", -1, "", "");
+    let observedClick = null;
     const shadowRoots = new WeakMap(), shadowData = new WeakMap();
     class Event {
         constructor(type, init = {}) {
@@ -212,6 +214,7 @@
         dispatchEvent(event) {
             const state = eventState.get(event);
             if (!state) throw new TypeError("expected Event");
+            if (observing && event.type === "click" && event !== observedClick) rejectObservation();
             if (state.path) throw new Error("event already being dispatched");
             event.target = this === windowEvents ? globalThis : this;
             const path = state.path = [];
@@ -760,6 +763,7 @@
         get checked() { return invoke("checked", this[nodeId]); }
         set checked(value) { invoke("setChecked", this[nodeId], !!value); }
         click() {
+            if (observing) { rejectObservation(); return; }
             if (invoke("fieldDisabled", this[nodeId])) return;
             const start = submissions;
             const type = this.type.toLowerCase();
@@ -922,6 +926,7 @@
         }
         enqueue({classic}, result => {
             --loadingScripts;
+            if (observing && (result.error || result.scriptError)) rejectObservation();
             // A script that threw was still fetched. Report its exception to
             // the window without exposing the exception or page source.
             if (result.scriptError) windowEvents.dispatchEvent(new Event("error", {cancelable:true}));
@@ -1196,6 +1201,7 @@
         return method === "post" || method === "dialog" ? method : "get";
     }
     function submitForm(form, submitter) {
+        if (observing) { rejectObservation(); return; }
         if (!form.isConnected || constructingForms.has(form)) return;
         const params = new URLSearchParams();
         const normalize = s => s.replace(/\r\n?|\n/g, "\r\n");
@@ -1431,7 +1437,9 @@
     // A host-authorized click can propose one new tab synchronously.
     // Neither side gets a script handle to the other document.
     let activation = null, popup = null;
+    const dispatchObserved = Function.prototype.call.bind(EventTarget.prototype.dispatchEvent);
     function openWindow(url, target = "_blank", features = "") {
+        if (observing) rejectObservation();
         if (!activation || activation.used) return null;
         activation.used = true;
         if (typeof url !== "string" || !url.trim() || url.length > 2048 ||
@@ -1495,8 +1503,10 @@
         return requestResource(url, options ?? {}, false);
     }
     function requestResource(url, options, xhr) {
-        return new Promise((resolve, reject) => {
+        const promise = new Promise((resolve, reject) => {
             const method = String(options.method || "GET").toUpperCase();
+            if (observing && (method !== "GET" || options.body != null))
+                throw new TypeError("expected an anonymous GET");
             if (!["GET","POST"].includes(method)) throw new TypeError("unsupported method");
             if (options.body instanceof FormData) throw new TypeError("multipart forms unavailable");
             const encoding = options.body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "";
@@ -1505,6 +1515,7 @@
             const signal = signalState(options.signal);
             if (signal?.reason !== undefined) return reject(signal.reason);
             const cancel = reason => {
+                if (observing) rejectObservation();
                 cancelTask(id);
                 reject(reason);
             };
@@ -1522,6 +1533,8 @@
             });
             signal?.algorithms.add(cancel);
         });
+        if (observing) promise.catch(rejectObservation);
+        return promise;
     }
     // Reopening an XHR silently cancels its previous send. Its queued promise
     // handlers must not report a stale error or overwrite the new response.
@@ -1783,6 +1796,7 @@
             windowEvents.dispatchEvent(Object.assign(new Event("hashchange"), {oldURL, newURL}));
     }
     function changeFragment(url, replace = false) {
+        if (observing) rejectObservation();
         moved(invoke(replace ? "replaceFragment" : "fragment", -1, url));
     }
     function changeState(op, state, url) {
@@ -1869,6 +1883,19 @@
             return interact(node(event.index), event.action, event.text);
         } else if (event.type === "fill" || event.type === "select" || event.type === "click" || event.type === "press") {
             const el = node(event.index);
+            if (event.type === "click" && event.observeButton) {
+                // Native code validated a single explicit type=button at
+                // this revision. Avoid focus handlers and page overrides.
+                activation = {control:el, used:false, url:null};
+                try {
+                    observedClick = new Event("click", {bubbles:true, cancelable:true, composed:true});
+                    dispatchObserved(el, observedClick);
+                    popup = activation.url;
+                    return "";
+                } finally {
+                    observedClick = activation = null;
+                }
+            }
             if (!el.isConnected) return "element reference is stale";
             if (el.disabled) return "control is disabled";
             if (event.type === "fill") {

@@ -543,6 +543,93 @@ impl Dom {
         Ok(page.controls.pop())
     }
 
+    /// Resolve a reviewed, in-document observation. Count all visible matches,
+    /// including disabled and non-native alternatives, before accepting one.
+    /// Neither the snapshot nor the locator text preview is a complete scan.
+    pub(crate) fn observation_button(&self, name: &str) -> Result<usize, String> {
+        if name.len() > NAME_BYTES || name.trim().is_empty() {
+            return Err("invalid observation button name".into());
+        }
+        let root = self.html.root_element();
+        let mut budget = Budget::default();
+        let labels = Labels::collect(root, &mut budget)?;
+        let mut found = None;
+        for el in root.descendent_elements() {
+            let tag = el.value().name();
+            let role = el
+                .attr("role")
+                .and_then(|s| s.split_ascii_whitespace().next());
+            let native = role_of(el) == Some("button");
+            let image = tag == "input"
+                && el
+                    .attr("type")
+                    .is_some_and(|s| s.eq_ignore_ascii_case("image"));
+            if !image && !native && !role.is_some_and(|s| s.eq_ignore_ascii_case("button")) {
+                continue;
+            }
+            let Some(state) = state(el, &mut budget)? else {
+                continue;
+            };
+            let mut label = labels.name(el, &mut budget)?;
+            // These alternatives can make a name ambiguous but can never
+            // become the selected node. Do not return any field contents.
+            if label.is_empty() && tag == "input" && (image || native) {
+                let attr = if image { "alt" } else { "value" };
+                append_text(&mut label, el.attr(attr).unwrap_or(""))?;
+            } else if label.is_empty() && tag != "button" {
+                content(el, &mut label, &mut budget)?;
+            }
+            if label.is_empty() {
+                if let Some(title) = el.attr("title") {
+                    budget.charge(title.len())?;
+                    append_text(&mut label, title)?;
+                }
+            }
+            if label != name {
+                continue;
+            }
+            if found.is_some() {
+                return Err("ambiguous observation button".into());
+            }
+            if state.disabled
+                || tag != "button"
+                || el.value().name.ns != html5ever::ns!(html)
+                || role.is_some_and(|s| !s.eq_ignore_ascii_case("button"))
+                || !el
+                    .attr("type")
+                    .is_some_and(|s| s.eq_ignore_ascii_case("button"))
+                || [
+                    "form",
+                    "formaction",
+                    "formenctype",
+                    "formmethod",
+                    "formnovalidate",
+                    "formtarget",
+                    "popovertarget",
+                    "popovertargetaction",
+                    "command",
+                    "commandfor",
+                ]
+                .iter()
+                .any(|key| el.attr(key).is_some())
+                || std::iter::once(el)
+                    .chain(el.ancestors().filter_map(ElementRef::wrap))
+                    .any(|node| {
+                        matches!(node.value().name(), "form" | "a" | "area")
+                            || node.attr("role").is_some_and(|roles| {
+                                roles
+                                    .split_ascii_whitespace()
+                                    .any(|r| r.eq_ignore_ascii_case("link"))
+                            })
+                    })
+            {
+                return Err("expected an enabled standalone button".into());
+            }
+            found = Some(self.indices[&el.id()]);
+        }
+        found.ok_or_else(|| "no matching observation button".into())
+    }
+
     pub(crate) fn resolve_control(
         &self,
         role: &str,
@@ -574,6 +661,89 @@ mod tests {
             7,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn observation_button_requires_an_exact_complete_name_and_scan() {
+        let html = r#"
+            <span id=label hidden>Open   results</span>
+            <button type=button hidden>Open results</button>
+            <button type=BUTTON id=chosen aria-labelledby=label>Ignored</button>
+        "#;
+        let dom = document(html);
+        let index = dom.observation_button("Open results").unwrap();
+        assert_eq!(dom.element(index).unwrap().attr("id"), Some("chosen"));
+        for name in ["", "open results", "Open", " Open results", "Ignored"] {
+            assert!(dom.observation_button(name).is_err(), "{name}");
+        }
+        for extra in [
+            "<button type=button disabled>Open results</button>",
+            "<button type=submit aria-label='Open results'></button>",
+            "<input type=button value='Open results'>",
+            "<div role=button>Open results</div>",
+        ] {
+            let padding = "<button type=button>Other</button>".repeat(150);
+            let dom = document(&format!("{html}{padding}{extra}"));
+            assert!(dom.observation_button("Open results").is_err(), "{extra}");
+        }
+        let prefix = "x".repeat(NAME_BYTES);
+        let dom = document(&format!("<button type=button>{prefix}y</button>"));
+        assert!(dom.observation_button(&prefix).is_err());
+    }
+
+    #[test]
+    fn observation_button_uses_title_only_as_a_final_name_fallback() {
+        let title = "<button id=chosen type=button title='Show'></button>";
+        let dom = document(&format!(
+            "{title}<button type=button title='Show'>Hide</button>\
+             <input type=button value='Update' title='Show'>\
+             <input type=image alt='Send' title='Show'>"
+        ));
+        let index = dom.observation_button("Show").unwrap();
+        assert_eq!(dom.element(index).unwrap().attr("id"), Some("chosen"));
+        let duplicate = document(&format!("<button type=button>Show</button>{title}"));
+        assert_eq!(
+            duplicate.observation_button("Show").unwrap_err(),
+            "ambiguous observation button"
+        );
+    }
+
+    #[test]
+    fn observation_button_requires_visible_enabled_standalone_html() {
+        for html in [
+            "<button>Show</button>",
+            "<button type=submit>Show</button>",
+            "<button type=reset>Show</button>",
+            "<button type=button role=link>Show</button>",
+            "<input type=button aria-label=Show>",
+            "<div role=button>Show</div>",
+            "<form><button type=button>Show</button></form>",
+            "<a href='/next'><button type=button>Show</button></a>",
+            "<div role=link><button type=button>Show</button></div>",
+            "<button type=button role='button link'>Show</button>",
+            "<div role='group LINK'><button type=button>Show</button></div>",
+            "<div inert><button type=button>Show</button></div>",
+            "<section style='display:none'><button type=button>Show</button></section>",
+            "<fieldset disabled><button type=button>Show</button></fieldset>",
+            "<div aria-disabled=true><button type=button>Show</button></div>",
+        ] {
+            assert!(document(html).observation_button("Show").is_err(), "{html}");
+        }
+        for attr in [
+            "form",
+            "formaction",
+            "formenctype",
+            "formmethod",
+            "formnovalidate",
+            "formtarget",
+            "command",
+            "commandfor",
+            "popovertarget",
+            "popovertargetaction",
+        ] {
+            let dom = document(&format!("<button type=button {attr}>Show</button>"));
+            assert!(dom.observation_button("Show").is_err(), "{attr}");
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-"""Collect a registered first-attempt read cohort. Offline unless --live is given."""
+"""Collect a registered first-attempt cohort. Offline unless --live is given."""
 
 import argparse
 import hashlib
@@ -34,8 +34,27 @@ def selector(row):
     return row["selector"] if "selector" in row else f'body #{row["target_id"]}:not(title)'
 
 
-def observation(row, before, after, status, documents, subrequests):
+def verify_initial(row, initial):
+    expected = row["before"]
+    require(isinstance(initial, list) and len(initial) == int(expected is not None)
+            and all(isinstance(s, str) and len(s) < 1000
+                    and " ".join(s.split()) == expected for s in initial),
+            "Unexpected initial state")
+
+
+def observation(row, before, after, status, documents, subrequests, *, initial=None, clicks=0):
     """Only return a digest of a verified answer. Never hash or save unrelated page text."""
+    action = "button" in row
+    require(r.number(clicks, 1) == int(action), "Unexpected activation count")
+    evidence = {}
+    if action:
+        require(documents == row["documents"] == 1 and subrequests == row["subrequests"],
+                "Unexpected interaction request count")
+        verify_initial(row, initial)
+        evidence = dict(before_matches=len(initial),
+                        before_sha256=r.text_digest(initial[0] if initial else None))
+    else:
+        require(initial is None, "Unexpected action evidence")
     for items in (before, after):
         require(isinstance(items, list) and len(items) <= 100 and
                 all(isinstance(item, str) and len(item) <= 4096 for item in items),
@@ -61,8 +80,8 @@ def observation(row, before, after, status, documents, subrequests):
             return {"result": "miss"}
         answer = after[0]
     return dict(result="observed", http=status, documents=documents, subrequests=subrequests,
-                clicks=0, static_match=static, initialized=True, settled=True, script_issues=0,
-                matches=len(after), answer_sha256=r.text_digest(answer))
+                clicks=clicks, static_match=static, initialized=True, settled=True, script_issues=0,
+                matches=len(after), answer_sha256=r.text_digest(answer), **evidence)
 
 
 def native_record(row, report):
@@ -99,7 +118,15 @@ def native_record(row, report):
     if control["initialized"] is not True or (
             "target_id" in row and not r.number(control["script_candidates"], 1_000_000)):
         return {"result": "failed"}
-    return observation(row, control["texts"], page["texts"], status, len(pages), subrequests)
+    extra = {}
+    if "button" in row:
+        proof = report.get("observation")
+        r.fields(proof, {"network_sealed", "clicks", "initial"})
+        require(proof["network_sealed"] is True, "Missing network seal")
+        extra = dict(initial=proof["initial"], clicks=proof["clicks"])
+    else:
+        require("observation" not in report, "Unexpected action in read cohort")
+    return observation(row, control["texts"], page["texts"], status, len(pages), subrequests, **extra)
 
 
 def native(path, version, row):
@@ -108,9 +135,16 @@ def native(path, version, row):
         require(proc.returncode == 0 and proc.stdout.decode().strip() == "dashdom " + version,
                 "Confined binary preflight failed")
         return {"ready": True}
+    options = list(live.OPTIONS)
+    if "button" in row:
+        require(row["documents"] == 1, "Interaction requires a direct document")
+        options[options.index("--max-pages") + 1] = "1"
+        options[options.index("--max-subrequests") + 1] = str(row["subrequests"])
+        options.extend(["--observe-button=" + row["button"],
+                        "--expect-absent" if row["before"] is None else "--expect-before=" + row["before"]])
     proc = live.command(path, ["--allow-origin", "https://" + row["id"], "--json-errors",
                                "crawl", row["url"], "--language", row["language"],
-                               "--extract", selector(row), *live.OPTIONS])
+                               "--extract", selector(row), *options])
     if proc.returncode:
         return {"result": "unavailable"}
     return native_record(row, json.loads(proc.stdout, object_pairs_hook=r.unique))
@@ -118,6 +152,8 @@ def native(path, version, row):
 
 def invoke(engine, binary, version, row):
     try:
+        if row is not None and "button" in row and row["documents"] != 1:
+            return {"result": "partial"}
         if engine == "dashdom":
             return native(binary, version, row)
         from roster_reference import run
@@ -130,7 +166,7 @@ def invoke(engine, binary, version, row):
 
 
 def report_for(pins, name):
-    require(name in ("legacy", "scripted"), "Only read cohorts may run")
+    require(name in r.COHORTS, "Unknown cohort")
     return dict({k: v for k, v in pins.items() if k != "cohorts"}, format=r.RESULT,
                 attempt=1, cohort=name, cohort_sha256=pins["cohorts"][name], cases=[])
 
@@ -256,7 +292,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("plan", type=Path)
     parser.add_argument("registration", help="Digest stored before the first attempt")
-    parser.add_argument("--cohort", choices=("legacy", "scripted"), default="legacy")
+    parser.add_argument("--cohort", choices=r.COHORTS, default="legacy")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true")

@@ -265,6 +265,38 @@ The crawler honors the longer of the requested delay, applicable
 requires at least 3,334 ms between starts. An unsupported rate or one that
 requires more than 60 seconds between requests stops the crawl.
 
+### One reviewed button (source build)
+
+Use this opt-in mode for an authorized local state change such as
+revealing a timetable. The ordinary crawler never operates controls.
+The [offline test](../benchmarks/compat/test_button_observation.py) hosts
+its own fixture. For a separately reviewed page, adapt this example.
+
+```sh
+dashdom crawl "$REVIEWED_URL" --max-pages 1 --max-depth 0 --concurrency 1 \
+  --delay-ms 2000 --javascript --max-subrequests 0 --idle-ms 300 \
+  --compare-static --extract 'body #departure:not(title)' --limit 100 \
+  --observe-button 'Show departures' --expect-before 'Choose'
+```
+
+Start from one direct URL without a query or fragment. Allow at least
+2,000 ms between starts. Set `--max-subrequests` to the **exact** number
+of successful script and data GETs expected before activation (0 to 8).
+Wait for 300 ms or more of quiet twice, before and after dispatch.
+Use `--expect-absent` instead of `--expect-before` when the target is
+inserted on demand. Match a single standalone HTML `<button type="button">`
+by its accessible name. No retry, checkpoint, export, recovery, additional
+discovery, structured extraction or selector wait can be combined with it.
+
+On success, `observation.initial` contains the pre-click extraction,
+`observation.clicks` is 1 and `observation.network_sealed` is true.
+Read the final answer from `pages[0].texts` and the original HTML control
+from `pages[0].control.texts`. A failed attempt supplies no observation.
+Check for page errors and a null observation even when the process exits
+successfully. Raw CLI output can contain page text. The
+[study collector](../benchmarks/compat/COLLECT_ROSTER.md) verifies the
+answer externally and saves only digests and bounded metadata.
+
 ### Partial reads
 
 Crawling normally stops processing a page when an initial script fails.

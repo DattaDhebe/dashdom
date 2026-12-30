@@ -320,6 +320,18 @@ impl Network {
         }
     }
 
+    pub(crate) fn observing(&self) -> bool {
+        self.crawl.as_ref().is_some_and(|access| access.observing())
+    }
+
+    // Some script requests fail or are cancelled before a transport future
+    // is polled. Preserve that evidence even if the script handles the error.
+    pub(crate) fn observation_rejected(&self) {
+        if let Some(access) = &self.crawl {
+            access.observation_rejected();
+        }
+    }
+
     pub fn for_language(&self, language: &str) -> Result<Self, BrowserError> {
         let mut parts = language.split('-');
         let primary = parts.next().unwrap_or_default();
@@ -389,6 +401,12 @@ impl Network {
         origin: &url::Origin,
         target: &Url,
     ) -> Result<reqwest::Response, BrowserError> {
+        // Only the outer scheduler may use the single-hop primitive. A
+        // scripted observation must always go through the request guard.
+        if self.observing() {
+            self.observation_rejected();
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
         let target = self.policy.parse_url(target.as_str())?;
         if target.origin() != *origin {
             return Err(BrowserError::CrossOrigin);
@@ -412,6 +430,14 @@ impl Network {
 
     // Apply the same admission rules before module-cache lookup and at each HTTP hop.
     pub fn check_module_url(&self, target: &Url, source: &Url) -> Result<(), BrowserError> {
+        let result = self.validate_module_url(target, source);
+        if result.is_err() {
+            self.observation_rejected();
+        }
+        result
+    }
+
+    fn validate_module_url(&self, target: &Url, source: &Url) -> Result<(), BrowserError> {
         if target.as_str().len() > 16384 {
             return Err(BrowserError::InvalidNavigationTarget);
         }
@@ -435,6 +461,7 @@ impl Network {
             || !request.body.is_empty()
             || !request.content_type.is_empty()
         {
+            self.observation_rejected();
             return Err(BrowserError::InvalidNavigationTarget);
         }
         self.fetch_for(request, Some(source), Destination::Module)
@@ -450,6 +477,19 @@ impl Network {
         mut validation: Option<&mut Option<Box<StoredDocument>>>,
     ) -> Result<ResponseBody, BrowserError> {
         let module = matches!(kind, Destination::Module);
+        let mut observation = match &self.crawl {
+            Some(access) => access.observe_script_request(
+                source,
+                matches!(
+                    kind,
+                    Destination::Connect | Destination::Script | Destination::Module
+                ) && !request.post
+                    && !request.form
+                    && request.body.is_empty()
+                    && validation.is_none(),
+            )?,
+            None => None,
+        };
         if self.crawl.is_some() && (request.post || request.form || !request.body.is_empty()) {
             return Err(BrowserError::InvalidNavigationTarget);
         }
@@ -530,11 +570,19 @@ impl Network {
                     .header(header::IF_NONE_MATCH, entry.tag())
                     .header(header::CACHE_CONTROL, "no-cache");
             }
+            // Pacing, slot acquisition and DNS can all suspend this future
+            // after admission. Check again before issuing each anonymous GET.
+            if let Some(attempt) = &observation {
+                attempt.before_send()?;
+            }
             let response = builder
                 .header(reqwest::header::ACCEPT_LANGUAGE, &self.language)
                 .send()
                 .await
                 .map_err(|error| BrowserError::Http(error.without_url().to_string()))?;
+            if let Some(attempt) = &mut observation {
+                attempt.response();
+            }
             if let Some(access) = &self.crawl {
                 access.observe(&response).await;
             }
@@ -659,6 +707,9 @@ impl Network {
             } else {
                 read_bounded_body(response, document).await?
             };
+            if let Some(attempt) = observation {
+                attempt.complete(status);
+            }
             return Ok(ResponseBody {
                 url: target,
                 status,

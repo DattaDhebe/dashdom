@@ -29,6 +29,10 @@
   server confirms its strong ETag.
 - Classify a robots denial on the initial URL even when the worker returns
   before starting JavaScript. Keep denied tasks in the study denominator.
+- Observe [one reviewed button](docs/CRAWLING.md#one-reviewed-button-source-build)
+  on a single document. Verify its initial state, close the network before
+  dispatch and compare the settled answer with Chrome, Edge and Firefox
+  using the [study collector](benchmarks/compat/COLLECT_ROSTER.md).
 
 ## [1.4.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.4.0) · 2026-12-30
 
