@@ -56,6 +56,7 @@ jobs:
           python -B scripts/render_public_reads.py --check
           python -B scripts/render_hosted.py --check
           python -B scripts/render_hosted.py docs/results/v1.4.0 --check
+          python -B scripts/render_hosted.py docs/results/v1.5.0 --check
           python -B scripts/test_check_release.py
           python -B scripts/test_source_sbom.py
           python -B scripts/test_package_wheel.py
@@ -71,7 +72,15 @@ jobs:
           python -B scripts/replay_windows_build.py docs/results/engine-20b7a85
           python -B scripts/replay_windows_build.py docs/results/engine-1638528
           python -B scripts/check_crawl_reports.py docs/results/engine-1638528
-          python -B scripts/replay_windows_build.py docs/results/engine-5c0e7ed --readme README.md
+          python -B scripts/replay_windows_build.py docs/results/engine-5c0e7ed
+          python -B scripts/replay_windows_build.py docs/results/engine-991a76e
+          python -B scripts/replay_windows_build.py docs/results/engine-679d0c7
+          python -B scripts/replay_windows_build.py docs/results/engine-9831804
+          python -B scripts/replay_windows_build.py docs/results/engine-113c270 --readme README.md
+          python -B scripts/check_crawl_reports.py docs/results/engine-113c270 --concurrency
+          python -B scripts/check_crawl_reports.py docs/results/engine-9831804 --concurrency
+          python -B scripts/check_crawl_reports.py docs/results/engine-679d0c7 --concurrency
+          python -B scripts/check_crawl_reports.py docs/results/engine-991a76e --concurrency
           python -B scripts/check_crawl_reports.py docs/results/engine-5c0e7ed --concurrency
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_web_api.py
@@ -527,18 +536,18 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.4.0
+          ## New in 1.6.0
 
-          * Follow same-origin sitemaps, pagination and canonical links. Limit crawls with `--path-prefix`, choose stricter robots rules or slow down after HTTP 429 and 503. See the [crawl guide](https://github.com/DattaDhebe/dashdom/blob/v1.4.0/docs/CRAWLING.md).
-          * Extract articles, tables, JSON and JSON-LD. Check the result against a local schema, compare content with a prior crawl and export changed records in JSONL, CSV or Markdown.
-          * Resume in a fresh directory after an interruption. The [six recovery checks](https://github.com/DattaDhebe/dashdom/tree/v1.4.0/docs/results/engine-1638528#recovering-a-crawl) matched the uninterrupted files byte for byte.
-          * Distinguish navigation commit from load in the source CDP bridge. Both [Playwright clients](https://github.com/DattaDhebe/dashdom/tree/v1.4.0/docs/results/playwright) passed 116 of 117 checks. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.4.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
+          * Observe DOM mutations and custom elements, resolve modules and use SPA history, Web Storage, in-memory IndexedDB and locale identifiers.
+          * Read server-sent events incrementally, exchange WebSocket text messages and run a dedicated classic worker. Each page supports one of each, limited to its own origin.
+          * Four engines agreed on [73 of 74 local web API cases](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/web-api). All four passed 17 pinned Encoding tests.
+          * The [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/engine-679d0c7) covered 1,600 tasks per browser and a separate 1,000 sessions across ten rounds of 100. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
 
-          ## Known limitations
+          ## Remaining limitations
 
-          * Resumable crawls exclude URLs with queries. Uncommitted requests may repeat. Changed-only exports still fetch eligible pages. Schema support is a bounded subset with no remote resolution.
-          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.4.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
-          * One paired check reads a protected attribute. Full Playwright compatibility and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
+          * Chrome and Edge differ in one custom element callback sequence. Fetch bodies are buffered. Binary WebSocket messages, automatic EventSource reconnects and module workers remain unsupported.
+          * Full Playwright coverage, a continuous day of operation and the [website compatibility target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
+          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
 
           ## Install
 

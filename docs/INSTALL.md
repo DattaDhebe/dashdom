@@ -4,29 +4,34 @@ DashDOM is a fast, lightweight browser engine for automation, crawling and
 AI agents. It executes JavaScript without graphical rendering. The executable
 includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
 The native executable works without a separate browser, language runtime
-or API key. These instructions target the v1.4.0 release.
+or API key. This guide covers **DashDOM v1.6.0**.
+
+If you are testing a candidate before publication, use the executable
+and source files from the same tested commit. For public downloads,
+choose a version listed on the
+[releases page](https://github.com/DattaDhebe/dashdom/releases). Only
+use the steps below for files listed under **v1.6.0**.
 
 ## Verify the download
 
-For the wheel, Debian, RPM and local WinGet files, check the download
-against [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/SHA256SUMS-installers).
-Docker archives have individual `.sha256` files. The
-[package manager guide](DISTRIBUTION.md) lists each install command.
-
-Download the archive for your operating system and CPU from the
-[v1.4.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.4.0).
 Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.
-Linux builds use glibc. Windows builds target x64.
+Linux builds use glibc. Windows builds target x64. Download the checksum
+file from the same release as the package. Some installers may appear
+later than the native archives.
 
-For an MCP host that imports local bundles, download the
-[MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0.mcpb).
-For Node.js, download the [npm archive](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/dashdom-1.4.0.tgz).
-Compare the SHA-256 of either
-download to its entry in [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v1.4.0/SHA256SUMS)
-before installing.
+| Package | Checksum file |
+| --- | --- |
+| Native ZIP or tar.gz | Matching `.sha256` file or `SHA256SUMS` |
+| MCP bundle `dashdom-1.6.0.mcpb` or Node.js archive `dashdom-1.6.0.tgz` | `SHA256SUMS` |
+| Python wheel, Debian, RPM or local WinGet manifest archive | `SHA256SUMS-installers` |
+| Docker archive | Matching `.sha256` file |
+
+Compare the SHA-256 of your download with the entry for that filename.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
-Linux or `shasum -a 256 FILE` on macOS. You can then import the bundle in
-your host or run `npm install -g --ignore-scripts ./dashdom-1.4.0.tgz`.
+Linux or `shasum -a 256 FILE` on macOS. After verification, import the
+bundle in your MCP host or run `npm install -g --ignore-scripts ./dashdom-1.6.0.tgz`.
+See the [package manager guide](https://github.com/DattaDhebe/dashdom/blob/main/docs/DISTRIBUTION.md)
+for the currently published versions.
 
 For a native ZIP or tar.gz archive, keep its matching `.sha256` file
 in the same directory. From that directory, use the command
@@ -47,7 +52,7 @@ fails. The checksum verifies file integrity. Obtain it from a trusted source.
 
 Extract the archive into a permanent directory you control. Open a terminal
 in that directory. The version check works offline and should print
-`dashdom 1.4.0`. The second command requests a public page and prints its
+`dashdom 1.6.0`. The second command requests a public page and prints its
 title as JSON.
 
 **Windows PowerShell**
@@ -88,8 +93,8 @@ Escape Windows backslashes in JSON, for example `"C:\\Tools\\dashdom.exe"`.
 
 If the client has its own configuration format, use its server registration
 screen or CLI with the same command and argument. Start a fresh session
-and check `tools/list`. The full v1.4.0 server exposes
-[22 tools](SPEC.md#mcp-contract), including `dashdom_navigate` and
+and check `tools/list`. The full v1.6.0 server exposes
+[22 tools](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#mcp-contract), including `dashdom_navigate` and
 `dashdom_interact`. A host can limit the tools it shows. Try this request.
 
 > Use DashDOM to open https://example.com/ with JavaScript disabled.
@@ -121,15 +126,16 @@ fills a field through `dashdom_fill` and returns the source URL and revision.
 Check the result before submitting a form. Hidden or disabled targets
 can fail even when they appear in an earlier snapshot.
 
-Use [`dashdom_interact`](SPEC.md#focus-and-text-editing) for focus, blur,
+Use [`dashdom_interact`](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#focus-and-text-editing) for focus, blur,
 text selection, insertion, typing and deletion. Keep the same session and
 check the latest revision after each action. Use `dashdom_press` for Tab,
 arrows or Enter. Enter can submit a form.
 
 ## Optional Python integrations
 
-Download the [matching source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.4.0.zip)
-for the Python adapters. They are separate from the native executable.
+The Python adapters are separate from the native executable. Use your
+matching checkout or the source archive attached to the same release.
+The optional Python wheel installs the CLI only.
 With Python 3.11+ and the executable on PATH, run the following from
 the extracted source root to start a separate worker for each MCP tab.
 
@@ -138,15 +144,15 @@ python -B integrations/isolation/serve.py --dashdom dashdom
 ```
 
 If your executable is outside PATH, supply its absolute path instead.
-See the [isolated server guide](../integrations/isolation/README.md)
-for worker modes and the [Playwright guide](../integrations/cdp/PLAYWRIGHT.md)
+See the [isolated server guide](https://github.com/DattaDhebe/dashdom/blob/main/integrations/isolation/README.md)
+for worker modes and the [Playwright guide](https://github.com/DattaDhebe/dashdom/blob/main/integrations/cdp/PLAYWRIGHT.md)
 for the pinned client, WebSocket dependency and native locator support.
 The Playwright adapter supports a subset of browser operations.
 
 ## Compatibility and safety
 
 - DashDOM supports HTML, CSS selectors and a subset of JavaScript browser
-  APIs, including [same-document history and JavaScript modules](SPEC.md#single-page-navigation).
+  APIs, including [same-document history and JavaScript modules](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#single-page-navigation).
   Some applications will fail to load. There is no graphical window,
   layout engine or screenshot support.
 - Page scripts run by default and can make same-origin requests. Use
@@ -155,7 +161,7 @@ The Playwright adapter supports a subset of browser operations.
 - Modules load from the page origin by default. For a trusted site that
   needs a CDN, start the full server with `dashdom --allow-cross-origin-modules mcp`.
   This permits requests to foreign hosts and sends the page origin.
-  The response must pass the [module CORS check](SPEC.md#cross-origin-modules).
+  The response must pass the [module CORS check](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#cross-origin-modules).
   Allowed code runs with the privileges of the page.
 - Private and loopback destinations are blocked by default. Reserve
   `--allow-private-network` for trusted local fixtures.
@@ -164,6 +170,6 @@ The Playwright adapter supports a subset of browser operations.
   support restricted Linux workers, Windows Job Objects and Docker.
   Windows job limits retain the account's file and network permissions.
   Review the
-  [deployment limits](../SECURITY.md) before processing untrusted pages.
+  [deployment limits](https://github.com/DattaDhebe/dashdom/blob/main/SECURITY.md) before processing untrusted pages.
 
 Keep `LICENSE` and `THIRD-PARTY-NOTICES.txt` with redistributed copies.

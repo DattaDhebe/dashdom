@@ -1,4 +1,4 @@
-# DashDOM v1.4.0 reference
+# DashDOM v1.6.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -7,6 +7,12 @@ share the same engine and [compatibility limits](#engine-and-compatibility).
 See the [1.x stability policy](STABILITY.md) for the CLI and MCP guarantees
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
+
+Use `dashdom --version`
+to identify a local build. The [conditional static reads](#conditional-static-navigation-source-build),
+[DNS rechecks](#dns-rechecks-source-build) and
+[reviewed button observations](CRAWLING.md#one-reviewed-button-source-build)
+are opt-in. Earlier versions retain their original defaults.
 
 ## Native reader
 
@@ -60,10 +66,10 @@ The default Rust server keeps these tabs in one OS process. The optional
 to separate workers. It handles one call at a time across all sessions
 and discards a failed worker without automatically repeating the action.
 
-The table describes the v1.1.0 interface. The
-[v1.2.1 additions](#v121-additions) extend these
-same tools. Check the connected server's `tools/list` schemas before
-using new fields or actions.
+The table summarizes the current tools. See the
+[v1.2.1 additions](#v121-additions) for version-specific options.
+Check the connected server's `tools/list` schemas before using new
+fields or actions.
 
 | Tool | Additional arguments | Result or effect |
 | --- | --- | --- |
@@ -405,7 +411,9 @@ template links, deduplicates destinations and sends no cookies. It runs
 no JavaScript by default. Use [scripted crawling and checkpoints](CRAWLING.md)
 for dynamic links, structured results and resumable queues. A redirect is
 a separate request subject to the same checks.
-The Rust entry point is `dashdom::crawl::crawl`.
+The Rust entry points are `dashdom::crawl::crawl` for basic crawls,
+`crawl_with` for custom settings and `crawl_with_button` for a reviewed
+single-document observation.
 
 | CLI option | Default | Limits |
 | --- | ---: | --- |
@@ -432,10 +440,15 @@ The Rust entry point is `dashdom::crawl::crawl`.
 | `--concurrency` | 2 | 1–8 concurrent requests |
 | `--delay-ms` | 500 | 0–60000 milliseconds between request starts across all workers |
 | `--language` | en | Request and script language tag |
+| `--javascript` | off | Run scripts in a fresh tab for each HTML document. Script requests must be anonymous same-origin GETs |
+| `--max-subrequests` | 32 | 0–128 script requests across the crawl including redirect hops. Requires `--javascript` |
+| `--idle-ms` | 150 | 1–5,000 ms of DOM and network quiet per page. Requires `--javascript` |
+| `--wait-for` | unset | Require a CSS match in addition to the idle interval. Requires `--javascript` |
+| `--overview` | off | Add a structured overview for each HTML page |
 | `--extract` | unset | CSS selector for the ordered per-page `texts` array |
 | `--limit` | 100 | 1–100 texts per page when extracting |
 | `--compare-static` | off | Requires `--extract` and `--javascript`. Adds a [same-response control](CRAWLING.md#javascript-and-extraction) |
-| `--observe-button NAME` | absent | Source build only. Run one [reviewed button observation](CRAWLING.md#one-reviewed-button-source-build) under the single-document request limits |
+| `--observe-button NAME` | absent | Run one [reviewed button observation](CRAWLING.md#one-reviewed-button-source-build) with networking closed before the click. Requires `--compare-static` and an explicit `--max-subrequests` |
 | `--expect-before TEXT`, `--expect-absent` | absent | Require exactly one of these initial states with `--observe-button` |
 | `--recover-scripts` | off | Requires `--javascript`. Report [partial reads](CRAWLING.md#partial-reads) after recoverable classic script errors |
 
@@ -1197,7 +1210,7 @@ no cross-tab sharing or storage-event delivery.
 
 ### WebSocket text messages
 
-The v1.6 development build supports one active
+DashDOM v1.6.0 supports one active
 [WebSocket](https://websockets.spec.whatwg.org/) per page. Read a
 live update from the same origin and close as soon as it arrives.
 
@@ -1241,7 +1254,7 @@ See the [local browser comparison](results/web-api/#websocket-text-messages).
 
 ### Dedicated workers
 
-The v1.6 development build can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)
+DashDOM v1.6.0 can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)
 at a time in a separate QuickJS runtime. A page can send messages as
 soon as it constructs the worker. For example, a page can total the
 numbers in a list and display the result when it arrives.
@@ -1292,7 +1305,7 @@ See the [paired message test](results/web-api/#dedicated-workers).
 
 ### Server-sent events
 
-The v1.6 development build handles a bounded subset of
+DashDOM v1.6.0 handles a bounded subset of
 [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html).
 Listen for updates and close the subscription once you have an answer.
 
@@ -1336,7 +1349,7 @@ open until the browser has read the second message.
 
 ### Locale identifiers
 
-The v1.6 development build supports a subset of [ECMA-402](https://tc39.es/ecma402/#locale-objects).
+DashDOM v1.6.0 supports a subset of [ECMA-402](https://tc39.es/ecma402/#locale-objects).
 `Intl.getCanonicalLocales()` normalizes language tags, keeps the first
 occurrence of each canonical tag and skips holes in array-like inputs.
 `Intl.Locale` accepts a string, a string-convertible object or another
@@ -1577,7 +1590,7 @@ The optional [worker integrations](../integrations/isolation/) run one
 process per MCP session or Playwright page. Native workers run with the
 launcher's OS permissions by default. On supported Linux x64 and ARM64 hosts,
 `--linux-sandbox` adds filesystem, system call and resource restrictions.
-The source build's global `--https-only` option also rejects HTTP on
+The global `--https-only` option also rejects HTTP on
 redirects, subrequests and crawl requests. The optional
 [isolated reader](../integrations/isolation/#isolated-reads-on-linux)
 uses this policy and a fresh sandbox for each static read.
