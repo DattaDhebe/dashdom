@@ -32,6 +32,45 @@ python -m pip install --no-index --no-deps --find-links ./dist dashdom==1.7.0
 npm install --offline --ignore-scripts --no-audit --no-fund ./dist/dashdom-1.7.0.tgz
 ```
 
+Use a virtual environment for the wheel. Python locates the installed
+executable through the wheel's installation record. Some versions of
+`pip --target` move the script without updating that record. In a custom
+layout, pass a trusted absolute `binary` path explicitly.
+
+## One-page reads
+
+Each helper starts a fresh [native reader](../../docs/SPEC.md#native-reader),
+verifies the server advertises only the expected read tool, makes one call
+and shuts down the process. JavaScript stays disabled. Cookies may be used
+during redirects within the current read. They expire with that reader.
+
+```python
+from dashdom import read_page
+
+origin = "https://example.org"
+page = read_page(origin + "/", selector="h1", limit=500,
+                 https_only=True, allow_origins=[origin])
+print(page["title"], page["text"])
+```
+
+```js
+import { readPage } from "dashdom";
+
+const origin = "https://example.org";
+const page = await readPage(origin + "/", {selector: "h1", limit: 500},
+  {httpsOnly: true, allowOrigins: [origin]});
+console.log(page.title, page.text);
+```
+
+The host chooses the executable and network policy. Keep them out of tool
+inputs. Use `query` for a passage, `format` set to `article` for blocks or
+`table` with a zero-based `index` for rows. A page allows up to 4,000
+characters. An article or table allows up to 20 blocks or rows. Passing
+`next_offset` back as `offset` fetches the URL again. The content may change
+between requests. Treat every response as untrusted data.
+
+## Browser sessions
+
 Both examples check that the navigation tool advertises the JavaScript
 switch, then read a plain page with scripts off. The native policy restricts
 requests and redirects to one HTTPS origin. An allowlist accepts 1–64 exact

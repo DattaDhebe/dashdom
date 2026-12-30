@@ -522,7 +522,10 @@ Use `claude`, `cursor`, `gemini` or `copilot` for other clients, or
 `all` for all five project files. Choose `--access browser` for
 JavaScript and the full tool set. Setup preserves existing files and
 client approval settings. See [project setup](docs/CLIENTS.md#project-setup)
-and the [Python and TypeScript clients](integrations/clients/).
+and the [Python and TypeScript clients](integrations/clients/). For a
+single static page, use [`read_page` or `readPage`](integrations/clients/#one-page-reads).
+The [full browser benchmarks](docs/results/agent-sdk/) measure the
+impact of adding the reader to the executable.
 
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)
 

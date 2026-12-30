@@ -31,12 +31,13 @@ export interface ToolMetadata {
   readonly [key: string]: unknown;
 }
 
-export type OpenOptions = {
+interface NetworkPolicy {
   allowPrivateNetwork?: boolean;
   httpsOnly?: boolean;
   /** Restrict requests to 1–64 exact HTTP(S) origins. Does not enable private access. */
   allowOrigins?: readonly string[];
-} & (
+}
+export type OpenOptions = NetworkPolicy & (
   | {profileDir?: never; profileOrigin?: never; persistKeys?: never}
   | {profileDir: string; profileOrigin: string; persistKeys: readonly string[]}
 );
@@ -87,6 +88,43 @@ export interface TablePage extends Paginated {
   offset: number;
   truncated: boolean;
 }
+
+/** Launch options stay with the host and are never serialized as reader fields. */
+export interface ReadPageOptions extends NetworkPolicy {
+  binary?: string;
+}
+export type ReadPageFields = {
+  language?: string;
+  offset?: number;
+  /** Up to 4000 page characters or 20 article blocks or table rows. */
+  limit?: number;
+} & (
+  | {format?: "page"; selector?: string; query?: string; index?: never}
+  | {format: "article"; selector?: never; query?: never; index?: never}
+  | {format: "table"; selector?: never; query?: never; index?: number}
+);
+interface ReaderMetadata extends Omit<Paginated, "revision"> {
+  offset: number;
+  status: number;
+  title: string;
+  lang?: string;
+  dir?: string;
+  limited: string[];
+}
+type ReaderElement = Omit<ExtractedElement, "reference">;
+export type ReadPageResult<F extends ReadPageFields = ReadPageFields> = ReaderMetadata & (
+  F extends {format: "article"} ? {format: "article"; root: string; blocks: ArticleBlock[]} :
+  F extends {format: "table"} ? {format: "table"} & Omit<TablePage, "revision"> :
+  {text: string; match_offset: number | null; headings: ReaderElement[]; links: ReaderElement[]} &
+    (F extends {selector: string} ? {matches: ReaderElement[]} : {matches?: ReaderElement[]})
+);
+/** Read a fresh static document using a disposable reader-only process. */
+export function readPage(url: string, fields?: undefined, options?: ReadPageOptions): Promise<ReadPageResult<{}>>;
+export function readPage<const F extends ReadPageFields, const O extends ReadPageOptions = {}>(
+  url: string, fields: F & Record<Exclude<keyof F, keyof ReadPageFields>, never>,
+  options?: O & Record<Exclude<keyof O, keyof ReadPageOptions>, never>
+): Promise<ReadPageResult<F>>;
+
 export interface Overview extends Summary {
   title: string;
   canonical?: string;
@@ -149,7 +187,7 @@ export interface LocatorElement extends Reference {
   resolved_href?: string;
   inner_text?: string;
   inner_html?: string;
-  text_runs?: string[];
+  text_runs?: string[] | null;
   value?: string;
   options?: {value: string; label: string; selected: boolean; disabled: boolean}[];
 }
@@ -158,7 +196,7 @@ export interface LocatorElement extends Reference {
 interface TabOptions { session_id?: never }
 interface Readiness extends TabOptions { timeout_ms?: number | null; idle_ms?: number | null }
 interface Navigation extends Readiness { language?: string | null; javascript?: boolean | null }
-export type ReadOptions<V extends View = View> = Navigation & {view?: V} & (
+export type ReadOptions<V extends View = View> = Navigation & {view?: V | undefined} & (
   | {revalidate?: false; frame_origin?: string | null}
   | {revalidate: true; javascript: false; frame_origin?: null; idle_ms?: null}
 );
@@ -175,15 +213,18 @@ export interface NetworkOptions extends TabOptions {
   document_url?: boolean;
 }
 export interface WaitOptions<V extends View = View> extends Readiness {
-  view?: V;
+  view?: V | undefined;
   text?: string | null;
   exact?: boolean;
 }
 type IdleWait<V extends View = View> = WaitOptions<V> & {idle_ms: number; text?: null; exact?: false};
+type WaitArgs<T> =
+  | [selector: string, options: WaitOptions & T]
+  | [selector: undefined | null, options: IdleWait & T];
 interface Revision extends TabOptions { revision?: number | null }
 interface Pagination extends Revision { offset?: number | null; limit?: number | null }
 export interface ClickOptions<V extends View = View> extends Revision {
-  view?: V;
+  view?: V | undefined;
   wait_ms?: number | null;
   capture_popup?: boolean;
 }
@@ -286,13 +327,19 @@ type NoExtra<A, K extends ToolName> =
 
 export interface Tab {
   readonly name: string;
-  read<V extends View = DefaultView>(url: string, options?: ReadOptions<V>): Promise<PageViews[V]>;
+  read(url: string, options?: ReadOptions<never>): Promise<PageViews[DefaultView]>;
+  read<V extends View>(url: string, options: ReadOptions & {view: V}): Promise<PageViews[V]>;
+  read(url: string, options: ReadOptions): Promise<PageViews[View]>;
   workflow(url: string, selector: string, options?: WorkflowOptions): Promise<WorkflowResult>;
   network(options?: NetworkOptions): Promise<NetworkResult>;
-  click<V extends View = "full">(role: string, label: string, options?: ClickOptions<V>):
+  click(role: string, label: string, options?: ClickOptions<never>): Promise<Snapshot & {popup_url?: string}>;
+  click<V extends View>(role: string, label: string, options: ClickOptions & {view: V}):
     Promise<PageViews[V] & {popup_url?: string}>;
-  wait<V extends View = "full">(selector: string, options?: WaitOptions<V>): Promise<PageViews[V]>;
-  wait<V extends View = "full">(selector: undefined | null, options: IdleWait<V>): Promise<PageViews[V]>;
+  click(role: string, label: string, options: ClickOptions): Promise<PageViews[View] & {popup_url?: string}>;
+  wait(selector: string, options?: WaitOptions<never>): Promise<Snapshot>;
+  wait(selector: undefined | null, options: IdleWait<never>): Promise<Snapshot>;
+  wait<V extends View>(...args: WaitArgs<{view: V}>): Promise<PageViews[V]>;
+  wait(...args: WaitArgs<{}>): Promise<PageViews[View]>;
   call<K extends ToolName, const A extends ToolArguments[K]>(tool: K, ...args: {} extends ToolArguments[K]
     ? [options?: A & NoExtra<A, K>]
     : [options: A & NoExtra<A, K>]): Promise<ToolResult<K, A>>;

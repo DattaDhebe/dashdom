@@ -10,7 +10,7 @@ from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import urlsplit
 
-__all__ = ["DashDOM", "DashDOMError", "Tab"]
+__all__ = ["DashDOM", "DashDOMError", "Tab", "read_page"]
 
 
 class DashDOMError(RuntimeError):
@@ -62,10 +62,24 @@ def _origin_flags(origins):
     return flags
 
 
+def _network_flags(https_only, allow_origins, allow_private_network):
+    if type(allow_private_network) is not bool or type(https_only) is not bool:
+        raise ValueError("Network switches must be booleans")
+    flags = ["--allow-private-network"] if allow_private_network else []
+    if https_only:
+        flags.append("--https-only")
+    return flags + _origin_flags(allow_origins)
+
+
 def _name(value):
     if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,128}", value):
         raise ValueError("Invalid DashDOM tab name")
     return value
+
+
+def _valid_language(value):
+    return (isinstance(value, str) and len(value) <= 63
+            and re.fullmatch(r"[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*", value) is not None)
 
 
 def _entry(name, url, language, javascript):
@@ -75,8 +89,7 @@ def _entry(name, url, language, javascript):
     if (parsed.scheme not in ("http", "https") or not parsed.hostname
             or parsed.username is not None or parsed.port == 0):
         raise ValueError("Expected an HTTP(S) URL without credentials")
-    if (type(javascript) is not bool or not isinstance(language, str) or len(language) > 63
-            or not re.fullmatch(r"[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*", language)):
+    if type(javascript) is not bool or not _valid_language(language):
         raise ValueError("Invalid tab settings")
     return dict(name=_name(name), url=parsed._replace(query="", fragment="").geturl(),
                 language=language, javascript=javascript)
@@ -96,45 +109,29 @@ def _profile(data):
     return data["tabs"]
 
 
-class DashDOM:
-    def __init__(self, binary=None, *, allow_private_network=False, https_only=False, allow_origins=None,
-                 profile_dir=None, profile_origin=None, persist_keys=(), _child=None):
-        self._saved = {}
+class _Stdio:
+    def __init__(self, binary, flags, *, reader=False, _child=None):
         self._ids = 0
-        self._lock = Lock()
+        self._stdio_closed = False
         self._messages = Queue()
-        if type(allow_private_network) is not bool or type(https_only) is not bool:
-            raise ValueError("Network switches must be booleans")
-        flags = ["--allow-private-network"] if allow_private_network else []
-        if https_only:
-            flags.append("--https-only")
-        flags.extend(_origin_flags(allow_origins))
-        if profile_dir is not None or profile_origin is not None or persist_keys:
-            if not (profile_dir and profile_origin and isinstance(persist_keys, (list, tuple)) and persist_keys):
-                raise ValueError("Expected a profile directory, origin and storage keys")
-            flags.extend(["--profile-dir", os.fspath(profile_dir), "--profile-origin", profile_origin])
-            for key in persist_keys:
-                flags.extend(["--persist-key", _name(key)])
+        self._thread = Thread(target=self._listen, daemon=True)
         if _child is not None:
-            if flags:
+            if flags or reader:
                 raise ValueError("Launch options cannot be applied to an existing worker")
             self._proc = _child
         else:
             executable = _default_binary() if binary is None else os.fspath(binary)
-            self._proc = Popen([executable, *flags, "mcp"], stdin=PIPE, stdout=PIPE, shell=False)
-        self._thread = Thread(target=self._listen, daemon=True)
-        self._thread.start()
+            access = ["--access", "reader"] if reader else []
+            self._proc = Popen([executable, *flags, "mcp", *access], stdin=PIPE, stdout=PIPE, shell=False)
         try:
+            self._thread.start()
             version = "2025-11-25"
             info = self.server_info = self._request("initialize", protocolVersion=version, capabilities={},
                                  clientInfo={"name": "dashdom-python", "version": "1.0"})
-            if info.get("protocolVersion") != version:
+            if not isinstance(info, dict) or info.get("protocolVersion") != version:
                 raise DashDOMError("Unsupported MCP protocol")
             self._send(method="notifications/initialized")
-            tools = self.tools = self._request("tools/list")["tools"]
-            schema = next(t["inputSchema"] for t in tools if t["name"] == "dashdom_navigate")
-            self.view = "overview" if '"overview"' in json.dumps(schema) else "text"
-            self._idle = "idle_ms" in schema["properties"]
+            self._catalog = self._request("tools/list")
         except BaseException:
             self.close()
             raise
@@ -172,6 +169,110 @@ class DashDOM:
                 raise DashDOMError(message["error"]["message"])
             return message["result"]
 
+    def close(self):
+        if self._stdio_closed:
+            return
+        self._stdio_closed = True
+        try:
+            self._proc.stdin.close()
+        except OSError:
+            # A worker which already exited can report EINVAL on Windows.
+            pass
+        try:
+            self._proc.wait(timeout=3)
+        except TimeoutExpired:
+            self._proc.kill()
+            self._proc.wait()
+        if self._thread.ident is not None:
+            self._thread.join(timeout=1)
+        self._proc.stdout.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+def _check_reader(info, catalog, fields):
+    server = info.get("serverInfo")
+    tools = catalog.get("tools") if isinstance(catalog, dict) else None
+    if (not isinstance(server, dict) or server.get("name") != "dashdom-reader"
+            or not isinstance(tools, list) or len(tools) != 1 or not isinstance(tools[0], dict)
+            or catalog.get("nextCursor") is not None or tools[0].get("name") != "dashdom_read"):
+        raise DashDOMError("Expected a native DashDOM reader with only dashdom_read")
+    hints = tools[0].get("annotations")
+    schema = tools[0].get("inputSchema")
+    if (not isinstance(hints, dict) or hints.get("readOnlyHint") is not True
+            or hints.get("destructiveHint") is not False
+            or not isinstance(schema, dict) or schema.get("type") != "object"
+            or schema.get("additionalProperties") is not False or schema.get("required") != ["url"]
+            or not isinstance(schema.get("properties"), dict) or schema["properties"].keys() != fields):
+        raise DashDOMError("Unexpected dashdom_read contract")
+
+
+def read_page(url, *, binary=None, https_only=False, allow_origins=None, allow_private_network=False,
+              format="page", index=None, selector=None, language=None, query=None, offset=0, limit=None):
+    """Read a fresh static document with the native reader, without scripts or shared cookies.
+
+    Use selector or query with page format, or index with table format.
+    Each call, including continuation via offset, starts a new reader process.
+    """
+    flags = _network_flags(https_only, allow_origins, allow_private_network)
+    if (not isinstance(url, str) or not re.match(r"https?://", url, re.I) or len(url.encode()) > 8192
+            or not isinstance(format, str) or format not in ("page", "article", "table")
+            or (index is not None and format != "table")
+            or (format != "page" and (selector is not None or query is not None))):
+        raise ValueError("Invalid reader URL or format options")
+    for value in (offset, index if index is not None else 0):
+        if type(value) is not int or not 0 <= value <= 9_007_199_254_740_991:
+            raise ValueError("Invalid reader offset or table index")
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= (4000 if format == "page" else 20)):
+        raise ValueError("Invalid reader limit")
+    for value in (selector, query):
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value.encode()) > 1024):
+            raise ValueError("Invalid reader selector or query")
+    if query is not None and len(" ".join(query.split())) > (limit or 4000):
+        raise ValueError("Reader query exceeds text limit")
+    if language is not None and not _valid_language(language):
+        raise ValueError("Invalid reader language")
+
+    fields = dict(url=url, format=format, index=index, selector=selector, language=language,
+                  query=query, offset=offset, limit=limit)
+    with _Stdio(binary, flags, reader=True) as reader:
+        _check_reader(reader.server_info, reader._catalog, fields.keys())
+        arguments = {k: v for k, v in fields.items() if v is not None}
+        reply = reader._request("tools/call", name="dashdom_read", arguments=arguments)
+        if not isinstance(reply, dict) or not isinstance(reply.get("structuredContent"), dict):
+            raise DashDOMError("Missing structured reader response")
+        result = reply["structuredContent"]
+        if reply.get("isError"):
+            raise DashDOMError(result.get("error", "DashDOM read failed"), result.get("diagnostic"))
+        return result
+
+
+class DashDOM(_Stdio):
+    def __init__(self, binary=None, *, allow_private_network=False, https_only=False, allow_origins=None,
+                 profile_dir=None, profile_origin=None, persist_keys=(), _child=None):
+        self._saved = {}
+        self._lock = Lock()
+        flags = _network_flags(https_only, allow_origins, allow_private_network)
+        if profile_dir is not None or profile_origin is not None or persist_keys:
+            if not (profile_dir and profile_origin and isinstance(persist_keys, (list, tuple)) and persist_keys):
+                raise ValueError("Expected a profile directory, origin and storage keys")
+            flags.extend(["--profile-dir", os.fspath(profile_dir), "--profile-origin", profile_origin])
+            for key in persist_keys:
+                flags.extend(["--persist-key", _name(key)])
+        super().__init__(binary, flags, _child=_child)
+        try:
+            self.tools = self._catalog["tools"]
+            schema = next(t["inputSchema"] for t in self.tools if t["name"] == "dashdom_navigate")
+            self.view = "overview" if '"overview"' in json.dumps(schema) else "text"
+            self._idle = "idle_ms" in schema["properties"]
+        except BaseException:
+            self.close()
+            raise
+
     def tab(self, name="default"):
         return Tab(self, _name(name))
 
@@ -189,26 +290,6 @@ class DashDOM:
         tabs = _profile(json.loads(raw))
         return {t["name"]: self.tab(t["name"]).read(t["url"], language=t["language"],
                                                     javascript=t["javascript"]) for t in tabs}
-
-    def close(self):
-        try:
-            self._proc.stdin.close()
-        except OSError:
-            # A worker which already exited can report EINVAL on Windows.
-            pass
-        try:
-            self._proc.wait(timeout=3)
-        except TimeoutExpired:
-            self._proc.kill()
-            self._proc.wait()
-        self._thread.join(timeout=1)
-        self._proc.stdout.close()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.close()
 
 
 class Tab:

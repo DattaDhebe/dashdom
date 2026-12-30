@@ -49,7 +49,7 @@ child.once('exit', (code, signal) => {
 """.replace(b"PLATFORMS", json.dumps(list(TARGETS)).encode())
 
 SDK_ENTRY = b"""import {fileURLToPath} from "node:url";
-import {DashDOM as Client} from "./dashdom.mjs";
+import {DashDOM as Client, readPage as read} from "./dashdom.mjs";
 export {DashDOMError} from "./dashdom.mjs";
 
 function bundledBinary() {
@@ -63,6 +63,13 @@ export class DashDOM extends Client {
   static async open(binary = bundledBinary(), options) {
     return super.open(binary, options);
   }
+}
+
+export async function readPage(url, fields = {}, options = {}) {
+  if (!options || typeof options !== "object" || Array.isArray(options))
+    throw new TypeError("Expected reader launch options");
+  const {binary = bundledBinary(), ...policy} = options;
+  return read(url, fields, {binary, ...policy});
 }
 """.replace(b"PLATFORMS", json.dumps(list(TARGETS)).encode())
 

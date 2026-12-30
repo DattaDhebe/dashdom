@@ -20,8 +20,14 @@ need live host checks. No model call or user profile change was needed.
 
 The [local package check](scripts/check_installed_sdk.py) installed a
 temporary wheel and npm tarball offline. Both clients started a native
-server and closed a session with DashDOM absent from PATH. The fixtures
-use the v1.7 package layout. The v1.7 release is pending.
+server, closed a session and used the native reader with DashDOM absent
+from PATH. The [one-page helpers](integrations/clients/#one-page-reads)
+check the reader's tool contract before sending a URL. The fixtures use the
+v1.7 package layout. The v1.7 release is pending.
+
+In two [paired trials](docs/results/agent-sdk/), the full browser showed
+no conclusive timing change. The highest private memory sample increased
+by 28 KiB and the optimized executable grew by 195.5 KiB.
 
 ## Version 1.6 in development
 

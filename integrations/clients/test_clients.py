@@ -2,6 +2,7 @@
 
 from contextlib import chdir
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from threading import Thread
 import json
 from pathlib import Path
@@ -9,11 +10,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from dashdom import DashDOM, DashDOMError
+from dashdom import DashDOM, DashDOMError, read_page
 
 
 # Both clients run python mcp using a private working directory for this test.
@@ -122,6 +123,100 @@ class Clients(unittest.TestCase):
                     browser.restore_profile("bad.json")
 
 
+class ReaderTests(unittest.TestCase):
+    url = "https://example.org/schedule"
+    schema = {"type": "object", "additionalProperties": False, "required": ["url"],
+              "properties": {k: {} for k in "url format selector query language index offset limit".split()}}
+    tool = {"name": "dashdom_read", "inputSchema": schema,
+            "annotations": {"readOnlyHint": True, "destructiveHint": False}}
+
+    def child(self, catalog=None, reply=None):
+        results = [{"protocolVersion": "2025-11-25", "serverInfo": {"name": "dashdom-reader"}},
+                   {"tools": [self.tool]} if catalog is None else catalog]
+        if reply is not None:
+            results.append(reply)
+        lines = b"".join((json.dumps(dict(id=i, jsonrpc="2.0", result=r)) + "\n").encode()
+                         for i, r in enumerate(results, 1))
+        return Mock(stdout=BytesIO(lines))
+
+    def requests(self, child):
+        child.stdin.close.assert_called_once()
+        child.wait.assert_called_once_with(timeout=3)
+        self.assertTrue(child.stdout.closed)
+        return [json.loads(c.args[0]) for c in child.stdin.write.call_args_list]
+
+    def test_reader_launch_and_fields(self):
+        origin = "HTTPS://example.org:443/"
+        policy = dict(binary=Path("trusted reader"), https_only=True, allow_private_network=True,
+                      allow_origins=[origin])
+        for launch, fields, command in [
+            ({}, {}, ["dashdom"]),
+            (policy, dict(format="table", language="fr", index=0, offset=3, limit=5),
+             ["trusted reader", "--allow-private-network", "--https-only", "--allow-origin", origin]),
+            ({}, dict(selector="h2", query="--allow-private-network"), ["dashdom"]),
+        ]:
+            child = self.child(reply={"structuredContent": {"title": "Times"}})
+            with self.subTest(fields=fields), patch("dashdom.Popen", return_value=child) as spawn:
+                self.assertEqual(read_page(self.url, **launch, **fields), {"title": "Times"})
+                spawn.assert_called_once_with(command + ["mcp", "--access", "reader"],
+                                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, shell=False)
+                requests = self.requests(child)
+                self.assertEqual([r["method"] for r in requests], [
+                    "initialize", "notifications/initialized", "tools/list", "tools/call"])
+                self.assertEqual(requests[-1]["params"], {"name": "dashdom_read",
+                    "arguments": {"url": self.url, "format": "page", "offset": 0, **fields}})
+
+    def test_invalid_reader_fields_do_not_launch(self):
+        with patch("dashdom.Popen") as spawn:
+            for options in (dict(javascript=True), dict(session_id="other"), dict(profile_dir="data"),
+                            dict(access="browser"), dict(_child=object()), dict(action="click")):
+                with self.subTest(options=options), self.assertRaises(TypeError):
+                    read_page(self.url, **options)
+            for options in (dict(allow_origins=[]), dict(allow_private_network="false"), dict(https_only=1),
+                            dict(format="table", query="item"), dict(format="article", selector="h1"),
+                            dict(index=0), dict(format="table", index=-1), dict(format="article", limit=21),
+                            dict(offset=2**53), dict(limit=True), dict(offset=None), dict(language="fr\n"),
+                            dict(selector="日" * 342), dict(query="long", limit=3)):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    read_page(self.url, **options)
+            spawn.assert_not_called()
+
+    def test_tool_drift_before_sending_url(self):
+        other = {"name": "dashdom_navigate"}
+        extra = dict(self.schema, properties=dict(self.schema["properties"], javascript={}))
+        for catalog in ({"tools": []}, {"tools": [other]}, {"tools": [self.tool, other]},
+                        {"tools": [self.tool], "nextCursor": "more"},
+                        {"tools": [dict(self.tool, inputSchema=extra)]},
+                        {"tools": [dict(self.tool, annotations={"readOnlyHint": False})]}):
+            child = self.child(catalog=catalog)
+            with self.subTest(catalog=catalog), patch("dashdom.Popen", return_value=child):
+                with self.assertRaises(DashDOMError):
+                    read_page(self.url)
+                self.assertEqual([r["method"] for r in self.requests(child)],
+                                 ["initialize", "notifications/initialized", "tools/list"])
+
+    def test_reader_error_and_eof_cleanup(self):
+        diagnostic = {"code": "limit", "stage": "request"}
+        error = {"isError": True, "structuredContent": {"error": "too large", "diagnostic": diagnostic}}
+        for reply in (error, {}, None):
+            child = self.child(reply=reply)
+            with self.subTest(reply=reply), patch("dashdom.Popen", return_value=child):
+                with self.assertRaises(DashDOMError) as exc:
+                    read_page(self.url)
+                self.assertEqual(exc.exception.diagnostic, diagnostic if reply is error else None)
+                self.assertEqual(len(self.requests(child)), 4)
+
+    def test_failed_initialization_reaps_unresponsive_reader(self):
+        child = Mock(stdout=BytesIO())
+        child.wait.side_effect = [subprocess.TimeoutExpired("dashdom", 3), 0]
+        with patch("dashdom.Popen", return_value=child), self.assertRaises(DashDOMError):
+            read_page(self.url)
+        child.stdin.close.assert_called_once()
+        child.kill.assert_called_once()
+        self.assertEqual(child.wait.call_count, 2)
+        self.assertTrue(child.stdout.closed)
+
+
 BINARY = None
 
 
@@ -150,6 +245,50 @@ class Fixture(BaseHTTPRequestHandler):
 
 
 class LiveClients(unittest.TestCase):
+    def test_reader(self):
+        if BINARY is None:
+            self.skipTest("Supply a source-built DashDOM executable for live tests")
+
+        class Static(Fixture):
+            def do_GET(self):
+                self.server.requests.append((self.path, self.headers.get("Cookie"),
+                                             self.headers.get("Accept-Language")))
+                page = b"""<title>Departures</title><h1>Static</h1>
+                    <script>document.querySelector('h1').textContent='Changed';fetch('/script')</script>
+                    <table><tr><th>Platform</th></tr><tr><td>North</td></tr></table>"""
+                self.send_response(200)
+                self.send_header("Set-Cookie", "visit=private; Path=/; HttpOnly")
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Static) as site:
+            site.requests = []
+            origin = f"http://127.0.0.1:{site.server_port}"
+            options = dict(binary=BINARY, allow_private_network=True, allow_origins=[origin])
+            thread = Thread(target=site.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with self.assertRaises(DashDOMError):
+                    read_page(origin + "/private", binary=BINARY)
+                with self.assertRaises(DashDOMError) as exc:
+                    read_page(origin + "/private?token=private-input", **options)
+                self.assertEqual(exc.exception.diagnostic["code"], "url")
+                self.assertNotIn("private-input", str(exc.exception))
+                page = read_page(origin + "/a", selector="h1", language="fr", **options)
+                self.assertEqual(page["matches"][0]["text"], "Static")
+                self.assertNotIn("Changed", page["text"])
+                self.assertFalse({"session_id", "revision", "controls"} & page.keys())
+                table = read_page(origin + "/b", format="table", index=0, **options)
+                self.assertEqual(table["format"], "table")
+                self.assertEqual(table["columns"], ["Platform"])
+                self.assertEqual(table["rows"], [["North"]])
+                self.assertEqual(site.requests, [("/a", None, "fr"), ("/b", None, "en")])
+            finally:
+                site.shutdown()
+                thread.join()
+
     def test_loopback(self):
         if BINARY is None:
             self.skipTest("Supply a source-built DashDOM executable for live tests")

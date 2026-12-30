@@ -1,5 +1,6 @@
 """Install disposable single-host package fixtures offline and launch their own native workers."""
 import argparse
+from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path
 import platform
@@ -7,30 +8,40 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Thread
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_npm as npm
 import package_wheel as wheels
+from check_agent_setup import Handler
 
 
 PYTHON = """
+import os
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path('python').resolve()))
+root = Path('python').resolve()
+if os.environ.get('DASHDOM_TEST_UV'):
+    sys.path.insert(0, str(root))
 import dashdom
-if Path(dashdom.__file__).resolve() != Path('python/dashdom/__init__.py').resolve():
+if not Path(dashdom.__file__).resolve().is_relative_to(root):
     raise RuntimeError('wrong Python installation')
 with dashdom.DashDOM(https_only=True, allow_origins=['https://example.org']) as browser:
     tools = {tool['name'] for tool in browser.tools}
     if not {'dashdom_workflow', 'dashdom_navigate', 'dashdom_close_session'} <= tools:
         raise RuntimeError('missing Python tools')
     browser.tab().close()
-print('Installed Python SDK opened and closed a native MCP session.')
+origin = os.environ['FIXTURE_ORIGIN']
+page = dashdom.read_page(origin + '/python', selector='#wrap', query='Train 57',
+                         allow_private_network=True, allow_origins=[origin])
+if page['title'] != 'Board' or page['matches'][0]['text'] != 'Visible' or page['match_offset'] is None:
+    raise RuntimeError('unexpected Python reader result')
+print('Installed Python SDK checked both MCP access modes.')
 """
 
 NODE = """
-import {DashDOM} from 'dashdom';
+import {DashDOM, readPage} from 'dashdom';
 const browser = await DashDOM.open(undefined, {httpsOnly:true, allowOrigins:['https://example.org']});
 try {
     if (!(browser instanceof DashDOM)) throw new Error('wrong SDK class');
@@ -41,7 +52,13 @@ try {
 } finally {
     await browser.close();
 }
-console.log('Installed Node SDK opened and closed a native MCP session.');
+const origin = process.env.FIXTURE_ORIGIN;
+const page = await readPage(origin + '/node', {format:'table'}, {
+    allowPrivateNetwork:true, allowOrigins:[origin]
+});
+if (page.title !== 'Board' || page.columns[0] !== 'Train' || page.rows[0][0] !== '57')
+    throw new Error('unexpected Node reader result');
+console.log('Installed Node SDK checked both MCP access modes.');
 """
 
 
@@ -64,19 +81,40 @@ def check(binary, uv):
             tarball = npm.package(root, version)
         env = dict(os.environ, PIP_NO_INDEX='1', UV_OFFLINE='1', UV_CACHE_DIR=str(root / 'uv-cache'),
                    npm_config_cache=str(root / 'npm-cache'), npm_config_offline='true')
-        pip = ([str(uv), 'pip', 'install', '--python', sys.executable] if uv else
-               [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check'])
-        subprocess.run([*pip, '--no-index', '--no-deps', '--target', 'python', wheel.name],
+        if uv:
+            python = sys.executable
+            env['DASHDOM_TEST_UV'] = '1'
+            pip = [str(uv), 'pip', 'install', '--python', python, '--target', 'python']
+        else:
+            # Exercise an ordinary installation. pip --target may relocate
+            # scripts without rewriting the wheel's installed RECORD paths.
+            env.pop('DASHDOM_TEST_UV', None)
+            subprocess.run([sys.executable, '-I', '-m', 'venv', 'python'],
+                           cwd=root, env=env, check=True, timeout=120)
+            python = str(root / 'python' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python'))
+            pip = [python, '-I', '-m', 'pip', 'install', '--disable-pip-version-check']
+        subprocess.run([*pip, '--no-index', '--no-deps', wheel.name],
                        cwd=root, env=env, check=True, timeout=120)
         subprocess.run([npm_cli, 'install', '--offline', '--ignore-scripts', '--no-audit',
                         '--no-fund', '--no-package-lock', '--prefix', '.', './' + tarball.name],
                        cwd=root, env=env, check=True, timeout=120)
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
-        subprocess.run([sys.executable, '-I', '-B', '-c', PYTHON], cwd=root,
-                       env=env, check=True, timeout=30)
-        subprocess.run([node, '--input-type=module', '-e', NODE], cwd=root,
-                       env=env, check=True, timeout=30)
+        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+            server.requests = []
+            env['FIXTURE_ORIGIN'] = f'http://127.0.0.1:{server.server_port}'
+            thread = Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+            thread.start()
+            try:
+                subprocess.run([python, '-I', '-B', '-c', PYTHON], cwd=root,
+                               env=env, check=True, timeout=30)
+                subprocess.run([node, '--input-type=module', '-e', NODE], cwd=root,
+                               env=env, check=True, timeout=30)
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+            if server.requests != [('/python', None), ('/node', None)]:
+                raise RuntimeError('Unexpected requests from installed SDK fixtures')
 
 
 if __name__ == '__main__':

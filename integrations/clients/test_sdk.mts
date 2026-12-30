@@ -1,8 +1,49 @@
 // Compile with --strict --noEmit --target ES2022 --module NodeNext.
 // The packaging test repeats these checks against the installed root export.
-import {DashDOM, DashDOMError, type Tab, type ToolName, type Overview} from "./dashdom.mjs";
+import {
+  DashDOM, DashDOMError, readPage, type Tab, type ToolName, type Overview,
+  type ReadPageFields, type ReadPageOptions
+} from "./dashdom.mjs";
 
 const origin = "https://example.invalid";
+const readerOptions: ReadPageOptions = {binary: "dashdom", httpsOnly: true, allowOrigins: [origin]};
+const first = await readPage(origin);
+first.headings.map(heading => heading.text);
+first.match_offset?.toFixed();
+first.text.toUpperCase();
+const search = await readPage(origin, {selector: "h1", query: "Routes", limit: 80}, readerOptions);
+search.matches.map(match => match.text);
+const story = await readPage(origin, {format: "article", language: "ja", offset: 1});
+story.blocks.map(block => block.links[0]?.href);
+const tableFields: ReadPageFields = {format: "table", index: 1};
+const table = await readPage(origin, tableFields, {allowPrivateNetwork: true});
+table.columns.join(" ");
+table.rows[0]?.join(" ");
+table.next_offset?.toFixed();
+table.limited.includes("rows");
+// @ts-expect-error the reader has no live revision
+first.revision;
+// @ts-expect-error a table result requires a table request
+await readPage<{format: "table"}>(origin);
+// @ts-expect-error tables have rows rather than page text
+table.text;
+// @ts-expect-error the reader never returns interaction handles
+first.links[0].reference;
+// @ts-expect-error the URL is supplied only as the first parameter
+await readPage(origin, {url: origin});
+// @ts-expect-error the reader is always static
+await readPage(origin, {selector: "h1", javascript: true});
+// @ts-expect-error index is table-only
+await readPage(origin, {format: "article", index: 1});
+// @ts-expect-error tables do not accept selectors
+await readPage(origin, {format: "table", selector: "h1"});
+// @ts-expect-error host privileges cannot be requested through fields
+await readPage(origin, {limit: 10, allowPrivateNetwork: true});
+// @ts-expect-error no profile persistence in reader mode
+await readPage(origin, {}, {binary: "dashdom", profileDir: "prefs"});
+// @ts-expect-error network policy requires origin strings
+await readPage(origin, {}, {allowOrigins: [true]});
+
 const browser = await DashDOM.open(undefined, {httpsOnly: true, allowOrigins: [origin]});
 browser.serverInfo.protocolVersion.toUpperCase();
 browser.serverInfo.serverInfo?.name.toLowerCase();
@@ -13,6 +54,20 @@ navigation?.inputSchema.properties?.custom.type;
 const tab: Tab = browser.tab("routes");
 const initial = await tab.read(origin);
 initial.title.toUpperCase();
+const defaults = await tab.read(origin, {view: undefined});
+defaults.title.toUpperCase();
+const explicit = await tab.read<"markdown">(origin, {view: "markdown"});
+explicit.markdown.toLowerCase();
+// @ts-expect-error the explicit view has to be sent on the wire
+await tab.read<"markdown">(origin);
+// @ts-expect-error empty options do not select markdown
+await tab.read<"markdown">(origin, {});
+// @ts-expect-error click defaults to full
+await tab.click<"text">("button", "Save");
+// @ts-expect-error wait defaults to full
+await tab.wait<"markdown">("h1");
+// @ts-expect-error an idle wait without a view defaults to full
+await tab.wait<"markdown">(undefined, {idle_ms: 10});
 if ("control_total" in initial) initial.control_total.toFixed();
 const overview: Overview = await tab.read(origin, {view: "overview"});
 overview.controls.map(control => control.name);
@@ -42,6 +97,13 @@ const texts = await tab.call("dashdom_extract", {selector: "h1", text_only: true
 texts.texts.join(" ");
 const rows = await tab.call("dashdom_extract", {selector: "button", locator: true});
 rows.elements.map(element => element.visible);
+for (const row of rows.elements) {
+  if (row.text_runs !== undefined) {
+    // @ts-expect-error a bounded locator may report null when there are too many runs
+    row.text_runs.join("");
+    row.text_runs?.join("");
+  }
+}
 const frames = await tab.call("dashdom_extract", {selector: "iframe", locator: true, frame_sources: true});
 frames.frames[0]?.name.toUpperCase();
 const page = await tab.call("dashdom_navigate", {url: origin});

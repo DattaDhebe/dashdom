@@ -53,6 +53,17 @@ class BuildComparisonTests(unittest.TestCase):
             for result in report["results"].values():
                 self.assertEqual((result["rounds"], result["private_samples"]), (80, 1600))
 
+    def test_agent_sdk_comparison_reuses_the_realtime_candidate(self):
+        folder = COST.parent.parent / "agent-sdk"
+        previous = json.loads((COST / "realtime-cost.json").read_bytes())
+        report = json.loads((folder / "reader-cost.json").read_bytes())
+        self.assertEqual(builds.replay(folder / "reader-cost.jsonl.gz"), report)
+        self.assertEqual(report["run"]["builds"]["baseline"], previous["run"]["builds"]["candidate"])
+        self.assertEqual(report["run"]["builds"]["candidate"]["sha256"],
+                         "7a320ada900e36544136fe54e029651a6a31db6e5a68a20e7322994c5a720a37")
+        for result in report["results"].values():
+            self.assertEqual((result["rounds"], result["private_samples"]), (80, 1600))
+
     def test_on_demand_reversed_build_order(self):
         reports = {}
         for name in ("on-demand", "reversed"):
