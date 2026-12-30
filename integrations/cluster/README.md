@@ -89,7 +89,7 @@ Only one dispatch may run per coordinator. Call it again for a new batch.
 - Only approved HTTPS addresses without credentials, queries or fragments
   can be configured. Each worker limits redirects to the selected origin.
   Page actions, scripts, authenticated browsing and shared cookies are outside
-  this protocol. Keep sensitive actions in a separate human-approved workflow.
+  this protocol. Keep sensitive actions in a separate [human-approved workflow](../workflows/APPROVALS.md).
 
 ## Retention and limits
 

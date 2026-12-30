@@ -1,5 +1,8 @@
 # Record and replay static reads
 
+For an interactive tab, use a separate [human approval checkpoint](APPROVALS.md).
+The static plans below cannot include actions.
+
 Use [read_workflow.py](read_workflow.py) with Python 3.11+ and the
 [v1.7 development SDK](../clients/#one-page-reads). Copy the helper beside
 your application. Use the installed wheel or place the source `dashdom.py`

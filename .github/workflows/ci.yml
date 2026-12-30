@@ -271,6 +271,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_v1_contract.py $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/workflows/test_reviewed_tab.py --dashdom $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/cluster/test_scheduler.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/cluster/test_coordinator.py -v
