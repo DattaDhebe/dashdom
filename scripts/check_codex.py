@@ -19,7 +19,15 @@ import tarfile
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+from fixture_http import LoopbackServer
 from workload import Site, case
+
+
+class CodexSite(Site):
+    # Keep the hash-pinned workload and its request checks unchanged.
+    # Skip the reverse DNS lookup only for this integration probe.
+    server_bind = LoopbackServer.server_bind
+
 
 # Registry SHA-512 integrity values for the native @openai/codex 0.177.4
 # packages. No npm install, lifecycle scripts or changes to the user's PATH.
@@ -109,7 +117,7 @@ def check(process, *, reader=False):
             raise RuntimeError(result["content"])
         return result["structuredContent"]
 
-    with Site() as site:
+    with CodexSite() as site:
         task = case("combined", 813274)
         page = call("navigate", url=site.install(task))
         refs = {el["tag"]: el["reference"] for el in page["elements"]}
