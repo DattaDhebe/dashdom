@@ -159,12 +159,19 @@ export interface NetworkResult {
   document_id: number;
   document_url?: string;
   document_revision?: number;
+  /** Microseconds since the document journal started, when timing was requested. */
+  elapsed_us?: number;
+  console?: {
+    entries: {id: number; level: "log" | "info" | "warn" | "error" | "debug"; argc: number}[];
+    dropped: number;
+  };
   cursor: number;
   scheduled: boolean;
   truncated: boolean;
   events: {
     id: number; url: string; method: "GET" | "POST"; status: number | null;
     kind: "Fetch" | "XHR" | "EventSource" | "Worker" | "WebSocket"; cancelled: boolean;
+    start_us?: number; duration_us?: number;
   }[];
 }
 export interface HistoryResult extends Summary {
@@ -209,6 +216,8 @@ export interface WorkflowOptions extends Navigation {
   limit?: number | null;
 }
 export interface NetworkOptions extends TabOptions {
+  timing?: boolean;
+  console?: boolean;
   after?: number | null;
   document_id?: number | null;
   document_url?: boolean;
@@ -274,7 +283,7 @@ export interface ToolArguments {
   dashdom_navigate: ReadOptions & {url: string};
   dashdom_workflow: WorkflowOptions & {url: string; selector: string};
   dashdom_network: NetworkOptions;
-  dashdom_snapshot: TabOptions;
+  dashdom_snapshot: TabOptions & {structure?: boolean};
   dashdom_text: Pagination & {query?: string | null};
   dashdom_article: Pagination;
   dashdom_table: Pagination & {index?: number | null};
@@ -307,7 +316,7 @@ type ToolResults<A> = {
   dashdom_navigate: Projection<A>;
   dashdom_workflow: WorkflowResult;
   dashdom_network: NetworkResult;
-  dashdom_snapshot: Snapshot;
+  dashdom_snapshot: Snapshot & {structure?: {nodes: {parent: number | null; tag: string}[]; truncated: boolean}};
   dashdom_text: Paginated & {offset: number; text: string; match_offset: number | null};
   dashdom_article: Paginated & {offset: number; root: string; blocks: ArticleBlock[]};
   dashdom_table: TablePage;

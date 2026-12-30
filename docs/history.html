@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark history · DashDOM</title>
+<style>
+:root{--paper:#faf6ea;--ink:#092f35;--sub:#476160;--line:#ccd6c9;--soft:#ebeada;--fill:#13776b;--marker:#b94812;--dark:#072f37;--light:#bff4d9;--mono:ui-monospace,Consolas,monospace;font:1rem/1.5 system-ui,sans-serif;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--paper:#08252a;--ink:#f5f2df;--sub:#afc8c6;--line:#335458;--soft:#153a3e;--fill:#5ed6b4;--marker:#ffad79;--dark:#c1f7e1;--light:#092f35}}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(94%,68rem);padding-bottom:2rem;background:var(--paper);color:var(--ink)}
+header,nav,.tools,.key,footer{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem 1.2rem}
+header,footer{justify-content:space-between;padding:1rem 0;font-size:.92rem}
+header{border-bottom:1px solid var(--line)}
+header strong{letter-spacing:-.045em;font-size:1.35rem}
+h1,h2,p{margin:0}h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.02;letter-spacing:-.055em;margin:2rem 0 .65rem}
+h2{font-size:clamp(1.2rem,2vw,1.55rem);letter-spacing:-.025em}
+p{color:var(--sub);max-width:76ch}
+a{color:inherit;text-underline-offset:.2em}
+button,select{font:inherit;color:inherit;min-height:2.85rem;background:var(--paper);border:1px solid var(--sub);border-radius:.45rem;max-width:100%;padding:.5rem .8rem;cursor:pointer}
+button[aria-pressed=true],#play{color:var(--light);background:var(--dark);border-color:var(--dark)}
+:focus-visible{outline:3px solid var(--marker);outline-offset:4px}
+nav{margin-top:1.7rem;gap:.5rem}nav button{font-weight:650}
+.tools{margin:1rem 0 1.75rem;gap:.8rem}
+label{display:grid;font-size:.84rem;font-weight:600;gap:.22rem;max-width:100%}
+select{font-size:1rem;font-weight:400;min-width:12rem}
+#play{align-self:end;margin-left:auto;min-width:8.5rem}
+.key{font-size:.86rem;color:var(--sub);margin:.5rem 0 1rem}
+.swatch{display:inline-block;width:1.2rem;height:.52rem;background:var(--fill);margin-right:.4rem}
+.mark{display:inline-block;height:1rem;border-left:3px solid var(--marker);vertical-align:middle;margin-right:.4rem}
+#plot{margin-bottom:1.25rem;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:8rem 1fr minmax(9rem,auto);align-items:center;gap:.65rem 1rem;min-height:4rem;border-bottom:1px solid var(--line)}
+.row a{font:600 .98rem var(--mono)}
+.track{height:.85rem;background:var(--soft);position:relative}
+.bar{height:100%;background:var(--fill);transform-origin:left;animation:grow .42s ease-out both}
+.pin{position:absolute;top:-.3rem;height:1.45rem;width:3px;background:var(--marker);transform:translateX(-50%)}
+b{font-variant-numeric:tabular-nums;text-align:right}
+small{font-weight:400;color:var(--sub);display:block}
+.row.active{background:var(--soft)}
+.row.active a{color:var(--marker)}
+#status{padding:.85rem 0 1rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+footer{margin-top:1rem;border-top:1px solid var(--line);justify-content:start}
+[hidden]{display:none!important}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.bar{animation:none}}
+@media(max-width:42rem){.tools{align-items:stretch}label{width:100%}#play{margin:0}.row{grid-template-columns:auto 1fr;padding:.7rem 0}.track{grid-column:1/-1;grid-row:2;margin-right:.15rem}nav button{flex:1}select{min-width:0;width:100%}}
+</style>
+</head>
+<body>
+<header><strong>DashDOM</strong><a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/BENCHMARKS.md">Method and raw data</a></header>
+<main>
+<h1>Benchmark history</h1>
+<p>Compare one workload at a time. Each row links to the measurements for that build or runner. Machine load changed between runs, so differences alone cannot establish a speedup from a code change.</p>
+<p id="loading" role="status">Loading verified measurements…</p>
+<section hidden id="study">
+<nav aria-label="Study"><button id="builds" aria-pressed="true">20 local tasks</button><button id="releases" aria-pressed="false">Release startup</button></nav>
+<div class="tools">
+<label><span id="who">Browser</span><select id="series"></select></label>
+<label>Measure<select id="measure"></select></label>
+<button id="play">▶ Play history</button>
+</div>
+<h2 id="heading"></h2>
+<div class="key"><span><i class="swatch"></i><span id="stat">Median</span></span><span id="tail"><i class="mark"></i>95th percentile</span><span id="scale"></span></div>
+<div id="plot"></div>
+<p id="status" aria-live="polite"></p>
+<p id="notes"></p>
+</section>
+</main>
+<footer><a href="https://dattadhebe.github.io/dashdom/browsers.html">Replay a six-browser round</a><a href="https://github.com/DattaDhebe/dashdom/releases">Releases</a></footer>
+<script type="application/json" id="history">null</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const caption = value => value.toLocaleString("en-US", { maximumFractionDigits:2 });
+function start(data) {
+  if (data.schema !== 1 || !data.builds.length || !data.releases.length) throw Error("Missing study");
+  let local=true, step=0, timer=null, entries=[];
+  const measures={
+    builds:[["time","Round time"],["ratio","Time relative to DashDOM"],["private","Sampled private memory"]],
+    releases:[["time","Startup time"],["idle","Idle resident memory"],["size","Executable size"]]
+  };
+  function stop() {
+    clearInterval(timer);
+    timer=null;
+    $("play").textContent="▶ Play history";
+  }
+  function pick(index) {
+    for(const row of entries)row.el.classList.remove("active");
+    const selected=entries[index];
+    selected.el.classList.add("active");
+    $("status").textContent=selected.detail;
+    step=index;
+  }
+  function draw() {
+    stop();
+    const id=$("series").value, metric=$("measure").value;
+    const timed=metric==="time", ratio=metric==="ratio", both=timed||metric==="idle";
+    const unit=timed?" ms":ratio?"×":metric==="private"?" MiB":" MB";
+    const format=n=>caption(n)+unit;
+    const rows=local?data.builds:data.releases;
+    const source=local?"browsers":"runners", key=local?"key":"runner";
+    const points=[];
+    for(const row of rows) {
+      const r=row[source].find(item=>item[key]===id);
+      if(!r)continue;
+      const [value,tail]=timed?(local?[r.median_ms,r.p95_ms]:[r.startup_median_ms,r.startup_p95_ms])
+        :ratio?[r.ratio]:metric==="private"?[r.peak_private_bytes==null?null:r.peak_private_bytes/1048576]
+        :metric==="idle"?[r.idle_resident_median_bytes/1e6,r.idle_resident_p95_bytes/1e6]:[r.executable_bytes/1e6];
+      if(value==null)continue;
+      const href=local?"https://github.com/DattaDhebe/dashdom/blob/main/docs/"+(metric==="private"?row.memory_source:row.source):r.job;
+      const label=local?row.key:"v"+row.key;
+      const detail=local?r.label+" "+r.version+" · "+row.blocks+" rounds on "+row.runner
+        :r.runner+" · "+row.samples+" launches"+(r.release_target?"":" · CI only");
+      points.push({value,tail,href,label,detail});
+    }
+    const max=Math.max(0,...points.map(p=>p.tail??p.value));
+    $("heading").textContent=$("series").selectedOptions[0].text+" · "+$("measure").selectedOptions[0].text;
+    $("stat").textContent=both?"Median":metric==="private"?"Highest observed":ratio?"Median time ratio":"File size";
+    $("tail").hidden=!both;
+    $("scale").textContent=points.length?"Scale from zero to "+format(max):"";
+    $("plot").replaceChildren();
+    entries=[];
+    for(const p of points) {
+      const el=document.createElement("div"), link=document.createElement("a"), track=document.createElement("div");
+      const bar=document.createElement("div"), value=document.createElement("b");
+      el.className="row";link.href=p.href;link.textContent=p.label;
+      track.className="track";track.setAttribute("aria-hidden","true");bar.className="bar";
+      bar.style.width=(max?100*p.value/max:0)+"%";track.append(bar);
+      value.textContent=format(p.value);
+      if(both){
+        const mark=document.createElement("i"), sub=document.createElement("small");
+        mark.className="pin";mark.style.left=(max?100*p.tail/max:0)+"%";track.append(mark);
+        sub.textContent="P95 "+format(p.tail);value.append(sub);
+      }
+      el.append(link,track,value);$("plot").append(el);
+      entries.push({el,detail:p.label+" · "+p.detail+" · "+format(p.value)});
+      for(const event of ["pointerenter","focusin"])el.addEventListener(event,()=>{if(!timer)pick(entries.findIndex(x=>x.el===el));});
+    }
+    $("play").disabled=entries.length<2;
+    if(entries.length)pick(entries.length-1);
+    else $("status").textContent="No samples for this browser. Private memory was sampled for DashDOM and Chrome.";
+    $("notes").textContent=local?(metric==="private"?"Process trees were sampled at task completion on Windows. Brief peaks between samples may be higher. 1 MiB = 1,048,576 bytes.":ratio?"Each ratio divides the browser’s median by DashDOM’s median in that same run. At 2×, that browser took twice as long.":"Each round covers 20 local tasks after warm-up on a shared Windows workstation. Startup and internet traffic are excluded.")
+    :"GitHub-hosted runners. Startup includes MCP tool discovery. Idle memory is sampled after 200 ms with no page open. P95 is the highest of five samples. 1 MB = 1,000,000 bytes.";
+  }
+  function choose(isLocal){
+    local=isLocal;
+    $("builds").setAttribute("aria-pressed",String(local));$("releases").setAttribute("aria-pressed",String(!local));
+    $("who").textContent=local?"Browser":"Runner";
+    const options=new Map();
+    for(const row of local?data.builds:data.releases)
+      for(const x of local?row.browsers:row.runners)options.set(local?x.key:x.runner,local?x.label:x.runner);
+    $("series").replaceChildren(...Array.from(options,([id,label])=>new Option(label,id)));
+    $("measure").replaceChildren(...measures[local?"builds":"releases"].map(([id,label])=>new Option(label,id)));
+    draw();
+  }
+  $("builds").onclick=()=>choose(true);$("releases").onclick=()=>choose(false);
+  $("series").onchange=$("measure").onchange=draw;
+  $("play").onclick=()=>{
+    if(timer)return stop();
+    pick(0);$("play").textContent="Ⅱ Pause";
+    timer=setInterval(()=>{pick(step+1);if(step===entries.length-1)stop();},1200);
+  };
+  choose(true);$("loading").hidden=true;$("study").hidden=false;
+}
+async function init(){
+  const embedded=JSON.parse($("history").textContent);
+  start(embedded || await (await fetch("results/history.json")).json());
+}
+init().catch(()=>{$("loading").textContent="History unavailable. Open the published page or generate a standalone copy with the benchmark command.";});
+</script>
+</body>
+</html>

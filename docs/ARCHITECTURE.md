@@ -6,6 +6,30 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 
 ![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
 
+## Optional inspection
+
+The [recorder](../integrations/devtools/) wraps calls on a single Python
+SDK tab. It records elapsed time and the outcome once per call. Explicit
+observations read the current document, request completions, console counts
+and changes since the previous revision. A new document starts its own
+clock and resets the request cursor.
+
+```mermaid
+flowchart LR
+    Client[Python workflow] --> Recorder[Recorder]
+    Recorder -->|MCP calls| Tab[Local browser tab]
+    Tab -->|Replies| Recorder
+    Recorder -->|Bounded metadata| Trace[Local JSON file]
+    Trace --> Viewer[Offline HTML inspector]
+    Trace -->|Explicit start time| Export[OTLP JSON file]
+```
+
+The browser starts no dashboard service. The client discards URLs, page
+text, argument values and error messages before exporting the trace.
+The [compatibility report](compat-summary.md) separately verifies stored
+benchmark results. It keeps local fixtures and public sites in separate
+tables.
+
 ## Client setup and access
 
 In the v1.7 development build, [setup](../src/setup.rs) prepares

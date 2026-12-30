@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- [Inspect a local session](integrations/devtools/) with the optional
+  Python recorder. Follow completions as JSON lines, review a request
+  waterfall and light DOM samples offline, or export OTLP JSON.
+  Console entries include levels and argument counts only.
+- Verify [compatibility reports](docs/compat-summary.md) and compare
+  Windows browser studies or hosted release measurements in
+  [benchmark history](docs/history.html).
+
 - Preview or create [project MCP settings](docs/CLIENTS.md#project-setup)
   for Claude Code, Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code.
   Setup defaults to a [static reader](docs/SPEC.md#native-reader) with a

@@ -49,6 +49,10 @@ jobs:
           python -B benchmarks/compat/test_collect_roster.py -v
           python -B benchmarks/compat/test_roster_reference_action.py -v
           python -B scripts/check_read_dashboard.py
+          python -B scripts/test_compat_summary.py -v
+          python -B scripts/compat_summary.py --markdown --check docs/compat-summary.md
+          python -B scripts/test_benchmark_history.py -v
+          python -B scripts/benchmark_history.py --check docs/results/history.json
           python -B scripts/render_public_reads.py --check
           python -B scripts/render_hosted.py --check
           python -B scripts/render_hosted.py docs/results/v1.4.0 --check
@@ -283,6 +287,14 @@ jobs:
           python -B integrations/clients/test_crawl_pool.py --dashdom $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/clients/test_storage.py $env:DASHDOM_BIN -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $usage = @()
+          if ($IsWindows -or $IsLinux) { $usage = @('--require-usage') }
+          python -B integrations/devtools/test_recorder.py $env:DASHDOM_BIN --require-timing --require-console --require-structure @usage -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/devtools/test_viewer.py $env:DASHDOM_BIN --require-timing --require-console --require-structure -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/devtools/test_otel.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B scripts/check_crawl.py $env:DASHDOM_BIN
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

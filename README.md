@@ -13,6 +13,10 @@ MCP. One executable runs without a separate browser, model account or API key.
 
 ## Benchmarks
 
+[Explore benchmark history](https://dattadhebe.github.io/dashdom/history.html) ·
+[Review compatibility results](docs/compat-summary.md) ·
+[Inspect a local session](integrations/devtools/)
+
 On Windows 11, the [v1.5 development build](docs/results/engine-5c0e7ed/) took
 **141.5 ms** for 20 local tasks at the median. Chrome for Testing took
 **11.2×** as long, Edge **13.5×** and Playwright Firefox **17.0×**.

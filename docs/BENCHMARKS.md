@@ -1,5 +1,11 @@
 # DashDOM measurements
 
+[Explore benchmark history](https://dattadhebe.github.io/dashdom/history.html)
+or [save a verified offline copy](../integrations/devtools/#compare-past-builds-and-releases).
+The chart separates Windows development builds from hosted release jobs.
+Run `python -B scripts/benchmark_history.py` to regenerate
+[`results/history.json`](results/history.json) after adding a study.
+
 ## Latest development measurements
 
 Each study used the same 20-task workload on a shared Windows workstation.

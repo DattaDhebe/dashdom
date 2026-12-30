@@ -2,6 +2,20 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.8 in development
+
+The [inspector](integrations/devtools/) records requests, calls, console
+metadata and sampled DOM changes. The local Windows checks covered
+451 Rust tests, a documentation test, all 22 browser tools and 987 URL
+cases. Chrome opened a trace from the current worker and Firefox exercised
+the dashboard against an earlier worker. Both checks ran offline.
+The dashboard shows completed requests at observation time. Process
+sampling is limited to Linux and Windows. No collector received traces.
+
+[Benchmark history](docs/history.html) replays measured values. The
+[compatibility summary](docs/compat-summary.md) keeps public reads and
+local test cases separate.
+
 ## Version 1.7 in development
 
 The [setup command](docs/CLIENTS.md#project-setup) generated five

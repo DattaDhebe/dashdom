@@ -631,6 +631,16 @@ impl Browser {
         Ok(self.remember(self.state()?.read(Dom::snapshot)?))
     }
 
+    /// Build the optional light DOM outline and the snapshot at the same turn boundary.
+    pub(crate) fn snapshot_with_structure(&self) -> Result<Value, BrowserError> {
+        let (page, outline) = self
+            .state()?
+            .read(|dom| (dom.snapshot(), dom.structure()))?;
+        let mut result = json!(self.remember(page));
+        result["structure"] = outline;
+        Ok(result)
+    }
+
     /// Read a bounded content and interaction overview in one document revision.
     pub fn overview(&self, revision: Option<u64>) -> Result<document::Overview, BrowserError> {
         self.read_page(0, revision, Dom::overview)
@@ -767,13 +777,16 @@ impl Browser {
         document_id: Option<u64>,
         after: u64,
         include_document: bool,
+        timing: bool,
+        console: bool,
     ) -> Result<Value, BrowserError> {
         let state = self.state()?;
         let scheduled = state.scheduled();
-        let (generation, document) = state.read(|dom| {
+        let (generation, document, console_entries) = state.read(|dom| {
             (
                 dom.generation,
                 include_document.then(|| (crate::security::redact_url(&dom.url), dom.revision)),
+                console.then(|| state.console_snapshot()),
             )
         })?;
         if document_id.is_some_and(|id| id != generation) || (after > 0 && document_id.is_none()) {
@@ -782,9 +795,12 @@ impl Browser {
         let mut result = self
             .network
             .events
-            .read(after, scheduled)
+            .snapshot(after, scheduled, timing)
             .ok_or(BrowserError::UnknownRevision)?;
         result["document_id"] = json!(generation);
+        if let Some(entries) = console_entries {
+            result["console"] = entries;
+        }
         if let Some((url, revision)) = document {
             result["document_url"] = json!(url);
             result["document_revision"] = json!(revision);
