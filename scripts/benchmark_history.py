@@ -22,11 +22,6 @@ import render_hosted
 from replay_windows_build import ENGINES, verified
 
 COMMIT = "https://github.com/DattaDhebe/dashdom/commit/"
-SYSTEMS = {
-    "Linux x64": ("Linux", "x86_64"), "Linux ARM64": ("Linux", "aarch64"),
-    "macOS x64": ("Darwin", "x86_64"), "macOS ARM64": ("Darwin", "arm64"),
-    "Windows x64": ("Windows", "AMD64"), "Windows ARM64": ("Windows", "ARM64"),
-}
 
 
 def require(ok, message):
@@ -86,22 +81,19 @@ def release(folder):
         for row in rows:
             row["runner"] = aliases.get(row["runner"], row["runner"])
         rows.sort(key=lambda r: list(render_hosted.PLATFORMS).index(r["runner"]))
-    require(len({r["job"] for r in rows}) == len(rows), "Repeated runner job")
-    # The hosted verifier binds six exact runners, targets, job URLs,
-    # memory metrics, idle delay and both medians to the five samples.
+    # Shared validation binds each release build to its runner, target and job
+    # and verifies both medians against the five launch samples.
     runners = []
     for row, checked in zip(rows, render_hosted.rows(report), strict=True):
         runner, job, times, median_ms, _, _ = checked
         m = row["measurement"]
-        require((m["system"], m["architecture"]) == SYSTEMS[runner] and m["build_label"] == "release"
-                and m["startup_scope"] == "process launch through MCP initialize and tools/list",
-                "Inconsistent runner or startup scope")
+        require(m["startup_scope"] == "process launch through MCP initialize and tools/list",
+                "Inconsistent startup scope")
         for sample in m["samples"]:
             require(all(type(sample[k]) is int and sample[k] > 0 for k in ("startup_ns", "idle_resident_bytes")),
                     "Invalid launch sample")
         metrics = m["metrics"]
-        require(type(metrics["executable_bytes"]) is int and metrics["executable_bytes"] > 0
-                and m["targets_strictly_below"] == TARGETS_BELOW
+        require(m["targets_strictly_below"] == TARGETS_BELOW
                 and set(m["met"]) == set(TARGETS_BELOW)
                 and all(m["met"][k] is (metrics[k] < target) for k, target in TARGETS_BELOW.items()),
                 "Inconsistent release measurements")

@@ -26,6 +26,29 @@ class RebuildTests(unittest.TestCase):
             b["measurement"]["executable_sha256"] = a["measurement"]["executable_sha256"]
         self.assertEqual(compare(self.a, self.b)["matches"], 6)
 
+    def test_matching_wrong_runner_labels_are_rejected(self):
+        for runner, key, bad in (("Windows ARM64", "architecture", "AMD64"),
+                                 ("macOS x64", "system", "Linux")):
+            pair = deepcopy((self.a, self.b))
+            for report in pair:
+                row = next(row for row in report["results"] if row["runner"] == runner)
+                row["measurement"][key] = bad
+            with self.subTest(runner=runner), self.assertRaisesRegex(ValueError, runner):
+                compare(*pair)
+
+    def test_jobs_must_be_distinct_within_and_across_runs(self):
+        row = self.b["results"][1]
+        row["job"] = self.b["results"][0]["job"]
+        with self.assertRaisesRegex(ValueError, "distinct job"):
+            compare(self.a, self.b)
+        reused = self.a["results"][0]["job"].rsplit("/", 1)[1]
+        row["job"] = f"{self.b['run']}/job/{reused}"
+        with self.assertRaisesRegex(ValueError, "separate workflow runs and jobs"):
+            compare(self.a, self.b)
+        row["job"] = f"{self.b['run']}/job/0{reused}"
+        with self.assertRaisesRegex(ValueError, "measurement metadata"):
+            compare(self.a, self.b)
+
     def test_identity(self):
         for key, value in (("commit", "c" * 40), ("version", "1.0.1"), ("run", self.a["run"])):
             with self.subTest(key=key), self.assertRaises(ValueError):

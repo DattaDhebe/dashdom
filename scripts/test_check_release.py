@@ -48,6 +48,29 @@ class TestRelease(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.inventory(name)
 
+    def test_release_measurements_include_the_ci_only_runner(self):
+        source = (release.render_hosted.ROOT / "docs/results/v1.5.0/hosted.json").read_bytes()
+        release.check_measurements(json.loads(source))
+        for change, reason in (
+            (lambda row: row.update(architecture="AMD64"), "architecture"),
+            (lambda row: row.update(system="Linux"), "system"),
+            (lambda row: row.update(build_label="debug"), "release builds"),
+            (lambda row: row["metrics"].update(executable_bytes=0), "positive executable size"),
+            (lambda row: row["metrics"].update(executable_bytes=True), "positive executable size"),
+            (lambda row: row["met"].update(executable_bytes=int(row["met"]["executable_bytes"])),
+             "Incorrect targets"),
+        ):
+            report = json.loads(source)
+            arm = report["results"][-1]
+            self.assertIsNone(arm["release_target"])
+            change(arm["measurement"])
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
+                release.check_measurements(report)
+        report = json.loads(source)
+        report["results"][-1]["job"] = report["results"][-2]["job"]
+        with self.assertRaisesRegex(ValueError, "distinct job"):
+            release.check_measurements(report)
+
     def test_inventory_is_versioned_and_bound_to_the_tag(self):
         for version in ("1.4.0", "1.8.9"):
             manifests = release.inventory(version)

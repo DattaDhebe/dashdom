@@ -14,6 +14,11 @@ PLATFORMS = {
     "macOS x64": "darwin-x64", "macOS ARM64": "darwin-arm64",
     "Windows x64": "win32-x64", "Windows ARM64": None,
 }
+SYSTEMS = {
+    "Linux x64": ("Linux", "x86_64"), "Linux ARM64": ("Linux", "aarch64"),
+    "macOS x64": ("Darwin", "x86_64"), "macOS ARM64": ("Darwin", "arm64"),
+    "Windows x64": ("Windows", "AMD64"), "Windows ARM64": ("Windows", "ARM64"),
+}
 
 
 def rows(data):
@@ -21,12 +26,18 @@ def rows(data):
         raise ValueError("invalid version")
     if [row["runner"] for row in data["results"]] != list(PLATFORMS):
         raise ValueError("expected six distinct runners in platform order")
-    if not re.fullmatch(r"https://github\.com/DattaDhebe/dashdom/actions/runs/[0-9]+", data["run"]):
+    if not re.fullmatch(r"https://github\.com/DattaDhebe/dashdom/actions/runs/[1-9][0-9]*", data["run"]):
         raise ValueError("expected a DashDOM Actions run")
+    if len({row["job"] for row in data["results"]}) != len(PLATFORMS):
+        raise ValueError("expected a distinct job for each runner")
     for row in data["results"]:
         m = row["measurement"]
+        if (m.get("system"), m.get("architecture")) != SYSTEMS[row["runner"]]:
+            raise ValueError(f"system or architecture differs from runner {row['runner']}")
+        if m.get("build_label") != "release":
+            raise ValueError("expected release builds")
         if (row["release_target"] != PLATFORMS[row["runner"]] or
-                not re.fullmatch(re.escape(data["run"]) + r"/job/\d+", row["job"]) or
+                not re.fullmatch(re.escape(data["run"]) + r"/job/[1-9][0-9]*", row["job"]) or
                 m["version"] != data["version"] or m["pages_loaded"] != 0 or
                 m["idle_delay_ms"] != 200 or m["status"] != "measured" or
                 not re.fullmatch("[0-9a-f]{64}", m["executable_sha256"])):
@@ -34,6 +45,8 @@ def rows(data):
         if m["idle_metric"] != ("working set" if row["runner"].startswith("Windows") else "RSS"):
             raise ValueError("unexpected memory metric")
         metrics = m["metrics"]
+        if type(metrics.get("executable_bytes")) is not int or metrics["executable_bytes"] <= 0:
+            raise ValueError("expected a positive executable size in bytes")
         times = [sample["startup_ns"] / 1e6 for sample in m["samples"]]
         memory = [sample["idle_resident_bytes"] for sample in m["samples"]]
         if (len(times) != 5 or not all(x > 0 and math.isfinite(x) for x in times + memory) or
