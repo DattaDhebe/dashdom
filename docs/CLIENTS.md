@@ -74,7 +74,7 @@ access disabled. Review submissions and treat page output as untrusted.
 
 ## Project setup
 
-The v1.7 development build includes a project configuration command.
+DashDOM v1.7.0 includes a project configuration command.
 Run it in the project you want to connect, or pass `--project DIR`.
 The first command previews the files. The second creates missing ones.
 

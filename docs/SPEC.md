@@ -1,4 +1,4 @@
-# DashDOM v1.6.0 reference
+# DashDOM v1.7.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -16,7 +16,7 @@ are opt-in. Earlier versions retain their original defaults.
 
 ## Native reader
 
-The v1.7 development build adds `dashdom mcp --access reader`. This
+DashDOM v1.7.0 adds `dashdom mcp --access reader`. This
 separate MCP server exposes only `dashdom_read`. The [setup command](CLIENTS.md#project-setup)
 selects it by default. Existing callers of `dashdom mcp` keep the full
 browser contract below. Tool arguments cannot switch profiles.

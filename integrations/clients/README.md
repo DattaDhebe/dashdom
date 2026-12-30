@@ -16,13 +16,13 @@ It uses the matching source checkout and a local DashDOM executable.
 For native crawls across multiple sites, the [crawl scheduler](CRAWL_POOL.md)
 limits concurrent sites per domain and keeps separate exports and checkpoints.
 
-## Try the v1.7 SDKs in development
+## Install the SDKs
 
-The development wheel and npm tarball include the client and a native
-executable. The packaging tests use local fixtures. They verify package
-contents and imports separately from installation with a real engine.
-These examples assume you already have trusted v1.7.0 development artifacts
-in `dist/`. They require no public registry release.
+Starting with v1.7.0, the platform wheel and npm tarball include the
+client and the native executable. Download the files for your language
+from the [v1.7.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.7.0)
+into `dist/`. Check the wheel against `SHA256SUMS-installers` and the
+npm archive against `SHA256SUMS` before installing.
 
 Run the command for your language in a fresh environment outside this
 source directory. Use the wheel that matches your platform.

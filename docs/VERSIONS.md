@@ -190,7 +190,7 @@ protocol tests. Live deployments remain unverified.
 The [read plan helper](../integrations/workflows/) validates up to eight
 static reads before dispatch. [Session helpers](../integrations/clients/#handling-changing-pages)
 recover stale text reads and reject reused click IDs within a single client.
-The current stable release predates these changes.
+See the [upgrade checks](CLIENTS.md#verify-installed-python-and-node-sdks) for both clients.
 
 1. Provide a single installation command with discovery, an explicit
    selection of clients and configurable permission profiles. Preserve
