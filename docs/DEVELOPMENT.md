@@ -231,6 +231,48 @@ project pages do not count toward the public website target.
    answers and record all attempts. The static replay, scripted examples
    and local automation suite answer different questions.
 
+## Source inventory and signed provenance
+
+The v1.9 development branch builds a CycloneDX 1.5 inventory from
+`Cargo.toml` and `Cargo.lock`. It includes every locked crates.io package,
+registry checksum and dependency edge across targets and features. The
+source hashes normalize line endings to LF. This inventory excludes
+toolchains, system libraries, separately bundled code and other ecosystems.
+It cannot establish which packages the linker retained.
+
+```sh
+python -B scripts/source_sbom.py --output source.cdx.json
+python -B scripts/source_sbom.py --check source.cdx.json
+python -B scripts/test_source_sbom.py
+python -B scripts/test_check_release.py
+```
+
+For release tags from v1.9.0, the [primary build workflow](../.github/workflows/ci.yml)
+checks the manifest and requests signed provenance for its 15 files before
+publication. This includes the five native archives and their checksums,
+the aggregate checksum file, MCP bundle, server metadata, npm archive and
+source inventory. Only the tag job in the public repository receives
+attestation permissions. A successful branch build cannot verify signing.
+Secondary installers and container exports have separate workflows.
+
+For an attested release, set `TAG` to the expected tag, `COMMIT` to its
+independently verified full commit ID and `ASSET` to the local path of each
+primary download. Use [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
+before launching a program from it.
+
+```sh
+gh attestation verify "$ASSET" --repo DattaDhebe/dashdom \
+  --signer-workflow DattaDhebe/dashdom/.github/workflows/ci.yml \
+  --source-ref "refs/tags/$TAG" --source-digest "$COMMIT" \
+  --deny-self-hosted-runners
+```
+
+The [offline release check](../scripts/check_release.py) regenerates
+the inventory from the tagged Cargo files. It checks local bytes and
+published checksums separately from signature verification. Verify that
+both checks pass. Provenance identifies the build workflow and source.
+It gives no independent assessment of the software or its isolation.
+
 ## Publishing each version
 
 1. Put one release version, its changelog, limitations and source changes

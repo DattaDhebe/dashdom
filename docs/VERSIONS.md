@@ -217,6 +217,11 @@ on Linux and Windows. OTLP export writes a local file.
 
 ## v1.9.0 · Production readiness
 
+The [migration guide](MIGRATION.md) covers staged upgrades, shutdown
+and rollback. The [inventory and provenance checks](DEVELOPMENT.md#source-inventory-and-signed-provenance)
+cover locked Rust sources and the primary build. Signing still needs a
+tagged run. The seven-day trial and independent workflow review remain open.
+
 1. Verify crash recovery, cancellation, graceful shutdown, persistent
    crawls, quota enforcement and startup configuration validation.
 2. Maintain dependencies, verify reproducible builds and issue signed

@@ -57,6 +57,7 @@ jobs:
           python -B scripts/render_hosted.py --check
           python -B scripts/render_hosted.py docs/results/v1.4.0 --check
           python -B scripts/test_check_release.py
+          python -B scripts/test_source_sbom.py
           python -B scripts/test_package_wheel.py
           python -B docs/results/quickjs-installer/replay.py
           python -B scripts/check_parser_reports.py
@@ -458,6 +459,8 @@ jobs:
           (cd dist && sha256sum -c --strict ./*.sha256)
           python3 -B scripts/package_npm.py dist "$version"
           python3 -B scripts/package_mcpb.py dist "$version"
+          python3 -B scripts/source_sbom.py --output "dist/dashdom-$version.cdx.json"
+          python3 -B scripts/source_sbom.py --check "dist/dashdom-$version.cdx.json"
           unzip -q "dist/dashdom-$version.mcpb" -d "$RUNNER_TEMP/mcp"
           npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/npm" "$PWD/dist/dashdom-$version.tgz"
           test "$("$RUNNER_TEMP/mcp/server/dashdom" --version)" = "dashdom $version"
@@ -466,7 +469,7 @@ jobs:
           node examples/mcp-client/check.mjs "$RUNNER_TEMP/mcp/server/dashdom"
           node examples/mcp-client/check.mjs "$RUNNER_TEMP/npm/node_modules/.bin/dashdom"
           cd dist
-          sha256sum ./*.mcpb ./*.tgz server.json > SHA256SUMS
+          sha256sum ./*.mcpb ./*.tgz ./*.cdx.json server.json > SHA256SUMS
           cat ./*.sha256 >> SHA256SUMS
           sha256sum -c --strict SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -477,8 +480,34 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-  release:
+  attest:
     needs: bundle
+    if: github.repository == 'DattaDhebe/dashdom' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: dist
+      - name: Check the primary release files before signing
+        working-directory: dist
+        run: |
+          sha256sum --check --strict SHA256SUMS
+          test -s "dashdom-${GITHUB_REF_NAME#v}.cdx.json"
+          test "$(find . -type f | wc -l)" -eq 15
+      - name: Sign provenance for all files from the tagged build
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: 'dist/*'
+          create-storage-record: false
+
+  release:
+    needs: attest
     if: github.repository == 'DattaDhebe/dashdom' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10

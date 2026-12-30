@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_npm import NOTICES, SDK_ENTRY, TARGETS, read_archives, release_version
 from package_wheel import TAGS
 import render_hosted
+import source_sbom
 
 REPO = "https://github.com/DattaDhebe/dashdom"
 TARGETS_BELOW = dict(startup_median_ms=20, idle_resident_median_bytes=20_000_000, executable_bytes=15_000_000)
@@ -29,6 +30,8 @@ def inventory(version):
     prefix = f"dashdom-{version}"
     native = {f"{prefix}-{t}." + ("zip" if p == "win32-x64" else "tar.gz") for p, t in TARGETS.items()}
     primary = native | {prefix + ".mcpb", prefix + ".tgz", "server.json"}
+    if release_version(version) >= (1, 9, 0):
+        primary.add(prefix + ".cdx.json")
     wheels = {f"{prefix}-py3-none-{tag}.whl" for tag in TAGS.values()}
     installers = wheels | {f"{prefix}-winget.zip", f"{prefix}-1.aarch64.rpm", f"{prefix}-1.x86_64.rpm",
                            f"dashdom_{version}-1_amd64.deb", f"dashdom_{version}-1_arm64.deb"}
@@ -105,6 +108,19 @@ def check_sdk(archive, sources):
         require(read_member(archive, name, len(data)) == data, f"SDK mismatch for {name}")
 
 
+def check_source_inventory(folder, version, commit):
+    if release_version(version) < (1, 9, 0):
+        return
+    require(re.fullmatch(r"[0-9a-f]{40}", commit), "Expected the verified release commit")
+    sources = [subprocess.check_output(["git", "show", f"{commit}:{name}"], cwd=render_hosted.ROOT,
+                                       encoding="utf-8") for name in ("Cargo.toml", "Cargo.lock")]
+    expected = source_sbom.generate_files(*sources)
+    require(json.loads(expected)["metadata"]["component"]["version"] == version,
+            "Release and tagged Cargo versions differ")
+    with (folder / f"dashdom-{version}.cdx.json").open("rb") as source:
+        require(source.read(len(expected) + 1) == expected, "Inventory differs from the tagged Cargo sources")
+
+
 def verify(folder, metadata, hosted, registry):
     version = hosted["version"]
     hashes = check_assets(version, metadata, folder)
@@ -117,6 +133,7 @@ def verify(folder, metadata, hosted, registry):
     commit = subprocess.check_output(["git", "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}"],
                                      cwd=render_hosted.ROOT, text=True).strip()
     require(hosted["commit"] == commit, "Local tag and measured source differ")
+    check_source_inventory(folder, version, commit)
     executables = {r["release_target"]: r["measurement"]["executable_sha256"]
                    for r in hosted["results"] if r["release_target"]}
     sizes = {r["release_target"]: r["measurement"]["metrics"]["executable_bytes"] for r in hosted["results"]}

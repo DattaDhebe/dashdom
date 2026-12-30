@@ -2,6 +2,16 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Version 1.9 in development
+
+The [SDKs](integrations/clients/README.md#closing-a-worker) bound pending
+requests and shutdown. Regression tests cover blocked writes, late
+replies, process termination and cleanup failures. The read pool stops
+intake when worker cleanup fails. See the [migration guide](docs/MIGRATION.md)
+and the [source inventory](docs/DEVELOPMENT.md#source-inventory-and-signed-provenance).
+Signing the primary bundle requires a tag. The seven-day stability test,
+independent review and 1,000-workflow acceptance study remain open.
+
 ## Version 1.8 in development
 
 The [inspector](integrations/devtools/) records requests, calls, console

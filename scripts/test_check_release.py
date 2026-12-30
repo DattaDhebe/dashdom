@@ -7,6 +7,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,11 +41,33 @@ class TestRelease(unittest.TestCase):
         return release.check_assets(self.version, self.metadata, self.folder)
 
     def test_complete_inventory(self):
-        self.assertEqual(len(self.hashes), 29)
+        self.assertEqual(len(self.hashes), 30)
+        self.assertIn("dashdom-1.99.0.cdx.json", self.hashes)
         self.assertEqual(self.check(), self.hashes)
         for name in ["v1.99.0", "1.99.0-rc1", "../a", "1..0"]:
             with self.assertRaises(ValueError):
                 release.inventory(name)
+
+    def test_inventory_is_versioned_and_bound_to_the_tag(self):
+        for version in ("1.4.0", "1.8.9"):
+            manifests = release.inventory(version)
+            self.assertEqual(len(set(manifests).union(*manifests.values())), 29)
+            release.check_source_inventory(self.folder, version, "")
+        commit = "a" * 40
+        version = "1.9.0"
+        path = self.folder / "dashdom-1.9.0.cdx.json"
+        manifest = ('[package]\nname="dashdom"\nversion="1.9.0"\n'
+                    'description="Sample"\nlicense="MIT"\nrepository="https://example.org/"\n[dependencies]\n')
+        lock = 'version=4\n[[package]]\nname="dashdom"\nversion="1.9.0"\n'
+        expected = release.source_sbom.generate_files(manifest, lock)
+        with patch.object(release.subprocess, "check_output", side_effect=[manifest, lock] * 2) as read:
+            path.write_bytes(expected)
+            release.check_source_inventory(self.folder, version, commit)
+            self.assertEqual([call.args[0][-1] for call in read.call_args_list],
+                             [commit + ":Cargo.toml", commit + ":Cargo.lock"])
+            path.write_bytes(expected + b"extra")
+            with self.assertRaisesRegex(ValueError, "Inventory differs"):
+                release.check_source_inventory(self.folder, version, commit)
 
     def test_wrong_release_or_unpublished_files(self):
         for field, bad in [("tag_name", "v1.0.0"), ("draft", True), ("prerelease", True), ("html_url", "")]:

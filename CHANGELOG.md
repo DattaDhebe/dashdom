@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Bound shutdown in the Python and Node.js clients. Reject late work
+  and stop the read pool when a worker cannot be retired. Review the
+  [migration guide](docs/MIGRATION.md) before upgrading.
+- Generate a reproducible CycloneDX inventory of locked Rust sources.
+  Require [signed provenance](docs/DEVELOPMENT.md#source-inventory-and-signed-provenance)
+  for primary downloads in the tagged release workflow.
+
 - [Inspect a local session](integrations/devtools/) with the optional
   Python recorder. Follow completions as JSON lines, review a request
   waterfall and light DOM samples offline, or export OTLP JSON.
