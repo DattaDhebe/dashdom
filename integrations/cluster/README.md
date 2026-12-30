@@ -27,9 +27,16 @@ workspace and actor, and owns the worker commands. Keep this configuration
 out of agent prompts. A new run needs a unique revision. Never reuse a
 revision after a restart or change the approved resources within a run.
 
+Workspace names, actor names, resource slots, endpoint names and job IDs
+must match `[a-z][a-z0-9_-]{0,31}`. The revision must match
+`[A-Za-z0-9_-]{1,64}`. A fresh UUID in hexadecimal works for the revision.
+
 ```python
+from uuid import uuid4
 from integrations.cluster.coordinator import Coordinator, Endpoint
 
+run_id = uuid4().hex
+# Configure the worker with this revision before dispatch.
 # The operator provides an absolute executable path and fixed arguments.
 endpoint = Endpoint("team", worker_command)
 queue = Coordinator(
@@ -99,6 +106,10 @@ distinct jobs over its lifetime. Drain the run and allocate a new revision
 before admitting more. All state is in memory. A host that needs crash
 recovery must keep its own durable record of admissions and reconcile
 unfinished work before starting a new run.
+
+Within each workspace, `quota` caps the combined number of queued and
+running jobs. It also sets a separate cap on retained reply bodies.
+Set `active` between 1 and `quota` to limit how many jobs run at once.
 
 Reply retention defaults to five minutes. The 4 MiB reply budget is divided
 equally among workspaces. Older bodies can be evicted earlier under pressure.

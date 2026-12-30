@@ -13,6 +13,10 @@ alone. Keep the raw SDK, approval callback, command line and MCP server
 private. Only use a page the operator trusts. A named button can run
 arbitrary page logic, including navigation and form submission.
 
+Actor names, button slots and action IDs must match
+`[a-z][a-z0-9_-]{0,31}`. Assign one ID per intended action and keep it
+if the same request arrives again. A plain UUID may start with a digit.
+
 ## Host example
 
 The host has already opened an approved page in `tab`. This example uses
@@ -20,6 +24,7 @@ a human-operated terminal. For a service, show the same fields in an
 authenticated review interface separate from the agent.
 
 ```python
+from uuid import uuid4
 from integrations.workflows.reviewed_tab import Button, ReviewedTab, ApprovalError
 
 def confirm(prompt):
@@ -36,6 +41,8 @@ review = ReviewedTab(
     ask_human=confirm,
     ttl_seconds=60,
 )
+# Generate and store this ID once when the host accepts a new request.
+host_action_id = "a" + uuid4().hex[:31]
 try:
     result = review.request(authenticated_actor, host_action_id, "keep")
 except ApprovalError as error:

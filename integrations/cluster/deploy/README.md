@@ -53,8 +53,8 @@ the build. The image checks the native MCP reader handshake as UID 65532.
 The handshake only discovers tools. The native origin policy rejects the
 reserved example hostname during startup, so the smoke check supplies
 that origin only when it expects a denial. The image contains no
-workspace configuration. On the coordinator host set
-`WORKER_CONFIG` to the absolute path of your JSON copy. For the Docker
+workspace configuration. On the coordinator host, export
+`WORKER_CONFIG` with the absolute path of your JSON copy. For the Docker
 bind mount, make that file readable by UID 65532. A mode 0444 file inside
 a private operator directory is one option.
 
@@ -102,8 +102,8 @@ starts a single worker process with `kubectl exec -i` and no TTY.
 Use a dedicated namespace named `dashdom-workers` with a network policy
 provider. Preload the verified image under the manifest's local name on
 eligible Linux nodes or replace that name with its preloaded digest.
-Set `KUBE_CONTEXT` to the operator's existing context. Run the following
-only when deploying to that namespace.
+Export `KUBE_CONTEXT` with the name of the operator's existing context.
+Run the following only when deploying to that namespace.
 
 ~~~sh
 kubectl --context="$KUBE_CONTEXT" apply -f "$deploy/deny-network.json"
@@ -125,7 +125,9 @@ that Pod. Do not give agents cluster or Docker access.
 
 ## Dispatch one claim
 
-Run this Python example from the checkout root. The default Docker command
+Run this Python example from the checkout root in the shell where you
+exported the variables. The example expects workspace `team` and resource
+slot `guide` in the worker configuration. The default Docker command
 and the commented Kubernetes alternative assume Linux client paths. Supply
 `executable=` to use another trusted absolute path. The host must authenticate
 the actor before calling `submit`.
