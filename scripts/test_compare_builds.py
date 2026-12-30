@@ -17,6 +17,23 @@ SAMPLES = COST / "samples.jsonl.gz"
 REPORT = COST / "report.json"
 
 
+class PublishedWindowsComparisonTests(unittest.TestCase):
+    def test_warm_comparison_uses_both_release_executables(self):
+        results = builds.ROOT / "docs/results"
+        folder = results / "v2.0.2/warm"
+        report = builds.replay(folder / "observations.jsonl.gz")
+        self.assertEqual(report, json.loads((folder / "report.json").read_bytes()))
+        for side, version in (("baseline", "2.0.1"), ("candidate", "2.0.2")):
+            with self.subTest(version=version):
+                package = json.loads((results / ("v" + version) / "packages.json").read_bytes())
+                worker = report["run"]["builds"][side]
+                self.assertEqual(package["version"], version)
+                self.assertEqual(worker["server"], {"name": "dashdom", "version": version})
+                self.assertEqual(worker["sha256"], package["executables"]["win32-x64"])
+                measured = report["results"][side]
+                self.assertEqual((measured["rounds"], measured["private_samples"]), (80, 1600))
+
+
 class BuildComparisonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

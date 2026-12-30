@@ -63,6 +63,10 @@ Including process launch and MCP initialization, the median fell from
 [See the paired results](docs/results/v2.0.2/#ten-concurrent-javascript-opens)
 or [repeat the test](benchmarks/compat/STARTUP.md).
 
+In a [separate comparison of warm sessions](docs/results/v2.0.2/#matched-warm-sessions),
+the timing difference between the two ZIPs was inconclusive. The highest
+sampled private memory rose from 8.36 to 8.83 MiB.
+
 ### Startup on six platforms
 
 [![DashDOM v2.0.2 on six shared GitHub runners. Median startup ranged from 3.47 ms to 11.90 ms over five launches per runner.](docs/results/v2.0.2/hosted.svg)](docs/results/v2.0.2/#hosted-process-measurements)

@@ -144,6 +144,45 @@ recorded a lower P95 of 189.7 ms and lower sampled private memory of
 7.8 MiB. The two warm trials cannot establish how much the patch changed
 steady-state performance.
 
+### Matched warm sessions
+
+To check whether the startup improvement persisted in warm sessions,
+we ran both Windows ZIPs together in a separate experiment. **The warm
+timing difference was inconclusive.** Both 95% intervals include 1.
+
+Each schedule kept two workers open. After one warm-up, both workers
+ran the same 20 local tasks in each of 40 rounds. Each version ran
+first in 20 rounds. The memory pass ran separately, one worker at a time,
+and reversed the order of versions for the second schedule.
+
+| Windows x64 ZIP | Median per round | P95 per round | Highest sampled private memory |
+| --- | ---: | ---: | ---: |
+| v2.0.1 | 119.2 ms | 175.4 ms | 8.36 MiB |
+| v2.0.2 | 117.4 ms | 142.6 ms | 8.83 MiB |
+
+Each version completed 1,600 timed tasks and another 1,600 tasks for memory
+sampling. The highest sampled private memory rose by 480 KiB. Brief peaks
+between task completions can go unobserved.
+
+| Schedule seed | Rounds where v2.0.2 finished sooner | Median time ratio | 95% bootstrap interval |
+| --- | ---: | ---: | ---: |
+| 375923 | 22/40 | 0.949 | 0.925–1.023 |
+| 887419 | 24/40 | 0.978 | 0.953–1.024 |
+
+This test divides v2.0.2 time by v2.0.1 time within each round. A ratio
+below 1 favors v2.0.2. Each interval uses 10,000 resamples of that
+schedule's paired ratios. The ten-session test below reports speedup
+with the versions in the opposite order.
+
+Inspect the [observations](warm/observations.jsonl.gz) and [report](warm/report.json).
+Use the [paired runner](../../../scripts/compare_builds.py) to replay the
+workload or the test suite to check both ZIP hashes against the package records.
+
+```sh
+python -B scripts/compare_builds.py --replay docs/results/v2.0.2/warm/observations.jsonl.gz
+python -B scripts/test_compare_builds.py
+```
+
 ### Ten concurrent JavaScript opens
 
 ![Median reply times for ten simultaneous local pages. The final verified reply arrived at 108.3 ms in v2.0.1 and 51.7 ms in v2.0.2.](startup/tabs.svg)
