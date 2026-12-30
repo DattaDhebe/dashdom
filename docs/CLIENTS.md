@@ -1,11 +1,11 @@
 # Connect an AI agent
 
-Check the connected server with `tools/list`. DashDOM v1.6.0 includes
+Check the connected server with `tools/list`. DashDOM v1.7.0 includes
 [`dashdom_workflow`](SPEC.md#one-call-workflows) for one-call extraction
 and [`dashdom_network`](SPEC.md#network-completions) to inspect completed
 requests.
 
-For DashDOM v1.6.0, choose the connection that fits the client.
+For DashDOM v1.7.0, choose the connection that fits the client.
 
 | Client | Connection and session behavior |
 | --- | --- |
@@ -13,7 +13,7 @@ For DashDOM v1.6.0, choose the connection that fits the client.
 | Playwright | [Connect over CDP](../integrations/cdp/PLAYWRIGHT.md) and use native role, text, label and CSS locators. Each page has its own worker and independent storage. |
 | Python or Node.js | [Use the local clients](../integrations/clients/) to save named tabs, read structured data or act on a live page. |
 
-The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.6.0.zip)
+The [source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.7.0.zip)
 contains the Python launchers. Point them at a matching installed executable
 or follow the [source build instructions](DEVELOPMENT.md).
 
@@ -397,16 +397,15 @@ After publication of a stable release starting with v1.7.0, place its
 matching platform wheel and `dashdom-VERSION.tgz` in `downloads`. Use a
 trusted copy of the same release's `packages.json` from the repository or
 the output of the [full release check](../scripts/check_release.py).
-For example, once the v1.7.0 files and report are available, run
+For v1.7.0, run
 
 ```sh
 python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json
 ```
 
 To test an upgrade, place the previous version's host wheel and npm
-tarball in the same directory and add `--previous-record`. Choose an
-earlier stable release starting with v1.6.0. For example, to check
-the upgrade from v1.6.0 to v1.7.0 once both reports are available, run
+tarball in the same directory and add `--previous-record`. The earliest
+supported starting release is v1.6.0. To upgrade from v1.6.0 to v1.7.0, run
 
 ```sh
 python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json --previous-record docs/results/v1.6.0/packages.json
