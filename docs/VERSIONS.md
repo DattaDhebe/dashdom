@@ -178,6 +178,9 @@ install local Python and Node packages without a package registry and test
 both [one-page reads](../integrations/clients/#one-page-reads) and browser
 sessions. [Matched trials](results/agent-sdk/) track cost on the existing
 browser workload.
+The [adapter tests](../integrations/frameworks/#verification) cover five
+installed framework libraries. The Ollama and n8n examples have local
+protocol tests. Live deployments remain unverified.
 The current stable release predates these changes.
 
 1. Provide a single installation command with discovery, an explicit

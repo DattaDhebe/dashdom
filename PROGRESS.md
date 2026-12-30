@@ -29,6 +29,12 @@ In two [paired trials](docs/results/agent-sdk/), the full browser showed
 no conclusive timing change. The highest private memory sample increased
 by 28 KiB and the optimized executable grew by 195.5 KiB.
 
+The [framework checks](integrations/frameworks/#verification) used
+installed Python and JavaScript LangChain tools, LlamaIndex, CrewAI and
+AutoGen on Windows. Each read used the packaged engine. Separate tests
+used a simulated Ollama endpoint and a simulated worker behind the real
+HTTP bridge for n8n. No live model or n8n instance participated.
+
 ## Version 1.6 in development
 
 Across successive builds, all four engines agreed on [73 of 74 local

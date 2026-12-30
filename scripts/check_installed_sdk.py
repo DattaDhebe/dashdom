@@ -62,7 +62,7 @@ console.log('Installed Node SDK checked both MCP access modes.');
 """
 
 
-def check(binary, uv):
+def check(binary, uv, python_frameworks=None, node_frameworks=None):
     machine = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}
     host = sys.platform + '-' + machine[platform.machine().lower()]
     npm_cli = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
@@ -71,7 +71,8 @@ def check(binary, uv):
         raise RuntimeError("Expected Node, npm and a supported native distribution platform")
     # Test the forthcoming SDK layout even while Cargo.toml names an earlier stable release.
     # These single-host fixtures stay in this temporary directory for the entire run.
-    with TemporaryDirectory(prefix='dashdom-sdk-') as folder:
+    # Node resolves optional dependencies from the consumer's parent.
+    with TemporaryDirectory(prefix='dashdom-sdk-', dir=node_frameworks) as folder:
         root = Path(folder)
         source = binary.read_bytes()
         version = '1.7.0'
@@ -115,11 +116,23 @@ def check(binary, uv):
                 thread.join(timeout=5)
             if server.requests != [('/python', None), ('/node', None)]:
                 raise RuntimeError('Unexpected requests from installed SDK fixtures')
+        adapters = Path(__file__).resolve().parents[1] / 'integrations' / 'frameworks'
+        if node_frameworks:
+            for name in ('langchain.mjs', 'test_langchain.mjs'):
+                shutil.copyfile(adapters / name, root / name)
+            subprocess.run([node, 'test_langchain.mjs'], cwd=root, env=env, check=True, timeout=60)
+        if python_frameworks:
+            subprocess.run([python, '-I', '-B', str(adapters / 'test_adapters.py'),
+                            '--installed', str(root / 'python'), '--libs', str(python_frameworks)],
+                           cwd=root, env=env, check=True, timeout=750)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
     parser.add_argument('--uv', type=Path, help='Optional local uv binary for Python without pip')
+    parser.add_argument('--python-frameworks', type=Path, help='Trusted optional framework site-packages directory')
+    parser.add_argument('--node-frameworks', type=Path, help='Trusted consumer directory containing node_modules')
     opts = parser.parse_args()
-    check(opts.binary.resolve(strict=True), opts.uv.resolve(strict=True) if opts.uv else None)
+    check(*(path.resolve(strict=True) if path else None
+            for path in (opts.binary, opts.uv, opts.python_frameworks, opts.node_frameworks)))

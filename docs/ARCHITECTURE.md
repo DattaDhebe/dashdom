@@ -19,6 +19,11 @@ flowchart LR
     Files --> Host[Agent host]
     Host -->|Reader| Reader[One static read tool]
     Host -->|Browser| Browser[22 browser tools]
+    Tools[LangChain, CrewAI, AutoGen, LlamaIndex] -->|URL| SDK[Python or Node client]
+    Ollama[Local Ollama adapter] -->|One URL| SDK
+    SDK -->|Fresh stdio process| Reader
+    N8N[Manual n8n workflow] -->|Local HTTP with header auth| Bridge[Loopback bridge]
+    Bridge -->|Static CLI overview| Network
     Reader --> Fresh[Fresh browser per call]
     Browser --> Sessions[Named sessions]
     Fresh --> Network[Network policy]
@@ -30,6 +35,10 @@ The [reader](../src/mcp/reader.rs) and [browser](../src/mcp.rs) have
 separate MCP tool routers. The reader has no shared session map. A read
 releases its slot and browser on completion or cancellation. The full
 browser keeps state for named sessions. Both use the same engine.
+
+[Framework adapters](../integrations/frameworks/) accept a URL. The host
+selects allowed origins and the executable before the tool is registered.
+The n8n example uses a separate HTTP bridge with a fixed request body.
 
 ## How the crawler resumes
 

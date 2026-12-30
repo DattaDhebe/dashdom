@@ -526,7 +526,9 @@ client approval settings. See [project setup](docs/CLIENTS.md#project-setup)
 and the [Python and TypeScript clients](integrations/clients/). For a
 single static page, use [`read_page` or `readPage`](integrations/clients/#one-page-reads).
 The [full browser benchmarks](docs/results/agent-sdk/) measure the
-impact of adding the reader to the executable.
+impact of adding the reader to the executable. Try an
+[agent framework example](integrations/frameworks/) for LangChain,
+LlamaIndex, CrewAI, AutoGen, Ollama or a self-hosted n8n workflow.
 
 [Choose your agent](https://dattadhebe.github.io/dashdom/agents.html) · [Español](https://dattadhebe.github.io/dashdom/agents.html?lang=es) · [Install from GitHub](integrations/README.md)
 
