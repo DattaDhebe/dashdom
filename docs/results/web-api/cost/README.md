@@ -80,6 +80,39 @@ operations themselves. Replay both timing and memory records offline.
 python -B scripts/compare_builds.py --replay docs/results/web-api/cost/intl-cost.jsonl.gz
 ```
 
+## Event streams, workers and sockets
+
+We repeated the 20-task workload with the [locale build](intl-cost.json)
+as the baseline and [the WebSocket build](https://github.com/DattaDhebe/dashdom/commit/679d0c7a1917c9407f08e93baded2a142c4057ae)
+as the candidate. Both are optimized Windows x64 GNU binaries. The
+candidate includes server-sent events, dedicated workers and WebSocket
+text messages. The workload exercises ordinary pages. It does not
+start those new APIs or measure their throughput.
+
+| Build | Executable bytes | Median for 20 tasks | P95 | Highest sampled private memory |
+| --- | ---: | ---: | ---: | ---: |
+| `5d78b9e` | 15,229,952 | 135.09 ms | 200.26 ms | 8,424 KiB |
+| `679d0c7` | 15,436,288 | 138.00 ms | 233.05 ms | 8,256 KiB |
+
+The executable grew by 201.5 KiB. Sampled private memory peaked
+168 KiB lower across 1,600 samples per build. Both builds returned
+the expected answers and request sequences. Both missed 60 ms and
+6 MiB. Each timing trial compares 40 paired rounds.
+
+| Seed | Paired change | 95% bootstrap interval | Candidate faster |
+| --- | ---: | ---: | ---: |
+| 375923 | +3.09% | −0.16% to +7.93% | 15/40 |
+| 887419 | +2.20% | −1.66% to +8.11% | 15/40 |
+
+Both intervals include zero. This shared Windows 11 workstation also
+ran endurance tests and other workloads. These samples do not establish
+a consistent change in timing. Compare the [summary](realtime-cost.json)
+with the [raw samples](realtime-cost.jsonl.gz) using
+
+```sh
+python -B scripts/compare_builds.py --replay docs/results/web-api/cost/realtime-cost.jsonl.gz
+```
+
 ## Loading IndexedDB on demand
 
 We kept the original implementation. A [prototype](on-demand.patch)

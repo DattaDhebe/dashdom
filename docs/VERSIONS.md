@@ -154,6 +154,9 @@ The [WebSocket test](results/web-api/#websocket-text-messages) verifies
 two text messages and a clean close. Stream reconnection, binary
 WebSocket messages and module workers remain open.
 
+The [combined API trial](results/web-api/cost/#event-streams-workers-and-sockets)
+measured a 201.5 KiB increase in executable size and no conclusive
+change in ordinary page timings.
 The [runtime evaluation](results/web-api/cost/#runtime-decision) keeps
 the pinned QuickJS bindings. The [two-build comparison](results/web-api/cost/)
 checks latency and memory separately and documents the slower rounds.

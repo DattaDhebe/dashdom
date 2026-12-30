@@ -40,6 +40,19 @@ class BuildComparisonTests(unittest.TestCase):
             self.assertEqual(trial["median_ratio"], median(ratios))
             self.assertEqual(trial["candidate_wins"], sum(r < 1 for r in ratios))
 
+    def test_locale_and_realtime_reports_share_the_same_intermediate_binary(self):
+        previous = None
+        for name in ("intl-cost", "realtime-cost"):
+            report = json.loads((COST / f"{name}.json").read_bytes())
+            self.assertEqual(builds.replay(COST / f"{name}.jsonl.gz"), report)
+            self.assertEqual(report["run"]["workload"], self.report["run"]["workload"])
+            executables = report["run"]["builds"]
+            if previous is not None:
+                self.assertEqual(executables["baseline"], previous)
+            previous = executables["candidate"]
+            for result in report["results"].values():
+                self.assertEqual((result["rounds"], result["private_samples"]), (80, 1600))
+
     def test_on_demand_reversed_build_order(self):
         reports = {}
         for name in ("on-demand", "reversed"):

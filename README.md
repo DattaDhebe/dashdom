@@ -242,6 +242,11 @@ all four engines exchanged two text messages and acknowledged a clean
 close. DashDOM limits connections to the page origin and disables them
 during automated crawls.
 
+The [cost comparison](docs/results/web-api/cost/#event-streams-workers-and-sockets)
+measured 135.09 ms before these three APIs and 138.00 ms after them
+for 20 tasks on shared Windows hardware. Both paired timing intervals
+include zero change. Peak sampled private memory fell by 168 KiB.
+
 ### JavaScript interactions
 
 DashDOM, Chrome, Edge and Firefox each passed **57 of 57**
