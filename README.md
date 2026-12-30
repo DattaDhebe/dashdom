@@ -87,7 +87,9 @@ CLI and MCP clients keep the [same contract](docs/STABILITY.md).
 
 The optional [worker coordinator](integrations/cluster/) lets a host
 divide an approved reading list among workers. Each job starts with
-an empty session and scripts disabled. A separate
+an empty session and scripts disabled. An optional [SQLite journal](integrations/cluster/#recover-a-stopped-queue)
+lets a stopped host resume unclaimed jobs without repeating uncertain reads.
+A separate
 [approval helper](integrations/workflows/APPROVALS.md) lets a person
 review a button action on an interactive tab.
 

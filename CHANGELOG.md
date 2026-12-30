@@ -18,10 +18,13 @@ multiple static readers. A local installation still runs on its own.
 - [Coordinate named resources](integrations/cluster/) in an in-memory
   queue with workspace roles, quotas, per-origin limits, retention and
   usage counters. Workers start fresh with JavaScript disabled.
+- [Resume unclaimed reads](integrations/cluster/#recover-a-stopped-queue)
+  with an optional SQLite journal. Unconfirmed reads occupy a concurrency
+  slot until lease expiry. Recovery marks outstanding claims lost.
 - Run a [container worker](docs/results/worker-85e66ea/) or adapt the
   [Kubernetes example](integrations/cluster/deploy/). The Linux test
-  used an offline container. Live multi-host orchestration, durable
-  queue recovery and interactive session transfer remain unverified.
+  used an offline container. Live multi-host orchestration, automatic
+  failover and interactive session transfer remain unverified.
 - Require a [human decision](integrations/workflows/APPROVALS.md) in the
   host before a named button action on a separate interactive tab.
 

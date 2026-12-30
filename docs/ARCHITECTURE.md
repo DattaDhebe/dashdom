@@ -19,21 +19,30 @@ sequenceDiagram
     participant Agent
     participant Host as Authenticated host
     participant Queue as Workspace queue
+    participant Journal as Optional local SQLite
     participant Slot as Worker process
     participant Engine as Native reader
     Agent->>Host: Request a named resource
     Host->>Queue: Check actor, revision, quota and job ID
+    opt Recovery enabled
+        Queue->>Journal: Commit admission, then claim before dispatch
+    end
     Queue->>Slot: Claim a slot within the origin limit
     Slot->>Slot: Verify catalog digest
     Slot->>Engine: One fresh HTTPS read
     Engine-->>Slot: Bounded title and body
     Slot-->>Queue: Projected result after process exit
+    opt Recovery enabled
+        Queue->>Journal: Commit status without the page
+    end
     Queue-->>Host: Result for an authorized reader
     Host-->>Agent: Text and truncation flag
 ```
 
-The queue stores only bounded replies. Lost claims expire without
-redelivery. The optional audit history records changes in counts per
+The queue keeps bounded replies in memory. After a confirmed shutdown,
+the [journal](../integrations/cluster/#recover-a-stopped-queue) can restore
+pending jobs into a fresh revision. Outstanding claims become lost.
+The optional audit history records changes in counts per
 workspace. [Container and Kubernetes examples](../integrations/cluster/deploy/)
 use existing operator transports. They expose no public browser listener.
 

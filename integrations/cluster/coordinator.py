@@ -4,6 +4,7 @@ No listener, command interpolation, credentials or network client in this module
 import asyncio
 from collections import OrderedDict
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 from math import ceil
 import os
@@ -89,7 +90,7 @@ class Coordinator:
     """
 
     def __init__(self, *, revision, workspaces, endpoints, timeout_ms=15000,
-                 concurrency=4, **limits):
+                 concurrency=4, journal=None, recover_after_stop=None, **limits):
         if (type(timeout_ms) is not int or not 1000 <= timeout_ms <= 30000
                 or type(concurrency) is not int or not 1 <= concurrency <= 64
                 or type(workspaces) is not dict or type(endpoints) is not dict
@@ -114,6 +115,19 @@ class Coordinator:
                                 concurrency=concurrency,
                                 lease_seconds=ceil(timeout_ms / 1000) + 15,
                                 max_reply_bytes=MAX_REPLY, **limits)
+        if journal is not None:
+            # The worker binding includes the per-run revision. For recovery
+            # pin the full approved resource map and admission policy instead.
+            if __package__:
+                from .journal import Journal
+            else:
+                from journal import Journal
+            policy = dict(workspaces=workspaces, capacity=self._queue._capacity,
+                          max_jobs=self._queue._max_jobs)
+            fingerprint = sha256(json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            self._queue._attach_journal(Journal(journal, revision, fingerprint, recover_after_stop))
+        elif recover_after_stop is not None:
+            raise SchedulerError("journal_error")
 
     def submit(self, workspace, actor, job_id, revision, slot):
         return self._queue.submit(workspace, actor, job_id, revision, slot)

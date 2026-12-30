@@ -6,8 +6,8 @@ even when its response is lost. No claimed job returns to the queue. A lease
 expiry records uncertainty, without proving that a remote process exited.
 
 Reply bodies expire on access or explicit expire(). Job IDs do not expire.
-After max_jobs admissions, drain and start a new revision. This process has
-no durable state. Do not restart with the same revision or replay old work.
+After max_jobs admissions, drain and start a new run. The coordinator can
+attach a durable admission journal. Never restart with the same revision.
 """
 from collections import Counter, OrderedDict, deque
 from dataclasses import dataclass
@@ -180,6 +180,39 @@ class Scheduler:
         self._busy = Counter()
         self._leases = {}
         self._outstanding = self._admitted = 0
+        self._journal = None
+
+    def _attach_journal(self, journal):
+        """Install once, before publishing the coordinator to the host."""
+        _require(self._journal is None and not self._admitted, "journal_error")
+        journal.restore(self._restore)
+        self._journal = journal
+
+    def _restore(self, rows):
+        # Called during startup inside the journal's recovery transaction.
+        # Reject the whole run on any mismatch, before changing its owner.
+        _require(len(rows) <= self._max_jobs, "journal_error")
+        for workspace, actor, job_id, slot, status in rows:
+            space = self._spaces.get(workspace)
+            _require(space and _name(job_id) and job_id not in space.jobs
+                     and space.roles.get(actor) in ("reader", "admin") and slot in space.origins
+                     and status in ("pending", "done", "failed", "lost", "cancelled"), "journal_error")
+            job = _Job(job_id, actor, slot, space.origins[slot], status)
+            if status == "pending":
+                _require(self._outstanding < self._capacity and space.counts["queued"] < space.quota,
+                         "journal_error")
+            self._admit(space, job)
+
+    def _admit(self, space, job):
+        space.jobs[job.id] = job
+        space.counts["submitted"] += 1
+        self._admitted += 1
+        if job.status == "pending":
+            space.pending.setdefault(job.origin, deque()).append(job)
+            space.counts["queued"] += 1
+            self._outstanding += 1
+        else:
+            space.counts[job.status] += 1
 
     def _actor(self, workspace, actor):
         space = self._spaces.get(workspace) if _name(workspace) else None
@@ -194,9 +227,19 @@ class Scheduler:
     def _status(self, job):
         return dict(id=job.id, revision=self._revision, status=job.status)
 
-    def _finish(self, worker, status):
-        job = self._leases.pop(worker)
+    def _finish(self, worker, status, *, reply=None, now=None):
+        job = self._leases[worker]
         space = self._spaces[self._workers[worker]]
+        if self._journal is not None:
+            self._journal.transition(self._workers[worker], job.id, "running", status)
+        if reply is not None:
+            while (len(space.retained) >= space.quota
+                   or space.counts["retained_bytes"] + len(reply) > self._budget):
+                space.remove_reply("evicted")
+            job.reply, job.expires = reply, now + self._ttl
+            space.retained[job.id] = job
+            space.counts["retained_bytes"] += len(reply)
+        del self._leases[worker]
         self._busy[job.origin] -= 1
         self._outstanding -= 1
         space.counts["active"] -= 1
@@ -234,12 +277,9 @@ class Scheduler:
             _require(self._outstanding < self._capacity, "full")
             _require(space.counts["active"] + space.counts["queued"] < space.quota, "quota")
             job = _Job(job_id, actor, slot, space.origins[slot])
-            space.jobs[job_id] = job
-            space.pending.setdefault(job.origin, deque()).append(job)
-            space.counts["submitted"] += 1
-            space.counts["queued"] += 1
-            self._outstanding += 1
-            self._admitted += 1
+            if self._journal is not None:
+                self._journal.admit(workspace, actor, job_id, slot)
+            self._admit(space, job)
             space.record("submitted")
             return self._status(job)
 
@@ -258,6 +298,11 @@ class Scheduler:
             if origin is None:
                 return None
             lease = token_hex(16)
+            if self._journal is not None:
+                # Commit before handing this attempt to any transport.
+                next_job = space.pending[origin][0]
+                self._journal.transition(self._workers[worker], next_job.id, "pending", "running")
+                now = self._clock()
             queue = space.pending.pop(origin)
             job = queue.popleft()
             if queue:
@@ -282,19 +327,13 @@ class Scheduler:
     def complete(self, worker, revision, job_id, lease, reply):
         """Accept a single UTF-8 JSON result. Invalid worker output ends this attempt."""
         with self._lock:
-            space, job, now = self._claim(worker, revision, job_id, lease)
+            _, job, now = self._claim(worker, revision, job_id, lease)
             try:
                 _validate_reply(reply, self._maximum)
             except SchedulerError:
                 self._finish(worker, "failed")
                 raise
-            while (len(space.retained) >= space.quota
-                   or space.counts["retained_bytes"] + len(reply) > self._budget):
-                space.remove_reply("evicted")
-            job.reply, job.expires = reply, now + self._ttl
-            space.retained[job.id] = job
-            space.counts["retained_bytes"] += len(reply)
-            self._finish(worker, "done")
+            self._finish(worker, "done", reply=reply, now=now)
             return self._status(job)
 
     def fail(self, worker, revision, job_id, lease):
@@ -324,6 +363,8 @@ class Scheduler:
             space, job, role = self._access(workspace, actor, job_id)
             _require(role != "viewer", "forbidden")
             _require(job.status == "pending", "not_pending")
+            if self._journal is not None:
+                self._journal.transition(workspace, job_id, "pending", "cancelled")
             queue = space.pending[job.origin]
             queue.remove(job)
             if not queue:

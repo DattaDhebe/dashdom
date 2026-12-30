@@ -21,8 +21,10 @@ For Rust applications, pin the matching release and follow the
 [reader contract](RUST.md#compatibility-in-2x). Existing browser internals
 may change. The [coordinator](../integrations/cluster/) is optional.
 Drain queue entries and save required results before a restart or
-rollback. Issue a new revision after restarting. The queue, counters
-and audit records live in memory. Check whether an interactive action
+rollback. Issue a new revision after restarting. To restore pending
+reads after a crash, [configure a journal](../integrations/cluster/#recover-a-stopped-queue)
+before submitting jobs. Reply bodies and audit records live in memory.
+Check whether an interactive action
 completed before attempting it again.
 
 ## Before switching traffic
@@ -201,8 +203,9 @@ sites individually before continuing from a native checkpoint.
 
 Esta guía describe las versiones 1.9.0 y 2.0.0. La versión 2.0.0 mantiene
 los contratos de la CLI y de MCP. Si usa el coordinador opcional, termine
-las tareas y guarde los resultados antes de reiniciar. La cola se mantiene
-en memoria. Use una revisión nueva al reiniciar. Para actualizar una instalación
+las tareas y guarde los resultados antes de reiniciar. Para recuperar las lecturas
+pendientes, [configure el registro local](../integrations/cluster/#recover-a-stopped-queue)
+antes de enviar tareas. Use una revisión nueva al reiniciar. Para actualizar una instalación
 local, conserve juntos el ejecutable, los clientes y la configuración de
 cada entorno.
 

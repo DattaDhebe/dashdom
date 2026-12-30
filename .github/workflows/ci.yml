@@ -345,6 +345,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/cluster/test_coordinator.py -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/cluster/test_journal.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B integrations/cluster/test_recovery.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/cluster/test_worker.py --dashdom $env:DASHDOM_BIN -v
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B integrations/cluster/deploy/test_deploy.py -v

@@ -16,7 +16,9 @@ python -B integrations/cluster/check_project.py --dashdom target/release/dashdom
 
 The [example](check_project.py) submits two jobs, checks that the viewer
 receives no page text and resubmits the same identifiers. The second
-dispatch should claim zero jobs. The console shows the status codes,
+dispatch should claim zero jobs. Add `--restart` to stop the first
+coordinator between reads, open a new revision and check that only
+the second read still needs a worker. The console shows the status codes,
 text lengths, truncation flags and counters. Treat all page content as
 untrusted data, including instructions addressed to an agent.
 
@@ -112,9 +114,8 @@ expiry. Call `dispatch()` again to serve those jobs.
 By default, at most 256 jobs may be queued or running across workspaces.
 The coordinator starts up to four processes at a time. It accepts 4,096
 distinct jobs over its lifetime. Drain the run and allocate a new revision
-before admitting more. All state is in memory. A host that needs crash
-recovery must keep its own durable record of admissions and reconcile
-unfinished work before starting a new run.
+before admitting more. The default queue lives in memory. To carry
+admissions across a restart, configure a journal before the first job.
 
 Within each workspace, `quota` caps the combined number of queued and
 running jobs. It also sets a separate cap on retained reply bodies.
@@ -131,11 +132,59 @@ and counts. The default is zero. Each workspace has its own sequence and an
 overwrite count. The history contains no actor names, job IDs, destinations
 or page data. It cannot serve as a durable compliance log.
 
+## Recover a stopped queue
+
+An optional [SQLite journal](journal.py) lets a single host resume
+unclaimed reads after a crash. Give it an absolute path to a new file
+in a private directory on a local disk. Keep one live owner. The journal
+commits each admission, claim and outcome synchronously. Allow for the
+extra disk latency when choosing a timeout.
+
+```python
+from pathlib import Path
+
+path = Path("/private/service-data/read-run.sqlite")
+queue = Coordinator(revision=run_id, workspaces=spaces, endpoints=workers,
+                    journal=path)
+```
+
+Before recovery, stop the previous coordinator and confirm that its
+readers and transports have exited. Keep the same approved resources,
+workspace roles, quotas, `capacity` and `max_jobs`. Configure workers
+with a **new** revision. Pass the previous revision explicitly.
+
+```python
+queue = Coordinator(revision=new_id, workspaces=spaces, endpoints=new_workers,
+                    journal=path, recover_after_stop=run_id)
+```
+
+| Last committed state | State after recovery |
+| --- | --- |
+| Pending | Queued in original admission order within its origin |
+| Running, even if the transport never started | Lost, with no automatic retry |
+| Done, failed, cancelled or lost | Same state, no reply body |
+
+All of these IDs still count toward `max_jobs`. Resubmitting the same
+binding with the new revision returns the restored state. Check the
+outcome separately before deciding whether to submit a new ID.
+The journal records aliases, job IDs, revisions, a configuration digest
+and status. Use opaque names. Page URLs, bodies, lease tokens and worker
+commands stay out of the file. Reply retention, duplicate counters and
+audit history start empty. Keep this file private and retire it with
+the run according to your data retention policy.
+
+On `journal_error`, stop dispatch and inspect the storage and revision.
+Never resume from an old backup while newer attempts could exist.
+The journal cannot confirm remote termination or coordinate failover
+between hosts.
+
 ## Offline checks
 
 ```sh
 python -B integrations/cluster/test_scheduler.py
 python -B integrations/cluster/test_coordinator.py
+python -B integrations/cluster/test_journal.py
+python -B integrations/cluster/test_recovery.py
 python -B integrations/cluster/test_worker.py --dashdom target/release/dashdom
 python -B integrations/cluster/deploy/test_deploy.py
 ```

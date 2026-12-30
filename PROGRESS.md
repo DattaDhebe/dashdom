@@ -28,6 +28,16 @@ skipped duplicate jobs. The [Linux Docker test](docs/results/worker-85e66ea/)
 verified an unprivileged reader with networking disabled. Kubernetes
 and live multi-host deployment remain unverified.
 
+The [recovery tests](integrations/cluster/test_recovery.py) stopped a
+child process just after a claim. A new coordinator marked that job lost
+and dispatched only the pending read. A separate Windows run used
+[`check_project.py --restart`](integrations/cluster/) with native readers.
+The install guide returned HTTP 200 and 1,569 characters before restart.
+The agents guide returned HTTP 200 and 987 characters after recovery.
+Both reads reported limited output. The recovered queue kept the first
+completion marker and discarded its page body. It finished with two jobs
+done, one reply retained, no pending jobs and no repeated reads.
+
 The [Rust reader](docs/RUST.md), [Go client](integrations/go/) and
 [Java client](integrations/java/) each read the public install page.
 All reported 1,569 body characters. Go and Java returned matching first
