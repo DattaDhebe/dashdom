@@ -14,7 +14,7 @@ import re
 import signal
 import sys
 import tempfile
-from time import monotonic
+from time import monotonic, time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 from compat.engine_health import resident_bytes
@@ -292,12 +292,13 @@ def memory(workers, report, stage, limit):
     if limit and size > limit * 1024**2:
         raise MemoryError
     if stage == "last_release":
-        record_release(info, report["_round_start"] - report["_start"], size)
+        hours = max(24, math.ceil((report.get("requested_seconds") or 0) / 3600))
+        record_release(info, report["_round_start"] - report["_start"], size, hours=hours)
 
 
-def record_release(info, start_seconds, size):
-    # At most 24 buckets even for a round that begins exactly at the deadline.
-    hour = min(24, 1 + int(start_seconds // 3600))
+def record_release(info, start_seconds, size, *, hours=24):
+    # A final round that starts at the deadline belongs to the last bucket.
+    hour = min(hours, 1 + int(start_seconds // 3600))
     series = info.setdefault("release_hours", [])
     if not series or series[-1]["hour"] != hour:
         series.append(dict(hour=hour, count=0, minimum=size, maximum=size, total=0))
@@ -310,6 +311,8 @@ def record_release(info, start_seconds, size):
 
 def snapshot(report, hist, start):
     view = {key: value for key, value in report.items() if not key.startswith("_")}
+    if "required_version" in report:
+        view["checkpoint_utc"] = datetime.now(timezone.utc).isoformat()
     elapsed = report.get("_end", monotonic()) - start if start is not None else 0
     failures = sum(row["status"] == "failed" for row in report["last_samples"])
     total = report["rounds_started"] * report["sessions"]
@@ -375,7 +378,16 @@ async def exercise(workers, site, report, hist, limit):
     report["rounds_passed"] += 1
 
 
-async def run(args):
+def wall_gap(report, previous, now):
+    # On some hosts the monotonic clock stops during machine sleep.
+    gap = math.ceil((now - previous) * 1000)
+    report["max_wall_start_gap_ms"] = max(report["max_wall_start_gap_ms"], gap)
+    if now < previous or gap > report["interval_ms"] + report["round_timeout_seconds"] * 1000:
+        report["phase"] = "wall_clock"
+        raise TimeoutError
+
+
+async def run(args, *, required_identity=None):
     binary = args.dashdom.resolve(strict=True)
     layout = groups(args.sessions)
     with binary.open("rb") as stream:
@@ -389,6 +401,11 @@ async def run(args):
                   rss_limit_mib=args.max_rss_mib, sampled_worker_rss_bytes={"samples": 0, "unavailable": 0},
                   peak_open_sessions=0, rounds_started=0, rounds_passed=0, last_samples=[],
                   checks=dict.fromkeys(PHASES, 0))
+    if required_identity is not None:
+        version, expected_digest = required_identity
+        if digest != expected_digest:
+            raise ValueError("Executable digest mismatch")
+        report.update(required_version=version, max_wall_start_gap_ms=0)
     if args.checkpoint:
         args.checkpoint.touch(exist_ok=False)
     workers, site, hist, start = [], Site(), Counter(), None
@@ -409,13 +426,21 @@ async def run(args):
             versions = await asyncio.gather(*(w.handshake() for w in workers), return_exceptions=True)
             if any(not isinstance(v, str) for v in versions) or len(set(versions)) != 1:
                 raise ValueError
+        if required_identity is not None and versions[0] != report["required_version"]:
+            report["phase"] = "identity"
+            raise ValueError("Unexpected MCP version")
         report.update(version=versions[0], worker_startup_ms=millis(cold))
         memory(workers, report, "initial", args.max_rss_mib)
         report["_start"] = start = monotonic()
         next_save = start
         previous = start
+        previous_wall = time()
         report.update(max_start_gap_ms=0, active_ms=0)
         while True:
+            if required_identity is not None:
+                current_wall = time()
+                wall_gap(report, previous_wall, current_wall)
+                previous_wall = current_wall
             gap = millis(previous)
             report["max_start_gap_ms"] = max(report["max_start_gap_ms"], gap)
             if gap > args.interval_ms + args.timeout_seconds * 1000:
@@ -431,12 +456,16 @@ async def run(args):
                 break
             if args.duration_seconds and now - start >= args.duration_seconds:
                 break
-            if args.checkpoint and now >= next_save:
+            if args.checkpoint and (required_identity is not None or now >= next_save):
                 save(args.checkpoint, snapshot(report, hist, start))
                 next_save = now + 60
             if args.duration_seconds:
                 wake = min(report["_round_start"] + args.interval_ms / 1000, start + args.duration_seconds)
                 await asyncio.sleep(max(0, wake - monotonic()))
+                # A timer may fire one clock tick early. Do not accumulate
+                # those ticks into an extra start in a weekly hour bucket.
+                while required_identity is not None and (remaining := wake - monotonic()) > 0:
+                    await asyncio.sleep(remaining)
         report.update(status="passed", phase="complete")
     except (Exception, asyncio.CancelledError) as exc:
         interrupted = isinstance(exc, asyncio.CancelledError)
@@ -498,11 +527,11 @@ def options(argv=None):
     return args
 
 
-async def main(args):
+async def main(args, *, required_identity=None):
     task = asyncio.current_task()
     loop = asyncio.get_running_loop()
     signal.signal(signal.SIGTERM, lambda *_: loop.call_soon_threadsafe(task.cancel))
-    return await run(args)
+    return await run(args, required_identity=required_identity)
 
 
 if __name__ == "__main__":

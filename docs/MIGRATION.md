@@ -208,3 +208,11 @@ cada entorno.
 5. **Para volver al entorno anterior**, restaure sus propias copias de
    estado. Repita las pruebas y una lectura. Revise las acciones inciertas
    y los rastreos interrumpidos por separado. Evite repetirlos automáticamente.
+
+## Continuous operation
+
+Use the [seven-day test plan](../benchmarks/compat/SEVEN_DAY.md) before
+adopting a build for sustained operation. The CI smoke only exercises two
+local sessions. The checker requires 168 uninterrupted hours with the
+same executable digest, version, cadence and memory budget. Short runs
+and previous builds do not count toward that result.
