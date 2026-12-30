@@ -2624,17 +2624,48 @@
     // The journal lives in the DOM. Keep one stable Location object in JS
     // and replace its backing fields only after a successful history write.
     const sameDocument = url => url.split("#")[0] === address.href.split("#")[0];
-    const readState = () => {
-        const state = invoke("historyState");
-        return state === null ? null : parse(state);
-    };
+    class PopStateEvent extends Event {
+        constructor(type, init = {}) {
+            if (!arguments.length) throw new TypeError("expected an event type");
+            super(type, init ?? {});
+            Object.defineProperty(this, "state", {value:init?.state ?? null, enumerable:true});
+        }
+        get [Symbol.toStringTag]() { return "PopStateEvent"; }
+    }
+    class HashChangeEvent extends Event {
+        constructor(type, init = {}) {
+            if (!arguments.length) throw new TypeError("expected an event type");
+            super(type, init ?? {});
+            const {oldURL = "", newURL = ""} = init ?? {};
+            Object.defineProperties(this, {
+                oldURL:{value:String(oldURL), enumerable:true},
+                newURL:{value:String(newURL), enumerable:true}
+            });
+        }
+        get [Symbol.toStringTag]() { return "HashChangeEvent"; }
+    }
+    // Share a single deserialized value throughout the active entry. The
+    // journal retains its immutable JSON for later traversals and reloads.
+    let currentState;
+    function readState() {
+        if (currentState === undefined) {
+            const state = invoke("historyState");
+            currentState = state === null ? null : parse(state);
+        }
+        return currentState;
+    }
+    function fragmentPart(url) {
+        const pos = url.indexOf("#");
+        return pos < 0 ? "" : url.slice(pos);
+    }
     function moved(next) {
         if (!next) return;
         const oldURL = address.href, newURL = next.href;
         address = next;
-        windowEvents.dispatchEvent(Object.assign(new Event("popstate"), {state:readState()}));
-        if (oldURL.split("#")[1] !== newURL.split("#")[1])
-            windowEvents.dispatchEvent(Object.assign(new Event("hashchange"), {oldURL, newURL}));
+        currentState = undefined;
+        windowEvents.dispatchEvent(new PopStateEvent("popstate", {state:readState()}));
+        if (fragmentPart(oldURL) !== fragmentPart(newURL))
+            windowEvents.dispatchEvent(new HashChangeEvent("hashchange", {oldURL, newURL}));
     }
     function changeFragment(url, replace = false) {
         moved(invoke(replace ? "replaceFragment" : "fragment", -1, url));
@@ -2648,20 +2679,34 @@
             return v;
         });
         address = invoke(op, -1, url == null ? "" : String(url), value);
+        currentState = undefined;
     }
     function traverse(delta) {
         if (Number.isInteger(delta) && delta !== 0 && Math.abs(delta) < 50)
             moved(invoke("traverse", delta));
     }
-    const history = {
-        get length() { return invoke("historyLength"); },
-        get state() { return readState(); },
-        pushState(state, unused, url) { changeState("pushState", state, url); },
-        replaceState(state, unused, url) { changeState("replaceState", state, url); },
-        back() { traverse(-1); },
-        forward() { traverse(1); },
-        go(delta) { traverse(Number(delta)); }
-    };
+    function checkHistory(target) {
+        if (target !== history) throw new TypeError("expected the current History object");
+    }
+    class History {
+        constructor() { throw new TypeError("Illegal constructor"); }
+        get [Symbol.toStringTag]() { return "History"; }
+        get length() { checkHistory(this); return invoke("historyLength"); }
+        get state() { checkHistory(this); return readState(); }
+        get scrollRestoration() { checkHistory(this); return invoke("scrollRestoration"); }
+        set scrollRestoration(value) {
+            checkHistory(this);
+            const mode = String(value);
+            if (mode === "manual" || mode === "auto") invoke("scrollRestoration", -1, mode);
+        }
+        pushState(state, unused, url) { checkHistory(this); changeState("pushState", state, url); }
+        replaceState(state, unused, url) { checkHistory(this); changeState("replaceState", state, url); }
+        back() { checkHistory(this); traverse(-1); }
+        forward() { checkHistory(this); traverse(1); }
+        go(delta) { checkHistory(this); traverse(Number(delta)); }
+    }
+    const history = Object.create(History.prototype);
+    Object.assign(globalThis, {History, PopStateEvent, HashChangeEvent});
     const location = {
         toString() { return address.href; },
         get href() { return address.href; },

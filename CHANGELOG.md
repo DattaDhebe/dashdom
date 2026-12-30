@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Let [SPA routers](docs/SPEC.md#single-page-navigation) wrap
+  `History.prototype` and share the active state with `PopStateEvent`.
+  Fragment changes after a second `#` now trigger `HashChangeEvent`.
+
 - Use [Web Storage](docs/SPEC.md#web-storage) through property names or
   methods. Both paths respect the same per-origin quota.
 - Encode and incrementally decode [UTF-8](docs/SPEC.md#utf-8-text-codecs).

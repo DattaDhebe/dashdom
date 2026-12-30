@@ -653,6 +653,7 @@ impl Dom {
         match op {
             "historyState" => return Ok(json!(self.history.state())),
             "historyLength" => return Ok(json!(self.history.len())),
+            "scrollRestoration" => return self.scroll_restoration(key),
             "pushState" | "replaceState" => {
                 return self.change_state(key, value, op == "replaceState")
             }

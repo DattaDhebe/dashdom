@@ -837,3 +837,115 @@ async fn wrong_origin_or_oversize_state_leaves_journal_unchanged() {
     tab.client.error("dashdom_go_back", json!({}));
     tab.finish(&["/"]);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_state_identity_tracks_successful_commits_and_live_traversal() {
+    let mut tab = Tab::open(
+        r#"<output id="log"></output><script>
+        const out = document.querySelector('#log');
+        const source = {route:'search', nested:{id:7}};
+        History.prototype.replaceState.call(history, source, '', '/find');
+        source.nested.id = 10;
+        const active = history.state;
+        const checks = [history instanceof History, active !== source, active.nested.id === 7];
+        active.nested.id = 21;
+        checks.push(history.state === active, history.state.nested.id === 21);
+        try { history.pushState({}, '', 'https://example.org/other'); } catch {}
+        try { history.replaceState('x'.repeat(65537), '', '/long'); } catch {}
+        checks.push(active === history.state, location.pathname === '/find', history.length === 1);
+        History.prototype.pushState.call(history, {route:'next',nested:{id:8}}, '', '/next');
+        checks.push(active !== history.state, history.state.route === 'next');
+        out.textContent = checks.map(Number).join('');
+        window.onpopstate = e => {
+            out.textContent = [e instanceof PopStateEvent, e instanceof Event,
+                e.state === history.state, e.state.route, e.state.nested.id, location.pathname].join(' ');
+            e.state.nested.id = 99;
+        };
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(tab.text(), "1111111111");
+    tab.client.call("dashdom_go_back", json!({}));
+    assert_eq!(tab.text(), "true true true search 7 /find");
+    tab.client.call("dashdom_go_forward", json!({}));
+    assert_eq!(tab.text(), "true true true next 8 /next");
+    tab.client.call("dashdom_go_back", json!({}));
+    assert_eq!(tab.text(), "true true true search 7 /find");
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn router_events_preserve_complete_fragments_and_omit_duplicate_hash_changes() {
+    let mut tab = Tab::open(
+        r##"<output id="log"></output><script>
+        const start = location.href, events = [], local = {tab:1};
+        const sample = new HashChangeEvent('hashchange', {oldURL:'from', newURL:'to'});
+        events.push(sample.oldURL, sample.newURL, new PopStateEvent('popstate', {state:local}).state === local);
+        window.onpopstate = e => events.push(e instanceof PopStateEvent ? 'pop' : 'bad');
+        window.onhashchange = e => events.push(e instanceof HashChangeEvent && e instanceof Event
+            ? e.oldURL.slice(start.length) + '>' + e.newURL.slice(start.length) : 'bad');
+        location.hash = 'tab#one';
+        location.hash = 'tab#two';
+        location.hash = 'tab#two';
+        history.pushState(local, '', '#tab#two');
+        history.back();
+        history.back();
+        document.querySelector('#log').textContent = JSON.stringify(events);
+        </script>"##,
+        true,
+    )
+    .await;
+    let events: Value = serde_json::from_str(tab.text().as_str().unwrap()).unwrap();
+    assert_eq!(
+        events,
+        json!([
+            "from",
+            "to",
+            true,
+            "pop",
+            ">#tab#one",
+            "pop",
+            "#tab#one>#tab#two",
+            "pop",
+            "pop",
+            "#tab#two>#tab#one"
+        ])
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scroll_restoration_preference_follows_each_entry_without_rendering_or_reloads() {
+    let mut tab = Tab::open(
+        r#"<output id="log"></output><script>
+        const list = [], save = () => list.push(history.scrollRestoration);
+        save();
+        history.scrollRestoration = 'manual';
+        history.pushState({}, '', '/detail');
+        save();
+        history.scrollRestoration = 'auto';
+        history.replaceState(null, '', '/renamed');
+        save();
+        history.back();
+        save();
+        history.forward();
+        save();
+        history.back();
+        history.pushState(null, '', '/branch');
+        history.scrollRestoration = 'unrecognized';
+        history.go(0);
+        history.forward();
+        save();
+        list.push(history.length, location.pathname, scrollX, scrollY);
+        document.querySelector('#log').textContent = list.join(' ');
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(
+        tab.text(),
+        "auto manual auto manual auto manual 2 /branch 0 0"
+    );
+    tab.finish(&["/"]);
+}

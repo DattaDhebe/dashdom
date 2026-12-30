@@ -709,6 +709,17 @@ relative requests unless the page supplies a [base URL](#relative-urls-source-bu
 A push after going back discards the forward branch. Replacing a route
 keeps the current position.
 
+Routers can wrap `History.prototype.pushState` and `replaceState`.
+Reads of `history.state` share one object while its entry is active.
+Editing that object leaves the saved JSON unchanged. Traversal restores
+the saved value and shares it with `PopStateEvent.state`. A rejected
+write leaves the active state and address unchanged.
+
+Each same-document entry inherits the current `history.scrollRestoration`
+preference (`auto` or `manual`). Traversal restores the preference. DashDOM
+has no visual position to restore. `HashChangeEvent.oldURL` and `newURL`
+preserve the whole fragment, including any additional `#` characters.
+
 Within the live document, Back and Forward preserve the DOM, element
 references and JavaScript environment. Scripts can use `history.back()`,
 `history.forward()` and `history.go(delta)` for these entries. Traversal

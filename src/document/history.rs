@@ -15,6 +15,7 @@ struct Entry {
     document: u64,
     url: Url,
     state: Option<Arc<str>>,
+    manual_scroll: bool,
 }
 
 #[derive(Clone, Default)]
@@ -30,6 +31,12 @@ impl History {
 
     pub(super) fn state(&self) -> Option<&str> {
         self.entries.get(self.index)?.state.as_deref()
+    }
+
+    fn manual_scroll(&self) -> bool {
+        self.entries
+            .get(self.index)
+            .is_some_and(|entry| entry.manual_scroll)
     }
 
     fn set(&mut self, mut entry: Entry, replace: bool) {
@@ -54,6 +61,7 @@ impl History {
             let entry = Arc::make_mut(&mut self.entries[index]);
             if entry.url.origin() != url.origin() {
                 entry.state = None;
+                entry.manual_scroll = false;
                 entry.document = generation;
             }
             entry.url = url;
@@ -64,6 +72,7 @@ impl History {
                     document: generation,
                     url,
                     state: None,
+                    manual_scroll: false,
                 },
                 false,
             );
@@ -112,6 +121,28 @@ impl Dom {
         })
     }
 
+    // The mode belongs to the entry. It records router preference only,
+    // without fabricating scroll coordinates or a visual viewport.
+    pub(super) fn scroll_restoration(&mut self, mode: &str) -> Result<Value, String> {
+        let current = self.history.manual_scroll();
+        let manual = match mode {
+            "" => current,
+            "manual" => true,
+            "auto" => false,
+            _ => return Err("invalid scroll restoration mode".into()),
+        };
+        if current != manual {
+            self.charge(0)?;
+            let entry = self
+                .history
+                .entries
+                .get_mut(self.history.index)
+                .ok_or("missing history entry")?;
+            Arc::make_mut(entry).manual_scroll = manual;
+        }
+        Ok(json!(if manual { "manual" } else { "auto" }))
+    }
+
     fn same_origin_target(&self, input: &str) -> Result<Url, String> {
         if input.is_empty() {
             return Ok(self.url.clone());
@@ -153,6 +184,7 @@ impl Dom {
                 document,
                 url,
                 state,
+                manual_scroll: self.history.manual_scroll(),
             },
             replace,
         );
