@@ -2,6 +2,7 @@
 mod event_source;
 mod events;
 mod revalidation;
+mod worker;
 pub(crate) use event_source::EventStream;
 pub(crate) use revalidation::StoredDocument;
 #[cfg(test)]
@@ -483,6 +484,17 @@ impl Network {
         stream: Option<&EventStream>,
     ) -> Result<ResponseBody, BrowserError> {
         let module = matches!(kind, Destination::Module);
+        let worker = matches!(kind, Destination::Worker);
+        if worker
+            && (source.is_none()
+                || request.post
+                || request.form
+                || !request.body.is_empty()
+                || !request.content_type.is_empty())
+        {
+            self.observation_rejected();
+            return Err(BrowserError::InvalidNavigationTarget);
+        }
         let mut observation = match &self.crawl {
             Some(access) => access.observe_script_request(
                 source,
@@ -667,9 +679,14 @@ impl Network {
                     response.status().as_u16()
                 )));
             }
+            let limit = if worker {
+                worker::MAX_BYTES
+            } else {
+                MAX_RESPONSE_BYTES
+            };
             if response
                 .content_length()
-                .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
+                .is_some_and(|length| length > limit as u64)
             {
                 return Err(BrowserError::ResponseTooLarge);
             }
@@ -683,6 +700,11 @@ impl Network {
                 if module && !javascript_mime(headers) {
                     return Err(BrowserError::Script(
                         "module requires a JavaScript MIME type".into(),
+                    ));
+                }
+                if worker && !javascript_mime(headers) {
+                    return Err(BrowserError::Script(
+                        "worker requires a JavaScript MIME type".into(),
                     ));
                 }
                 // Initial and dynamically inserted classic scripts share
@@ -717,6 +739,8 @@ impl Network {
             let body = if let Some(stream) = stream {
                 stream.consume(response, &target).await?;
                 String::new()
+            } else if worker {
+                worker::read(response).await?
             } else if let Some(slot) = validation {
                 StoredDocument::read(response, refreshed, &target, &self.language, slot).await?
             } else {
@@ -865,13 +889,20 @@ pub(crate) async fn read_bounded_body(
 pub(crate) async fn read_bounded_bytes(
     response: &mut reqwest::Response,
 ) -> Result<Vec<u8>, BrowserError> {
+    read_bytes_with_limit(response, MAX_RESPONSE_BYTES).await
+}
+
+async fn read_bytes_with_limit(
+    response: &mut reqwest::Response,
+    limit: usize,
+) -> Result<Vec<u8>, BrowserError> {
     let mut body = Vec::new();
     while let Some(chunk) = response
         .chunk()
         .await
         .map_err(|error| BrowserError::Http(error.without_url().to_string()))?
     {
-        if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+        if body.len().saturating_add(chunk.len()) > limit {
             return Err(BrowserError::ResponseTooLarge);
         }
         body.extend_from_slice(&chunk);
@@ -886,7 +917,7 @@ fn decode_body(
 ) -> Result<String, BrowserError> {
     // Script sources, fetch and XHR all receive raw UTF-8 strings.
     if !document {
-        return decode_bounded(body, UTF_8);
+        return decode_bounded(body, UTF_8, MAX_RESPONSE_BYTES);
     }
     let media = content_type.split(';').next().unwrap_or_default().trim();
     let html = media.eq_ignore_ascii_case("text/html")
@@ -899,7 +930,7 @@ fn decode_body(
             .or_else(|| if html { meta_charset(&body) } else { None })
             .unwrap_or(UTF_8)
     };
-    let decoded = decode_bounded(body, encoding)?;
+    let decoded = decode_bounded(body, encoding, MAX_RESPONSE_BYTES)?;
     if html {
         Ok(decoded)
     } else {
@@ -978,8 +1009,12 @@ fn meta_charset(body: &[u8]) -> Option<&'static Encoding> {
     None
 }
 
-fn decode_bounded(mut bytes: Vec<u8>, encoding: &'static Encoding) -> Result<String, BrowserError> {
-    if bytes.len() > MAX_RESPONSE_BYTES {
+fn decode_bounded(
+    mut bytes: Vec<u8>,
+    encoding: &'static Encoding,
+    limit: usize,
+) -> Result<String, BrowserError> {
+    if bytes.len() > limit {
         return Err(BrowserError::ResponseTooLarge);
     }
     if encoding == UTF_8 {
@@ -994,10 +1029,10 @@ fn decode_bounded(mut bytes: Vec<u8>, encoding: &'static Encoding) -> Result<Str
     let capacity = decoder
         .max_utf8_buffer_length(bytes.len())
         .ok_or(BrowserError::ResponseTooLarge)?
-        .clamp(4, MAX_RESPONSE_BYTES + 4);
+        .clamp(4, limit + 4);
     let mut decoded = String::with_capacity(capacity);
     let (status, _, _) = decoder.decode_to_string(&bytes, &mut decoded, true);
-    if matches!(status, CoderResult::OutputFull) || decoded.len() > MAX_RESPONSE_BYTES {
+    if matches!(status, CoderResult::OutputFull) || decoded.len() > limit {
         return Err(BrowserError::ResponseTooLarge);
     }
     Ok(decoded)

@@ -1,0 +1,111 @@
+{
+  "format": "dashdom-local-dedicated-worker-v1",
+  "public_corpus_credit": 0,
+  "fixture_sha256": "de87d2ceedceeb18f767d8fcc9faeeba7897b65937f628a398368258661118a8",
+  "dashdom_sha256": "fdbebe74653f3c5941217ed7694301fc305b9d372a2b58981ebcd3f11dcfc704",
+  "expected": {
+    "startup": "ready",
+    "name": "schedule",
+    "pathname": "/worker.js",
+    "document_type": "undefined",
+    "worker_global": true,
+    "queued_reply": [
+      1,
+      {
+        "route": {
+          "stops": [
+            "North",
+            "West"
+          ]
+        },
+        "platform": 4,
+        "express": true
+      }
+    ],
+    "followup_reply": [
+      2,
+      {
+        "route": {
+          "stops": [
+            "East",
+            "South"
+          ]
+        },
+        "platform": null,
+        "express": false
+      }
+    ]
+  },
+  "engines": {
+    "dashdom": {
+      "version": "dashdom 1.4.0",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [
+          "requests"
+        ],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "passed": false
+    },
+    "chrome": {
+      "version": "159.0.8154.112",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/worker.js"
+        ]
+      },
+      "passed": true
+    },
+    "edge": {
+      "version": "159.0.4402.78",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/worker.js"
+        ]
+      },
+      "passed": true
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/worker.js"
+        ]
+      },
+      "passed": true
+    }
+  },
+  "verified_by_all": false
+}

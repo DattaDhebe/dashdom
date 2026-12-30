@@ -148,8 +148,9 @@ replacement callbacks in a different order on one custom element case.
 The [17 pinned Encoding tests](results/web-api/#upstream-encoding-tests)
 passed in all four engines. Framework coverage and additional web
 standards work remain open. A [held-open stream](results/web-api/#server-sent-events)
-checks incremental server-sent events. Reconnection, WebSocket clients
-and web workers remain open.
+checks incremental server-sent events. The [dedicated worker test](results/web-api/#dedicated-workers)
+checks startup, message ordering and snapshot copies in both directions.
+Stream reconnection, WebSocket clients and module workers remain open.
 
 The [runtime evaluation](results/web-api/cost/#runtime-decision) keeps
 the pinned QuickJS bindings. The [two-build comparison](results/web-api/cost/)

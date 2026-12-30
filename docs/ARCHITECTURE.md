@@ -287,6 +287,36 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### Dedicated workers
+
+The page owns the [script loader](../src/network/worker.rs). Only the
+verified source, final URL and name reach the [worker runtime](../src/script/worker.rs).
+The runtime runs on a blocking thread with a separate heap, stack and
+interrupt handler. It receives no document or network handle.
+
+```mermaid
+sequenceDiagram
+    participant P as Page
+    participant L as Script loader
+    participant W as Worker runtime
+    P->>L: Request classic worker
+    P->>L: Queue a copy of the first message
+    L->>L: Check each hop, MIME type and size
+    L->>W: Start worker with bounded inbox
+    loop Until close, cancellation or deadline
+        W->>W: Process one turn and promise jobs
+        W-->>P: Deliver one serialized reply
+        P-->>W: Acknowledge after page callbacks finish
+    end
+    W-->>P: Retire the task
+```
+
+The [bounded copier](../src/script/copy_record.js) also serves IndexedDB.
+No JavaScript reference crosses the runtime boundary. Termination cancels
+the download, interrupts running script or wakes a waiting inbox. The
+request journal records the script GET separately from message delivery.
+See [supported types and limits](SPEC.md#dedicated-workers).
+
 ### Streaming events
 
 The [EventSource transport](../src/network/event_source.rs) uses the

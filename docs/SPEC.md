@@ -1137,6 +1137,57 @@ Storage remains in memory by default. Only preferences selected in an
 explicit origin-bound profile can survive a process restart. There is
 no cross-tab sharing or storage-event delivery.
 
+### Dedicated workers
+
+The v1.6 development build can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)
+at a time in a separate QuickJS runtime. A page can send messages as
+soon as it constructs the worker. For example, a page can total the
+numbers in a list and display the result when it arrives.
+
+```js
+const job = new Worker("/total.js", {name: "inventory"});
+job.onmessage = event => {
+    document.querySelector("output").textContent = String(event.data);
+    job.terminate();
+};
+job.onerror = () => {
+    document.querySelector("output").textContent = "Could not calculate total";
+};
+job.postMessage([4, 6, 2]);
+```
+
+Serve `/total.js` from the same origin with a JavaScript MIME type.
+
+```js
+self.onmessage = event => {
+    self.postMessage(event.data.reduce((sum, value) => sum + value, 0));
+    self.close();
+};
+```
+
+- The initial GET and every redirect must pass the page's network and
+  same-origin checks. CSP selects `worker-src`, then `child-src`, then
+  `script-src`, then `default-src` in each policy. The final response
+  must be successful and fit in 256 KiB before and after UTF-8 decoding.
+  Guarded button observations reject worker creation.
+- The worker has its own global object, `self`, `name`, location fields,
+  promises and message listeners. It has no DOM, storage, timers,
+  network APIs, nested workers or `importScripts`. Module workers and
+  shared workers are unsupported. The runtime shares the browser process.
+- Each side can post 32 messages. A message is a snapshot of null,
+  booleans, strings, finite numbers other than negative zero, dense arrays
+  and plain records. Each snapshot fits in 16,384 UTF-16 code units as
+  JSON, 512 values and 16 levels of nesting. Cycles, repeated object
+  references, accessors and nonempty transfer lists are unsupported.
+- The worker has an 8 MiB JavaScript heap limit, a 256 KiB stack limit,
+  a 100 ms turn budget and five seconds total including the download.
+  Loading and execution failures dispatch a generic `error` event.
+  A live worker keeps the page busy. Use `close()` inside the worker to
+  finish after posting replies or `terminate()` on the page to cancel
+  pending work and discard further messages.
+
+See the [paired message test](results/web-api/#dedicated-workers).
+
 ### Server-sent events
 
 The v1.6 development build handles a bounded subset of

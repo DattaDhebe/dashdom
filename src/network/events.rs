@@ -1,4 +1,4 @@
-//! A small, per-document completion journal for Fetch, XHR and EventSource.
+//! A small, per-document completion journal for script network requests.
 //! A dropped transport future is a cancellation, not an HTTP response.
 use super::{Arc, Request, StdMutex, Url};
 use serde_json::{json, Value};
@@ -37,6 +37,15 @@ impl RequestLog {
         source: Option<&Url>,
         xhr: bool,
     ) -> Option<InFlight<'a>> {
+        self.start_as(request, source, if xhr { "XHR" } else { "Fetch" })
+    }
+
+    fn start_as(
+        &self,
+        request: &Request,
+        source: Option<&Url>,
+        kind: &'static str,
+    ) -> Option<InFlight<'_>> {
         let base = source?;
         if request.url.len() > 16384 {
             return None;
@@ -62,7 +71,7 @@ impl RequestLog {
                 id: 0,
                 url: url.to_string(),
                 method: if request.post { "POST" } else { "GET" },
-                kind: if xhr { "XHR" } else { "Fetch" },
+                kind,
                 status: None,
                 cancelled: true,
             },
@@ -70,9 +79,11 @@ impl RequestLog {
     }
 
     pub(super) fn event_source(&self, request: &Request, origin: &Url) -> Option<InFlight<'_>> {
-        let mut event = self.start(request, Some(origin), false)?;
-        event.record.kind = "EventSource";
-        Some(event)
+        self.start_as(request, Some(origin), "EventSource")
+    }
+
+    pub(super) fn worker(&self, request: &Request, origin: &Url) -> Option<InFlight<'_>> {
+        self.start_as(request, Some(origin), "Worker")
     }
 
     pub(crate) fn read(&self, after: u64, scheduled: bool) -> Option<Value> {

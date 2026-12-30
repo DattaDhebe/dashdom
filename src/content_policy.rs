@@ -20,6 +20,7 @@ pub(crate) enum Destination {
     Connect,
     Script,
     Module,
+    Worker,
     Base,
     Handler,
 }
@@ -33,6 +34,7 @@ impl Destination {
             Self::Form => &["form-action"],
             Self::Base => &["base-uri"],
             Self::Script | Self::Module => &["script-src-elem", "script-src", "default-src"],
+            Self::Worker => &["worker-src", "child-src", "script-src", "default-src"],
             Self::Handler => &["script-src-attr", "script-src", "default-src"],
             Self::Connect => &["connect-src", "default-src"],
         }
@@ -69,7 +71,7 @@ fn http_source(source: &str, kind: Destination, target: &Url) -> bool {
     // to require an explicit origin without a path.
     if !matches!(
         kind,
-        Destination::Connect | Destination::Script | Destination::Module
+        Destination::Connect | Destination::Script | Destination::Module | Destination::Worker
     ) || path != url.path()
         || path.contains("//")
         || !path
@@ -131,11 +133,21 @@ impl Policy {
         !self.blocked
             && self.lists.iter().all(|policy| {
                 if let Some(sandbox) = policy.get("sandbox") {
+                    // Without allow-same-origin the sandbox has an opaque
+                    // origin and cannot start a same-origin worker.
+                    if matches!(kind, Destination::Worker)
+                        && !sandbox
+                            .iter()
+                            .any(|s| s.eq_ignore_ascii_case("allow-same-origin"))
+                    {
+                        return false;
+                    }
                     let permission = match kind {
                         Destination::Frame | Destination::Ancestor => return false,
-                        Destination::Script | Destination::Module | Destination::Handler => {
-                            "allow-scripts"
-                        }
+                        Destination::Script
+                        | Destination::Module
+                        | Destination::Worker
+                        | Destination::Handler => "allow-scripts",
                         Destination::Form => "allow-forms",
                         _ => "",
                     };
@@ -191,10 +203,12 @@ impl Policy {
     pub fn request(&self, kind: Destination, document: &Url, target: &Url) -> bool {
         self.allows(kind, |list| {
             // We cannot infer trust propagation for strict-dynamic.
-            if matches!(kind, Destination::Script | Destination::Module)
-                && list
-                    .iter()
-                    .any(|s| s.eq_ignore_ascii_case("'strict-dynamic'"))
+            if matches!(
+                kind,
+                Destination::Script | Destination::Module | Destination::Worker
+            ) && list
+                .iter()
+                .any(|s| s.eq_ignore_ascii_case("'strict-dynamic'"))
             {
                 return false;
             }
@@ -273,6 +287,50 @@ mod tests {
         for kind in [Destination::Base, Destination::Form, Destination::Frame] {
             assert!(!p.request(kind, &page, &page));
         }
+    }
+
+    #[test]
+    fn worker_directives_have_independent_fallback_and_preserve_path_boundaries() {
+        let here = Url::parse("https://example.org/app").unwrap();
+        let worker = here.join("/workers/main.js").unwrap();
+        for (rule, allowed) in [
+            ("default-src 'none'", false),
+            (
+                "default-src 'none'; script-src 'self'; script-src-elem 'none'",
+                true,
+            ),
+            ("script-src 'self'; child-src 'none'", false),
+            ("script-src 'none'; child-src 'self'", true),
+            ("child-src 'self'; worker-src 'none'", false),
+            ("child-src 'none'; worker-src 'self'", true),
+            ("script-src-elem 'self'; default-src 'none'", false),
+            ("sandbox allow-scripts; worker-src 'self'", false),
+            ("sandbox allow-same-origin; worker-src 'self'", false),
+            (
+                "sandbox allow-scripts allow-same-origin; worker-src 'self'",
+                true,
+            ),
+            ("script-src 'self' 'strict-dynamic'", false),
+        ] {
+            let mut policy = Policy::default();
+            policy.add(rule);
+            assert_eq!(
+                policy.request(Destination::Worker, &here, &worker),
+                allowed,
+                "{rule}"
+            );
+        }
+        let mut policy = Policy::default();
+        policy.add("worker-src https://example.org/workers/; script-src 'none'");
+        assert!(policy.request(Destination::Worker, &here, &worker));
+        assert!(!policy.request(
+            Destination::Worker,
+            &here,
+            &here.join("/workers-new/main.js").unwrap()
+        ));
+        assert!(!policy.request(Destination::Script, &here, &worker));
+        policy.add("child-src 'none'");
+        assert!(!policy.request(Destination::Worker, &here, &worker));
     }
 
     #[test]

@@ -232,6 +232,11 @@ all four delivered two messages while the server kept the response open.
 The development build supports one bounded, same-origin subscription
 per page at a time.
 
+The [dedicated worker test](docs/results/web-api/#dedicated-workers)
+also passed in all four engines. It queues a message during startup and
+checks that later edits on either side leave the posted values intact.
+DashDOM runs one same-origin classic worker at a time per page.
+
 ### JavaScript interactions
 
 DashDOM, Chrome, Edge and Firefox each passed **57 of 57**

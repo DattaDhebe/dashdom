@@ -2372,6 +2372,76 @@
             });
         }
     }
+    // One worker owns a cancellable host task until termination, failure or
+    // a normal close. Message deliveries leave that task in the pending map.
+    const workers = new WeakMap();
+    let activeWorker = null;
+    const copyMessage = makeCopyRecord(name => { throw new DOMException(name, name); });
+    function workerRecord(worker) {
+        const state = workers.get(worker);
+        if (!state) throw new TypeError("expected Worker");
+        return state;
+    }
+    class Worker extends EventTarget {
+        constructor(url, options = {}) {
+            super();
+            if (!arguments.length) throw new TypeError("expected worker URL");
+            if (observing) {
+                rejectObservation();
+                throw new DOMException("worker unavailable during observation", "NotSupportedError");
+            }
+            const {type = "classic", credentials = "same-origin"} = options ?? {};
+            if (type !== "classic" || credentials !== "same-origin")
+                throw new DOMException("expected a classic same-origin worker", "NotSupportedError");
+            const name = String(options?.name ?? "");
+            if (name.length > 256 || utf8Encode(name).length > 256)
+                throw new DOMException("worker name too long", "QuotaExceededError");
+            let resolved;
+            try { resolved = invoke("resolveURL", -1, url); }
+            catch { throw new DOMException("invalid worker URL", "SyntaxError"); }
+            // A subclass setter can run page code, including new Worker().
+            this.onmessage = this.onerror = null;
+            if (activeWorker !== null)
+                throw new DOMException("one worker per page", "QuotaExceededError");
+            const state = {sent:0, received:0};
+            workers.set(this, state);
+            state.id = enqueue({request:{url:resolved}, worker:name, cancellable:true}, event => {
+                if (state !== activeWorker) return;
+                if (event.type === "workerMessage") {
+                    if (++state.received <= 32 && typeof event.payload === "string" &&
+                            event.payload.length <= 16384) {
+                        const data = parse(event.payload);
+                        this.dispatchEvent(new MessageEvent("message", {data}));
+                        return;
+                    }
+                    cancelTask(state.id);
+                }
+                activeWorker = null;
+                if (event.type !== "task" || event.error || event.status !== 200)
+                    this.dispatchEvent(new Event("error", {cancelable:true}));
+            });
+            activeWorker = state;
+        }
+        get [Symbol.toStringTag]() { return "Worker"; }
+        postMessage(value, options) {
+            const state = workerRecord(this);
+            if (state !== activeWorker) return;
+            if (!arguments.length) throw new TypeError("expected a message");
+            const payload = stringify(copyMessage(value, options));
+            if (state !== activeWorker) return;
+            if (state.sent >= 32 || tasks.length >= 128 || pending.size >= 128)
+                throw new DOMException("worker message limit exceeded", "QuotaExceededError");
+            ++state.sent;
+            tasks.push({id:state.id, workerPost:payload});
+        }
+        terminate() {
+            const state = workerRecord(this);
+            if (state === activeWorker) {
+                activeWorker = null;
+                cancelTask(state.id);
+            }
+        }
+    }
     // A single stream can be active on a page. The transport waits for a
     // complete JS turn after each delivery, including close() in a microtask.
     const eventSources = new WeakMap();
@@ -2831,7 +2901,7 @@
         IdleDeadline, PageTransitionEvent,
         console:{log(){},warn(){},error(){},info(){},debug(){}}
     });
-    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource, MessageEvent});
+    Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource, MessageEvent, Worker});
     return message => {
         const event = parse(message);
         if (event.type === "ready") {
@@ -2849,7 +2919,7 @@
             traverse(event.delta);
         } else if (event.type === "fragment") {
             changeFragment(event.url);
-        } else if (event.type === "eventSource") {
+        } else if (event.type === "eventSource" || event.type === "workerMessage") {
             pending.get(event.id)?.callback(event);
         } else if (event.type === "task") {
             const task = pending.get(event.id);

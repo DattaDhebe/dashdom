@@ -6,6 +6,7 @@ mod import_map;
 mod indexed;
 mod locale;
 mod modules;
+mod worker;
 pub(crate) use modules::{Kind, Source};
 
 use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
@@ -190,6 +191,9 @@ struct Task {
     xhr: bool,
     #[serde(default, rename = "eventSource")]
     event_source: bool,
+    worker: Option<String>,
+    #[serde(rename = "workerPost")]
+    worker_post: Option<String>,
     #[serde(default)]
     cancellable: bool,
 }
@@ -358,6 +362,7 @@ impl PageLoop {
             // Only one undelivered stream notification is allowed. Every
             // callback, including its microtasks, finishes before the next read.
             let (streams, mut deliveries) = mpsc::channel(1);
+            let mut workers = HashMap::<u32, mpsc::Sender<String>>::new();
             let mut cancellations = HashMap::<u32, CancellationToken>::new();
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
@@ -402,6 +407,7 @@ impl PageLoop {
                     }
                     if let Some(id) = event["id"].as_u64() {
                         cancellations.remove(&(id as u32));
+                        workers.remove(&(id as u32));
                     }
                 }
                 activated |= event["observeButton"] == true;
@@ -436,6 +442,7 @@ impl PageLoop {
                 // An abort during the initiating JS turn must prevent even a
                 // POST from being sent. Later aborts drop the transport future.
                 for id in &result.aborted {
+                    workers.remove(id);
                     if let Some(token) = cancellations.remove(id) {
                         token.cancel();
                     }
@@ -443,7 +450,12 @@ impl PageLoop {
                 result
                     .tasks
                     .retain(|task| !result.aborted.contains(&task.id));
-                if tasks.len() + requests.len() + result.tasks.len() > 32 {
+                let scheduled = result
+                    .tasks
+                    .iter()
+                    .filter(|t| t.worker_post.is_none())
+                    .count();
+                if tasks.len() + requests.len() + scheduled > 32 {
                     return Err(String::from("too many pending tasks"));
                 }
                 let started = requests.len()
@@ -466,6 +478,19 @@ impl PageLoop {
                 }
                 for task in result.tasks {
                     let id = task.id;
+                    if let Some(payload) = task.worker_post {
+                        // A worker can close while its final reply is queued.
+                        // Further posts to a closed channel are discarded.
+                        if let Some(sender) = workers.get(&id) {
+                            if matches!(
+                                sender.try_send(payload),
+                                Err(mpsc::error::TrySendError::Full(_))
+                            ) {
+                                return Err("worker message queue full".into());
+                            }
+                        }
+                        continue;
+                    }
                     if let Some(src) = task.classic {
                         if !self.javascript {
                             return Err(String::from("page scripts disabled"));
@@ -475,10 +500,20 @@ impl PageLoop {
                     }
                     let request = task.request.is_some();
                     let cancellable = task.cancellable;
+                    let worker = if task.worker.is_some() {
+                        if !self.javascript || !workers.is_empty() || !request || !cancellable {
+                            return Err("worker unavailable".into());
+                        }
+                        let (port, sender) = worker::Port::new(id, streams.clone());
+                        workers.insert(id, sender);
+                        Some(port)
+                    } else {
+                        None
+                    };
                     let stream = task
                         .event_source
                         .then(|| EventStream::new(id, streams.clone()));
-                    let job = task.run(self.network.clone(), url.clone(), stream);
+                    let job = task.run(self.network.clone(), url.clone(), stream, worker);
                     if cancellable {
                         let token = CancellationToken::new();
                         cancellations.insert(id, token.clone());
@@ -643,6 +678,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
     let context = Context::full(&compiler)?;
     context.with(|ctx| {
         let source = concat!(
+            "const makeCopyRecord = ",
+            include_str!("script/copy_record.js"),
+            ";\n",
             "const installLocale = ",
             include_str!("script/locale.js"),
             ";\n",
@@ -790,9 +828,22 @@ fn dispatch_turn<'js>(
 }
 
 impl Task {
-    async fn run(self, network: Arc<Network>, origin: Url, stream: Option<EventStream>) -> Value {
+    async fn run(
+        self,
+        network: Arc<Network>,
+        origin: Url,
+        stream: Option<EventStream>,
+        worker: Option<worker::Port>,
+    ) -> Value {
         let id = self.id;
         if let Some(request) = self.request {
+            if let (Some(port), Some(name)) = (worker, self.worker) {
+                return if port.run(network, origin, request.url, name).await.is_ok() {
+                    json!({"type":"task","id":id,"status":200})
+                } else {
+                    json!({"type":"task","id":id,"error":"worker unavailable"})
+                };
+            }
             if let Some(stream) = stream {
                 // An open or message turn keeps the request active. Only
                 // this terminal task (or cancellation) retires the request.

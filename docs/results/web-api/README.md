@@ -175,6 +175,33 @@ python -B benchmarks/compat/web_api.py --suite locale --compare \
   docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
 ```
 
+## Dedicated workers
+
+The [local route planner](../../../benchmarks/compat/dedicated_worker.py)
+sends its first query before the worker announces it is ready. The
+worker replies from a promise callback and increments a counter on
+each request. Both sides change their copies after sending. The test
+checks the worker name, URL path, global scope, absence of a document,
+reply order and the values at the time of each send.
+
+| Windows build | Scripts off | Scripts on | Ordered replies |
+| --- | --- | --- | --- |
+| [DashDOM before](worker-before.json) | Page only | Page only | Failed |
+| [DashDOM after](worker-after.json) | Page only | Page and worker | Passed |
+| Chrome for Testing 159.0.8154.112 | Page only | Page and worker | Passed |
+| Edge 159.0.4402.78 | Page only | Page and worker | Passed |
+| Playwright Firefox 162.0.1 | Page only | Page and worker | Passed |
+
+Both reports use the same fixture and reference versions. The baseline
+is the Windows GNU debug executable from `e8127a8` used in the
+[event stream result](sse-after.json). The candidate is a debug build
+with dedicated workers enabled. The version string still names the
+last release. Each file identifies the executable by SHA-256.
+
+This single loopback test is separate from the local API table and
+contributes zero public website passes. See the [worker limits](../../SPEC.md#dedicated-workers)
+and [reproduction instructions](../../../benchmarks/compat/WEB_API.md#dedicated-workers).
+
 ## Server-sent events
 
 The [streaming fixture](../../../benchmarks/compat/event_stream.py)

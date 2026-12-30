@@ -12,8 +12,10 @@ categories = ["web-programming", "command-line-utilities"]
 include = [
     "/src/**/*.rs",
     "/src/web.js",
+    "/src/script/copy_record.js",
     "/src/script/indexed.js",
     "/src/script/locale.js",
+    "/src/script/worker.js",
     "/tests/**/*.rs",
     "/tests/fixtures/releases.html",
     "/tests/fixtures/template-list.html",

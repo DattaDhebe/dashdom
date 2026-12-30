@@ -99,6 +99,26 @@ These are focused local API checks. They contribute zero public website
 passes. They do not exercise network fetches, live streaming, binary
 response bodies or the full set of DOM mutation algorithms.
 
+### Dedicated workers
+
+The [worker fixture](dedicated_worker.py) serves one document on loopback.
+With JavaScript disabled the result must stay pending and the document
+must be the only GET. With scripting enabled, the browser must also
+fetch the classic worker once. The page sends a message before receiving
+the startup reply and another after the worker answers. Both sides change
+the original objects immediately after posting. The replies must retain
+the original values, types and sequence numbers.
+
+```sh
+python -B benchmarks/compat/dedicated_worker.py --dashdom target/release/dashdom \
+  --browser chrome --browser edge --browser firefox
+python -B benchmarks/compat/test_dedicated_worker.py
+```
+
+The [paired reports](../../docs/results/web-api/#dedicated-workers) cover
+one local workflow. Run `cargo test --test abort worker::` for the
+separate cancellation, policy and failure checks.
+
 ### Server-sent events
 
 The [event stream runner](event_stream.py) hosts the same loopback

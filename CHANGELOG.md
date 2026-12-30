@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Run one [dedicated worker](docs/SPEC.md#dedicated-workers) per page
+  at a time. Queue messages during startup, exchange snapshots with a
+  same-origin classic script and terminate it from the page. Each worker
+  has its own bounded QuickJS runtime.
+
 - Read [server-sent events](docs/SPEC.md#server-sent-events) incrementally.
   Each page supports one active same-origin stream. The reader delivers
   named messages, preserves event IDs and stops on `close()` or a limit.
