@@ -1,7 +1,7 @@
 # DashDOM roadmap
 
 [PROGRESS.md](PROGRESS.md) records run evidence and outstanding verification.
-The [1.x stability policy](docs/STABILITY.md) defines the core interface.
+The [1.x and 2.x stability policy](docs/STABILITY.md) defines the core interface.
 See the [browser reference](docs/SPEC.md) for web API coverage.
 
 ## From v1.1.0 to v2.0.0
@@ -22,7 +22,7 @@ steps, tests and proposed targets for every release. Compare the
 | **v1.7.0** | Integrate agents and SDKs | [Project setup](docs/CLIENTS.md#project-setup), [framework adapters](integrations/frameworks/), [static read workflows](integrations/workflows/) and [browser measurements](docs/results/engine-9831804/) |
 | **v1.8.0** | Make failures and timings inspectable | [Offline inspector](integrations/devtools/), [benchmark history](docs/history.html) and [compatibility reports](docs/compat-summary.md) |
 | **v1.9.0** | Improve release readiness | [Migration](docs/MIGRATION.md), [rebuild checks](docs/DEVELOPMENT.md#compare-native-builds) and [100 concurrent sessions](docs/results/engine-8fd8e8d/). The seven-day trial and 1,000-workflow study remain open. |
-| v2.0.0 | Orchestrate isolated browser workers | [500 simultaneous static sessions](docs/results/static-sessions/) on one host. Multi-host deployment and 2,000 website tasks remain open. |
+| **v2.0.0** | Coordinate static readers | [500 simultaneous static sessions](docs/results/static-sessions/) on one host. Multi-host deployment and 2,000 website tasks remain open. |
 
 ## Version 1.0.0 and next steps
 

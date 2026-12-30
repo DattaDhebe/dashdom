@@ -2,7 +2,7 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 2.0 in development
+## Version 2.0.0
 
 The [six-browser trial](docs/results/engine-4275478/) recorded 1,600
 correct answers per browser. For 20 tasks the DashDOM median was

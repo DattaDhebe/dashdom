@@ -2,13 +2,28 @@
 
 [Español](#español) · [CLI and MCP contract](STABILITY.md) · [SDK examples](../integrations/clients/README.md)
 
-This guide describes the SDK and worker behavior in v1.9.0.
+This guide describes the SDK and worker behavior in v1.9.0 and v2.0.0.
 It assumes you already have a trusted executable and matching source
-or local packages. The [1.x compatibility policy](STABILITY.md)
+or local packages. The [1.x and 2.x compatibility policy](STABILITY.md)
 covers the core CLI and MCP interfaces. Match SDKs, the Playwright bridge
 and worker helpers to the engine you deploy. The bridge covers a subset
 of Playwright. Test your specific operations separately. DashDOM executes
 JavaScript without graphical layout or screenshots.
+
+## Upgrade to 2.0.0
+
+Keep your current CLI or MCP command and check the same inputs and
+outputs before switching. In a complete Git checkout with the v1.0.0
+tag available, [replay the original clients](STABILITY.md#replay-the-v100-clients)
+against the candidate. Test your own integrations as well.
+
+For Rust applications, pin the matching release and follow the
+[reader contract](RUST.md#compatibility-in-2x). Existing browser internals
+may change. The [coordinator](../integrations/cluster/) is optional.
+Drain queue entries and save required results before a restart or
+rollback. Issue a new revision after restarting. The queue, counters
+and audit records live in memory. Check whether an interactive action
+completed before attempting it again.
 
 ## Before switching traffic
 
@@ -184,7 +199,10 @@ sites individually before continuing from a native checkpoint.
 
 ## Español
 
-Esta guía describe la versión 1.9.0. Para actualizar una instalación
+Esta guía describe las versiones 1.9.0 y 2.0.0. La versión 2.0.0 mantiene
+los contratos de la CLI y de MCP. Si usa el coordinador opcional, termine
+las tareas y guarde los resultados antes de reiniciar. La cola se mantiene
+en memoria. Use una revisión nueva al reiniciar. Para actualizar una instalación
 local, conserve juntos el ejecutable, los clientes y la configuración de
 cada entorno.
 

@@ -1,10 +1,10 @@
-# DashDOM v1.9.0 reference
+# DashDOM v2.0.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
 graphical rendering. The `Browser` API, `dashdom navigate` and `dashdom mcp`
 share the same engine and [compatibility limits](#engine-and-compatibility).
-See the [1.x stability policy](STABILITY.md) for the CLI and MCP guarantees
+See the [1.x and 2.x stability policy](STABILITY.md) for the CLI and MCP guarantees
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
@@ -1523,7 +1523,8 @@ applies to navigation, MCP and crawling. Repeat `--allow-origin ORIGIN`
 for up to 64 HTTP(S) origins. The engine checks scheme, canonical host
 and effective port. Reapplying `NetworkPolicy::with_allowed_origins` can
 only narrow the list. Rust callers reusing a policy must explicitly
-clone it. The public 1.x stability commitment covers the CLI and MCP.
+clone it. The CLI and MCP guarantees continue in 2.x. The
+[static reader](RUST.md) has a separate Rust contract.
 
 The local MCP broker adds [permitted tools and decision logs](../integrations/isolation/PERMISSIONS.md),
 [disposable workers](../integrations/isolation/DISPOSABLE.md), administrator-defined

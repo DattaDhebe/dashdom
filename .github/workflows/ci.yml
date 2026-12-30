@@ -636,17 +636,18 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.9.0
+          ## New in 2.0.0
 
-          * Resolve immediate named button clicks on the page worker. Preserve revision checks and stop dispatch when the route changes.
-          * Bound Python and Node shutdown, reject late calls and stop reuse after failed cleanup. Read the [upgrade and rollback guide](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/MIGRATION.md).
-          * Verify [primary download provenance](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/DEVELOPMENT.md#source-inventory-and-signed-provenance) and review the CycloneDX inventory of locked Rust sources. Windows CI compares two links of each executable.
-          * The [local development comparison](https://github.com/DattaDhebe/dashdom/tree/v1.9.0/docs/results/engine-8fd8e8d) verified all 1,600 tasks per engine. Separate short tests completed 1,000 sessions with 100 active at once.
+          * Embed the [Rust static reader](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/docs/RUST.md). Use [Go](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/go) or [Java](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/java) clients. The 1.x CLI and MCP contracts continue in 2.x. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/docs/MIGRATION.md#upgrade-to-200).
+          * Share approved reading lists through a [static worker queue](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/integrations/cluster) with roles, quotas and retention controls. Each read starts a fresh worker with JavaScript disabled.
+          * Add [human review](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/integrations/workflows/APPROVALS.md) to a button action on a separate interactive tab.
+          * A [single Windows host](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/static-sessions) held 500 static tabs open. The [six-browser development comparison](https://github.com/DattaDhebe/dashdom/tree/v2.0.0/docs/results/engine-4275478) returned 1,600 correct answers per browser.
 
           ## Remaining limitations
 
-          * The seven-day test and independent 1,000-workflow compatibility study remain open. The local workload exceeded the 55 ms and 6 MiB development targets.
-          * Full Playwright support and uniform OS restrictions remain incomplete. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/integrations/isolation/REVIEW.md) is pending.
+          * The coordinator stores jobs in memory. Live multi-host deployment, Kubernetes and durable recovery remain unverified.
+          * The development measurements exceeded the 50 ms and 5 MiB targets. The seven-day run and a 95% success rate across 2,000 website workflows remain unverified.
+          * Playwright support is partial. OS restrictions vary and the [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.0.0/integrations/isolation/REVIEW.md) is pending.
 
           ## Install
 

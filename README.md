@@ -7,7 +7,7 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=4275478) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=4275478) · [Website compatibility](#website-compatibility) · [Rust API](docs/RUST.md)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -79,7 +79,23 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.9.0
+## New in v2.0.0
+
+[Embed a reader in Rust](docs/RUST.md) or read pages from
+[Go](integrations/go/) and [Java](integrations/java/). Existing
+CLI and MCP clients keep the [same contract](docs/STABILITY.md).
+
+The optional [worker coordinator](integrations/cluster/) lets a host
+divide an approved reading list among workers. Each job starts with
+an empty session and scripts disabled. A separate
+[approval helper](integrations/workflows/APPROVALS.md) lets a person
+review a button action on an interactive tab.
+
+[Upgrade from 1.x](docs/MIGRATION.md#upgrade-to-200) ·
+[Review the 500-tab test](docs/results/static-sessions/) ·
+[Check the Linux worker](docs/results/worker-85e66ea/)
+
+## Earlier v1.9.0 checks
 
 A pending page update can change the revision between a button lookup
 and a click. DashDOM now resolves an immediate named button click on
@@ -221,7 +237,7 @@ See the [changelog](CHANGELOG.md) for scope and remaining limitations.
 
 ## Stable CLI and MCP
 
-The [1.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
+The [1.x and 2.x compatibility policy](docs/STABILITY.md) covers the JSON CLI
 and the inputs to all 22 MCP tools. The
 [v1.5.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v1.5.0.zip)
 includes the matching Python bridge and optional workers.
@@ -638,7 +654,7 @@ Clients that require a hosted MCP URL need a separate local runner.
 | --- | --- |
 | Launch a local MCP server | Set the command to `dashdom` and arguments to `["mcp"]`. Keep it running across calls for forms, tabs and history. |
 | Run a command and read JSON | Use [`dashdom navigate`](#use-the-cli) for one page per invocation. |
-| Call code in your application | Use the [MCP client example](examples/mcp-client/read-page.mjs) or embed the [Rust API](src/lib.rs). |
+| Call code in your application | Use the [MCP client example](examples/mcp-client/read-page.mjs) or embed the [Rust reader](docs/RUST.md). |
 
 For hosts using `mcpServers`, merge this entry into your existing configuration.
 Use an absolute executable path if the host cannot find DashDOM on its PATH.

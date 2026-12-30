@@ -254,7 +254,7 @@ The [Windows comparison](results/engine-4275478/) includes the
 [v1.0.0 client replay](STABILITY.md#replay-the-v100-clients) and the
 separate 1,000-session trial. Neither measures website coverage.
 
-The development branch includes an [embedded reader](RUST.md),
+The v2.0.0 source includes an [embedded reader](RUST.md),
 [Go](../integrations/go/) and [Java](../integrations/java/) integrations
 and a [static read coordinator](../integrations/cluster/). Its in-memory
 queue admits named resources and tracks bounded usage by workspace.

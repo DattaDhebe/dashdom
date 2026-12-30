@@ -1,5 +1,34 @@
 # DashDOM releases
 
+## [2.0.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.0) · 2026-12-30
+
+Existing CLI and MCP integrations keep the [1.x contract](docs/STABILITY.md).
+This release adds a small Rust interface and optional host tools for running
+multiple static readers. A local installation still runs on its own.
+
+- Embed a [Rust reader](docs/RUST.md) with a fixed HTTPS origin and a
+  bounded text window. The [2.x guarantee](docs/RUST.md#compatibility-in-2x)
+  covers this interface. Pin other Rust internals to a tested revision.
+- Connect [Go](integrations/go/) and [Java](integrations/java/) applications.
+  [Replay the original clients](docs/STABILITY.md#replay-the-v100-clients)
+  to test an existing Python or Node application before switching workers.
+- [Coordinate named resources](integrations/cluster/) in an in-memory
+  queue with workspace roles, quotas, per-origin limits, retention and
+  usage counters. Workers start fresh with JavaScript disabled.
+- Run a [container worker](docs/results/worker-85e66ea/) or adapt the
+  [Kubernetes example](integrations/cluster/deploy/). The Linux test
+  used an offline container. Live multi-host orchestration, durable
+  queue recovery and interactive session transfer remain unverified.
+- Require a [human decision](integrations/workflows/APPROVALS.md) in the
+  host before a named button action on a separate interactive tab.
+
+The [500-tab trial](docs/results/static-sessions/) ran on one Windows
+host. The [six-browser comparison](docs/results/engine-4275478/) used
+a development build and local pages. The 50 ms and 5 MiB targets, seven
+days of continuous operation and a 95% success rate across 2,000 website
+workflows remain open. Playwright support is partial. OS restrictions
+vary and independent review is pending.
+
 ## [1.9.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.9.0) · 2026-12-30
 
 This release improves recovery and build verification. It preserves the
