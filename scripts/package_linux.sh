@@ -4,7 +4,7 @@ set -euo pipefail
 [[ $# == 2 ]] || { echo "Usage: bash scripts/package_linux.sh STAGING DIST" >&2; exit 2; }
 stage=$(realpath -e "$1")
 dist=$(realpath -e "$2")
-version=2.0.2
+version=2.1.0
 arch=$(uname -m)
 case "$arch" in
     x86_64) deb_arch=amd64 ;;
