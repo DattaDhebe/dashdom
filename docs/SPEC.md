@@ -1,4 +1,4 @@
-# DashDOM v1.8.0 reference
+# DashDOM v1.9.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without

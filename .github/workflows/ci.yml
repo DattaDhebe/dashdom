@@ -569,17 +569,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.8.0
+          ## New in 1.9.0
 
-          * Trace a session and inspect it offline with the [developer tools](https://github.com/DattaDhebe/dashdom/tree/v1.8.0/integrations/devtools). Review request timing, console summaries, DOM changes and tool calls.
-          * Request [inspection fields](https://github.com/DattaDhebe/dashdom/blob/v1.8.0/docs/SPEC.md#inspection-options) over MCP. Existing calls keep their default reply shapes.
-          * Explore [benchmark history](https://dattadhebe.github.io/dashdom/history.html) or see the [compatibility summary](https://github.com/DattaDhebe/dashdom/blob/v1.8.0/docs/compat-summary.md). The [Windows development comparison](https://github.com/DattaDhebe/dashdom/tree/v1.8.0/docs/results/engine-113c270) verified 1,600 tasks per engine with inspection off.
+          * Resolve immediate named button clicks on the page worker. Preserve revision checks and stop dispatch when the route changes.
+          * Bound Python and Node shutdown, reject late calls and stop reuse after failed cleanup. Read the [upgrade and rollback guide](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/MIGRATION.md).
+          * Verify [primary download provenance](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/DEVELOPMENT.md#source-inventory-and-signed-provenance) and review the CycloneDX inventory of locked Rust sources. Windows CI compares two links of each executable.
+          * The [local development comparison](https://github.com/DattaDhebe/dashdom/tree/v1.9.0/docs/results/engine-8fd8e8d) verified all 1,600 tasks per engine. Separate short tests completed 1,000 sessions with 100 active at once.
 
           ## Remaining limitations
 
-          * The optional Python recorder samples completed operations. It records console levels and argument counts without page values. Process sampling supports Linux and Windows. OTLP export creates a local file.
-          * Full Playwright coverage, sustained operation and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
-          * Worker restrictions vary by platform and the [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.8.0/integrations/isolation/REVIEW.md) remains pending.
+          * The seven-day test and independent 1,000-workflow compatibility study remain open. The local workload exceeded the 55 ms and 6 MiB development targets.
+          * Full Playwright support and uniform OS restrictions remain incomplete. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/integrations/isolation/REVIEW.md) is pending.
 
           ## Install
 

@@ -1,6 +1,10 @@
 # DashDOM releases
 
-## Unreleased
+## [1.9.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.9.0) · 2026-12-30
+
+This release improves recovery and build verification. It preserves the
+CLI and full MCP contract. The [Windows comparison](docs/results/engine-8fd8e8d/)
+tested the queued button fix on a development build.
 
 - Resolve immediate named button clicks on the page worker to prevent
   a timer from invalidating the lookup before dispatch. Preserve explicit
@@ -13,6 +17,13 @@
 - Generate a reproducible CycloneDX inventory of locked Rust sources.
   Require [signed provenance](docs/DEVELOPMENT.md#source-inventory-and-signed-provenance)
   for primary downloads in the tagged release workflow.
+- Compare a second link of each Windows executable with the first.
+  The earlier [v1.5.0 comparison](docs/results/rebuilds/v1.5.0/)
+  had differences on Windows x64 and ARM64.
+
+The 1,000-session test covered ten rounds on one host. Continuous
+seven-day operation, 1,000 representative website workflows, independent
+review, full Playwright coverage and uniform OS confinement remain open.
 
 ## [1.8.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.8.0) · 2026-12-30
 

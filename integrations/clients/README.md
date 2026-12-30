@@ -19,8 +19,8 @@ limits concurrent sites per domain and keeps separate exports and checkpoints.
 ## Closing a worker
 
 Use a Python `with` block or call `await browser.close()` in a Node
-`finally` block. Finish or cancel application work first. In the v1.9
-development clients, closing rejects pending calls and prevents new writes.
+`finally` block. Finish or cancel application work first. In v1.9.0,
+closing rejects pending calls and prevents new writes.
 The 70-second transport deadline includes sending the request. A transport
 failure ends this client. Start a fresh client to continue.
 

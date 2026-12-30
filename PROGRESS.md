@@ -2,7 +2,7 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.9 in development
+## Version 1.9.0
 
 The [SDKs](integrations/clients/README.md#closing-a-worker) bound pending
 requests and shutdown. Regression tests cover blocked writes, late

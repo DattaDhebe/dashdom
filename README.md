@@ -75,7 +75,18 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.8.0
+## New in v1.9.0
+
+A pending page update can change the revision between a button lookup
+and a click. DashDOM now resolves an immediate named button click on
+the page worker. Explicit revision checks still apply. The Python and
+Node clients also bound the time they spend shutting down.
+
+[Plan an upgrade](docs/MIGRATION.md) ·
+[Check build provenance](docs/DEVELOPMENT.md#source-inventory-and-signed-provenance) ·
+[Run an endurance trial](benchmarks/compat/SEVEN_DAY.md)
+
+## Earlier v1.8.0 checks
 
 Follow a browser session from page load to the last action. The optional
 [inspector](integrations/devtools/) shows a request waterfall, console

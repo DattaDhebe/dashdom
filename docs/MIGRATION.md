@@ -2,9 +2,9 @@
 
 [Español](#español) · [CLI and MCP contract](STABILITY.md) · [SDK examples](../integrations/clients/README.md)
 
-This guide describes the SDK and worker behavior in the v1.9 development
-checkout. It assumes you already have a trusted executable and matching
-source or local packages. The [1.x compatibility policy](STABILITY.md)
+This guide describes the SDK and worker behavior in v1.9.0.
+It assumes you already have a trusted executable and matching source
+or local packages. The [1.x compatibility policy](STABILITY.md)
 covers the core CLI and MCP interfaces. Match SDKs, the Playwright bridge
 and worker helpers to the engine you deploy. The bridge covers a subset
 of Playwright. Test your specific operations separately. DashDOM executes
@@ -184,7 +184,7 @@ sites individually before continuing from a native checkpoint.
 
 ## Español
 
-Esta guía describe el código de desarrollo. Para actualizar una instalación
+Esta guía describe la versión 1.9.0. Para actualizar una instalación
 local, conserve juntos el ejecutable, los clientes y la configuración de
 cada entorno.
 
