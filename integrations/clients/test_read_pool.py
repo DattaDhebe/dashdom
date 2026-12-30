@@ -15,10 +15,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "devtools")]
-from dashdom_devtools import LoopbackServer
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import read_pool as pool
+from fixture_http import LoopbackServer
 
 
 class StaticTests(unittest.TestCase):

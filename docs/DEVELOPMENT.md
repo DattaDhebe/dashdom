@@ -28,7 +28,7 @@ See [readiness](SPEC.md#page-readiness-and-diagnostics-source-build),
 [views](SPEC.md#choose-how-much-to-return) for exact behavior and limits.
 Use the [Rust library](../src/lib.rs) directly or connect through these clients.
 
-The v1.5.0 source build exposes [22 MCP tools](SPEC.md#mcp-contract).
+The full server exposes [22 MCP tools](SPEC.md#mcp-contract).
 For repeated static reads, opt in to
 [conditional GETs](SPEC.md#conditional-static-navigation-source-build)
 in a single tab. Configure [DNS rechecks](SPEC.md#dns-rechecks-source-build)
@@ -284,7 +284,9 @@ checks the manifest and requests signed provenance for its 15 files before
 publication. This includes the five native archives and their checksums,
 the aggregate checksum file, MCP bundle, server metadata, npm archive and
 source inventory. Only the tag job in the public repository receives
-attestation permissions. A successful branch build cannot verify signing.
+attestation permissions. The signing job checks each file against the returned
+bundle, the repository, the signing workflow, the pushed tag and its source
+revision before publishing. A branch run cannot exercise signing.
 Secondary installers and container exports have separate workflows.
 
 For an attested release, set `TAG` to the expected tag, `COMMIT` to its
@@ -319,6 +321,16 @@ after changing only the input modification time. CI checks that the output
 was rebuilt and compares both digests. This exercises one job with a warm
 dependency cache. Compare results from separate jobs before making wider
 claims about reproducibility.
+
+On [development revision 511c332](https://github.com/DattaDhebe/dashdom/commit/511c3324d253c51492219cb3717dcd24f4dc31b4),
+both Windows jobs produced the same bytes on the second link. Each
+digest also matches the executable used for that job's startup test.
+The ARM64 executable is tested in CI only.
+
+| Job | SHA-256 before and after relinking |
+| --- | --- |
+| [Windows x64](https://github.com/DattaDhebe/dashdom/actions/runs/52719266254/job/163160623891) | `6d3460d4780f9a2bff1e601abf28d0dc655f358b16d7cee99d8bbb1a5a6eadab` |
+| [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/52719266254/job/163160623151) | `5d20dd203451b91183a63e5fd282270f4e9817118b7ed4550fc01f0ccb1e01bd` |
 
 ## Publishing each version
 

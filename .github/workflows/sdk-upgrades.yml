@@ -1,0 +1,48 @@
+name: Published SDK upgrades
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/results/v*/packages.json'
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, platform: linux-x64}
+          - {os: ubuntu-24.04-arm, platform: linux-arm64}
+          - {os: macos-15, platform: darwin-arm64}
+          - {os: macos-15-intel, platform: darwin-x64}
+          - {os: windows-latest, platform: win32-x64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Download the two latest verified releases for this platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          python -B scripts/sdk_upgrade.py --platform "$PLATFORM" --download target/upgrade
+      - name: Verify packages and exercise installed SDKs offline
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          python -B scripts/sdk_upgrade.py --platform "$PLATFORM" --verify target/upgrade

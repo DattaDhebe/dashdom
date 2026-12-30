@@ -8,8 +8,10 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve
+from fixture_http import LoopbackServer
 from permissions import ToolPolicy
 
 
@@ -168,7 +170,7 @@ class NativeDisposableTests(unittest.TestCase):
     def test_no_reused_cookies_storage_or_process_and_single_workflow_post(self):
         if BINARY is None:
             self.skipTest("supply --dashdom to run local native workers")
-        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from http.server import BaseHTTPRequestHandler
         from threading import Thread
 
         workers, cookies, posts = [], [], []
@@ -206,7 +208,7 @@ class NativeDisposableTests(unittest.TestCase):
 
         broker = serve.Broker(factory, 1, disposable=True)
         self.addCleanup(broker.close)
-        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        with LoopbackServer(Handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:

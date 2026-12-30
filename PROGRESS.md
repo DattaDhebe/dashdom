@@ -31,7 +31,7 @@ original contract check. The Python and Node clients completed all 11
 loopback requests, including the form action and profile restoration.
 These tests exercise specific workflows across the version boundary.
 
-## Version 1.9 in development
+## Version 1.9.0
 
 The [SDKs](integrations/clients/README.md#closing-a-worker) bound pending
 requests and shutdown. Regression tests cover blocked writes, late
@@ -61,7 +61,7 @@ four of six executables. Windows x64 and ARM64 differed. The Windows
 jobs now request reproducible linking and compare a second link in the
 same checkout. Cross-run equality still needs separate verification.
 
-## Version 1.8 in development
+## Version 1.8.0
 
 The [Windows trial](docs/results/engine-113c270/) verified all 9,600
 answers across six engines. DashDOM took 123.2 ms at the median for 20
@@ -81,7 +81,7 @@ sampling is limited to Linux and Windows. No collector received traces.
 [compatibility summary](docs/compat-summary.md) keeps public reads and
 local test cases separate.
 
-## Version 1.7 in development
+## Version 1.7.0
 
 The [Windows comparison](docs/results/engine-9831804/) checked 1,600
 answers per engine. DashDOM took 172.0 ms per 20 tasks at the median.
@@ -109,7 +109,10 @@ temporary wheel and npm tarball offline. Both clients started a native
 server, closed a session and used the native reader with DashDOM absent
 from PATH. The [one-page helpers](integrations/clients/#one-page-reads)
 check the reader's tool contract before sending a URL. The fixtures use the
-v1.7 package layout. The v1.7 release is pending.
+v1.7 package layout. In a second Windows trial, temporary packages with the local
+v1.6.0 and v1.7.0 executables upgraded in place. Both languages verified
+the native digests and versions. A [separate workflow](.github/workflows/sdk-upgrades.yml)
+checks published downloads after the package record is committed.
 
 In two [paired trials](docs/results/agent-sdk/), the full browser showed
 no conclusive timing change. The highest private memory sample increased

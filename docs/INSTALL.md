@@ -4,13 +4,13 @@ DashDOM is a fast, lightweight browser engine for automation, crawling and
 AI agents. It executes JavaScript without graphical rendering. The executable
 includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
 The native executable works without a separate browser, language runtime
-or API key. This guide covers **DashDOM v1.6.0**.
+or API key. This guide covers **DashDOM v1.9.0**.
 
 If you are testing a candidate before publication, use the executable
 and source files from the same tested commit. For public downloads,
 choose a version listed on the
 [releases page](https://github.com/DattaDhebe/dashdom/releases). Only
-use the steps below for files listed under **v1.6.0**.
+use the steps below for files listed under **v1.9.0**.
 
 ## Verify the download
 
@@ -22,14 +22,17 @@ later than the native archives.
 | Package | Checksum file |
 | --- | --- |
 | Native ZIP or tar.gz | Matching `.sha256` file or `SHA256SUMS` |
-| MCP bundle `dashdom-1.6.0.mcpb` or Node.js archive `dashdom-1.6.0.tgz` | `SHA256SUMS` |
+| MCP bundle `dashdom-1.9.0.mcpb` or Node.js archive `dashdom-1.9.0.tgz` | `SHA256SUMS` |
 | Python wheel, Debian, RPM or local WinGet manifest archive | `SHA256SUMS-installers` |
 | Docker archive | Matching `.sha256` file |
 
+The release includes a CycloneDX inventory of locked Rust sources.
+Check the [signed build provenance](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/DEVELOPMENT.md#source-inventory-and-signed-provenance)
+for a primary download before using it.
 Compare the SHA-256 of your download with the entry for that filename.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
 Linux or `shasum -a 256 FILE` on macOS. After verification, import the
-bundle in your MCP host or run `npm install -g --ignore-scripts ./dashdom-1.6.0.tgz`.
+bundle in your MCP host or run `npm install -g --ignore-scripts ./dashdom-1.9.0.tgz`.
 See the [package manager guide](https://github.com/DattaDhebe/dashdom/blob/main/docs/DISTRIBUTION.md)
 for the currently published versions.
 
@@ -52,7 +55,7 @@ fails. The checksum verifies file integrity. Obtain it from a trusted source.
 
 Extract the archive into a permanent directory you control. Open a terminal
 in that directory. The version check works offline and should print
-`dashdom 1.6.0`. The second command requests a public page and prints its
+`dashdom 1.9.0`. The second command requests a public page and prints its
 title as JSON.
 
 **Windows PowerShell**
@@ -72,6 +75,13 @@ binary="$PWD/dashdom"
 ```
 
 ## Connect your agent
+
+Run `dashdom setup --agent all` in a trusted project to preview five
+configurations. To write one, use a specific agent name and `--apply`,
+for example `dashdom setup --agent codex --apply`. Existing files are
+preserved. The default enables one static read tool. Request
+`--access browser` for JavaScript, tab management and form actions.
+Your host still controls approval. See the [setup guide](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/CLIENTS.md#project-setup).
 
 Choose **stdio** in a host that supports local MCP servers. Use the absolute
 path in `$binary` from the version check as the command. Supply one argument,
@@ -93,7 +103,7 @@ Escape Windows backslashes in JSON, for example `"C:\\Tools\\dashdom.exe"`.
 
 If the client has its own configuration format, use its server registration
 screen or CLI with the same command and argument. Start a fresh session
-and check `tools/list`. The full v1.6.0 server exposes
+and check `tools/list`. The full v1.9.0 server exposes
 [22 tools](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#mcp-contract), including `dashdom_navigate` and
 `dashdom_interact`. A host can limit the tools it shows. Try this request.
 
@@ -135,7 +145,11 @@ arrows or Enter. Enter can submit a form.
 
 The Python adapters are separate from the native executable. Use your
 matching checkout or the source archive attached to the same release.
-The optional Python wheel installs the CLI only.
+The Python wheel includes the CLI and Python SDK. The npm archive
+includes the Node client and TypeScript declarations. See the
+[SDK guide](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/integrations/clients/README.md)
+for offline installation and one-page reads.
+
 With Python 3.11+ and the executable on PATH, run the following from
 the extracted source root to start a separate worker for each MCP tab.
 

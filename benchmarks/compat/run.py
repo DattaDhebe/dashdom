@@ -6,7 +6,7 @@ from contextlib import ExitStack, contextmanager
 import csv
 from datetime import datetime, timezone
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
 import statistics
@@ -16,8 +16,10 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collect import MANIFEST, Unavailable, collect, sites
+from fixture_http import LoopbackServer
 
 BASELINE = Path(__file__).resolve().parents[2] / "docs/results/compat-windows/static-replay-2.json"
 REVIEW = Path(__file__).with_name("expectations-v2.csv")
@@ -290,7 +292,7 @@ class Replay(BaseHTTPRequestHandler):
 
 @contextmanager
 def replay():
-    with ThreadingHTTPServer(("127.0.0.1", 0), Replay) as server:
+    with LoopbackServer(Replay) as server:
         server.page = ("", "", b"", False)
         server.requests, server.count_lock = 0, threading.Lock()
         thread = threading.Thread(target=server.serve_forever, daemon=True)

@@ -105,6 +105,9 @@ open with `-i` and omit the pseudo-terminal so stdout carries JSON only.
 Check the [wheel page](https://dattadhebe.github.io/dashdom/wheels/) for
 the v1.5.0 wheel and SHA-256 hash for your platform. Choose one command.
 Use a virtual environment with pip. The wheel installs the native CLI.
+Starting with v1.7.0 it also includes the [Python client](../integrations/clients/).
+Use a virtual environment for imports. A standalone tool installation
+provides the command on PATH.
 For the optional Python workers and Playwright adapter, use the
 [matching source archive](INSTALL.md#optional-python-integrations).
 

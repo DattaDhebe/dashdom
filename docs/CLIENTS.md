@@ -74,7 +74,7 @@ access disabled. Review submissions and treat page output as untrusted.
 
 ## Project setup
 
-The v1.7 development build includes a project configuration command.
+DashDOM v1.7.0 includes a project configuration command.
 Run it in the project you want to connect, or pass `--project DIR`.
 The first command previews the files. The second creates missing ones.
 
@@ -377,3 +377,48 @@ See [the verification log](../PROGRESS.md#agent-interoperability) for versions
 and tested platforms. The test runs its local site in a dedicated process
 with private networking enabled. That flag relaxes policy for the entire
 browser process. Keep it out of general agent settings.
+
+### Verify installed Python and Node SDKs
+
+Use Python 3.11+ with `venv` and pip, plus Node.js 20+ and npm. If your
+Python installation lacks pip, append `--uv /path/to/uv` to use a local uv
+executable. The [SDK check](../scripts/check_installed_sdk.py) installs
+packages offline in a temporary directory and runs their bundled workers
+against a loopback site. Run it on each platform you want to verify.
+
+For development, pass a native executable to build temporary packages
+from the current SDK sources. On Windows add `.exe` to the binary path.
+
+```sh
+python -B scripts/check_installed_sdk.py target/release/dashdom
+```
+
+After publication of a stable release starting with v1.7.0, place its
+matching platform wheel and `dashdom-VERSION.tgz` in `downloads`. Use a
+trusted copy of the same release's `packages.json` from the repository or
+the output of the [full release check](../scripts/check_release.py).
+For example, once the v1.7.0 files and report are available, run
+
+```sh
+python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json
+```
+
+To test an upgrade, place the previous version's host wheel and npm
+tarball in the same directory and add `--previous-record`. Choose an
+earlier stable release starting with v1.6.0. For example, to check
+the upgrade from v1.6.0 to v1.7.0 once both reports are available, run
+
+```sh
+python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v1.7.0/packages.json --previous-record docs/results/v1.6.0/packages.json
+```
+
+The reports select the versions. Every archive must match its SHA-256
+digest before installation starts. At each stage both installed workers
+must match the native digest for this host and report the expected
+`dashdom --version`. An upgrade reuses the same Python environment and
+Node project. Only the final packages need the SDKs.
+
+The check uses the final clients to discover tools, read static content,
+perform one click, reject a duplicate click and restart a stale text read.
+It does not fetch packages, authenticate reports or verify registry
+availability. Only use reports and packages from sources you trust.

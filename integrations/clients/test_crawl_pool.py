@@ -13,10 +13,10 @@ from threading import Event, Thread
 import unittest
 from unittest.mock import Mock, patch
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "devtools")]
-from dashdom_devtools import LoopbackServer
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import crawl_pool as cp
+from fixture_http import LoopbackServer
 
 ROOT = Path(__file__).resolve().parents[2] / "target"
 ROWS = """domain,url

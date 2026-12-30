@@ -1,7 +1,7 @@
 # DashDOM DevTools
 
 Record one tab, inspect a slow call or failed request, and compare document
-samples in a standalone HTML dashboard. The v1.8 development tools run from
+samples in a standalone HTML dashboard. The v1.8 tools run from
 this source checkout with Python 3.11+ and the standard library.
 
 ## Try the local demo

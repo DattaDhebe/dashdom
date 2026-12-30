@@ -12,8 +12,8 @@ import tempfile
 from threading import Barrier, BrokenBarrierError, Event, Thread
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "integrations" / "devtools"))
-from dashdom_devtools import LoopbackServer
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+from fixture_http import LoopbackServer
 
 
 DOCUMENTS = ("/seed", "/first", "/pending")

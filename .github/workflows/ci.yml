@@ -39,6 +39,8 @@ jobs:
         run: npm ci --prefix examples/mcp-client --ignore-scripts --no-audit --no-fund
       - name: Check workload and statistical gates
         run: python -B benchmarks/test_bench.py -v
+      - name: Verify loopback fixtures bind without name resolution
+        run: python -B benchmarks/fixture_http/test_fixture_http.py -v
       - name: Check the compatibility runner and local HTTP adapter offline
         shell: bash
         run: |
@@ -61,6 +63,8 @@ jobs:
           python -B scripts/test_source_sbom.py
           python -B scripts/test_compare_rebuilds.py
           python -B scripts/compare_rebuilds.py docs/results/rebuilds/v1.5.0/candidate.json docs/results/v1.5.0/hosted.json --check docs/results/rebuilds/v1.5.0/comparison.json
+          python -B scripts/test_check_installed_sdk.py
+          python -B scripts/test_sdk_upgrade.py
           python -B scripts/test_package_wheel.py
           python -B docs/results/quickjs-installer/replay.py
           python -B scripts/check_parser_reports.py
@@ -592,10 +596,25 @@ jobs:
           test -s "dashdom-${GITHUB_REF_NAME#v}.cdx.json"
           test "$(find . -type f | wc -l)" -eq 15
       - name: Sign provenance for all files from the tagged build
+        id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: 'dist/*'
           create-storage-record: false
+      - name: Verify every signed file against this workflow and source revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          test -s "$BUNDLE"
+          for asset in dist/*; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --bundle "$BUNDLE" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
+              --deny-self-hosted-runners
+          done
 
   release:
     needs: attest
@@ -617,18 +636,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.6.0
+          ## New in 1.9.0
 
-          * Observe DOM mutations and custom elements, resolve modules and use SPA history, Web Storage, in-memory IndexedDB and locale identifiers.
-          * Read server-sent events incrementally, exchange WebSocket text messages and run a dedicated classic worker. Each page supports one of each, limited to its own origin.
-          * Four engines agreed on [73 of 74 local web API cases](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/web-api). All four passed 17 pinned Encoding tests.
-          * The [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/engine-679d0c7) covered 1,600 tasks per browser and a separate 1,000 sessions across ten rounds of 100. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
+          * Resolve immediate named button clicks on the page worker. Preserve revision checks and stop dispatch when the route changes.
+          * Bound Python and Node shutdown, reject late calls and stop reuse after failed cleanup. Read the [upgrade and rollback guide](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/MIGRATION.md).
+          * Verify [primary download provenance](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/docs/DEVELOPMENT.md#source-inventory-and-signed-provenance) and review the CycloneDX inventory of locked Rust sources. Windows CI compares two links of each executable.
+          * The [local development comparison](https://github.com/DattaDhebe/dashdom/tree/v1.9.0/docs/results/engine-8fd8e8d) verified all 1,600 tasks per engine. Separate short tests completed 1,000 sessions with 100 active at once.
 
           ## Remaining limitations
 
-          * Chrome and Edge differ in one custom element callback sequence. Fetch bodies are buffered. Binary WebSocket messages, automatic EventSource reconnects and module workers remain unsupported.
-          * Full Playwright coverage, a continuous day of operation and the [website compatibility target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
-          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
+          * The seven-day test and independent 1,000-workflow compatibility study remain open. The local workload exceeded the 55 ms and 6 MiB development targets.
+          * Full Playwright support and uniform OS restrictions remain incomplete. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.9.0/integrations/isolation/REVIEW.md) is pending.
 
           ## Install
 

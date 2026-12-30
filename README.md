@@ -79,7 +79,41 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.6.0
+## New in v1.9.0
+
+A pending page update can change the revision between a button lookup
+and a click. DashDOM now resolves an immediate named button click on
+the page worker. Explicit revision checks still apply. The Python and
+Node clients also bound the time they spend shutting down.
+
+[Plan an upgrade](docs/MIGRATION.md) ·
+[Check build provenance](docs/DEVELOPMENT.md#source-inventory-and-signed-provenance) ·
+[Run an endurance trial](benchmarks/compat/SEVEN_DAY.md)
+
+## Earlier v1.8.0 checks
+
+Follow a browser session from page load to the last action. The optional
+[inspector](integrations/devtools/) shows a request waterfall, console
+summaries and changes between DOM samples. Export the trace as JSON,
+view it locally or save it in OpenTelemetry format.
+
+[Record a demo](integrations/devtools/) ·
+[Explore benchmark history](https://dattadhebe.github.io/dashdom/history.html) ·
+[Review test coverage](docs/compat-summary.md)
+
+## Earlier v1.7.0 checks
+
+Run `dashdom setup --agent all` to preview settings for Claude Code,
+Codex, Cursor, Gemini CLI and GitHub Copilot in VS Code. By default an
+agent gets a fresh, JavaScript-free reader for each page. Choose
+`--access browser` for tabs, JavaScript and form actions. The host
+retains its approval settings.
+
+[Set up one project](#connect-your-agent) ·
+[Use Python or TypeScript](integrations/clients/) ·
+[Connect a framework](integrations/frameworks/)
+
+## Earlier v1.6.0 checks
 
 Pages can now react to DOM edits, keep records in an in-memory IndexedDB
 database and communicate with a dedicated worker. The engine delivers
@@ -551,8 +585,8 @@ request. Check `tools/list` first. The automatic reader accepts `query` on
 
 ## Connect your agent
 
-**In the v1.7 development build**, preview a project configuration and
-apply it when you are ready. The default exposes only `dashdom_read`.
+Preview a project configuration, then apply it when ready.
+The default exposes only `dashdom_read`.
 Each call gets a fresh browser with JavaScript disabled.
 
 ```sh
