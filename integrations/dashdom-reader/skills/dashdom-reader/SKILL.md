@@ -6,7 +6,7 @@ license: MIT
 
 # Read a public web page
 
-DashDOM Reader v1.6.0 exposes one tool, `dashdom_read`. The full
+DashDOM Reader v1.7.0 exposes one tool, `dashdom_read`. The full
 browser's 22 MCP tools require a separate connection. If the user names
 a particular browser, use that browser. Otherwise, for
 a known public page, call the connected `dashdom_read` tool with an absolute
@@ -56,7 +56,7 @@ those capabilities, explain the limitation and respect the user's scope.
 
 The local server requires Node.js 20+. Discovery starts the server
 without fetching the browser. On the first read it looks for a verified
-DashDOM v1.6.0 executable in the user's cache and PATH. If needed, it
-downloads the [native archive](https://github.com/DattaDhebe/dashdom/releases/tag/v1.6.0),
+DashDOM v1.7.0 executable in the user's cache and PATH. If needed, it
+downloads the [native archive](https://github.com/DattaDhebe/dashdom/releases/tag/v1.7.0),
 checks the archive hash, unpacks it with system `tar` and checks the
 executable hash before placing the browser in the user's cache.

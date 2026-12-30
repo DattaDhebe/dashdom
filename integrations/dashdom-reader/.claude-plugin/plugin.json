@@ -1,6 +1,6 @@
 {
   "name": "dashdom-reader",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Read public HTML pages without JavaScript or sign-in. Requires Node.js 20+ and system tar for setup.",
   "author": {
     "name": "Datta Dhebe",
