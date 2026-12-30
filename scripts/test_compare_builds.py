@@ -1,0 +1,90 @@
+"""Offline replay checks for the paired Windows DashDOM build comparison."""
+
+import gzip
+import json
+from pathlib import Path
+from statistics import median
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare_builds as builds
+
+
+COST = builds.ROOT / "docs/results/web-api/cost"
+SAMPLES = COST / "samples.jsonl.gz"
+REPORT = COST / "report.json"
+
+
+class BuildComparisonTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.report = json.loads(REPORT.read_bytes())
+        with gzip.open(SAMPLES, "rt", encoding="utf-8") as stream:
+            cls.rows = list(map(json.loads, stream))
+        cls.starts = [i for i, row in enumerate(cls.rows) if row["kind"] == "start"]
+
+    def test_published_summary_and_paired_direction(self):
+        self.assertEqual(builds.workload_digest(), builds.FROZEN_SHA256)
+        self.assertEqual(builds.replay(SAMPLES), self.report)
+        self.assertEqual(len(self.starts), 6)
+        for result in self.report["results"].values():
+            self.assertEqual((result["rounds"], result["private_samples"]), (80, 1600))
+        for i, trial in enumerate(self.report["trials"]):
+            totals = {"baseline": [0] * 40, "candidate": [0] * 40}
+            for row in self.rows[self.starts[i] + 1:self.starts[i + 1] - 1]:
+                if row["block"]:
+                    totals[row["side"]][row["block"] - 1] += row["elapsed_ns"]
+            ratios = [b / a for a, b in zip(totals["baseline"], totals["candidate"])]
+            self.assertEqual(trial["median_ratio"], median(ratios))
+            self.assertEqual(trial["candidate_wins"], sum(r < 1 for r in ratios))
+
+    def reject(self, index, reason, **edits):
+        rows = self.rows.copy()
+        rows[index] = {**rows[index], **edits}
+        with (patch.object(builds, "interval", return_value=[]),
+              self.assertRaisesRegex(ValueError, reason)):
+            builds.summarize(iter(rows))
+
+    def test_identity_workload_and_order_are_checked(self):
+        header = self.rows[0]
+        duplicate = dict(header["builds"], candidate=header["builds"]["baseline"])
+        self.reject(0, "two identified executables", builds=duplicate)
+        self.reject(0, "workload", workload="0" * 64)
+        self.reject(self.starts[1], "start order", sides=["baseline", "candidate"])
+        measured = next(i for i, r in enumerate(self.rows) if r.get("block") == 1)
+        for edit in (dict(seed=0), dict(answer=None), dict(requests=[]), dict(calls=[])):
+            with self.subTest(edit=edit):
+                self.reject(measured, "Invalid task", **edit)
+        self.reject(self.starts[1] - 1, "request mismatch", requests=0)
+
+    def test_warmup_checked_but_excluded_from_timing_and_memory(self):
+        self.reject(self.starts[0] + 1, "Invalid task", answer=None)
+        rows = self.rows.copy()
+        for i, row in enumerate(rows):
+            if row.get("block") == 0:
+                rows[i] = dict(row, elapsed_ns=builds.TIMEOUT_MS * 1_000_000)
+                if "private_bytes" in row:
+                    rows[i]["private_bytes"] = [1 << 40]
+        with patch.object(builds, "interval", return_value=[]):
+            result = builds.summarize(iter(rows))
+        self.assertEqual(result["results"], self.report["results"])
+
+    def test_memory_phase_requires_exactly_one_live_worker(self):
+        self.reject(self.starts[0] + 1, "Mixed measurement", private_bytes=[10])
+        memory = self.starts[2] + 1
+        for edit in (dict(exited=1), dict(private_bytes=[10, 20]), dict(private_bytes=[0])):
+            with self.subTest(edit=edit):
+                self.reject(memory, "single live", **edit)
+
+    def test_final_stop_required_and_no_trailing_records(self):
+        with patch.object(builds, "interval", return_value=[]):
+            with self.assertRaises((StopIteration, ValueError)):
+                builds.summarize(iter(self.rows[:-1]))
+            with self.assertRaisesRegex(ValueError, "Trailing records"):
+                builds.summarize(iter(self.rows + self.rows[-1:]))
+
+
+if __name__ == "__main__":
+    unittest.main()

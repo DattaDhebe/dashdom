@@ -15,6 +15,10 @@ The results do not measure website compatibility.
 Module resolution and pinned Web Platform Tests have separate inputs
 and counting methods. Their results appear below.
 
+The [matched Windows trials](cost/) measured the cost of these changes.
+The newer build took longer on both schedules and used 124 KiB more
+sampled private memory.
+
 ## MutationObserver and Response
 
 The original engine matched **0 of 16** expected answers. The updated
