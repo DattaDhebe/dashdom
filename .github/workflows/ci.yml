@@ -473,18 +473,18 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 1.5.0
+          ## New in 1.6.0
 
-          * Schedule [independent reads](https://github.com/DattaDhebe/dashdom/blob/v1.5.0/integrations/clients/READ_POOL.md) and [parallel site crawls](https://github.com/DattaDhebe/dashdom/blob/v1.5.0/integrations/clients/CRAWL_POOL.md) with Python helpers in the source archive.
-          * Reuse compiled selectors, parse large documents in chunks and reduce the compiled JavaScript installer. Choose DNS recheck intervals and opt in to conditional static reads with strong ETags.
-          * Check one approved local-state button with networking closed before dispatch. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.5.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
-          * Four workers passed 1,000 sessions over ten rounds in the [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.5.0/docs/results/engine-991a76e). Each round verified 100 simultaneous sessions.
+          * Observe DOM mutations and custom elements, resolve modules and use SPA history, Web Storage, in-memory IndexedDB and locale identifiers.
+          * Read server-sent events incrementally, exchange WebSocket text messages and run a dedicated classic worker. Each page supports one of each, limited to its own origin.
+          * Four engines agreed on [73 of 74 local web API cases](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/web-api). All four passed 17 pinned Encoding tests.
+          * The [Windows development trial](https://github.com/DattaDhebe/dashdom/tree/v1.6.0/docs/results/engine-679d0c7) covered 1,600 tasks per browser and a separate 1,000 sessions across ten rounds of 100. The [1.x contract](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/docs/STABILITY.md) covers the CLI and all 22 MCP tools.
 
-          ## Known limitations
+          ## Remaining limitations
 
-          * The [first endurance attempt](https://github.com/DattaDhebe/dashdom/tree/v1.5.0/docs/results/engine-5c0e7ed#endurance) on an earlier build stopped after two failed revisits. A continuous day and the 300-workflow study remain unverified.
-          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.5.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
-          * One paired check reads a protected attribute. Full Playwright compatibility and the [website target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
+          * Chrome and Edge differ in one custom element callback sequence. Fetch bodies are buffered. Binary WebSocket messages, automatic EventSource reconnects and module workers remain unsupported.
+          * Full Playwright coverage, a continuous day of operation and the [website compatibility target](https://dattadhebe.github.io/dashdom/compatibility.html) remain open.
+          * The [independent review](https://github.com/DattaDhebe/dashdom/blob/v1.6.0/integrations/isolation/REVIEW.md) is pending. Worker limits vary by OS. The macOS mode lacks memory and filesystem confinement.
 
           ## Install
 

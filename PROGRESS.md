@@ -2,7 +2,7 @@
 
 Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Version 1.6 in development
+## Version 1.6.0
 
 The [shared Windows trial](docs/results/engine-679d0c7/) checked 9,600
 answers across six browsers. DashDOM took 232.5 ms at the median for 20
@@ -12,17 +12,23 @@ The separate concurrency check passed all 1,000 sessions at up to 100
 simultaneous opens. The workstation was also compiling code and running
 two endurance trials. The results describe this run only.
 
-Across successive builds, all four engines agreed on [63 of 64 local
+Across successive builds, all four engines agreed on [73 of 74 local
 API cases](docs/results/web-api/). The difference was the ordering of
 custom element callbacks during HTML replacement. Storage, UTF-8 and
 buffered response readers improved from 0/24 to 24/24. All four passed
-eight SPA history cases, eight in-memory database cases and a separate
+eight SPA history cases, eight in-memory database cases, ten locale checks and a separate
 17-test Encoding sample. These local results give no public website credit.
 
-On a shared Windows workstation, [paired timing and memory trials](docs/results/web-api/cost/)
+For the first set of API changes, [paired timing and memory trials](docs/results/web-api/cost/)
 showed that the newer build took 4.7% to 7.6% longer per matched round
 and used 124 KiB more sampled private memory. Loading IndexedDB on
 demand did not consistently improve either measure.
+
+The [later comparison](docs/results/web-api/cost/#event-streams-workers-and-sockets)
+covers incremental server-sent events, dedicated workers and WebSocket text
+messages. Each test passed in all four engines. In the matched performance
+trial, both timing intervals included zero change. The executable grew by
+201.5 KiB and sampled private memory peaked 168 KiB lower.
 
 ## Version 1.5.0
 

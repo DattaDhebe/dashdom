@@ -71,7 +71,17 @@ back. The [architecture guide](docs/ARCHITECTURE.md) walks through a field
 edit, explains how revisions prevent stale actions and shows where OS
 restrictions apply.
 
-## New in v1.5.0
+## New in v1.6.0
+
+Pages can now react to DOM edits, keep records in an in-memory IndexedDB
+database and communicate with a dedicated worker. The engine delivers
+server-sent events as they arrive and exchanges WebSocket text messages.
+Each page can use one same-origin connection of each kind at a time.
+
+[Explore the web API results](#web-api-comparisons) ·
+[Check the supported APIs](docs/SPEC.md) · [Read the changelog](CHANGELOG.md)
+
+## Earlier v1.5.0 checks
 
 [Download v1.5.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.5.0) ·
 [Release checks](docs/results/v1.5.0/) · [Changes and limitations](CHANGELOG.md)
@@ -241,7 +251,7 @@ unverified.** It requires representative tasks on sites that run JavaScript.
 
 [Read the audit](docs/results/v1.0.0/#public-static-extraction) · [Inspect the results](docs/results/v1.0.0/first.json) · [Reproduce the check](benchmarks/compat/)
 
-### Web APIs in development
+### Web API comparisons
 
 DashDOM, Chrome, Edge and Firefox agreed on **73 of 74** selected
 [local API cases](docs/results/web-api/) across successive v1.6
@@ -253,7 +263,7 @@ The tests run on local documents and add no public website passes.
 
 In a [separate event stream test](docs/results/web-api/#server-sent-events),
 all four delivered two messages while the server kept the response open.
-The development build supports one bounded, same-origin subscription
+DashDOM supports one bounded, same-origin subscription
 per page at a time.
 
 The [dedicated worker test](docs/results/web-api/#dedicated-workers)

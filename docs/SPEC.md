@@ -1,4 +1,4 @@
-# DashDOM v1.5.0 reference
+# DashDOM v1.6.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -8,8 +8,8 @@ See the [1.x stability policy](STABILITY.md) for the CLI and MCP guarantees
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
-This reference describes the v1.5.0 candidate. Use `dashdom --version`
-to identify a local build. The new [conditional static reads](#conditional-static-navigation-source-build),
+Use `dashdom --version`
+to identify a local build. The [conditional static reads](#conditional-static-navigation-source-build),
 [DNS rechecks](#dns-rechecks-source-build) and
 [reviewed button observations](CRAWLING.md#one-reviewed-button-source-build)
 are opt-in. Earlier versions retain their original defaults.
@@ -1152,7 +1152,7 @@ no cross-tab sharing or storage-event delivery.
 
 ### WebSocket text messages
 
-The v1.6 development build supports one active
+DashDOM v1.6.0 supports one active
 [WebSocket](https://websockets.spec.whatwg.org/) per page. Read a
 live update from the same origin and close as soon as it arrives.
 
@@ -1196,7 +1196,7 @@ See the [local browser comparison](results/web-api/#websocket-text-messages).
 
 ### Dedicated workers
 
-The v1.6 development build can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)
+DashDOM v1.6.0 can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)
 at a time in a separate QuickJS runtime. A page can send messages as
 soon as it constructs the worker. For example, a page can total the
 numbers in a list and display the result when it arrives.
@@ -1247,7 +1247,7 @@ See the [paired message test](results/web-api/#dedicated-workers).
 
 ### Server-sent events
 
-The v1.6 development build handles a bounded subset of
+DashDOM v1.6.0 handles a bounded subset of
 [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html).
 Listen for updates and close the subscription once you have an answer.
 
@@ -1291,7 +1291,7 @@ open until the browser has read the second message.
 
 ### Locale identifiers
 
-The v1.6 development build supports a subset of [ECMA-402](https://tc39.es/ecma402/#locale-objects).
+DashDOM v1.6.0 supports a subset of [ECMA-402](https://tc39.es/ecma402/#locale-objects).
 `Intl.getCanonicalLocales()` normalizes language tags, keeps the first
 occurrence of each canonical tag and skips holes in array-like inputs.
 `Intl.Locale` accepts a string, a string-convertible object or another

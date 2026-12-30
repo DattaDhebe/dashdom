@@ -1,6 +1,17 @@
 # DashDOM releases
 
-## Unreleased
+## [1.6.0](https://github.com/DattaDhebe/dashdom/releases/tag/v1.6.0) · 2026-12-30
+
+The [web API study](docs/results/web-api/) found agreement on 73 of 74
+local cases across four engines. Chrome and Edge differed on custom
+element callback order. The [Windows comparison](docs/results/engine-679d0c7/)
+and [matched cost tests](docs/results/web-api/cost/) used development
+builds. The core CLI and full MCP contract remain unchanged.
+
+Limits include one active connection of each supported type per page,
+text-only WebSockets, no EventSource reconnect, classic workers only and
+session-local storage. Framework coverage, full Playwright support,
+independent isolation review and 90% public website compatibility remain open.
 
 - Exchange [WebSocket text messages](docs/SPEC.md#websocket-text-messages)
   on one same-origin connection per page. Handle open, message, error
