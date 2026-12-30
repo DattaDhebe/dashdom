@@ -1,0 +1,107 @@
+{
+  "format": "dashdom-local-history-v1",
+  "started_utc": "2026-12-30T03:58:37.845130+00:00",
+  "suite_sha256": "060b5f97f74f1b0d95ba91cfce485a7f1b03be2d987d4504aad580be9711f2ab",
+  "dashdom_sha256": "e2fb81239ad7490384614aff079d57c08a25296747aea3d573f4de02af9a1140",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 8,
+    "results": {
+      "dashdom": {
+        "pass": 8
+      },
+      "chrome": {
+        "pass": 8
+      },
+      "edge": {
+        "pass": 8
+      },
+      "firefox": {
+        "pass": 8
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": 8,
+    "verified_by_all_four": 8
+  },
+  "cases": [
+    {
+      "id": "history-router",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-live-state",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-rejected-state",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-event-constructors",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-back",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-forward",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-nested-fragment",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "history-scroll-mode",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

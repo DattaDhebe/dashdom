@@ -1,5 +1,22 @@
 # Local web API comparison
 
+These tests compare exact local observations on successive development
+builds. Each row links to the build and browser versions in its report.
+The results do not measure website compatibility.
+
+| Feature | DashDOM | Passed by all four engines |
+| --- | ---: | ---: |
+| [MutationObserver and Response](after.json) | 16/16 | 16/16 |
+| [Custom elements](components.json) | 8/8 | 7/8 |
+| [Storage, UTF-8 and response readers](data-after.json) | 24/24 | 24/24 |
+| [Single-page navigation](history.json) | 8/8 | 8/8 |
+| [In-memory IndexedDB](indexed.json) | 8/8 | 8/8 |
+
+Module resolution and pinned Web Platform Tests have separate inputs
+and counting methods. Their results appear below.
+
+## MutationObserver and Response
+
 The original engine matched **0 of 16** expected answers. The updated
 engine matched **16 of 16**. Chrome for Testing 159.0.8154.112, Edge
 159.0.4402.78 and Playwright Firefox 162.0.1 matched all 16 in both runs.
@@ -23,8 +40,8 @@ compare behavior only. Build modes and CPU load differ.
 
 The cases cover a selected API subset. No public sites were contacted.
 These results give zero credit toward the 300-workflow public study.
-Streams, binary response readers, transient observation of removed
-subtrees and exact record ordering for some grouped moves remain open.
+This first comparison omits streams, binary response readers, transient
+observation of removed subtrees and exact record ordering for grouped moves.
 
 Verify the two reports offline with Python 3.11 or later from the root.
 
@@ -71,3 +88,57 @@ first sequence. The saved report retains the two mismatches and the
 combined run exits unsuccessfully. Neither sequence changes the public
 website count. Run the [comparison](../../../benchmarks/compat/WEB_API.md)
 with `--suite components` to reproduce the check.
+
+## Storage, encoding and buffered response readers
+
+The [24 selected workflows](../../../benchmarks/compat/data_cases.py)
+exercise the new operations. The Windows GNU debug build from `f5cd8a4`
+matched none of the complete answers. Build `b75a379` matched all 24.
+Chrome, Edge and Firefox returned the expected answers on both runs.
+The two builds report the same CLI version. Their executable and fixture
+digests are in the reports.
+
+| Local workflow | [f5cd8a4](data-before.json) | [b75a379](data-after.json) | Each reference |
+| --- | ---: | ---: | ---: |
+| Web Storage properties and methods | 0/8 | 8/8 | 8/8 |
+| UTF-8 encoding and incremental decoding | 0/8 | 8/8 | 8/8 |
+| Default readers for buffered text | 0/8 | 8/8 | 8/8 |
+
+The storage checks mix property access with method calls. The earlier
+build already supported several methods in isolation. The stream tests
+use text constructed on the page and say nothing about network latency.
+Recheck the two reports offline with Python 3.11 or later.
+
+    python -B benchmarks/compat/web_api.py --suite data --compare docs/results/web-api/data-before.json docs/results/web-api/data-after.json
+
+### Upstream Encoding tests
+
+The same updated executable passed [17 of 17 tests](wpt-encoding.json)
+alongside all three references. The runner verifies three complete
+[Web Platform Tests files](https://github.com/web-platform-tests/wpt/tree/5967c3ce7f835c31e52b70f2e44d758095873353/encoding)
+and evaluates them in window documents with a small synchronous assertion
+adapter. The [reproduction steps](../../../benchmarks/compat/WEB_API.md#pinned-encoding-api-tests)
+list the exact inputs. The result covers surrogate handling and decoder
+arguments, including detaching an input buffer. It excludes other
+encodings, workers and the rest of the upstream suite.
+
+## Single-page navigation
+
+All four engines passed [eight history cases](history.json) on the
+comparison with Windows GNU debug build `4de94ec`. The checks include
+wrapping prototype methods, reusing active state, recovering after a
+rejected write, traversing entries and changing a nested fragment.
+The [fixtures](../../../benchmarks/compat/history_cases.py) listen before
+traversal. DashDOM still delivers events synchronously. They check the
+stored scroll preference without testing a visual position.
+
+## In-memory IndexedDB
+
+All four engines passed [eight database cases](indexed.json) on the
+comparison with Windows GNU debug build `9ca7778`. Each
+[fixture](../../../benchmarks/compat/indexed_cases.py) uses a separate
+database. The cases cover upgrade ordering, auto-generated keys, record
+copies, read-modify-write, duplicate keys, rollback, blocked deletion
+and invalid requests. The [implementation limits](../../SPEC.md#indexeddb-in-a-browser-session)
+include in-memory storage, JSON records, serialized transactions and
+separate origins. No disk persistence or cross-tab coordination was tested.

@@ -4,9 +4,12 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.6 in development
 
-[MutationObserver and Response checks](docs/results/web-api/) improved
-from 0/16 to 16/16. All three reference browsers passed both runs.
-These local API tests do not measure website coverage.
+Across successive builds, all four engines agreed on [63 of 64 local
+API cases](docs/results/web-api/). The difference was the ordering of
+custom element callbacks during HTML replacement. Storage, UTF-8 and
+buffered response readers improved from 0/24 to 24/24. All four passed
+eight SPA history cases, eight in-memory database cases and a separate
+17-test Encoding sample. These local results give no public website credit.
 
 ## Version 1.5 in development
 

@@ -7,7 +7,7 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=20b7a85) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=5c0e7ed) · [Website compatibility](#website-compatibility) · [Rust API](src/lib.rs)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -210,6 +210,15 @@ available in both runs. **The 90% website compatibility target remains
 unverified.** It requires representative tasks on sites that run JavaScript.
 
 [Read the audit](docs/results/v1.0.0/#public-static-extraction) · [Inspect the results](docs/results/v1.0.0/first.json) · [Reproduce the check](benchmarks/compat/)
+
+### Web APIs in development
+
+DashDOM, Chrome, Edge and Firefox agreed on **63 of 64** selected
+[local API cases](docs/results/web-api/) across successive v1.6
+development builds. Chrome and Edge delivered custom element callbacks
+in a different order during HTML replacement. All four passed the
+eight SPA history cases and eight in-memory IndexedDB cases.
+The tests run on local documents and add no public website passes.
 
 ### JavaScript interactions
 

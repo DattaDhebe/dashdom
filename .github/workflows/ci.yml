@@ -68,8 +68,10 @@ jobs:
           python -B scripts/check_crawl_reports.py docs/results/engine-5c0e7ed --concurrency
           python -B benchmarks/compat/test_interactions.py -v
           python -B benchmarks/compat/test_web_api.py
+          python -B benchmarks/compat/test_wpt_encoding.py
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/web_api.py --compare docs/results/web-api/before.json docs/results/web-api/after.json
+          python -B benchmarks/compat/web_api.py --suite data --compare docs/results/web-api/data-before.json docs/results/web-api/data-after.json
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q
@@ -116,6 +118,9 @@ jobs:
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
           python -B benchmarks/compat/import_meta.py --dashdom target/release/dashdom
       - name: Test CDP, Playwright and Linux resource limits
         if: matrix.os == 'ubuntu-24.04'
@@ -154,7 +159,7 @@ jobs:
           cp target/release/dashdom target/isolation-build/
           docker build -f integrations/isolation/Dockerfile -t dashdom-worker:test target/isolation-build
           python -B integrations/isolation/test_isolation.py --dashdom target/release/dashdom --image dashdom-worker:test -v
-      - name: Check independent MCP Inspector client and pinned URL corpus
+      - name: Check independent MCP Inspector client and pinned URL and Encoding tests
         if: matrix.os == 'ubuntu-24.04'
         run: |
           npm install --prefix target/host-inspector --ignore-scripts --no-package-lock --no-audit --no-fund --no-save @modelcontextprotocol/inspector@2.21.0
@@ -164,6 +169,15 @@ jobs:
             -o "$RUNNER_TEMP/urltestdata.json"
           python -B benchmarks/compat/wpt_urls.py --dashdom target/release/dashdom \
             "$RUNNER_TEMP/urltestdata.json" --baseline docs/results/compat-windows/urls-current.json
+          inputs="$RUNNER_TEMP/wpt-encoding"
+          mkdir -p "$inputs"
+          for file in api-surrogates-utf8.any.js textencoder-utf16-surrogates.any.js textdecoder-arguments.any.js
+          do
+            curl --fail --location --silent --show-error --retry 3 \
+              "https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/encoding/$file" \
+              -o "$inputs/$file"
+          done
+          python -B benchmarks/compat/wpt_encoding.py "$inputs" --dashdom target/release/dashdom
       - name: Test the read-only agent plugin through the official MCP client
         run: >-
           node examples/mcp-client/check-reader.mjs

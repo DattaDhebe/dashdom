@@ -43,11 +43,18 @@ class LocalAPI(unittest.TestCase):
         self.server = SimpleNamespace(server_port=1, count_lock=Lock(), requests=0)
 
     def test_fixtures_are_distinct_and_dynamic(self):
-        plan = list(web_api.cases())
-        self.assertEqual(len(plan), 16)
-        self.assertEqual(len({row["id"] for row, _ in plan}), 16)
-        self.assertEqual(len({html for _, html in plan}), 16)
-        for group in ("mutation", "response"):
+        groups = {"web-api": ("mutation", "response"), "components": ("component",),
+                  "data": ("storage", "encoding", "stream"), "history": ("history",),
+                  "indexed": ("indexed",)}
+        self.assertEqual(set(web_api.SUITES), set(groups))
+        plan = []
+        for name, suite in web_api.SUITES.items():
+            rows = list(suite())
+            self.assertEqual({row["group"] for row, _ in rows}, set(groups[name]))
+            plan.extend(rows)
+        self.assertEqual(len({row["id"] for row, _ in plan}), len(plan))
+        self.assertEqual(len({html for _, html in plan}), len(plan))
+        for group in (group for names in groups.values() for group in names):
             self.assertEqual(sum(row["group"] == group for row, _ in plan), 8)
         for row, html in plan:
             self.assertIsInstance(json.loads(row["contains"]), list)
@@ -59,6 +66,34 @@ class LocalAPI(unittest.TestCase):
             self.assertNotIn(b"src=", html)
             self.assertNotIn(b"http:", html)
             self.assertNotIn(b"https:", html)
+
+    def test_saved_history_and_database_observations(self):
+        directory = Path(__file__).resolve().parents[2] / "docs/results/web-api"
+        for suite in ("history", "indexed"):
+            with self.subTest(suite=suite):
+                report = json.loads((directory / f"{suite}.json").read_bytes())
+                fixtures = list(web_api.SUITES[suite]())
+                self.assertEqual(report["format"], f"dashdom-local-{suite}-v1")
+                self.assertEqual(report["public_corpus_credit"], 0)
+                self.assertEqual(report["suite_sha256"], web_api.suite_hash(fixtures))
+                self.assertEqual(report["summary"], web_api.summarize(report["cases"], report["versions"]))
+                self.assertEqual(report["summary"]["verified_by_all_four"], 8)
+                self.assertEqual([r["id"] for r in report["cases"]], [row["id"] for row, _ in fixtures])
+
+    def test_saved_component_result_preserves_reference_disagreement(self):
+        path = Path(__file__).resolve().parents[2] / "docs/results/web-api/components.json"
+        report = json.loads(path.read_bytes())
+        fixtures = list(web_api.components())
+        self.assertEqual(report["format"], "dashdom-local-components-v1")
+        self.assertEqual(report["public_corpus_credit"], 0)
+        self.assertEqual(report["suite_sha256"], web_api.suite_hash(fixtures))
+        self.assertEqual(report["summary"], web_api.summarize(report["cases"], report["versions"]))
+        self.assertEqual(report["summary"]["verified_by_all_four"], 7)
+        self.assertEqual([r["id"] for r in report["cases"]], [row["id"] for row, _ in fixtures])
+        for row in report["cases"]:
+            for engine in ("dashdom", *web_api.REFERENCES):
+                differs = row["id"] == "component-html" and engine in ("chrome", "edge")
+                self.assertEqual(row["engines"][engine], "content_mismatch" if differs else "pass")
 
     def test_controls_counts_and_exact_observations(self):
         task, html = next(web_api.cases())

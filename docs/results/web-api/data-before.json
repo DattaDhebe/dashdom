@@ -1,0 +1,251 @@
+{
+  "format": "dashdom-local-data-v1",
+  "started_utc": "2026-12-30T03:51:49.712599+00:00",
+  "suite_sha256": "7eb18064d3ff0b24e05e077273308f1990a83e0525672aaf2310ec2224648443",
+  "dashdom_sha256": "2ff4e189a991be1612e00d79cc98ef6111e2123f442ce197fe1cd9f8ec2388fb",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 24,
+    "results": {
+      "dashdom": {
+        "content_mismatch": 24
+      },
+      "chrome": {
+        "pass": 24
+      },
+      "edge": {
+        "pass": 24
+      },
+      "firefox": {
+        "pass": 24
+      }
+    },
+    "all_passed": false,
+    "verified_by_all": 0,
+    "verified_by_all_four": 0
+  },
+  "cases": [
+    {
+      "id": "storage-preferences",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-keys",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-collisions",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-descriptor",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-cart",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-conversion",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-brand",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "storage-errors",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-roundtrip",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-into",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-boundary",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-views",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-stream",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-double-bom",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-recovery",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "encoding-errors",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-lock",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-bytes",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-clone",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-cancel",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-resume",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-empty",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-release",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "stream-json",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

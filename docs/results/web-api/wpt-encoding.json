@@ -1,0 +1,212 @@
+{
+  "format": "dashdom-wpt-encoding-v1",
+  "started_utc": "2026-12-30T03:52:33.668576+00:00",
+  "revision": "5967c3ce7f835c31e52b70f2e44d758095873353",
+  "source": "https://raw.githubusercontent.com/web-platform-tests/wpt/5967c3ce7f835c31e52b70f2e44d758095873353/encoding/",
+  "sha256": {
+    "api-surrogates-utf8.any.js": "66c441e9f6718f6e38c8bffeb52e25de785e8c4e1bc76d57b3cf1da98730b873",
+    "textencoder-utf16-surrogates.any.js": "9f62d3946b7734822ce9a1be906f9204718315df50c034f779afae894ae0753f",
+    "textdecoder-arguments.any.js": "ac82bce4b2364615737cb2e1348c6a7cc6155b107afc79ecae22057694808d78"
+  },
+  "realm": "window",
+  "dashdom_sha256": "b123e0ebb00f76257b975742b6dbaa5f8c9a312be8bf592ec33a891a4f99b94d",
+  "versions": {
+    "dashdom": "dashdom 1.4.0",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 17,
+    "results": {
+      "dashdom": {
+        "pass": 17
+      },
+      "chrome": {
+        "pass": 17
+      },
+      "edge": {
+        "pass": 17
+      },
+      "firefox": {
+        "pass": 17
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": 17,
+    "verified_by_all_four": 17
+  },
+  "cases": [
+    {
+      "id": "api-surrogates-utf8.any.js#1",
+      "name": "Invalid surrogates encoded into UTF-8: Sanity check",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "api-surrogates-utf8.any.js#2",
+      "name": "Invalid surrogates encoded into UTF-8: Surrogate half (low)",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "api-surrogates-utf8.any.js#3",
+      "name": "Invalid surrogates encoded into UTF-8: Surrogate half (high)",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "api-surrogates-utf8.any.js#4",
+      "name": "Invalid surrogates encoded into UTF-8: Surrogate half (low), in a string",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "api-surrogates-utf8.any.js#5",
+      "name": "Invalid surrogates encoded into UTF-8: Surrogate half (high), in a string",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "api-surrogates-utf8.any.js#6",
+      "name": "Invalid surrogates encoded into UTF-8: Wrong order",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#1",
+      "name": "USVString handling: lone surrogate lead",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#2",
+      "name": "USVString handling: lone surrogate trail",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#3",
+      "name": "USVString handling: unmatched surrogate lead",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#4",
+      "name": "USVString handling: unmatched surrogate trail",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#5",
+      "name": "USVString handling: swapped surrogate pair",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#6",
+      "name": "USVString handling: properly encoded MUSICAL SYMBOL G CLEF (U+1D11E)",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textencoder-utf16-surrogates.any.js#7",
+      "name": "USVString default",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textdecoder-arguments.any.js#1",
+      "name": "TextDecoder decode() with explicit undefined",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textdecoder-arguments.any.js#2",
+      "name": "TextDecoder decode() with undefined and undefined",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textdecoder-arguments.any.js#3",
+      "name": "TextDecoder decode() with undefined and options",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "textdecoder-arguments.any.js#4",
+      "name": "TextDecoder decode() with array buffer detached during arg conversion",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

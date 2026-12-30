@@ -8,6 +8,9 @@ checks the comparison logic using simulated adapters. The second runs all
 python -B benchmarks/compat/test_web_api.py
 python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
 ```
 
 For a paired comparison, install Playwright for Python and its Firefox
@@ -27,6 +30,25 @@ registration, constructors, upgrades, attributes, fragments, shadow roots,
 templates and HTML replacement. Chrome and Edge can report a different
 callback order during replacement. The runner counts that difference
 as a mismatch and exits with an error even if DashDOM passes.
+
+The [data suite](data_cases.py) adds eight cases in each of three groups.
+Use `--suite data` for both the browser run and the offline comparison.
+
+| Group | Behaviors |
+| --- | --- |
+| Web Storage | Named access, keys, prototype collisions, descriptors, JSON, string conversion, receiver checks and missing arguments |
+| UTF-8 | Multibyte text, partial writes, surrogate replacement, byte ranges, split characters, two leading byte-order marks and invalid sequences |
+| Buffered streams | Reader locks, byte chunks, clone independence, cancellation, resuming at a character boundary, empty bodies, release and queued reads |
+
+The [history suite](history_cases.py) uses `--suite history` to check
+router wrappers, live state, rejected writes, typed events, Back and
+Forward, nested fragments and scroll preferences. It creates its own
+same-document entries and subscribes before requesting a traversal.
+The checks accept either synchronous or asynchronous event delivery.
+
+Use `--suite indexed` to check [IndexedDB transactions](indexed_cases.py).
+Each local document opens its own database. The checks cover upgrades,
+key generation, reads and writes, error handling, rollback and blocked deletion.
 
 Each [fixture](web_api_cases.py) creates a single JSON array from the
 observed values. The expected array stays outside the served HTML.
@@ -65,5 +87,37 @@ The command checks report consistency. It cannot establish how a binary
 was built or confirm when an observation was made.
 
 These are focused local API checks. They contribute zero public website
-passes. They do not exercise network fetches, response streams, binary
-bodies or the full set of DOM mutation algorithms.
+passes. They do not exercise network fetches, live streaming, binary
+response bodies or the full set of DOM mutation algorithms.
+
+### Pinned Encoding API tests
+
+The runner replays three complete files from the same [Web Platform Tests revision](https://github.com/web-platform-tests/wpt/tree/5967c3ce7f835c31e52b70f2e44d758095873353/encoding)
+as the URL checks. It covers 17 synchronous window tests for UTF-8 surrogate
+handling, empty inputs, decoder flushing and a buffer detached by
+`ArrayBuffer.transfer()` during argument conversion. Worker execution and
+the rest of the Encoding suite are outside this sample. It earns no public
+website compatibility credit.
+
+Fetch the inputs before the offline run. In a POSIX shell from the project root, run
+
+```sh
+rev=5967c3ce7f835c31e52b70f2e44d758095873353
+inputs="${RUNNER_TEMP:-target}/wpt-encoding"
+mkdir -p "$inputs"
+for file in api-surrogates-utf8.any.js textencoder-utf16-surrogates.any.js textdecoder-arguments.any.js
+do
+  curl --fail --location --silent --show-error --retry 3 \
+    "https://raw.githubusercontent.com/web-platform-tests/wpt/$rev/encoding/$file" \
+    -o "$inputs/$file" || exit 1
+done
+python -B benchmarks/compat/wpt_encoding.py "$inputs" --dashdom target/release/dashdom
+```
+
+Append `--browser chrome --browser edge --browser firefox` for all three
+installed references. The runner verifies the three SHA-256 digests before
+launch. It serves one page per file locally, requires one GET with scripts
+disabled and one with scripts enabled, and checks every upstream test name
+in order. A missing result, extra request or failed case in any selected
+engine gives a nonzero exit status. The JSON report numbers tests from one
+within each file.
