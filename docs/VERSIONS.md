@@ -182,6 +182,10 @@ checks latency and memory separately and documents the slower rounds.
 
 ## v1.7.0 · Agent integrations
 
+The [release checks](results/v1.7.0/) measured five launches per platform.
+All six runners met the targets for startup, idle memory and executable size.
+The Windows browser comparison measures a separate local workload.
+
 Source builds include [project setup](CLIENTS.md#project-setup) and a
 [native reader](SPEC.md#native-reader). The [SDK fixtures](../scripts/check_installed_sdk.py)
 install local Python and Node packages without a package registry and test
