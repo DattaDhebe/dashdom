@@ -1,4 +1,4 @@
-# Local MutationObserver and Response comparison
+# Local web API comparisons
 
 Run from the repository root with Python 3.11 or later. The first command
 checks the comparison logic using simulated adapters. The second runs all
@@ -7,6 +7,7 @@ checks the comparison logic using simulated adapters. The second runs all
 ```sh
 python -B benchmarks/compat/test_web_api.py
 python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
 ```
 
 For a paired comparison, install Playwright for Python and its Firefox
@@ -19,6 +20,13 @@ python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom \
 ```
 
 ## What each case checks
+
+The default suite covers observers and responses. Use `--suite components`
+for eight independent [custom element cases](component_cases.py) covering
+registration, constructors, upgrades, attributes, fragments, shadow roots,
+templates and HTML replacement. Chrome and Edge can report a different
+callback order during replacement. The runner counts that difference
+as a mismatch and exits with an error even if DashDOM passes.
 
 Each [fixture](web_api_cases.py) creates a single JSON array from the
 observed values. The expected array stays outside the served HTML.

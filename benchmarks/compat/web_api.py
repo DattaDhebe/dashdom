@@ -1,4 +1,4 @@
-"""Compare MutationObserver and Response on script-off and script-on local documents."""
+"""Compare selected browser APIs on script-off and script-on local documents."""
 import argparse
 from contextlib import ExitStack
 from datetime import datetime, timezone
@@ -12,6 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from interactions import REFERENCES, summarize
 from run import engines, measure, replay
 from web_api_cases import cases
+from component_cases import cases as components
+
+SUITES = {"web-api": cases, "components": components}
 
 
 def attempt(server, adapter, task, html):
@@ -42,13 +45,13 @@ def suite_hash(fixtures):
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
-def compare(before, after):
+def compare(before, after, suite="web-api"):
     """Check both saved reports against the current fixture set, without launching browsers."""
-    fixtures = list(cases())
+    fixtures = list(SUITES[suite]())
     ids = [task["id"] for task, _ in fixtures]
     digest = suite_hash(fixtures)
     for report in (before, after):
-        if (report["format"] != "dashdom-local-web-api-v1" or report["suite_sha256"] != digest
+        if (report["format"] != f"dashdom-local-{suite}-v1" or report["suite_sha256"] != digest
                 or report["public_corpus_credit"] != 0 or not re.fullmatch("[0-9a-f]{64}", report["dashdom_sha256"])
                 or [row["id"] for row in report["cases"]] != ids):
             raise ValueError("Report must identify the same ordered local fixture set")
@@ -72,9 +75,9 @@ def compare(before, after):
                 lost=sorted(old - new), outstanding=sorted(set(ids) - new), public_corpus_credit=0)
 
 
-def run(args):
-    fixtures = list(cases())
-    suite = suite_hash(fixtures)
+def run(args, suite="web-api"):
+    fixtures = list(SUITES[suite]())
+    digest = suite_hash(fixtures)
     with args.dashdom.open("rb") as binary:
         executable = hashlib.file_digest(binary, "sha256").hexdigest()
     started = datetime.now(timezone.utc).isoformat()
@@ -86,7 +89,7 @@ def run(args):
         for task, html in fixtures:
             results = {name: attempt(server, adapter, task, html) for name, adapter in adapters.items()}
             rows.append(dict(id=task["id"], engines=results))
-    return dict(format="dashdom-local-web-api-v1", started_utc=started, suite_sha256=suite,
+    return dict(format=f"dashdom-local-{suite}-v1", started_utc=started, suite_sha256=digest,
                 dashdom_sha256=executable, versions=versions, public_corpus_credit=0,
                 summary=summarize(rows, versions), cases=rows)
 
@@ -96,6 +99,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dashdom", type=Path)
     mode.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"))
+    parser.add_argument("--suite", choices=SUITES, default="web-api")
     parser.add_argument("--browser", action="append", choices=REFERENCES)
     parser.add_argument("--chrome", type=Path, help="Optional local Chrome for Testing executable")
     args = parser.parse_args()
@@ -103,12 +107,12 @@ def main():
         if args.browser or args.chrome:
             parser.error("Offline comparison does not take browser options")
         try:
-            delta = compare(*(json.loads(path.read_bytes()) for path in args.compare))
+            delta = compare(*(json.loads(path.read_bytes()) for path in args.compare), suite=args.suite)
         except (KeyError, TypeError, ValueError, OSError) as error:
             parser.error(str(error))
         print(json.dumps(delta, indent=2))
         return int(bool(delta["outstanding"]))
-    report = run(args)
+    report = run(args, args.suite)
     print(json.dumps(report, indent=2))
     return int(not report["summary"]["all_passed"])
 

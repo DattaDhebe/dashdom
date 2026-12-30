@@ -6,7 +6,7 @@ use tokio::{
     net::TcpListener,
 };
 
-async fn check(script: &str, expected: Value) {
+pub(super) async fn check(script: &str, expected: Value) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let page = format!(

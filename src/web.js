@@ -4,16 +4,18 @@
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify;
     let address = parse(locationJSON);
-    const mutationTargets = new Map();
+    const mutationTargets = new Map(), customDefinitions = new Map();
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "") {
         key = String(key);
         value = String(value);
         const commit = mutationTargets.size && mutationOps.has(op) && planMutation(op, index, key, value);
+        const react = customDefinitions.size && mutationOps.has(op) && planReactions(op, index, key, value);
         const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw new Error(reply.error);
         if (commit) commit();
+        if (react) react();
         return reply.result;
     }
 
@@ -363,7 +365,7 @@
         selections.set(el, {start, end, direction});
     }
     // A host handle is stable even when an option's public index changes.
-    const nodeId = Symbol("nodeId"), localNames = new WeakMap(), foreignNamespaces = new WeakMap();
+    const nodeId = Symbol("nodeId"), wrapping = {}, localNames = new WeakMap(), foreignNamespaces = new WeakMap();
     function node(handle) {
         const [index, kind] = Array.isArray(handle) ? handle : [handle, 1];
         if (index == null) return null;
@@ -377,7 +379,7 @@
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
                 tag === "script" ? HTMLScriptElement :
                 tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
-            const wrapper = new Wrapper(index);
+            const wrapper = new Wrapper(index, wrapping);
             if (tag) localNames.set(wrapper, tag);
             else if (info) {
                 localNames.set(wrapper, info[0]);
@@ -409,7 +411,9 @@
         cloneNode(deep = false) {
             if (this === document) throw new DOMException("Cannot clone document", "NotSupportedError");
             if (shadowData.has(this)) throw new DOMException("Cannot clone shadow root", "NotSupportedError");
-            return node(invoke("clone", childHandle(this), !!deep));
+            const clone = node(invoke("clone", childHandle(this), !!deep));
+            upgradeTree(clone);
+            return clone;
         }
         get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
         get previousSibling() { return this === document ? null : node(invoke("previousSibling", this[nodeId])); }
@@ -853,7 +857,7 @@
             if (assignment !== "named" || options.delegatesFocus || options.clonable || options.serializable)
                 throw new DOMException("Unsupported shadow options", "NotSupportedError");
             const tag = this.localName;
-            const custom = /^[a-z][a-z0-9_.-]*-[a-z0-9_.-]*$/.test(tag) && !reservedNames.has(tag);
+            const custom = customName(tag);
             if (!(this instanceof HTMLElement) || (!shadowHosts.has(tag) && !custom) || shadowRoots.has(this))
                 throw new DOMException("Cannot attach shadow root", "NotSupportedError");
             return new ShadowRoot(shadowData, invoke("attachShadow", childHandle(this)), this, mode);
@@ -1084,8 +1088,190 @@
     // Check the actual namespace and tag without a host round trip every
     // time a handle is wrapped. These interfaces describe existing nodes,
     // not embedded browsing contexts or graphical rendering.
+    // A definition belongs to one document. Keep the original wrapper
+    // when upgrading so existing listeners, references and shadow roots
+    // survive a definition registered after the page was parsed.
+    const constructors = new Map(), customState = new WeakMap(), waiting = new Map();
+    const customName = name => name.length <= 128 &&
+        /^[a-z][a-z0-9_.-]*-[a-z0-9_.-]*$/.test(name) && !reservedNames.has(name);
+    let registering = false;
+    function customError(error) {
+        if (error?.name === "InternalError") throw error;
+        windowEvents.dispatchEvent(new Event("error", {cancelable:true}));
+    }
+    function reaction(element, callback, ...args) {
+        if (!callback) return;
+        try { Reflect.apply(callback, element, args); }
+        catch (error) { customError(error); }
+    }
+    function upgradeElement(element) {
+        if (customState.has(element) || foreignNamespaces.has(element)) return;
+        const definition = customDefinitions.get(localNames.get(element));
+        if (!definition) return;
+        const id = element[nodeId];
+        const initial = definition.observed.size ? invoke("attributes", id)
+            .filter(([name]) => definition.observed.has(name)) : [];
+        const connected = invoke("connected", id);
+        // A failed constructor must never run a second time on the same node.
+        customState.set(element, null);
+        const entry = {element, constructed:false};
+        definition.stack.push(entry);
+        try {
+            const result = Reflect.construct(definition.ctor, []);
+            if (!entry.constructed || result !== element) throw new TypeError("Invalid custom element");
+        } catch (error) {
+            customError(error);
+            return;
+        } finally {
+            definition.stack.pop();
+        }
+        customState.set(element, definition);
+        for (const [name, value] of initial)
+            reaction(element, definition.attributeChangedCallback, name, null, value, null);
+        if (connected) reaction(element, definition.connectedCallback);
+    }
+    function candidates(id, children = false, name = "") {
+        return invoke("customCandidates", id, children ? "children" : "", name).map(node);
+    }
+    function upgradeTree(root, name = "") {
+        if (!customDefinitions.size) return;
+        const id = root === document ? -1 : childHandle(root);
+        for (const element of candidates(id, false, name)) upgradeElement(element);
+    }
+    class CustomElementRegistry {
+        constructor(token) {
+            if (token !== customDefinitions) throw new TypeError("Illegal constructor");
+        }
+        define(name, ctor, options) {
+            name = String(name);
+            if (!customName(name)) throw new DOMException("Invalid custom element name", "SyntaxError");
+            if (typeof ctor !== "function" || !ctor.prototype) throw new TypeError("Expected constructor");
+            if (registering || options?.extends !== undefined || customDefinitions.has(name) ||
+                    constructors.has(ctor))
+                throw new DOMException("Unsupported or duplicate definition", "NotSupportedError");
+            if (customDefinitions.size >= 256) throw new RangeError("custom element definition limit exceeded");
+            const definition = {name, ctor, stack:[], observed:new Set()};
+            registering = true;
+            try {
+                const proto = ctor.prototype;
+                for (const key of ["connectedCallback", "disconnectedCallback", "attributeChangedCallback"]) {
+                    const fn = proto[key];
+                    if (fn !== undefined && typeof fn !== "function") throw new TypeError("Invalid lifecycle callback");
+                    definition[key] = fn;
+                }
+                if (definition.attributeChangedCallback) {
+                    const attributes = ctor.observedAttributes;
+                    if (attributes !== undefined) {
+                        let count = 0;
+                        for (const attribute of attributes) {
+                            const key = String(attribute);
+                            if (++count > 64 || key.length > 128)
+                                throw new RangeError("observed attribute limit exceeded");
+                            definition.observed.add(key);
+                        }
+                    }
+                }
+            } finally { registering = false; }
+            const existing = candidates(-1, false, name);
+            customDefinitions.set(name, definition);
+            constructors.set(ctor, definition);
+            for (const element of existing) upgradeElement(element);
+            if (waiting.has(name)) {
+                waiting.get(name).resolve(ctor);
+                waiting.delete(name);
+            }
+        }
+        get(name) { return customDefinitions.get(String(name))?.ctor; }
+        getName(ctor) { return constructors.get(ctor)?.name ?? null; }
+        whenDefined(name) {
+            try { name = String(name); } catch (error) { return Promise.reject(error); }
+            if (!customName(name)) return Promise.reject(new DOMException("Invalid custom element name", "SyntaxError"));
+            if (customDefinitions.has(name)) return Promise.resolve(customDefinitions.get(name).ctor);
+            if (!waiting.has(name)) {
+                if (waiting.size >= 256) return Promise.reject(new RangeError("pending definition limit exceeded"));
+                let resolve;
+                const promise = new Promise(fn => { resolve = fn; });
+                waiting.set(name, {resolve, promise});
+            }
+            return waiting.get(name).promise;
+        }
+        upgrade(root) {
+            if (root !== document) childHandle(root);
+            upgradeTree(root);
+        }
+    }
+    const customElements = new CustomElementRegistry(customDefinitions);
+
+    // Capture only subtrees touched by this operation. Reactions run after
+    // the native edit and observer bookkeeping both succeeded.
+    function planReactions(op, index, key, value) {
+        const target = nodes.get(index);
+        if (!target || op === "setData" || op === "setFieldValue") return;
+        if (op === "set" || op === "unset") {
+            const def = customState.get(target);
+            if (!def?.observed.has(key)) return;
+            const previous = invoke("mutationOld", index, key);
+            if (previous === null && op === "unset") return;
+            return () => reaction(target, def.attributeChangedCallback, key, previous,
+                op === "unset" ? null : value, null);
+        }
+        const removed = new Set(), added = new Set();
+        function collect(id, children, incoming) {
+            for (const element of candidates(id, children)) {
+                if (customState.get(element) && invoke("connected", element[nodeId])) removed.add(element);
+                if (incoming) added.add(element);
+                if (removed.size > 4096 || added.size > 4096)
+                    throw new RangeError("custom element candidate limit exceeded");
+            }
+        }
+        let parsed = null;
+        if (op === "adjacent") {
+            const parent = (key === "beforebegin" || key === "afterend") ? target.parentNode : target;
+            if (!parent || parent === document) return;
+            const old = new Set(candidates(parent[nodeId], true));
+            parsed = () => candidates(parent[nodeId], true).filter(child => !old.has(child));
+        } else if (op === "setHtml" || op === "setText") {
+            if (op === "setHtml" && target instanceof HTMLTemplateElement) return;
+            collect(index, true, false);
+            if (op === "setHtml") parsed = () => candidates(index, true);
+        } else if (op === "remove") {
+            collect(index, false, false);
+        } else {
+            if (op === "replaceChild") collect(Number(value), false, false);
+            if (op === "editChildren" && key === "replace") collect(index, true, false);
+            const incoming = op === "editChildren" ? parse(value) : [Number(key)];
+            for (const id of new Set(incoming)) collect(id, false, true);
+        }
+        return () => {
+            const created = parsed?.();
+            for (const element of removed) reaction(element, customState.get(element).disconnectedCallback);
+            for (const element of added) {
+                if (!invoke("connected", element[nodeId])) continue;
+                const def = customState.get(element);
+                if (def) reaction(element, def.connectedCallback);
+                else upgradeElement(element);
+            }
+            if (created) for (const element of created) upgradeElement(element);
+        };
+    }
+
     class HTMLElement extends Element {
+        constructor(index, token) {
+            if (token === wrapping) {
+                super(index);
+                return;
+            }
+            const definition = constructors.get(new.target);
+            if (!definition) throw new TypeError("Illegal constructor");
+            const entry = definition.stack.at(-1);
+            if (entry?.constructed) throw new TypeError("Element already constructed");
+            const element = entry ? entry.element : node(invoke("create", -1, definition.name));
+            if (entry) entry.constructed = true;
+            else customState.set(element, definition);
+            return Object.setPrototypeOf(element, new.target.prototype);
+        }
         static [Symbol.hasInstance](node) {
+            if (this !== HTMLElement) return Function.prototype[Symbol.hasInstance].call(this, node);
             return node instanceof Element && node.namespaceURI === "http://www.w3.org/1999/xhtml";
         }
     }
@@ -1608,6 +1794,7 @@
         createElement(name) {
             const element = node(invoke("create", -1, name));
             if (localNames.get(element) === "script") freshScripts.add(element);
+            if (customDefinitions.size) upgradeElement(element);
             return element;
         }
         createElementNS(namespace, name) {
@@ -2128,7 +2315,7 @@
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, open:openWindow, opener:null,
-        MutationObserver, MutationRecord,
+        MutationObserver, MutationRecord, customElements, CustomElementRegistry,
         document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,

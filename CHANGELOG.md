@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Register [autonomous custom elements](docs/SPEC.md#autonomous-custom-elements)
+  and observe connection, removal and attribute changes. Existing nodes
+  keep their listeners when their definition arrives.
+
 - Use [`import.meta.resolve()`](docs/SPEC.md#javascript-modules) to
   resolve module names without downloading code. Relative and scoped
   imports use the final URL of a redirected module.

@@ -3,6 +3,8 @@
 mod content;
 #[path = "mcp_stdio/cors.rs"]
 mod cors;
+#[path = "mcp_stdio/custom_elements.rs"]
+mod custom_elements;
 #[path = "mcp_stdio/dynamic_scripts.rs"]
 mod dynamic_scripts;
 mod fixtures;

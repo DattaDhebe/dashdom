@@ -662,6 +662,7 @@ impl Dom {
             "parseURL" | "setURL" => return web_url::operation(op, key, value),
             "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
+            "customCandidates" => return self.custom_candidates(index, key == "children", value),
             "query" | "all" | "byId" | "byTag" | "byClass" => {
                 return self.query_nodes(index, op, key);
             }

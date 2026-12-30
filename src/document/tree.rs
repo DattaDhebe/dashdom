@@ -25,6 +25,48 @@ impl HostFragments {
 }
 
 impl Dom {
+    // Shadow-including tree order for custom element upgrades. Template
+    // contents are detached and participate only when explicitly selected.
+    // A light-tree replacement leaves the host's own shadow root intact.
+    pub(super) fn custom_candidates(
+        &self,
+        index: i32,
+        children_only: bool,
+        name: &str,
+    ) -> Result<Value, String> {
+        let root = if index == -1 {
+            self.html.tree.root().id()
+        } else {
+            *self.nodes.get(index as usize).ok_or("unknown node")?
+        };
+        let mut pending = vec![root];
+        let mut handles = Vec::new();
+        while let Some(id) = pending.pop() {
+            let current = self.html.tree.get(id).unwrap();
+            pending.extend(current.children().rev().map(|n| n.id()));
+            if id == root && children_only {
+                continue;
+            }
+            if let Some(shadow) = self.shadows.contents.get(&id) {
+                pending.push(*shadow);
+            }
+            let Some(el) = ElementRef::wrap(current) else {
+                continue;
+            };
+            let tag = el.value().name();
+            if el.value().name.ns == html5ever::ns!(html)
+                && tag.contains('-')
+                && (name.is_empty() || tag == name)
+            {
+                if handles.len() >= 4096 {
+                    return Err("custom element candidate limit exceeded".into());
+                }
+                handles.push(*self.indices.get(&id).ok_or("unindexed element")?);
+            }
+        }
+        Ok(json!(handles))
+    }
+
     // Detached roots keep ordinary ancestry, selectors and serialization
     // scoped to each tree. Only connectivity crosses the shadow host link.
     pub(super) fn attach_shadow(&mut self, host: NodeId) -> Result<NodeId, String> {

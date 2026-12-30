@@ -230,6 +230,15 @@ current state before repeating an action that may have submitted a form.
    guarded actions. The engine has no CSS layout, pixel hit testing or
    screenshot output.
 
+### Custom element upgrades
+
+Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).
+Rust walks the requested subtree, including shadow roots, and returns
+matching node IDs. The JavaScript binding upgrades each wrapper in place
+so page references and listeners survive. It tracks failed upgrades and
+captures connection changes around native edits. Pages without definitions
+skip the reaction scans.
+
 ### JavaScript startup
 
 Scripted pages each get a new QuickJS runtime. The process caches only

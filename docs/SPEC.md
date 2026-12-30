@@ -867,6 +867,30 @@ each copy before insertion. The engine supports one document per page,
 snapshot collections and up to 4,096 nodes per insertion. It does not
 import nodes across frames or copy JavaScript listeners when cloning.
 
+### Autonomous custom elements
+
+Register a class that extends `HTMLElement` with `customElements.define()`.
+Use `get()`, `getName()` and `whenDefined()` to inspect the page's
+registry. Definitions upgrade existing matching HTML elements in place,
+including elements in shadow roots. Use `upgrade(fragment)` for detached
+content. A template's contents stay inert until cloned or moved.
+
+Constructors, `connectedCallback`, `disconnectedCallback` and
+`attributeChangedCallback` for `observedAttributes` cover common tree
+and attribute edits. A failed upgrade fires an error event and is never
+retried on that node. Replacement can deliver disconnection before the
+new constructor runs. See the [lifecycle tests](../tests/mcp_stdio/custom_elements.rs).
+
+Each page supports 256 definitions and 256 distinct pending names.
+Use ASCII custom names of at most 128 characters. Each definition can
+observe up to 64 attribute names of at most 128 UTF-16 code units each.
+Each tree scan returns at most 4,096 candidates. A limit error during
+post-insertion processing can leave the DOM edit in place.
+
+Customized built-ins, scoped registries, form association, adoption
+across documents, the `:defined` selector and complete reaction queue
+ordering remain unsupported.
+
 ### Shadow DOM in page scripts
 
 Use `element.attachShadow({mode: "open"})` on an eligible HTML host.
@@ -884,7 +908,7 @@ listeners. Each tree reports its own `activeElement`.
 
 Document selectors, MCP references, snapshots and text extraction stay
 in the light DOM. Page scripts can expose results there for automation.
-Declarative shadow roots, custom element registration, manual assignment,
+Declarative shadow roots, manual assignment,
 `slotchange`, delegated focus and cloning or serializing shadow roots
 remain unsupported. See the [shadow tree tests](../tests/mcp_stdio/shadow.rs).
 
