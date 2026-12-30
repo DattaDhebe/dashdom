@@ -4,6 +4,10 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.9.0
 
+The [tagged builds](docs/results/v1.9.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 3.84 to 14.71 ms.
+All five packaged executables matched the runner hashes.
+
 The [SDKs](integrations/clients/README.md#closing-a-worker) bound pending
 requests and shutdown. Regression tests cover blocked writes, late
 replies, process termination and cleanup failures. The read pool stops
