@@ -244,6 +244,22 @@ jobs:
         run: >-
           python -B scripts/compare_routes.py
           --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
+      - name: Check Go and Java static readers against the native CLI
+        if: matrix.os == 'ubuntu-24.04'
+        shell: bash
+        run: |
+          (
+            cd integrations/go
+            export CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOWORK=off
+            export DASHDOM_TEST_BINARY="$GITHUB_WORKSPACE/target/release/dashdom"
+            test -z "$(gofmt -l .)"
+            go vet ./...
+            go test -count=1 -timeout=60s -v ./...
+          )
+          mkdir -p target/java-classes
+          javac --release 17 -encoding UTF-8 -Xlint:all -Werror -d target/java-classes \
+            integrations/java/DashDOMReader.java integrations/java/DashDOMReaderTest.java
+          java -cp target/java-classes org.dashdom.DashDOMReaderTest target/release/dashdom
       - name: Check offline browser cases, element types and portable clients
         env:
           DASHDOM_BIN: ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
