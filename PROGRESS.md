@@ -4,6 +4,12 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 1.8 in development
 
+The [Windows trial](docs/results/engine-113c270/) verified all 9,600
+answers across six engines. DashDOM took 123.2 ms at the median for 20
+tasks. Chrome took 9.7× as long, Edge 13.2× and Playwright Firefox 16.3×.
+DashDOM reached 8.1 MiB of sampled private memory. All 1,000 sessions
+passed in ten rounds of 100. Shared workstation load varied between studies.
+
 The [inspector](integrations/devtools/) records requests, calls, console
 metadata and sampled DOM changes. The local Windows checks covered
 451 Rust tests, a documentation test, all 22 browser tools and 987 URL

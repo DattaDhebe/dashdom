@@ -207,6 +207,10 @@ The current stable release predates these changes.
 
 ## v1.8.0 · Developer tools
 
+The [Windows comparison](results/engine-113c270/) includes the inspector
+fields in the executable. The timed workload left diagnostics off. Use
+[benchmark history](history.html) to review individual studies.
+
 The [source inspector](../integrations/devtools/) records a single SDK
 tab. The [comparison page](history.html) and [compatibility report](compat-summary.md)
 use archived measurements. CPU and memory samples cover the local child
