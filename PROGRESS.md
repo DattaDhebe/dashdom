@@ -4,6 +4,10 @@ Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Version 2.0.0
 
+The [tagged builds](docs/results/v2.0.0/) passed all six native checks.
+Median startup through MCP discovery ranged from 2.81 to 13.18 ms.
+All five packaged executables matched the runner hashes.
+
 The [100-site preview](docs/results/web-reads/#v20-preview) kept all 100
 original tasks. With recovery enabled, 18 matched cleanly, 33 matched
 after a script issue and 49 missed or were unavailable. The initial HTML

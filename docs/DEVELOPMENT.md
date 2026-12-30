@@ -357,8 +357,9 @@ was rebuilt and compares both digests. This exercises one job with a warm
 dependency cache. Compare results from separate jobs before making wider
 claims about reproducibility.
 
-The [v1.9.0 comparison](results/rebuilds/v1.9.0/) matched on all six
-platforms across separate candidate and release runs of the same commit.
+The [v1.9.0](results/rebuilds/v1.9.0/) and
+[v2.0.0](results/rebuilds/v2.0.0/) comparisons matched on all six
+platforms. Each pair used separate candidate and release runs of the same commit.
 These are hashes of the native executables. Archive metadata, installer
 packages and independently provisioned toolchains are outside this check.
 

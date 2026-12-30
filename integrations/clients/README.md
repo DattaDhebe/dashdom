@@ -41,7 +41,7 @@ replacement. Opening a fresh client discards local click IDs.
 
 Starting with v1.7.0, the platform wheel and npm tarball include the
 client and the native executable. Download the files for your language
-from the [v1.9.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v1.9.0)
+from the [v2.0.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v2.0.0)
 into `dist/`. Check the wheel against `SHA256SUMS-installers` and the
 npm archive against `SHA256SUMS` before installing.
 
@@ -49,8 +49,8 @@ Run the command for your language in a fresh environment outside this
 source directory. Use the wheel that matches your platform.
 
 ```sh
-python -m pip install --no-index --no-deps --find-links ./dist dashdom==1.9.0
-npm install --offline --ignore-scripts --no-audit --no-fund ./dist/dashdom-1.9.0.tgz
+python -m pip install --no-index --no-deps --find-links ./dist dashdom==2.0.0
+npm install --offline --ignore-scripts --no-audit --no-fund ./dist/dashdom-2.0.0.tgz
 ```
 
 Use a virtual environment for the wheel. Python locates the installed

@@ -266,6 +266,10 @@ tagged run. The seven-day trial and independent workflow review remain open.
 
 ## v2.0.0 · Production-scale infrastructure
 
+The [release checks](results/v2.0.0/) measured five launches per platform.
+All six runners met the targets for startup, idle memory and executable size.
+The Windows browser comparison measures a separate local workload.
+
 The [repeated 100-site study](results/web-reads/#v20-preview) recorded
 18 clean and 33 partial reads. A 2,000-workflow study is still needed.
 

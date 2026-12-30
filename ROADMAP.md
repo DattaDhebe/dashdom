@@ -22,7 +22,7 @@ steps, tests and proposed targets for every release. Compare the
 | **v1.7.0** | Integrate agents and SDKs | [Release checks](docs/results/v1.7.0/) · [Project setup](docs/CLIENTS.md#project-setup), [framework adapters](integrations/frameworks/), [static read workflows](integrations/workflows/) and [browser measurements](docs/results/engine-9831804/) |
 | **v1.8.0** | Make failures and timings inspectable | [Release checks](docs/results/v1.8.0/) · [Offline inspector](integrations/devtools/), [benchmark history](docs/history.html) and [compatibility reports](docs/compat-summary.md) |
 | **v1.9.0** | Improve release readiness | [Release checks](docs/results/v1.9.0/) · [Migration](docs/MIGRATION.md), [rebuild checks](docs/DEVELOPMENT.md#compare-native-builds) and [100 concurrent sessions](docs/results/engine-8fd8e8d/). The seven-day trial and 1,000-workflow study remain open. |
-| **v2.0.0** | Coordinate static readers | [500 simultaneous static sessions](docs/results/static-sessions/) on one host. Multi-host deployment and 2,000 website tasks remain open. |
+| **v2.0.0** | Coordinate static readers | [Release checks](docs/results/v2.0.0/) · [500 simultaneous static sessions](docs/results/static-sessions/) on one host. Multi-host deployment and 2,000 website tasks remain open. |
 
 ## Version 1.0.0 and next steps
 
