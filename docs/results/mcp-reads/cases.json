@@ -1,0 +1,108 @@
+{
+  "protocol": "2025-06-18",
+  "paired_run": {
+    "start": "2026-12-31T12:43:35+00:00",
+    "end": "2026-12-31T12:45:00+00:00",
+    "dashdom_version": "2.1.0",
+    "dashdom_sha256": "4f6000663065b32b16ce29e09d5e0c00f4a2625dba9c03311042db8934dd574d",
+    "lightpanda_version": "1.0.11",
+    "lightpanda_region": "EU West"
+  },
+  "dashdom_only": {
+    "start": "2026-12-31T13:02:34+00:00",
+    "end": "2026-12-31T13:03:54+00:00",
+    "base_version": "2.1.0",
+    "sha256": "47fa0d10eebb1e208fa19d7b5bbf7c0c36c2182705de56ecde440a26dcc6e868"
+  },
+  "cases": [
+    {
+      "id": "example",
+      "title": "Example Domain",
+      "url": "https://example.com/",
+      "selector": "title",
+      "expected_text": "Example Domain",
+      "markdown_phrases": [
+        "Example Domain",
+        "documentation examples"
+      ]
+    },
+    {
+      "id": "timetable",
+      "title": "Timetable",
+      "url": "https://dattadhebe.github.io/dashdom/reading.html",
+      "selector": "#timetable tbody tr:nth-child(3) td:nth-child(3)",
+      "expected_text": "08:45",
+      "markdown_phrases": [
+        "G24",
+        "08:45"
+      ]
+    },
+    {
+      "id": "iana",
+      "title": "IANA example domains",
+      "url": "https://www.iana.org/help/example-domains",
+      "selector": "h1",
+      "expected_text": "Example Domains",
+      "markdown_phrases": [
+        "Example Domains",
+        "RFC 2606"
+      ]
+    },
+    {
+      "id": "locale",
+      "title": "Transfer guide in Spanish",
+      "url": "https://dattadhebe.github.io/dashdom/reading.html?lang=es",
+      "selector": "article h2",
+      "expected_text": "Tiempo de transbordo",
+      "markdown_phrases": [
+        "Llega al ferry de la mañana",
+        "Tiempo de transbordo"
+      ]
+    },
+    {
+      "id": "quotes",
+      "title": "JavaScript author list",
+      "url": "https://quotes.toscrape.com/js/",
+      "selector": ".quote .author",
+      "expected_text": "Albert Einstein",
+      "markdown_phrases": [
+        "Albert Einstein",
+        "Jane Austen"
+      ]
+    },
+    {
+      "id": "install",
+      "title": "Installation tip in Spanish",
+      "url": "https://dattadhebe.github.io/dashdom/install.html?method=pip&lang=es",
+      "selector": "#tip",
+      "expected_text": "Usa un entorno virtual. pip elige un paquete nativo de GitHub Releases.",
+      "markdown_phrases": [
+        "Usa un entorno virtual",
+        "GitHub Releases"
+      ]
+    },
+    {
+      "id": "routes",
+      "title": "Filtered train search",
+      "url": "https://dattadhebe.github.io/dashdom/routes.html?features=bike&features=step-free",
+      "selector": "#result",
+      "expected_text": "G24 · 08:15 → 08:45 · Platform 3",
+      "markdown_phrases": [
+        "G24",
+        "08:15",
+        "08:45",
+        "Platform 3"
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "Desktop agent download",
+      "url": "https://dattadhebe.github.io/dashdom/agents.html?agent=desktop",
+      "selector": "#command",
+      "expected_text": "https://github.com/DattaDhebe/dashdom/releases/download/v2.1.0/dashdom-2.1.0.mcpb",
+      "markdown_phrases": [
+        "dashdom-2.1.0.mcpb"
+      ]
+    }
+  ]
+}

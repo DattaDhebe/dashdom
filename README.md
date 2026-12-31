@@ -374,6 +374,28 @@ includes the matching Python bridge and optional workers.
 
 ## Website compatibility
 
+### JavaScript and Markdown over MCP
+
+The [development build](https://github.com/DattaDhebe/dashdom/commit/1df37543d413ff1c748cc2ba78a588e0620c0f7b)
+passed **64 of 64 reads**, up from 52 in v2.1.0. It read the authors
+inserted by `document.write()` and included the selected train and platform
+in Markdown.
+
+| Build | Markdown phrases | First CSS match | Total |
+| --- | ---: | ---: | ---: |
+| DashDOM v2.1.0 | 24/32 | 28/32 | 52/64 |
+| DashDOM development | **32/32** | **32/32** | **64/64** |
+| Lightpanda Cloud 1.0.11, earlier run | 32/32 | 32/32 | 64/64 |
+
+On 31 December 2026 we checked eight URLs four times in each mode.
+Five URLs came from DashDOM’s own documentation. Only DashDOM ran again
+after the fixes. This small accuracy check leaves the 100-site results
+below unchanged.
+
+[Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
+[Expected answers](docs/results/mcp-reads/cases.json) ·
+[Recorded outcomes](docs/results/mcp-reads/observations.csv)
+
 ### Public reads with JavaScript
 
 The [v2.0.1 study](docs/results/web-reads/#v201-recovery) found **16 clean
