@@ -85,10 +85,27 @@ class Checks(unittest.TestCase):
                            ("checkpoint_utc", "2026-01-07T23:59:59+00:00"),
                            ("checkpoint_utc", "2026-01-09T00:00:00+00:00"),
                            ("max_wall_start_gap_ms", 90001), ("max_start_gap_ms", 90001),
+                           ("failed_phase_ms", 42), ("samples_failed", False), ("active_ms", 1),
                            ("interval_ms", 59999), ("samples_passed", 1008099), ("requests", 3024299),
                            ("checks", {}), ("fixture_errors", {"barrier": 1}), ("clean_exit", False)]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 week.check(dict(data, **{key: value}), ARGS)
+
+    def test_aggregate_totals_cannot_hide_a_sparse_hour(self):
+        data = synthetic()
+        # The first hour has 40 starts with a reported maximum gap of
+        # 60.2 seconds. All aggregate counts and per-hour extrema agree.
+        rounds = data["rounds_started"] - 20
+        n = 100 * rounds
+        data.update(rounds_started=rounds, rounds_passed=rounds, samples_started=n,
+                    samples_passed=n, requests=3 * n, checks=dict.fromkeys(soak.PHASES, n),
+                    max_start_gap_ms=60200, max_wall_start_gap_ms=60200)
+        data["session_completion_ms"]["count"] = n
+        memory = data["sampled_worker_rss_bytes"]
+        memory["samples"] = 1 + 2 * rounds
+        memory["release_hours"][0].update(count=40, total=40 * 200)
+        with self.assertRaisesRegex(ValueError, "Too few release observations"):
+            week.check(data, ARGS)
 
     def test_wall_clock_rejects_sleep_and_backward_steps(self):
         data = synthetic()

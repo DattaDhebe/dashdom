@@ -50,19 +50,28 @@ class EnduranceChecks(unittest.TestCase):
     def test_rejects_partial_trials_and_wrong_counts(self):
         for key, value in [("status", "running"), ("phase", "completed_round"),
                            ("clean_exit", False), ("elapsed_seconds", 86399.999),
-                           ("active_ms", 86402000), ("reason", "unclean"),
+                           ("elapsed_seconds", 86500), ("active_ms", 86402000),
+                           ("active_ms", 1), ("active_ms", 1441), ("reason", "unclean"),
+                           ("failed_phase_ms", 125), ("fixture_errors", {"cookie": 1}),
                            ("elapsed_seconds", float("nan")), ("requested_rounds", 1000),
                            ("max_start_gap_ms", 90001), ("max_start_gap_ms", 1),
                            ("rounds_started", 1442), ("peak_pending_initial_requests", 99),
+                           ("sessions_per_worker", [25.0] * 4), ("sessions", 100.0),
+                           ("samples_failed", False), ("samples_incomplete", 0.0),
                            ("samples_failed", 1), ("requests", 1)]:
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 verify(dict(self.report(), **{key: value}), "a" * 64, 512)
 
     def test_checks_samples_memory_and_all_release_phases(self):
         for field, key, value in [("last_samples", "slot", 99), ("last_samples", "status", "failed"),
+                                  ("last_samples", "worker", 0), ("last_samples", "batch_elapsed_ms", 5),
+                                  ("last_samples", "code", "javascript"), ("last_samples", "elapsed_ms", 0),
                                   ("checks", "reopen", 144099), ("session_completion_ms", "p99", 20),
+                                  ("checks", "revisit", 144100.0), ("session_completion_ms", "count", 144100.0),
+                                  ("session_completion_ms", "p50", 0),
                                   ("session_completion_ms", "p50", False), ("last_samples", "slot", False),
                                   ("sampled_worker_rss_bytes", "peak", 512 * 2**20 + 1),
+                                  ("sampled_worker_rss_bytes", "unavailable", False),
                                   ("sampled_worker_rss_bytes", "unavailable", 1),
                                   ("sampled_worker_rss_bytes", "samples", 10)]:
             data = self.report()
@@ -134,13 +143,15 @@ class UnitTests(unittest.TestCase):
         info = dict(samples=0, unavailable=0)
         report = {"sampled_worker_rss_bytes": info}
         with patch.object(soak.sys, "platform", "linux"), patch.object(
-                soak, "resident_bytes", side_effect=[700000, 700000, 700000, None]):
+                soak, "resident_bytes", side_effect=[700000, 700000, 700000, None, 700000, -1]):
             with self.assertRaises(MemoryError):
                 soak.memory(workers, report, "last_open", 1)
             self.assertEqual(info["peak"], 1400000)
             with self.assertRaises(MemoryError):
                 soak.memory(workers, report, "last_release", 1)
-            self.assertEqual(info["unavailable"], 1)
+            with self.assertRaises(MemoryError):
+                soak.memory(workers, report, "last_release", 1)
+            self.assertEqual(info["unavailable"], 2)
 
 
 class TinyTests(unittest.IsolatedAsyncioTestCase):
@@ -199,6 +210,40 @@ class TinyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["last_samples"][1]["worker"], 0)
         self.assertLessEqual(result["last_samples"][1]["batch_elapsed_ms"], result["failed_phase_ms"])
         self.assertTrue(result["clean_exit"])
+
+    async def test_incomplete_worker_batch_stops_before_the_next_phase(self):
+        batch = soak.Worker.batch
+
+        async def missing(worker, phase, site, report):
+            await batch(worker, phase, site, report)
+            if phase == "revisit":
+                if field == "status":
+                    report["last_samples"][0]["status"] = "pending"
+                else:
+                    report["checks"][phase] -= 1
+
+        for field in ("status", "counter"):
+            with self.subTest(field=field), patch.object(soak.Worker, "batch", missing):
+                result = await soak.run(self.args())
+                self.assertEqual((result["status"], result["phase"]), ("failed", "revisit"))
+                self.assertEqual(result["samples_passed"], 0)
+                self.assertEqual(result["checks"]["close"], 0)
+                self.assertTrue(result["clean_exit"])
+
+    async def test_missing_release_sample_fails_even_when_all_replies_were_checked(self):
+        batch = soak.Worker.batch
+
+        async def drop_release(worker, phase, site, report):
+            await batch(worker, phase, site, report)
+            if phase == "release":
+                report["last_samples"].pop()
+
+        with patch.object(soak.Worker, "batch", drop_release):
+            result = await soak.run(self.args())
+        self.assertEqual((result["status"], result["phase"]), ("failed", "release"))
+        self.assertEqual(result["checks"]["release"], 2)
+        self.assertEqual(result["samples_incomplete"], 2)
+        self.assertEqual(result["samples_passed"], 0)
 
     async def test_tool_failure_stops_at_revisit_without_disclosing_reply(self):
         receive = soak.Worker.receive

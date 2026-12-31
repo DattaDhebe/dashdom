@@ -280,7 +280,7 @@ def memory(workers, report, stage, limit):
         values = [resident_bytes(w.proc.pid) for w in workers] if sys.platform in ("linux", "win32") else []
     except (OSError, IndexError):
         values = []
-    if not values or not all(values):
+    if not values or any(type(value) is not int or value <= 0 for value in values):
         info["unavailable"] += 1
         if limit:
             raise MemoryError
@@ -365,11 +365,15 @@ async def exercise(workers, site, report, hist, limit):
                         rows[slot].update(status="failed", reason="protocol")
         if any(isinstance(outcome, BaseException) for outcome in results):
             raise ValueError
-        if any(row["status"] == "failed" for row in rows) or site.invalid:
+        expected = "passed" if phase == "release" else "checked"
+        if (len(rows) != count or site.invalid
+                or any(row["slot"] != slot or row["status"] != expected for slot, row in enumerate(rows))
+                or report["checks"][phase] != count * report["rounds_started"]):
             raise ValueError
         if phase == "open":
             memory(workers, report, "last_open", limit)
-    if site.round_peak != count or len(site.seen) != 3 * count:
+    if (site.round_peak != count or len(site.seen) != 3 * count
+            or site.requests != 3 * count * report["rounds_started"]):
         raise ValueError
     memory(workers, report, "last_release", limit)
     if millis(report["_round_start"]) > report["round_timeout_seconds"] * 1000:

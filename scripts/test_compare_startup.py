@@ -106,6 +106,17 @@ class StartupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs"):
             startup.check_saved(self.root)
 
+    def test_archived_sources_require_the_exact_original_recording(self):
+        for tag in ("v2.0.2", "v2.1.0"):
+            raw = startup.ROOT / "docs/results" / tag / "startup" / startup.RAW
+            with self.subTest(tag=tag):
+                self.assertIn(startup.digest(raw), startup.ARCHIVED_RECORDINGS)
+                # Re-encoding an unchanged row preserves all counters and the
+                # historical source hashes, but produces a different file.
+                self.raw.write_bytes(raw.read_bytes().replace(b'":', b'": ', 1))
+                with self.assertRaisesRegex(ValueError, "Changed harness"):
+                    startup.replay(self.root)
+
     def test_order_identity_and_completion(self):
         base = fixture()
         self.store(base)

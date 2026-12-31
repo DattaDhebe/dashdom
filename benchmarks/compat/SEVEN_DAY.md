@@ -99,6 +99,12 @@ the monotonic or wall clock. Backward wall-clock steps also fail. The
 verifier cross-checks UTC timestamps against elapsed time. Keep system time
 stable. These checks cannot prove uninterrupted activity between samples.
 
+Every round requires all six verified replies for each of 100 sessions
+and 300 distinct fixture requests. The checker rejects failure diagnostics
+even when the summary says the trial passed. It checks integer counters,
+compares latency percentiles with total active time and checks that the
+reported maximum start gap can account for each hour's release samples.
+
 A missing or over-budget memory sample fails the run. Samples cover the
 combined worker RSS or working set at startup and after opening and releasing
 sessions. Short peaks can go unseen and shared pages can be counted more than
