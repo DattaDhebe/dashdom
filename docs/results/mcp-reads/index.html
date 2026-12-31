@@ -61,7 +61,7 @@ footer {margin-top:2rem; border-top:1px solid var(--rule)}
 <header>
   <div class="label">MCP · 31 December 2026 · Windows x64 client</div>
   <h1>Reading JavaScript results</h1>
-  <p>DashDOM went from 52 to 64 successful reads. Two pages accounted for every change.
+  <p>The v2.1.1 Windows release passed all 64 reads, up from 52 in v2.1.0. Two pages accounted for every change.
   The other six returned the expected answers in both builds.</p>
   <div class="labels"><label for="mode">Successful reads</label>
     <select id="mode">
@@ -72,7 +72,7 @@ footer {margin-top:2rem; border-top:1px solid var(--rule)}
   </div>
   <div id="scores" aria-live="polite" aria-atomic="true">
     <div class="row" data-md="24" data-css="28"><span>DashDOM v2.1.0</span><div class="track"><i style="width:81.25%"></i></div><strong>52/64</strong></div>
-    <div class="row" data-md="32" data-css="32"><span>DashDOM development</span><div class="track"><i style="width:100%"></i></div><strong>64/64</strong></div>
+    <div class="row" data-md="32" data-css="32"><span>DashDOM v2.1.1</span><div class="track"><i style="width:100%"></i></div><strong>64/64</strong></div>
     <div class="row" data-md="32" data-css="32"><span>Lightpanda Cloud 1.0.11<br><small>EU West · earlier run</small></span><div class="track"><i style="width:100%"></i></div><strong>64/64</strong></div>
   </div>
   <noscript><p>Markdown and CSS scores were 24/32 and 28/32 for v2.1.0. Both other runs passed 32/32 in each mode.</p></noscript>
@@ -85,7 +85,7 @@ checks. It cannot establish overall web compatibility or browser speed.</p>
   <summary><strong>JavaScript author list</strong><span>0/8 → 8/8</span></summary>
   <p>On the <a href="https://quotes.toscrape.com/js/">author list</a>, the second classic script
   stopped with an error in v2.1.0. Every selector attempt on that page ended before extraction.</p>
-  <p>The development build handles complete HTML fragments written by blocking classic scripts
+  <p>DashDOM v2.1.1 handles complete HTML fragments written by blocking classic scripts
   with <code>document.write()</code>. Markdown contained both Albert Einstein and Jane Austen.
   The first <code>.quote .author</code> matched Albert Einstein.</p>
 </details>
@@ -105,9 +105,10 @@ checks. It cannot establish overall web compatibility or browser speed.</p>
   the <a href="../../agents.html?agent=desktop">desktop agent download</a>.</p>
 </details>
 <h2>How the checks worked</h2>
-<p>At 12:43 UTC we ran the published Windows binary and Lightpanda Cloud in alternating
+<p>At 12:43 UTC we ran the v2.1.0 Windows binary and Lightpanda Cloud in alternating
 order. At 13:02 UTC we repeated the same schedule with the DashDOM development binary alone.
-Each run used MCP 2025-06-18 and made four attempts per check without retries.
+At 16:08 UTC the <a href="https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1">published v2.1.1 ZIP</a>
+matched all 64 original expectations. Each run used MCP 2025-06-18 with four rounds and no retries.
 The pages were live and could change between runs.</p>
 <p><strong>Markdown.</strong> DashDOM used <code>dashdom_navigate</code> with JavaScript enabled
 and the Markdown view. Lightpanda used <code>markdown</code>. Each response had to contain
@@ -117,14 +118,16 @@ with spaces.</p>
 then called <code>dashdom_extract</code> with text only and a limit of one. Lightpanda used
 <code>goto</code> and <code>extract</code>. The first result had to equal the expected text
 after NFKC normalization and collapsing whitespace. A failed navigation counted as a miss.</p>
-<p>Both DashDOM binaries reported 2.1.0. The
+<p>The v2.1.0 release and the earlier development build both reported 2.1.0. The
 <a href="cases.json">test definitions</a> identify each by its SHA-256 digest. The development
 changes were committed as <a href="https://github.com/DattaDhebe/dashdom/commit/1df37543d413ff1c748cc2ba78a588e0620c0f7b">1df3754</a>
-after the run. The desktop download check expected the v2.1.0 bundle available that day.</p>
-<p class="note">The CSV retains the run order, verdicts, tool call counts and returned text sizes.
-Each row compares one attempt across the three runs. Blank sizes indicate a failed read.</p>
+after the development run. The desktop download check expected the v2.1.0 bundle still shown on the setup page during the v2.1.1 test.</p>
+<p>The <a href="v2.1.1.json">v2.1.1 observations</a> include each outcome, tool count and returned text size.
+The executable’s SHA-256 matched the <a href="https://github.com/DattaDhebe/dashdom/actions/runs/52994550721/job/164085283794">Windows x64 build</a>.
+The earlier CSV covers v2.1.0, development and Lightpanda. Blank sizes indicate a failed read.</p>
 </main>
-<footer><a href="observations.csv" download>Download outcomes · CSV</a>
+<footer><a href="v2.1.1.json" download>v2.1.1 outcomes · JSON</a>
+<a href="observations.csv" download>Earlier runs · CSV</a>
 <a href="cases.json">Expected answers · JSON</a>
 <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#writing-html-from-a-classic-script">Implementation limits</a></footer>
 <script>

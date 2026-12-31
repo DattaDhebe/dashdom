@@ -386,25 +386,28 @@ includes the matching Python bridge and optional workers.
 
 ### JavaScript and Markdown over MCP
 
-The [development build](https://github.com/DattaDhebe/dashdom/commit/1df37543d413ff1c748cc2ba78a588e0620c0f7b)
-passed **64 of 64 reads**, up from 52 in v2.1.0. It read the authors
+The [published v2.1.1 Windows ZIP](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1)
+passed **64/64 reads** on the original schedule. It read the authors
 inserted by `document.write()` and included the selected train and platform
-in Markdown.
+in Markdown. These fixes recovered all 12 misses from v2.1.0.
 
 | Build | Markdown phrases | First CSS match | Total |
 | --- | ---: | ---: | ---: |
-| DashDOM v2.1.0 | 24/32 | 28/32 | 52/64 |
-| DashDOM development | **32/32** | **32/32** | **64/64** |
+| **DashDOM v2.1.1** | **32/32** | **32/32** | **64/64** |
 | Lightpanda Cloud 1.0.11, earlier run | 32/32 | 32/32 | 64/64 |
+| DashDOM v2.1.0, earlier run | 24/32 | 28/32 | 52/64 |
 
 On 31 December 2026 we checked eight URLs four times in each mode.
-Five URLs came from DashDOM’s own documentation. Only DashDOM ran again
-after the fixes. This small accuracy check leaves the 100-site results
-below unchanged.
+Five URLs came from DashDOM’s own documentation. The v2.1.1 test kept
+the original answers, including the desktop bundle link shown before
+the download page changed. Only DashDOM ran again after the fixes.
+This check leaves the 100-site results below unchanged.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
+[v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
 [Expected answers](docs/results/mcp-reads/cases.json) ·
-[Recorded outcomes](docs/results/mcp-reads/observations.csv)
+[Earlier runs](docs/results/mcp-reads/observations.csv) ·
+[Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
 
 ### Public reads with JavaScript
 

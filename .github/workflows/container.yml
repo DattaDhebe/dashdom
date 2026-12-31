@@ -15,7 +15,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/dattadhebe/dashdom
-  VERSION: 2.1.0
+  VERSION: 2.1.1
 
 jobs:
   build:
