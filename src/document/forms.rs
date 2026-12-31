@@ -48,8 +48,8 @@ impl Forms {
     fn build(dom: &Dom) -> Self {
         let mut forms = Self::default();
         forms.index_tree(dom, dom.html.tree.root());
-        // Form IDs and radio groups never cross a shadow boundary.
-        for root in dom.shadows.roots() {
+        // Form IDs and radio groups never cross a document or shadow boundary.
+        for root in dom.shadows.roots().chain(dom.auxiliary_roots()) {
             forms.index_tree(dom, dom.html.tree.get(root).unwrap());
         }
         forms

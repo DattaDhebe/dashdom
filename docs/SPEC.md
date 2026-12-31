@@ -1049,6 +1049,38 @@ such as `link.search` writes the serialized URL to the attribute. An
 observer can see the mutation. This edit neither navigates the page
 nor grants access to the destination. The origin is read-only.
 
+### Parsing HTML into a separate document
+
+In the development build, `new DOMParser().parseFromString(markup, "text/html")`
+parses HTML without running its scripts or loading its resources. The new
+document starts with the current page URL. Its own first `<base href>`
+can change how it resolves links. The active page's base stays unchanged.
+`document.implementation.createHTMLDocument(title)` instead starts at
+`about:blank` and treats the optional title as plain text.
+
+```js
+const parsed = new DOMParser().parseFromString(
+  '<base href="https://example.org/guide/"><a href="start">Start</a>',
+  "text/html"
+)
+const link = parsed.querySelector("a")
+const destination = link.href
+document.querySelector("output").textContent = destination
+```
+
+The parsed document has no window or location. Its cookies are empty.
+An element can be connected to that document and still be unavailable
+to agent actions. `document.importNode(node, true)` copies a subtree.
+`document.adoptNode(node)` detaches it and changes its owner in place.
+Inserting it into another document also changes ownership. Inspect text
+or selected fields directly when handling untrusted HTML. Parsing does
+not sanitize markup for insertion into the active page.
+
+Both documents draw from the same page mutation budget. XML, XHTML and
+SVG parser modes throw `NotSupportedError`. Unknown MIME types throw
+`TypeError`. Full document editing and independent browsing contexts
+are outside this API.
+
 ### Editing a live element
 
 Use `append()`, `prepend()` and `replaceChildren()` on elements to insert
@@ -1063,9 +1095,15 @@ document queries and actions until inserted. Use `cloneNode(true)` or
 `document.importNode(template.content, true)` to copy it. Appending
 the fragment moves its children in order and empties it. The
 [train list](../tests/fixtures/template-list.html) binds listeners to
-each copy before insertion. The engine supports one document per page,
-snapshot collections and up to 4,096 nodes per insertion. It does not
+each copy before insertion. The engine supports one active document per
+page, snapshot collections and up to 4,096 nodes per insertion. It does not
 import nodes across frames or copy JavaScript listeners when cloning.
+
+`node.compareDocumentPosition(other)` reports the current tree order and
+containment using the six `Node.DOCUMENT_POSITION_*` flags. Reordering
+siblings updates comparisons immediately. Distinct documents, detached
+roots, template contents and shadow trees compare as disconnected, with
+a stable implementation-specific order between their roots.
 
 ### Autonomous custom elements
 

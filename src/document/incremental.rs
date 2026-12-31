@@ -33,17 +33,32 @@ fn parts(mut source: &str, chunk: usize) -> impl Iterator<Item = &str> {
 }
 
 fn parse_chunks(source: &str, chunk: usize, limit: usize) -> Result<Html, String> {
+    parse_with_options(source, chunk, limit, Default::default())
+}
+
+pub(super) fn inert(source: &str, limit: usize) -> Result<Html, String> {
+    let mut options = html5ever::ParseOpts::default();
+    options.tree_builder.scripting_enabled = false;
+    parse_with_options(source, INPUT_BYTES, limit.min(super::MAX_NODES), options)
+}
+
+fn parse_with_options(
+    source: &str,
+    chunk: usize,
+    limit: usize,
+    options: html5ever::ParseOpts,
+) -> Result<Html, String> {
     // html5ever 0.39 checks for a BOM on every feed, including restarts
     // after scripts. Only new feed boundaries could drop an extra U+FEFF.
+    let sink = HtmlTreeSink::new(Html::new_document());
+    let mut parser = html5ever::parse_document(sink, options);
     let html = if source.len() <= chunk
         || parts(source, chunk)
             .skip(1)
             .any(|part| part.starts_with('\u{feff}'))
     {
-        Html::parse_document(source)
+        parser.one(source)
     } else {
-        let sink = HtmlTreeSink::new(Html::new_document());
-        let mut parser = html5ever::parse_document(sink, Default::default());
         for part in parts(source, chunk) {
             parser.process(part.into());
             check(&parser.tokenizer.sink.sink.0.borrow(), limit)?;

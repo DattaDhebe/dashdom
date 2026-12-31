@@ -445,17 +445,18 @@ jobs:
         run: >-
           python -B benchmarks/compat/engine_health.py --build release
           --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
-      - name: Verify React and Vue against pinned package hashes
+      - name: Verify React, Vue and jQuery against pinned package hashes
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: |
-          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13; do
+          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13 jquery:3.7.1 jquery:4.0.0; do
             name="${spec%:*}"
             file="$name-${spec#*:}.tgz"
             curl --fail --silent --show-error --location --retry 3 \
               "https://registry.npmjs.org/$name/-/$file" -o "$RUNNER_TEMP/$file"
           done
           python -B scripts/check_frameworks.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_jquery.py target/release/dashdom "$RUNNER_TEMP"
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
         run: python -B scripts/check_spa_builds.py target/release/dashdom --build

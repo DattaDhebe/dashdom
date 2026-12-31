@@ -1,4 +1,6 @@
 //! Exercise the executable as an external client. No Dashdom or MCP SDK imports.
+#[path = "mcp_stdio/auxiliary_documents.rs"]
+mod auxiliary_documents;
 #[path = "mcp_stdio/content.rs"]
 mod content;
 #[path = "mcp_stdio/cors.rs"]
@@ -28,6 +30,8 @@ mod modules;
 mod multilingual;
 #[path = "mcp_stdio/mutation_observers.rs"]
 mod mutation_observers;
+#[path = "mcp_stdio/node_position.rs"]
+mod node_position;
 #[path = "mcp_stdio/select.rs"]
 mod select;
 #[path = "mcp_stdio/shadow.rs"]

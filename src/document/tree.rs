@@ -81,12 +81,17 @@ impl Dom {
         Ok(root)
     }
 
-    pub(crate) fn is_connected(&self, mut id: NodeId) -> bool {
+    pub(crate) fn is_connected(&self, id: NodeId) -> bool {
+        self.connected_to_document(id, false)
+    }
+
+    pub(super) fn connected_to_document(&self, mut id: NodeId, include_inert: bool) -> bool {
         loop {
             let node = self.html.tree.get(id).unwrap();
             let root = node.ancestors().last().unwrap_or(node);
             let Some(host) = self.shadows.host(root.id()) else {
-                return root.value().is_document();
+                return root.id() == self.html.tree.root().id()
+                    || (include_inert && self.is_auxiliary(root.id()));
             };
             id = host;
         }
@@ -130,6 +135,73 @@ impl Dom {
         let fragment = self.html.tree.orphan(Node::Fragment).id();
         self.templates.associate(id, fragment);
         Ok(fragment)
+    }
+
+    // Compare physical trees, without following shadow or template host links.
+    // Walk parent links in the arena so sorting need not create JS wrappers for
+    // every intermediate node, and always sees the current order after moves.
+    pub(super) fn document_position(&self, index: i32, other: i32) -> Result<u8, String> {
+        const DISCONNECTED: u8 = 1;
+        const PRECEDING: u8 = 2;
+        const FOLLOWING: u8 = 4;
+        const CONTAINS: u8 = 8;
+        const CONTAINED_BY: u8 = 16;
+        const IMPLEMENTATION_SPECIFIC: u8 = 32;
+
+        let resolve = |handle: i32| {
+            if handle == -1 {
+                return Ok(self.html.tree.root());
+            }
+            self.nodes
+                .get(handle as usize)
+                .and_then(|id| self.html.tree.get(*id))
+                .ok_or("unknown node")
+        };
+        let mut left = resolve(index)?;
+        let mut right = resolve(other)?;
+        if left == right {
+            return Ok(0);
+        }
+        let left_depth = left.ancestors().count();
+        let right_depth = right.ancestors().count();
+        for _ in right_depth..left_depth {
+            left = left.parent().unwrap();
+        }
+        for _ in left_depth..right_depth {
+            right = right.parent().unwrap();
+        }
+        if left == right {
+            return Ok(if left_depth < right_depth {
+                FOLLOWING | CONTAINED_BY
+            } else {
+                PRECEDING | CONTAINS
+            });
+        }
+        while let (Some(p), Some(q)) = (left.parent(), right.parent()) {
+            if p == q {
+                // Scan in both directions so comparing adjacent rows costs
+                // one step even when sorting in reverse document order.
+                let mut before = left.prev_siblings();
+                for after in left.next_siblings() {
+                    if after == right {
+                        return Ok(FOLLOWING);
+                    }
+                    if before.next() == Some(right) {
+                        break;
+                    }
+                }
+                return Ok(PRECEDING);
+            }
+            left = p;
+            right = q;
+        }
+        // Different roots need a consistent, reciprocal ordering.
+        let direction = if left.id() < right.id() {
+            FOLLOWING
+        } else {
+            PRECEDING
+        };
+        Ok(DISCONNECTED | IMPLEMENTATION_SPECIFIC | direction)
     }
 
     pub(super) fn query_nodes(&self, index: i32, op: &str, key: &str) -> Result<Value, String> {
@@ -193,6 +265,7 @@ impl Dom {
         self.charge(text.len())?;
         self.clear_removed_focus(|_| false, Some(dest));
         let removed_base = self.contains_base(dest);
+        self.remember_children(dest);
         let mut parent = self.html.tree.get_mut(dest).unwrap();
         while let Some(mut child) = parent.first_child() {
             child.detach();
@@ -396,7 +469,10 @@ impl Dom {
         let mut seen = HashSet::new();
         for index in indices {
             let child = *self.nodes.get(index).ok_or("invalid child")?;
-            if forbidden.contains(&child) {
+            if forbidden.contains(&child)
+                || self.is_auxiliary(child)
+                || self.html.tree.get(child).unwrap().value().is_doctype()
+            {
                 return Err("invalid hierarchy".into());
             }
             let node = self.html.tree.get(child).unwrap();
@@ -431,6 +507,17 @@ impl Dom {
             |node| moved.contains(&node) || (action == "replaceChild" && sibling == Some(node)),
             (action == "replace").then_some(id),
         );
+        if action == "replace" {
+            self.remember_children(id);
+        } else if let Some(old) = sibling.filter(|_| action == "replaceChild") {
+            let owner = self.auxiliary_owner(id);
+            self.remember_owner(old, owner);
+        }
+        // Insertion adopts the moved subtrees. Do not retain their old
+        // orphan ownership when a later edit detaches them again.
+        for &child in &expanded {
+            self.remember_owner(child, None);
+        }
         if let Some(sibling) = sibling {
             let mut anchor = self.html.tree.get_mut(sibling).unwrap();
             for child in expanded.into_iter().rev() {

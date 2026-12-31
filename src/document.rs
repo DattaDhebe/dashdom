@@ -1,6 +1,7 @@
 //! A page owns a single mutable html5ever tree. References point to nodes,
 //! never to offsets in the latest query results.
 mod article;
+mod auxiliary;
 mod forms;
 mod history;
 mod incremental;
@@ -113,6 +114,7 @@ pub(crate) struct Dom {
     nodes: Vec<NodeId>,
     templates: tree::HostFragments,
     shadows: tree::HostFragments,
+    documents: auxiliary::Documents,
     indices: HashMap<NodeId, usize>,
     pub(crate) generation: u64,
     pub revision: u64,
@@ -157,6 +159,7 @@ impl Dom {
             nodes: Vec::new(),
             templates: Default::default(),
             shadows: Default::default(),
+            documents: Default::default(),
             indices: HashMap::new(),
             generation,
             revision: generation.saturating_mul(1_000_000),
@@ -202,6 +205,8 @@ impl Dom {
     // Element-only queries retain their compact handles and original numbering.
     fn node_handle(&mut self, id: NodeId) -> (usize, u8) {
         let kind = match self.html.tree.get(id).unwrap().value() {
+            Node::Document => 9,
+            Node::Doctype(_) => 10,
             Node::Text(_) => 3,
             Node::Fragment => 11,
             Node::Comment(_) => 8,
@@ -229,10 +234,7 @@ impl Dom {
     pub fn focus_reference(&self) -> Option<String> {
         self.active()
             // MCP references belong to the document's own tree.
-            .filter(|&index| {
-                self.element(index)
-                    .is_ok_and(|el| el.ancestors().any(|n| n.value().is_document()))
-            })
+            .filter(|&index| self.element(index).is_ok_and(|el| self.in_active_tree(el)))
             .map(|index| format!("g{}-e{}", self.generation, index))
     }
 
@@ -248,7 +250,7 @@ impl Dom {
             .and_then(|s| s.parse().ok())
             .ok_or(stale)?;
         let element = self.element(index).map_err(|_| stale)?;
-        if !element.ancestors().any(|n| n.value().is_document())
+        if !self.in_active_tree(element)
             || !(INTERACTIVE.matches(&element)
                 || (focus && self.can_focus(element))
                 || (click
@@ -513,10 +515,14 @@ impl Dom {
     }
 
     pub(crate) fn resolve_url(&self, input: &str) -> Result<Url, &'static str> {
+        Self::resolve_at(self.base_url(), input)
+    }
+
+    fn resolve_at(base: &Url, input: &str) -> Result<Url, &'static str> {
         if input.len() > MAX_URL_BYTES {
             return Err("URL too long");
         }
-        let url = self.base_url().join(input).map_err(|_| "invalid URL")?;
+        let url = base.join(input).map_err(|_| "invalid URL")?;
         if url.as_str().len() > MAX_URL_BYTES {
             return Err("URL too long");
         }
@@ -715,7 +721,9 @@ impl Dom {
             }
             "traverse" => return self.traverse_history(index as isize),
             "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
-            "baseURI" => return Ok(json!(self.base_url().as_str())),
+            "baseURI" if index == -1 => return Ok(json!(self.base_url().as_str())),
+            "parseHTML" => return self.create_document(key, value == "blank"),
+            "documentChildren" => return self.document_children(index),
             "compatMode" => {
                 let quirks = self.html.quirks_mode == html5ever::tree_builder::Quirks;
                 return Ok(json!(if quirks { "BackCompat" } else { "CSS1Compat" }));
@@ -723,6 +731,10 @@ impl Dom {
             "parseURL" | "setURL" => return web_url::operation(op, key, value),
             "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
+            "compareDocumentPosition" => {
+                let other = key.parse().map_err(|_| "invalid node handle")?;
+                return Ok(json!(self.document_position(index, other)?));
+            }
             "customCandidates" => return self.custom_candidates(index, key == "children", value),
             "query" | "all" | "byId" | "byTag" | "byClass" => {
                 return self.query_nodes(index, op, key);
@@ -737,6 +749,7 @@ impl Dom {
                     })
                 };
                 let id = self.html.tree.orphan(node).id();
+                self.set_owner(id, index)?;
                 return Ok(json!(self.node_handle(id)));
             }
             "createText" => {
@@ -746,6 +759,7 @@ impl Dom {
                     .tree
                     .orphan(Node::Text(Text { text: key.into() }))
                     .id();
+                self.set_owner(id, index)?;
                 return Ok(json!(self.node_handle(id)));
             }
             "create" | "createNS" => {
@@ -784,6 +798,7 @@ impl Dom {
                     .tree
                     .orphan(Node::Element(Element::new(name, vec![])))
                     .id();
+                self.set_owner(id, index)?;
                 if extra > 0 {
                     self.template_content(id)?;
                 }
@@ -794,6 +809,20 @@ impl Dom {
         let id = *self.nodes.get(index as usize).ok_or("unknown node")?;
         let current = self.html.tree.get(id).unwrap();
         match op {
+            "owner" => {
+                return Ok(json!(self
+                    .auxiliary_owner(id)
+                    .map(|root| self.indices[&root])))
+            }
+            "setOwner" => {
+                self.set_owner(id, key.parse().map_err(|_| "invalid owner")?)?;
+                return Ok(Value::Null);
+            }
+            "baseURI" => return Ok(json!(self.node_base(id, false).as_str())),
+            "doctype" => {
+                let kind = current.value().as_doctype().ok_or("expected doctype")?;
+                return Ok(json!([kind.name(), kind.public_id(), kind.system_id()]));
+            }
             // Observation follows the actual tree. Do not cross a shadow root
             // or template fragment into its host. Document uses handle -1.
             "mutationPath" => {
@@ -802,7 +831,7 @@ impl Dom {
                     if depth >= 1024 {
                         return Err("mutation observation depth limit exceeded".into());
                     }
-                    if ancestor.value().is_document() {
+                    if ancestor.id() == self.html.tree.root().id() {
                         path.push(-1);
                     } else if let Some(handle) = self.indices.get(&ancestor.id()) {
                         path.push(*handle as i32);
@@ -828,7 +857,7 @@ impl Dom {
             "parent" => {
                 let parent = current
                     .parent()
-                    .filter(|n| !n.value().is_document())
+                    .filter(|n| n.id() != self.html.tree.root().id())
                     .map(|n| n.id());
                 return Ok(json!(parent.map(|id| self.node_handle(id))));
             }
@@ -841,6 +870,8 @@ impl Dom {
             }
             "clone" => {
                 let copy = self.clone_node(id, key == "true")?;
+                let owner = self.auxiliary_owner(id);
+                self.remember_owner(copy, owner);
                 return Ok(json!(self.node_handle(copy)));
             }
             "content" => {
@@ -870,7 +901,7 @@ impl Dom {
                 self.set_contents(id, op, key)?;
                 return Ok(Value::Null);
             }
-            "connected" => return Ok(json!(self.is_connected(id))),
+            "connected" => return Ok(json!(self.connected_to_document(id, key == "any"))),
             // The parser's insertion point can precede a text or comment node.
             // Sibling fragments use their parent as the parsing context.
             "adjacent" => {
@@ -896,7 +927,7 @@ impl Dom {
                     }
                     _ => current.next_sibling(),
                 };
-                let child = target.filter(|n| !n.value().is_doctype()).map(|n| n.id());
+                let child = target.map(|n| n.id());
                 return Ok(json!(child.map(|id| self.node_handle(id))));
             }
             "childNodes" | "mutationChildren" => {
@@ -944,6 +975,8 @@ impl Dom {
                 self.charge(0)?;
                 self.clear_removed_focus(|node| node == id, None);
                 let removed_base = self.contains_base(id);
+                let owner = self.auxiliary_owner(id);
+                self.remember_owner(id, owner);
                 self.html.tree.get_mut(id).unwrap().detach();
                 if removed_base {
                     self.refresh_base(None);
@@ -1020,10 +1053,10 @@ impl Dom {
             "src" | "action" => {
                 let raw = el.attr(op);
                 if op == "action" && el.value().name() == "form" && raw.is_none_or(str::is_empty) {
-                    return Ok(json!(self.url.as_str()));
+                    return Ok(json!(self.node_base(id, true).as_str()));
                 }
                 let Some(raw) = raw else { return Ok(json!("")) };
-                return Ok(match self.resolve_url(raw) {
+                return Ok(match Self::resolve_at(&self.node_base(id, false), raw) {
                     Ok(url) => json!(url.as_str()),
                     Err(_) => json!(raw),
                 });
@@ -1036,7 +1069,7 @@ impl Dom {
                 // script-visible URL record, never an approved fetch target.
                 let raw = el.attr("href");
                 let fields = raw.and_then(|input| {
-                    web_url::operation("parseURL", input, self.base_url().as_str()).ok()
+                    web_url::operation("parseURL", input, self.node_base(id, false).as_str()).ok()
                 });
                 if key == "fields" {
                     return Ok(fields.unwrap_or(Value::Null));
@@ -1052,10 +1085,12 @@ impl Dom {
                     ("a" | "area" | "link", Some(href)) => href,
                     (_, href) => return Ok(json!(href.unwrap_or_default())),
                 };
-                return Ok(match self.href_base(el).join(raw) {
-                    Ok(url) => json!(url.as_str()),
-                    Err(_) => json!(raw),
-                });
+                return Ok(
+                    match self.node_base(id, el.value().name() == "base").join(raw) {
+                        Ok(url) => json!(url.as_str()),
+                        Err(_) => json!(raw),
+                    },
+                );
             }
             "tagInfo" => {
                 let name = &el.value().name;
@@ -1074,9 +1109,8 @@ impl Dom {
                 }
                 // Rebuild the element to invalidate scraper's cached id/classes.
                 let name = el.value().name.clone();
-                let edits_base = key == "href"
-                    && name.local.as_ref() == "base"
-                    && el.ancestors().any(|node| node.value().is_document());
+                let edits_base =
+                    key == "href" && name.local.as_ref() == "base" && self.in_active_tree(el);
                 let mut attrs: Vec<_> = el
                     .value()
                     .attrs

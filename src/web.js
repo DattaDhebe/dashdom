@@ -155,7 +155,7 @@
             const name = "on" + event.type;
             let handler = current[name];
             if (javascript && handler === undefined && current instanceof Element &&
-                handlerNames.includes(name)) {
+                handlerNames.includes(name) && current.ownerDocument === document) {
                 const source = current.getAttribute(name);
                 // Compile in the page's global scope, outside the host closure.
                 if (source) handler = new Function("event", source);
@@ -410,7 +410,7 @@
             const info = kind === 1 ? invoke("tagInfo", index) : null;
             const tag = typeof info === "string" ? info : null;
             if (kind === 11) return new DocumentFragment(nodeId, index);
-            const Wrapper = kind === 3 ? Text : kind === 8 ? Comment :
+            const Wrapper = kind === 3 ? Text : kind === 8 ? Comment : kind === 10 ? DocumentType :
                 info?.[1] === "http://www.w3.org/2000/svg" ? SVGElement :
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
@@ -427,13 +427,25 @@
         }
         return nodes.get(index);
     }
+    // DOM isConnected also includes documents with no browsing context.
+    // Keep active-page actions tied to the native document root.
+    function onActivePage(element) { return invoke("connected", element[nodeId]); }
+    function positionHandle(value) {
+        if (value === document) return -1;
+        if (!(value instanceof Node) || nodes.get(value[nodeId]) !== value)
+            throw new TypeError("Expected a node");
+        return value[nodeId];
+    }
     class Node extends EventTarget {
         constructor(index) { super(); this[nodeId] = index; }
-        get baseURI() { return invoke("baseURI"); }
-        get ownerDocument() { return this === document ? null : document; }
-        get isConnected() { return this === document || invoke("connected", this[nodeId]); }
+        get baseURI() { return invoke("baseURI", this[nodeId]); }
+        get ownerDocument() {
+            if (this instanceof Document) return null;
+            return hasAuxiliary ? nodes.get(invoke("owner", this[nodeId])) ?? document : document;
+        }
+        get isConnected() { return this === document || invoke("connected", this[nodeId], "any"); }
         get parentNode() {
-            if (this === document || shadowData.has(this)) return null;
+            if (this instanceof Document || shadowData.has(this)) return null;
             return node(invoke("parent", this[nodeId])) || (this.isConnected ? document : null);
         }
         get parentElement() {
@@ -447,21 +459,27 @@
             return root;
         }
         cloneNode(deep = false) {
-            if (this === document) throw new DOMException("Cannot clone document", "NotSupportedError");
+            if (this instanceof Document) throw new DOMException("Cannot clone document", "NotSupportedError");
             if (shadowData.has(this)) throw new DOMException("Cannot clone shadow root", "NotSupportedError");
             const clone = node(invoke("clone", childHandle(this), !!deep));
-            upgradeTree(clone);
+            if (clone.ownerDocument === document) upgradeTree(clone);
             return clone;
         }
         get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
         get previousSibling() { return this === document ? null : node(invoke("previousSibling", this[nodeId])); }
+        compareDocumentPosition(other) {
+            return invoke("compareDocumentPosition", positionHandle(this), positionHandle(other));
+        }
         contains(other) {
             for (let n = other; n; n = n.parentNode) if (n === this) return true;
             return false;
         }
     }
     defineConstants(Node, {
-        ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_FRAGMENT_NODE: 11
+        ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_TYPE_NODE: 10, DOCUMENT_FRAGMENT_NODE: 11,
+        DOCUMENT_POSITION_DISCONNECTED: 1, DOCUMENT_POSITION_PRECEDING: 2,
+        DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_CONTAINS: 8,
+        DOCUMENT_POSITION_CONTAINED_BY: 16, DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 32
     });
     class CharacterData extends Node {
         get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
@@ -571,7 +589,7 @@
         const custom = property.startsWith("--");
         const name = custom ? property : property.toLowerCase();
         const inherits = custom || /^(color|visibility|direction|font-size|font-family|font-weight|line-height|text-align|white-space|cursor)$/.test(name);
-        if (!element.isConnected) return "";
+        if (!onActivePage(element)) return "";
         for (let current = element; current;) {
             const declaration = inlineStyle(current);
             let value = declaration.getPropertyValue(name).replace(/\s*!important\s*$/i, "");
@@ -620,10 +638,8 @@
         });
     }
     function childHandle(child) {
-        if (child === document) throw new DOMException("Invalid child", "HierarchyRequestError");
-        if (!(child instanceof Node) || nodes.get(child[nodeId]) !== child)
-            throw new TypeError("Expected a node");
-        return child[nodeId];
+        if (child instanceof Document) throw new DOMException("Invalid child", "HierarchyRequestError");
+        return positionHandle(child);
     }
 
     // Registrations and records belong to this page. Native edits still run
@@ -676,7 +692,7 @@
         observe(target, options = {}) {
             const state = observerStates.get(this);
             if (!state) throw new TypeError("Invalid observer");
-            const id = target === document ? -1 : childHandle(target);
+            const id = positionHandle(target);
             const {childList, subtree, attributeOldValue, characterDataOldValue, attributeFilter,
                 attributes = attributeOldValue !== undefined || attributeFilter !== undefined,
                 characterData = characterDataOldValue !== undefined} = options;
@@ -1124,11 +1140,11 @@
             if (!this.dispatchEvent(new Event("click", {bubbles:true, cancelable:true, composed:true}))) {
                 if (changed) {
                     this.checked = checked;
-                    if (previous && previous.isConnected) previous.checked = true;
+                    if (previous && onActivePage(previous)) previous.checked = true;
                 }
                 return;
             }
-            if (!this.isConnected) return;
+            if (!onActivePage(this)) return;
             if (this.tagName === "LABEL" && !activatingLabels.has(this) && submissions === start && !navigation) {
                 // Resolve the current association after the cancellable label
                 // event. A handler may remove the control or change "for".
@@ -1137,7 +1153,7 @@
                     activatingLabels.add(this);
                     try {
                         field.focus();
-                        if (field.isConnected && labelControl(this) === field) field.click();
+                        if (onActivePage(field) && labelControl(this) === field) field.click();
                     } finally { activatingLabels.delete(this); }
                 }
             }
@@ -1174,7 +1190,7 @@
         }
         requestSubmit(submitter = null) {
             checkSubmitter(this, submitter);
-            if (submitting.has(this) || constructingForms.has(this) || !this.isConnected) return;
+            if (submitting.has(this) || constructingForms.has(this) || !onActivePage(this)) return;
             const attempt = ++submissions;
             submitting.add(this);
             try {
@@ -1327,7 +1343,7 @@
         const removed = new Set(), added = new Set();
         function collect(id, children, incoming) {
             for (const element of candidates(id, children)) {
-                if (customState.get(element) && invoke("connected", element[nodeId])) removed.add(element);
+                if (customState.get(element) && onActivePage(element)) removed.add(element);
                 if (incoming) added.add(element);
                 if (removed.size > 4096 || added.size > 4096)
                     throw new RangeError("custom element candidate limit exceeded");
@@ -1355,12 +1371,13 @@
             const created = parsed?.();
             for (const element of removed) reaction(element, customState.get(element).disconnectedCallback);
             for (const element of added) {
-                if (!invoke("connected", element[nodeId])) continue;
+                if (!onActivePage(element)) continue;
                 const def = customState.get(element);
                 if (def) reaction(element, def.connectedCallback);
                 else upgradeElement(element);
             }
-            if (created) for (const element of created) upgradeElement(element);
+            if (created && target.ownerDocument === document)
+                for (const element of created) upgradeElement(element);
         };
     }
 
@@ -1436,7 +1453,7 @@
     function prepareScript(script) {
         // Keep the insertion scan empty for ordinary DOM edits. Only newly
         // created scripts with a source that are waiting to connect need it.
-        if (!script.isConnected || script.closest("template")) {
+        if (!onActivePage(script) || script.closest("template")) {
             if (detachedScripts.size >= 64 && !detachedScripts.has(script))
                 throw new RangeError("too many detached scripts");
             detachedScripts.add(script);
@@ -1735,13 +1752,13 @@
     }
     function submitForm(form, submitter) {
         if (observing) { rejectObservation(); return; }
-        if (!form.isConnected || constructingForms.has(form)) return;
+        if (!onActivePage(form) || constructingForms.has(form)) return;
         const params = new URLSearchParams();
         const normalize = s => s.replace(/\r\n?|\n/g, "\r\n");
         for (const [key, value] of new FormData(form, submitter))
             params.append(normalize(key), normalize(value));
         const method = submitter?.formMethod || form.method;
-        if (!form.isConnected || method === "dialog") return;
+        if (!onActivePage(form) || method === "dialog") return;
         const override = submitter?.getAttribute("formaction") ?? form.getAttribute("action");
         const action = invoke("resolveURL", -1, override || address.href);
         const post = method === "post", body = params.toString();
@@ -1938,7 +1955,7 @@
         if (!writePoint) {
             const script = node(currentScriptId);
             const parent = script.parentNode;
-            if (!parent || !script.isConnected) return;
+            if (!parent || !onActivePage(script)) return;
             if (localNames.get(parent) === "head") {
                 // Body content written from the head precedes the original body.
                 const body = document.body;
@@ -1953,38 +1970,122 @@
         if (next && next.parentNode === parent) invoke("adjacent", next[nodeId], "beforebegin", html);
         else invoke("adjacent", parent[nodeId], "beforeend", html);
     }
+    // Detached documents share the page budget, but have no browsing context.
+    // Register the document before creating any wrappers for its children.
+    let hasAuxiliary = false;
+    const documentInfo = new WeakMap();
+    function parsedDocument(source, kind) {
+        const [index, url, mode] = invoke("parseHTML", -1, source, kind);
+        const doc = new Document(index, wrapping);
+        documentInfo.set(doc, {url, mode});
+        nodes.set(index, doc);
+        hasAuxiliary = true;
+        return doc;
+    }
+    class DOMParser {
+        parseFromString(source, type) {
+            if (arguments.length < 2) throw new TypeError("Expected markup and a MIME type");
+            const text = String(source), mime = String(type);
+            if (mime === "text/html") return parsedDocument(text, "parse");
+            if (["application/xhtml+xml", "application/xml", "text/xml", "image/svg+xml"].includes(mime))
+                throw new DOMException("XML parsing is unsupported", "NotSupportedError");
+            throw new TypeError("Unsupported MIME type");
+        }
+    }
+    class DOMImplementation {
+        constructor(token) {
+            if (token !== wrapping) throw new TypeError("Illegal constructor");
+        }
+        createHTMLDocument(title) {
+            const doc = parsedDocument("<!doctype html><html><head></head><body></body></html>", "blank");
+            if (title !== undefined) doc.title = String(title);
+            return doc;
+        }
+    }
+    class DocumentType extends Node {
+        get nodeType() { return 10; }
+        get nodeName() { return this.name; }
+        get name() { return invoke("doctype", this[nodeId])[0]; }
+        get publicId() { return invoke("doctype", this[nodeId])[1]; }
+        get systemId() { return invoke("doctype", this[nodeId])[2]; }
+        get textContent() { return null; }
+    }
     class Document extends Parent {
-        get currentScript() { return node(currentScriptId); }
-        write(...parts) { writeFragment(parts, false); }
-        writeln(...parts) { writeFragment(parts, true); }
-        get defaultView() { return globalThis; }
-        get compatMode() { return invoke("compatMode"); }
+        constructor(index, token) {
+            if (token !== wrapping) throw new DOMException("XML documents are unsupported", "NotSupportedError");
+            super(index);
+        }
+        get implementation() { return documentInfo.get(this).implementation ??= new DOMImplementation(wrapping); }
+        get URL() { return this === document ? address.href : documentInfo.get(this).url; }
+        get documentURI() { return this.URL; }
+        get location() { return null; }
+        get contentType() { return "text/html"; }
+        get characterSet() { return "UTF-8"; }
+        get charset() { return this.characterSet; }
+        get referrer() { return ""; }
+        get currentScript() { return this === document ? node(currentScriptId) : null; }
+        write(...parts) {
+            if (this !== document) throw new DOMException("No insertion point", "InvalidStateError");
+            writeFragment(parts, false);
+        }
+        writeln(...parts) {
+            if (this !== document) throw new DOMException("No insertion point", "InvalidStateError");
+            writeFragment(parts, true);
+        }
+        get defaultView() { return this === document ? globalThis : null; }
+        get compatMode() { return this === document ? invoke("compatMode") : documentInfo.get(this).mode; }
         // With no layout, a quirks-mode body has no independent scroll box.
         get scrollingElement() { return this.compatMode === "BackCompat" ? this.body : this.documentElement; }
-        get readyState() { return readiness; }
-        get visibilityState() { return "visible"; }
-        get hidden() { return false; }
+        get readyState() { return this === document ? readiness : "complete"; }
+        get visibilityState() { return this.hidden ? "hidden" : "visible"; }
+        get hidden() { return this !== document; }
         get prerendering() { return false; }
         get nodeType() { return 9; }
         get nodeName() { return "#document"; }
         get activeElement() { return activeIn(this) || this.body; }
-        get cookie() { return invoke("getCookie"); }
-        set cookie(value) { invoke("setCookie", -1, value); }
+        get cookie() { return this === document ? invoke("getCookie") : ""; }
+        set cookie(value) { if (this === document) invoke("setCookie", -1, value); }
         createElement(name) {
-            const element = node(invoke("create", -1, name));
+            const element = node(invoke("create", this[nodeId], name));
             if (localNames.get(element) === "script") freshScripts.add(element);
-            if (customDefinitions.size) upgradeElement(element);
+            if (this === document && customDefinitions.size) upgradeElement(element);
             return element;
         }
         createElementNS(namespace, name) {
             if (namespace === "http://www.w3.org/1999/xhtml") return this.createElement(name);
-            return node(invoke("createNS", -1, name, namespace));
+            return node(invoke("createNS", this[nodeId], name, namespace));
         }
-        createDocumentFragment() { return new DocumentFragment(); }
-        createComment(text) { return node(invoke("createComment", -1, String(text))); }
-        importNode(source, deep = false) { return Node.prototype.cloneNode.call(source, deep); }
-        createTextNode(text) { return node(invoke("createText", -1, String(text))); }
-        getElementById(id) { return node(invoke("byId", -1, id)); }
+        createDocumentFragment() { return node(invoke("createFragment", this[nodeId])); }
+        createComment(text) { return node(invoke("createComment", this[nodeId], String(text))); }
+        createTextNode(text) { return node(invoke("createText", this[nodeId], String(text))); }
+        importNode(source, deep = false) {
+            if (source instanceof Document || shadowData.has(source) || source instanceof DocumentType)
+                throw new DOMException("Unsupported import", "NotSupportedError");
+            const copy = node(invoke("clone", childHandle(source), !!deep));
+            if (hasAuxiliary) invoke("setOwner", copy[nodeId], this[nodeId]);
+            if (this === document) upgradeTree(copy);
+            return copy;
+        }
+        adoptNode(source) {
+            if (source instanceof Document || source instanceof DocumentType)
+                throw new DOMException("Unsupported adoption", "NotSupportedError");
+            if (shadowData.has(source)) throw new DOMException("Cannot adopt a shadow root", "HierarchyRequestError");
+            const id = childHandle(source);
+            if (source.parentNode) invoke("remove", id);
+            invoke("setOwner", id, this[nodeId]);
+            return source;
+        }
+        get childNodes() { return invoke("documentChildren", this[nodeId]).map(node); }
+        get children() { return this.childNodes.filter(child => child instanceof Element); }
+        get firstChild() { return this.childNodes[0] ?? null; }
+        get lastChild() { return this.childNodes.at(-1) ?? null; }
+        get firstElementChild() { return this.children[0] ?? null; }
+        get lastElementChild() { return this.children.at(-1) ?? null; }
+        get childElementCount() { return this.children.length; }
+        get doctype() { return this.childNodes.find(child => child.nodeType === 10) ?? null; }
+        get textContent() { return null; }
+        hasChildNodes() { return !!this.firstChild; }
+        getElementById(id) { return node(invoke("byId", this[nodeId], id)); }
         get body() { return this.querySelector("body"); }
         get head() { return this.querySelector("head"); }
         get documentElement() { return this.querySelector("html"); }
@@ -1994,7 +2095,8 @@
         get title() { return this.querySelector("title")?.textContent || ""; }
         set title(v) { (this.querySelector("title") || this.head.appendChild(this.createElement("title"))).textContent = v; }
     }
-    const document = new Document(-1);
+    const document = new Document(-1, wrapping);
+    documentInfo.set(document, {});
     // This headless engine exposes image elements as DOM data only.
     function Image(width, height) {
         const image = document.createElement("img");
@@ -2012,9 +2114,6 @@
         readiness = state;
         dispatchReadiness(document, new Event("readystatechange"));
     }
-    Object.defineProperty(document, "URL", {get: () => address.href});
-    Object.defineProperty(document, "documentURI", {get: () => address.href});
-    document.referrer = "";
     const activatingLabels = new WeakSet();
     function labelControl(label) {
         const labelable = el => el && (el.tagName === "INPUT" && el.type.toLowerCase() !== "hidden" ||
@@ -2820,7 +2919,7 @@
         return i;
     }
     function editSelection(el, data, inputType, current) {
-        const writable = () => current() && el.isConnected && !el.hasAttribute("readonly") &&
+        const writable = () => current() && onActivePage(el) && !el.hasAttribute("readonly") &&
             !invoke("fieldDisabled", el[nodeId]) && textField(el);
         if (!writable()) return;
         const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
@@ -2855,11 +2954,11 @@
     const heldShifts = new Set();
     function interact(el, action, text) {
         if (action === "dispatch_event") {
-            if (!el.isConnected || invoke("fieldDisabled", el[nodeId])) return "control changed before dispatch";
+            if (!onActivePage(el) || invoke("fieldDisabled", el[nodeId])) return "control changed before dispatch";
             el.dispatchEvent(new Event(text, {bubbles:true, cancelable:true, composed:true}));
             return "";
         }
-        if (!el.isConnected || !invoke("focusable", el[nodeId])) return "control cannot be focused";
+        if (!onActivePage(el) || !invoke("focusable", el[nodeId])) return "control cannot be focused";
         if (action === "blur") { el.blur(); return ""; }
         const shift = action === "shift_down" || action === "shift_up";
         if (action !== "focus" && !shift && !textField(el)) return "expected a text field";
@@ -3069,7 +3168,8 @@
         document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         TextEncoder, TextDecoder,
-        Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement,
+        Document, HTMLDocument:Document, DOMParser, DOMImplementation, DocumentType,
+        DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement,
         HTMLAnchorElement, HTMLAreaElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
@@ -3130,7 +3230,7 @@
                     observedClick = activation = null;
                 }
             }
-            if (!el.isConnected) return "element reference is stale";
+            if (!onActivePage(el)) return "element reference is stale";
             if (el.disabled) return "control is disabled";
             if (event.type === "fill") {
                 if (!["INPUT","TEXTAREA","SELECT"].includes(el.tagName) ||
@@ -3156,7 +3256,7 @@
             else if (event.type === "click") el.click();
             else if (event.type === "press") press(el, event.key);
             else {
-                if (el.hasAttribute("readonly") || !el.isConnected || invoke("fieldDisabled", el[nodeId]))
+                if (el.hasAttribute("readonly") || !onActivePage(el) || invoke("fieldDisabled", el[nodeId]))
                     return "field changed before dispatch";
                 if (el.tagName === "SELECT") {
                     const values = event.type === "select" ? event.values : [event.value];
