@@ -292,12 +292,13 @@
         get code() {
             return this.name === "HierarchyRequestError" ? 3 : this.name === "NotFoundError" ? 8 :
                 this.name === "NotSupportedError" ? 9 : this.name === "InvalidStateError" ? 11 : this.name === "AbortError" ? 20 :
+                this.name === "NoModificationAllowedError" ? 7 :
                 this.name === "QuotaExceededError" ? 22 : this.name === "TimeoutError" ? 23 : 0;
         }
     }
     for (const target of [DOMException, DOMException.prototype])
         for (const [key, value] of Object.entries({HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
-            NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11, ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23}))
+            NO_MODIFICATION_ALLOWED_ERR:7, NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11, ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23}))
             Object.defineProperty(target, key, {value, enumerable:true});
 
     // Cancellation runs before the abort event, independent of application
@@ -410,6 +411,7 @@
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
                 tag === "script" ? HTMLScriptElement :
+                tag === "a" ? HTMLAnchorElement : tag === "area" ? HTMLAreaElement :
                 tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
             const wrapper = new Wrapper(index, wrapping);
             if (tag) localNames.set(wrapper, tag);
@@ -506,7 +508,7 @@
         }
         [Symbol.iterator]() { return this.tokens().values(); }
     }
-    // Inline declarations only. There is no layout or computed-style engine.
+    // Inline declarations only. Reading style never fetches a stylesheet.
     function inlineStyle(element) {
         const property = name => name.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
         function declarations() {
@@ -543,6 +545,77 @@
                 else obj.setProperty(property(key), value);
                 return true;
             }
+        });
+    }
+    // Resolve the non-geometric subset on demand so a retained style view
+    // follows edits, reparenting and detachment. Never return a writable style.
+    function defaultDisplay(element) {
+        const name = element.localName;
+        if (element.hasAttribute("hidden") || /^(head|script|style|template|title|meta|link)$/.test(name) ||
+            (name === "input" && element.type.toLowerCase() === "hidden")) return "none";
+        if (/^(html|body|main|header|footer|article|section|aside|nav|p|pre|div|form|ul|ol|h[1-6]|figure|blockquote|details)$/.test(name))
+            return "block";
+        if (/^(input|button|select|textarea)$/.test(name)) return "inline-block";
+        return name === "li" ? "list-item" : name === "table" ? "table" : "inline";
+    }
+    function serializeColor(value) {
+        if (value === "transparent") return "rgba(0, 0, 0, 0)";
+        if (value === "black") return "rgb(0, 0, 0)";
+        if (value === "white") return "rgb(255, 255, 255)";
+        if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) return value;
+        const hex = value.length === 4 ? value.slice(1).replace(/./g, "$&$&") : value.slice(1);
+        return "rgb(" + hex.match(/../g).map(v => parseInt(v, 16)).join(", ") + ")";
+    }
+    function resolvedStyle(element, property) {
+        const custom = property.startsWith("--");
+        const name = custom ? property : property.toLowerCase();
+        const inherits = custom || /^(color|visibility|direction|font-size|font-family|font-weight|line-height|text-align|white-space|cursor)$/.test(name);
+        if (!element.isConnected) return "";
+        for (let current = element; current;) {
+            const declaration = inlineStyle(current);
+            let value = declaration.getPropertyValue(name).replace(/\s*!important\s*$/i, "");
+            if (name === "direction" && !value && /^(ltr|rtl)$/i.test(current.dir)) value = current.dir.toLowerCase();
+            if (value === "inherit" || (inherits && (!value || value === "unset"))) {
+                const parent = current.parentNode;
+                current = parent instanceof Element ? parent : shadowData.get(parent)?.host;
+                continue;
+            }
+            if (value && value !== "initial" && value !== "unset") {
+                return name === "color" || name === "background-color" ? serializeColor(value) : value;
+            }
+            if (name === "display" && !value) return defaultDisplay(current);
+            break;
+        }
+        switch (name) {
+            case "display": return "inline";
+            case "color": return "rgb(0, 0, 0)";
+            case "background-color": return "rgba(0, 0, 0, 0)";
+            case "visibility": case "overflow": case "overflow-x": case "overflow-y": return "visible";
+            case "position": return "static";
+            case "direction": return "ltr";
+            case "opacity": return "1";
+            case "font-size": return "16px";
+            case "font-weight": return "400";
+            case "line-height": case "white-space": return "normal";
+            case "pointer-events": case "cursor": case "z-index": return "auto";
+            default: return "";
+        }
+    }
+    function getComputedStyle(element, pseudo) {
+        if (!(element instanceof Element)) throw new TypeError("Expected an element");
+        const readOnly = () => { throw new DOMException("Read-only style", "NoModificationAllowedError"); };
+        const style = {
+            get cssText() { return ""; },
+            getPropertyValue(name) { return pseudo ? "" : resolvedStyle(element, String(name)); },
+            getPropertyPriority() { return ""; },
+            removeProperty:readOnly, setProperty:readOnly
+        };
+        return new Proxy(style, {
+            get(target, key) {
+                if (key in target || typeof key !== "string") return target[key];
+                return target.getPropertyValue(key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase()));
+            },
+            set:readOnly
         });
     }
     function childHandle(child) {
@@ -1790,7 +1863,8 @@
         toString() { return this.href; }
         toJSON() { return this.href; }
     }
-    for (const key of ["href","protocol","username","password","host","hostname","port","pathname","search","hash"]) {
+    const urlParts = ["protocol","username","password","host","hostname","port","pathname","search","hash"];
+    for (const key of ["href", ...urlParts]) {
         Object.defineProperty(URL.prototype, key, {
             enumerable: true, configurable: true,
             get() { return urls.get(this).fields[key]; },
@@ -1803,6 +1877,39 @@
                 state.fields = fields;
             }
         });
+    }
+    class HTMLAnchorElement extends HTMLElement {}
+    class HTMLAreaElement extends HTMLElement {}
+    // Hyperlinks share the URL parser but have no independent URL state.
+    // Only a successful component write turns a relative href into an absolute one.
+    for (const prototype of [HTMLAnchorElement.prototype, HTMLAreaElement.prototype]) {
+        Object.defineProperties(prototype, {
+            toString: {enumerable:true, configurable:true, writable:true,
+                value() { return invoke("href", this[nodeId]); }},
+            origin: {enumerable:true, configurable:true,
+                get() { return invoke("href", this[nodeId], "fields")?.origin ?? ""; }}
+        });
+        for (const key of urlParts) {
+            Object.defineProperty(prototype, key, {
+                enumerable:true, configurable:true,
+                get() {
+                    const fields = invoke("href", this[nodeId], "fields");
+                    return fields?.[key] ?? (key === "protocol" ? ":" : "");
+                },
+                set(value) {
+                    const text = `${value}`;
+                    const fields = invoke("href", this[nodeId], "fields");
+                    if (!fields) return;
+                    if ((key === "username" || key === "password" || key === "port") &&
+                        (!fields.hostname || fields.protocol === "file:")) return;
+                    // Opaque paths cannot be replaced and have no host.
+                    if ((key === "host" || key === "hostname" || key === "pathname") &&
+                        fields.href[fields.protocol.length] !== "/") return;
+                    const next = urlOperation("setURL", fields.href, stringify([key, text]));
+                    invoke("set", this[nodeId], "href", next.href);
+                }
+            });
+        }
     }
     for (const prop of ["id", "alt", "name", "type", "className", "lang", "dir", "title", "slot", "min", "max", "step", "pattern"]) {
         const attr = prop === "className" ? "class" : prop;
@@ -1850,6 +1957,9 @@
         write(...parts) { writeFragment(parts, false); }
         writeln(...parts) { writeFragment(parts, true); }
         get defaultView() { return globalThis; }
+        get compatMode() { return invoke("compatMode"); }
+        // With no layout, a quirks-mode body has no independent scroll box.
+        get scrollingElement() { return this.compatMode === "BackCompat" ? this.body : this.documentElement; }
         get readyState() { return readiness; }
         get visibilityState() { return "visible"; }
         get hidden() { return false; }
@@ -2952,6 +3062,7 @@
     let turn = 0;
     installIndexedDB({invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn});
     installLocale(invoke, stringify);
+    installMedia(Event, EventTarget);
     // SPA routers may reset the scroll position on Back and Forward.
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
@@ -2961,12 +3072,13 @@
         document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         TextEncoder, TextDecoder,
-        Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
+        Document, DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement,
+        HTMLAnchorElement, HTMLAreaElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
-        scroll(){}, scrollTo(){}, scrollBy(){},
+        scroll(){}, scrollTo(){}, scrollBy(){}, getComputedStyle,
         Storage, fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         IdleDeadline, PageTransitionEvent,

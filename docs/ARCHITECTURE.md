@@ -583,6 +583,33 @@ so page references and listeners survive. It tracks failed upgrades and
 captures connection changes around native edits. Pages without definitions
 skip the reaction scans.
 
+### Page environment and link resolution
+
+The development build keeps media and style reads inside the page runtime.
+[Media queries](../src/script/media.js) evaluate a fixed desktop profile.
+The [style view](../src/web.js) reads inline declarations and selected
+defaults on demand, so the same view follows DOM edits. Neither path
+opens a display or fetches a stylesheet.
+
+```mermaid
+flowchart LR
+    JS[Page script] --> Query[Media query]
+    Query --> Profile[Fixed desktop profile]
+    JS --> Style[Read-only style view]
+    Style --> DOM[Live DOM]
+    JS --> Link[Anchor or area]
+    Link --> Base[Current document base]
+    Base --> URL[URL parser]
+    URL -->|Attribute edit| DOM
+    DOM -->|Explicit navigation| Policy[Network policy]
+```
+
+Reading a link uses the current base and the same parser as `new URL()`.
+Writing a URL component updates the original node through the attribute
+mutation path. Requests still pass the network checks when navigation
+actually begins. The [Rust Book replay](../benchmarks/compat/#rust-book-navigation-and-theme)
+exercises these paths with the installed documentation.
+
 ### JavaScript startup
 
 Scripted pages each get a new QuickJS runtime. The process caches only

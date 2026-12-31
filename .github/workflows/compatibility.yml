@@ -13,6 +13,7 @@ on:
       - codex/cluster-2-0
       - codex/crawl-recovery-2-0-1
       - codex/crawl-script-budget-2-1-0
+      - codex/document-compatibility
 
 permissions:
   contents: read

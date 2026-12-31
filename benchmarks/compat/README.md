@@ -10,6 +10,32 @@ Response behavior. These 16 cases have separate before and after reports.
 The [module test](IMPORT_META.md) separately checks import maps, redirect
 targets and the absence of extra requests during resolution.
 
+## Rust Book navigation and theme
+
+The [mdBook check](mdbook.py) serves a local copy of the Rust Book over
+loopback. It first checks that a script-free read does not find the
+generated controls. After the scripted page loads, it waits another
+60 ms for the theme timer. The active sidebar link must have the book
+title and point to `title-page.html`. The selected theme must be `Auto`.
+The runner also checks that every referenced script was requested.
+
+Use Python 3.11 or newer with a trusted local build. The default source
+is the Rust Book in the active toolchain. If needed, install it with
+`rustup component add rust-docs`. To use a specific installed edition
+instead, pass `--book PATH` pointing at its directory containing `index.html`.
+
+```sh
+python -B benchmarks/compat/test_mdbook.py
+python -B benchmarks/compat/mdbook.py --dashdom target/release/dashdom
+```
+
+With Playwright 1.66.1 installed, add `--chrome PATH` to check the same
+assets in Chrome. The browser can request only the local resources in
+the fixture. The JSON report includes the input and executable digests.
+Compare reports only when the inputs match. Another Rust edition can
+change the scripts or markup. This check measures local behavior and
+adds no observations to the public website study.
+
 ## Public MCP read checks
 
 The [eight-URL comparison](../../docs/results/mcp-reads/index.html) checks

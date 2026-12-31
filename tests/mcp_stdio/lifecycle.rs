@@ -1,11 +1,109 @@
 //! Exercise readiness, late scripts and content published by an idle callback.
 
-use super::Client;
+use super::{keyboard::page, Client};
 use serde_json::json;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::TcpListener,
 };
+
+async fn read_log(html: &str) -> String {
+    let mut client = page(html).await;
+    let log = client.call(
+        "dashdom_extract",
+        json!({"selector":"#log","text_only":true}),
+    );
+    client.finish();
+    log["texts"][0].as_str().unwrap().to_owned()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn desktop_media_queries_select_the_expected_navigation_and_theme() {
+    let log = read_log(r#"<script>
+        const yes = ["", "screen", "not print", "only screen and (min-width:60em)",
+            "print, screen and (orientation: landscape)", "(width:1280px) and (height:720px)",
+            "(resolution:96dpi)", "(40em <= width < 90rem)", "(720px = height)",
+            "(aspect-ratio:16/9)", "(color: 8)", "(prefers-color-scheme:light)",
+            "(hover) and (pointer:fine)", "(forced-colors:none)", "(display-mode:browser)",
+            "(scripting:enabled)", "(unknown) or (color)", "not ((width < 960px) or (monochrome))",
+            "invalid syntax, (prefers-reduced-motion:no-preference)"];
+        const no = ["print", "not all", "not (unknown)", "not (width:invalid)",
+            "(width > 1280px)", "(max-width:79em)", "(resolution:2dppx)",
+            "(color-gamut:p3)", "(prefers-color-scheme:dark)", "(prefers-reduced-motion)",
+            "not (color) and (width)", "(width) or (height) and (color)", "(orientation:portrait)",
+            "(width <= 1280px < 2000px)", "(1px < width > 2px)", "screen and nonsense"];
+        const errors = yes.filter(q => !window.matchMedia(q).matches)
+            .concat(no.filter(q => matchMedia(q).matches));
+        const summary = [innerWidth, innerHeight, devicePixelRatio, screen.colorDepth,
+            matchMedia("SCREEN AND (min-width:60em)").media, matchMedia("invalid syntax").media];
+        document.querySelector("output").textContent = errors.length ? JSON.stringify(errors) : summary.join(" ");
+        </script>"#).await;
+    assert_eq!(log, "1280 720 1 24 screen and (min-width: 60em) not all");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn media_query_list_listeners_are_local_and_synthetic_changes_do_not_resize() {
+    let log = read_log(r#"<script>
+        const list = matchMedia("(max-width: 600px)"), other = matchMedia(list.media);
+        const seen = [list instanceof MediaQueryList, list instanceof EventTarget, list !== other];
+        const callback = e => seen.push(e.target === list && e.currentTarget === list && e instanceof Event);
+        list.onchange = e => seen.push(e.matches && e.media === list.media);
+        list.addListener(callback);
+        list.addEventListener("change", callback);
+        list.addEventListener("change", () => seen.push("once"), {once:true});
+        other.addListener(() => seen.push("wrong list"));
+        const event = new MediaQueryListEvent("change", {matches:true, media:list.media});
+        list.dispatchEvent(event);
+        list.removeListener(callback);
+        list.dispatchEvent(event);
+        seen.push(list.matches, innerWidth);
+        try { new MediaQueryList(); } catch(e) { seen.push(e.name); }
+        document.querySelector("output").textContent = seen.join(" ");
+        </script>"#).await;
+    assert_eq!(
+        log,
+        "true true true true true once true false 1280 TypeError"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn media_query_parser_bounds_input_and_nesting() {
+    let log = read_log(r#"<script>
+        const deep = "(".repeat(256) + "width" + ")".repeat(256);
+        const queries = [deep, "screen" + " ".repeat(4096), "(invalid, screen)", "screen"];
+        document.querySelector("output").textContent = queries.map(q => matchMedia(q).matches).join(" ");
+        </script>"#).await;
+    assert_eq!(log, "false false false true");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn computed_style_reads_track_live_content_without_mutating_inline_style() {
+    let log = read_log(
+        r#"<article style="color:#123;visibility:hidden;--theme:day"><p>Train</p></article>
+        <main style="color:#112244;--theme:night"></main><script>
+        const el = document.querySelector("p"), style = getComputedStyle(el);
+        const seen = [document.compatMode, document.scrollingElement === document.documentElement,
+            style.display, style.visibility, style.color, style.getPropertyValue("--theme")];
+        document.querySelector("main").appendChild(el);
+        el.style.backgroundColor = '#def';
+        seen.push(style.getPropertyValue("background-color"), style.color, style.visibility,
+            style.getPropertyValue("--theme"));
+        try { style.backgroundColor = "black"; } catch(e) { seen.push(e.name); }
+        try { style.removeProperty("background-color"); } catch(e) { seen.push(e.name); }
+        seen.push(style.backgroundColor);
+        el.hidden = true;
+        seen.push(style.display);
+        el.remove();
+        seen.push(style.display === "");
+        document.querySelector("output").textContent = seen.join(" ");
+        </script>"#,
+    )
+    .await;
+    assert_eq!(
+        log,
+        "CSS1Compat true block hidden rgb(17, 34, 51) day rgb(221, 238, 255) rgb(17, 34, 68) visible night NoModificationAllowedError NoModificationAllowedError rgb(221, 238, 255) none true"
+    );
+}
 
 const PAGE: &str = r#"<main></main><output></output><script>
 const trace = [document.readyState];

@@ -716,6 +716,10 @@ impl Dom {
             "traverse" => return self.traverse_history(index as isize),
             "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
             "baseURI" => return Ok(json!(self.base_url().as_str())),
+            "compatMode" => {
+                let quirks = self.html.quirks_mode == html5ever::tree_builder::Quirks;
+                return Ok(json!(if quirks { "BackCompat" } else { "CSS1Compat" }));
+            }
             "parseURL" | "setURL" => return web_url::operation(op, key, value),
             "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
@@ -1022,6 +1026,24 @@ impl Dom {
                 return Ok(match self.resolve_url(raw) {
                     Ok(url) => json!(url.as_str()),
                     Err(_) => json!(raw),
+                });
+            }
+            "href"
+                if matches!(el.value().name(), "a" | "area")
+                    && el.value().name.ns == html5ever::ns!(html) =>
+            {
+                // Resolve against the current base on every access. This is a
+                // script-visible URL record, never an approved fetch target.
+                let raw = el.attr("href");
+                let fields = raw.and_then(|input| {
+                    web_url::operation("parseURL", input, self.base_url().as_str()).ok()
+                });
+                if key == "fields" {
+                    return Ok(fields.unwrap_or(Value::Null));
+                }
+                return Ok(match fields {
+                    Some(mut fields) => fields["href"].take(),
+                    None => json!(raw.unwrap_or_default()),
                 });
             }
             "href" => {

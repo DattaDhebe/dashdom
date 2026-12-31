@@ -1006,6 +1006,49 @@ and comments. Synthetic keyboard events retain the supplied Ctrl, Shift,
 Alt, Meta, repeat, composition and location values. `getModifierState`
 recognizes Control, Shift, Alt and Meta.
 
+### Desktop media and style queries
+
+The development build exposes a fixed 1280 × 720 CSS pixel desktop
+through `innerWidth`, `innerHeight` and `screen`, with a device pixel
+ratio of 1. The profile uses a light color scheme, a fine pointer with
+hover and no reduced-motion preference. It stays the same across hosts.
+
+```js
+const desktop = matchMedia("screen and (min-width: 60em)");
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const root = document.scrollingElement;
+```
+
+`matchMedia()` returns a distinct `MediaQueryList` each time. It supports
+common media types, comma-separated alternatives, grouped conditions,
+size and resolution comparisons, aspect ratios, color, input capabilities
+and preference queries. Unknown features stay unknown under negation.
+Inputs over 4,096 UTF-16 code units or 16 levels of nesting return a
+nonmatching query. The parser covers a subset of CSS syntax and units.
+The list accepts change listeners, including `addListener` and
+`removeListener`, and synthetic `MediaQueryListEvent` events. There are
+no automatic display changes or resize notifications.
+
+`document.compatMode` follows the HTML parser. In standards mode
+`document.scrollingElement` returns the document element. In quirks mode
+it returns the body. Scroll offsets stay at zero.
+
+`getComputedStyle(element)` provides a live, read-only view of inline
+declarations, common element defaults and selected inherited values
+including color, visibility and custom properties. It follows reparenting.
+It does not load stylesheets, resolve the full CSS cascade or calculate
+geometry. Pseudo-element and detached-element reads return empty values.
+
+### Link URL components
+
+In the development build, HTML anchors and image map areas expose
+`HTMLAnchorElement` and `HTMLAreaElement`. Their URL fields resolve
+against the current document base. Reading `link.pathname`, `link.hash`
+or `String(link)` leaves a relative `href` intact. Setting a component
+such as `link.search` writes the serialized URL to the attribute. An
+observer can see the mutation. This edit neither navigates the page
+nor grants access to the destination. The origin is read-only.
+
 ### Editing a live element
 
 Use `append()`, `prepend()` and `replaceChildren()` on elements to insert

@@ -1,5 +1,17 @@
 # DashDOM releases
 
+## Unreleased
+
+- Scripts can use [media queries and live styles](docs/SPEC.md#desktop-media-and-style-queries)
+  to choose a theme and read inline declarations. The fixed desktop
+  profile has no layout or external stylesheet processing.
+- Anchors and image map areas expose [URL components](docs/SPEC.md#link-url-components)
+  that follow the document base. A [local Rust Book check](benchmarks/compat/#rust-book-navigation-and-theme)
+  verifies the active chapter and theme after JavaScript runs.
+- The endurance verifier rejects incomplete rounds, fixture errors
+  and inconsistent sample counts. Earlier startup studies replay only
+  when their recorded bytes match the archived digests.
+
 ## [2.1.1](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1) · 2026-12-31
 
 - Classic scripts can read `document.currentScript`. Blocking scripts in

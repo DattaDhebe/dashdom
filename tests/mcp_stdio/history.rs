@@ -770,6 +770,162 @@ async fn static_hash_navigation_preserves_references_and_cross_document_history_
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hyperlink_parts_follow_the_live_base_without_navigating() {
+    let mut tab = Tab::open(
+        r#"<base href="https://EXAMPLE.org:8443/docs/">
+        <a href="a b?q=red#start">Read</a><map><area href="../map"></map>
+        <output id="log"></output><script>
+        const link = document.querySelector("a"), area = document.querySelector("area");
+        const before = [String(link), link.getAttribute("href"), link.origin, link.protocol,
+            link.hostname, link.host, link.port, link.pathname, link.search, link.hash];
+        const copy = link.cloneNode(true);
+        document.querySelector("base").href = "https://other.example:443/guides/";
+        area.hash = "part two";
+        document.querySelector("base").href = "https://new.example/next/";
+        document.getElementById("log").textContent = JSON.stringify([
+            link instanceof HTMLAnchorElement && link instanceof HTMLElement,
+            area instanceof HTMLAreaElement && !(area instanceof HTMLAnchorElement),
+            copy instanceof HTMLAnchorElement, before, link.pathname, copy.origin,
+            area.getAttribute("href"), String(area), area.host, area.hash,
+            "host" in document.createElement("div"), "hash" in document.createElement("link")
+        ]);
+        </script>"#,
+        true,
+    )
+    .await;
+    let result: Value = serde_json::from_str(tab.text().as_str().unwrap()).unwrap();
+    assert_eq!(
+        result,
+        json!([
+            true,
+            true,
+            true,
+            [
+                "https://example.org:8443/docs/a%20b?q=red#start",
+                "a b?q=red#start",
+                "https://example.org:8443",
+                "https:",
+                "example.org",
+                "example.org:8443",
+                "8443",
+                "/docs/a%20b",
+                "?q=red",
+                "#start"
+            ],
+            "/next/a%20b",
+            "https://new.example",
+            "https://other.example/map#part%20two",
+            "https://other.example/map#part%20two",
+            "other.example",
+            "#part%20two",
+            false,
+            false
+        ])
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hyperlink_parts_write_the_href_attribute_and_notify_observers() {
+    let mut tab = Tab::open(
+        r#"<base href="https://example.org/path/"><output id="log"></output><script>
+        const link = document.createElement("a");
+        link.href = "one#old";
+        const observer = new MutationObserver(() => {});
+        observer.observe(link, {attributeOldValue:true});
+        link.pathname = "two ?x";
+        const records = observer.takeRecords();
+        observer.disconnect();
+        link.host = "Other.example:9123";
+        link.protocol = "http";
+        link.username = "first name";
+        link.password = "a:b";
+        const parts = [link.host, link.protocol, link.username, link.password, link.origin];
+        link.username = link.password = "";
+        link.port = "80";
+        link.hostname = "EXAMPLE.net";
+        link.hash = "";
+        link.search = "hello=a b#tag";
+        const absolute = link.getAttribute("href");
+        link.setAttribute("href", "/replace?x#y");
+        link.search = "";
+        document.getElementById("log").textContent = JSON.stringify([
+            records.length, records[0].attributeName, records[0].oldValue, parts,
+            absolute, link.href, Reflect.set(link, "origin", "ignored"), link.origin
+        ]);
+        </script>"#,
+        true,
+    )
+    .await;
+    let result: Value = serde_json::from_str(tab.text().as_str().unwrap()).unwrap();
+    assert_eq!(
+        result,
+        json!([
+            1,
+            "href",
+            "one#old",
+            [
+                "other.example:9123",
+                "http:",
+                "first%20name",
+                "a%3Ab",
+                "http://other.example:9123"
+            ],
+            "http://example.net/two%20%3Fx?hello=a%20b%23tag",
+            "https://example.org/replace#y",
+            false,
+            "https://example.org"
+        ])
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hyperlink_parts_distinguish_missing_empty_invalid_and_opaque_urls() {
+    let mut tab = Tab::open(
+        r#"<base href="https://example.org/root/"><output id="log"></output><script>
+        const link = document.createElement("area");
+        link.hash = "ignored";
+        const missing = [link.hasAttribute("href"), link.href, link.protocol, link.origin];
+        link.href = "";
+        const empty = [link.pathname, link.origin];
+        link.href = "https://[invalid";
+        link.pathname = "/ignored";
+        const invalid = [String(link), link.protocol, link.hostname, link.pathname, link.origin];
+        link.href = "mailto:letters@example.org";
+        link.pathname = "ignored";
+        link.host = "ignored.example";
+        link.port = "8000";
+        link.search = "subject=Hi";
+        const opaque = [link.href, link.origin, link.pathname];
+        link.removeAttribute("href");
+        document.getElementById("log").textContent = JSON.stringify([
+            missing, empty, invalid, opaque, String(link), link.search
+        ]);
+        </script>"#,
+        true,
+    )
+    .await;
+    let result: Value = serde_json::from_str(tab.text().as_str().unwrap()).unwrap();
+    assert_eq!(
+        result,
+        json!([
+            [false, "", ":", ""],
+            ["/root/", "https://example.org"],
+            ["https://[invalid", ":", "", "", ""],
+            [
+                "mailto:letters@example.org?subject=Hi",
+                "null",
+                "letters@example.org"
+            ],
+            "",
+            ""
+        ])
+    );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn url_objects_keep_search_params_live_without_navigating() {
     let mut tab = Tab::open(r#"<output id="log"></output><script>
         const url = new URL("a b?x=1&x=2", "https://EXAMPLE.org:443/docs/");
@@ -912,6 +1068,22 @@ async fn router_events_preserve_complete_fragments_and_omit_duplicate_hash_chang
             "#tab#two>#tab#one"
         ])
     );
+    tab.finish(&["/"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quirks_documents_use_the_body_as_the_scrolling_element() {
+    let mut tab = Tab::open(
+        r#"<output id="log"></output><script>
+        const root = document.scrollingElement;
+        root.scrollTop = 10;
+        document.getElementById("log").textContent =
+            [document.compatMode, root === document.body, root.scrollTop].join(" ");
+        </script>"#,
+        true,
+    )
+    .await;
+    assert_eq!(tab.text(), "BackCompat true 0");
     tab.finish(&["/"]);
 }
 
