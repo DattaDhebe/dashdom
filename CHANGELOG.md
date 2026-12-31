@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- QuickJS starts cycle collection at 1 MiB and adapts the threshold as
+  pages run. The 32 MiB heap limit stays in force. The [paired comparison](docs/results/page-startup/)
+  recorded 64/64 public checks and slightly higher sampled memory.
 - Scripts can use [media queries and live styles](docs/SPEC.md#desktop-media-and-style-queries)
   to choose a theme and read inline declarations. The fixed desktop
   profile has no layout or external stylesheet processing.

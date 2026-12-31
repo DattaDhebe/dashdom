@@ -30,10 +30,13 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         native = release["executables"]["win32-x64"]
         development = reads.RESULTS.parent / "document-256471c"
         candidate = json.loads((development / "paired.json").read_bytes())["run"]["builds"]["candidate"]
+        startup = reads.RESULTS.parent / "page-startup"
+        optimized = json.loads((startup / "overall.json").read_bytes())["run"]["builds"]["candidate"]
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
             (development / "mcp.json", "2.1.1", candidate["sha256"]),
+            (startup / "mcp.json", "2.1.1", optimized["sha256"]),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

@@ -405,8 +405,8 @@ the original answers, including the desktop bundle link shown before
 the download page changed. After the update, the same binary passed
 [all 64 checks again](docs/results/mcp-reads/v2.1.1-updated.json) with the
 new bundle version as the only change to the expected answers.
-Only DashDOM ran again. The [development build](docs/results/document-256471c/mcp.json)
-also passed all 64 checks.
+Only DashDOM ran again. Both the [document API build](docs/results/document-256471c/mcp.json)
+and the [startup optimization](docs/results/page-startup/) retained all 64 passes.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·

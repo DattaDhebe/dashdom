@@ -10,6 +10,11 @@ and selected theme from a local Rust Book installation. It retained all
 it returned 18 clean matches, 45 partial matches and 37 other outcomes.
 In the local Windows comparison it took longer than the v2.1.1 source build.
 
+After [reducing page setup work](docs/results/page-startup/), the new
+build and v2.1.1 source both took a median 48.1 ms for 20 local tasks.
+The new build passed all 64 public checks and the Rust Book replay.
+Sampled private memory reached 7.66 MiB versus 7.54 MiB for v2.1.1.
+
 ## Version 2.1.1
 
 The [v2.1.1 Windows ZIP](docs/results/v2.1.1/) passed all 32 Markdown and

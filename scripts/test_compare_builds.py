@@ -18,6 +18,29 @@ REPORT = COST / "report.json"
 
 
 class PublishedWindowsComparisonTests(unittest.TestCase):
+    def test_page_startup_experiments_replay_against_the_original_builds(self):
+        folder = builds.ROOT / "docs/results/page-startup"
+        previous = builds.ROOT / "docs/results/document-256471c"
+        original = json.loads((previous / "paired.json").read_bytes())["run"]["builds"]
+        book = json.loads((folder / "mdbook.json").read_bytes())
+        self.assertEqual(book["inputs"], json.loads((previous / "256471c-mdbook.json").read_bytes())["inputs"])
+        self.assertEqual(book["checks"]["static_control"], {"result": "pass", "scripts": 0})
+        self.assertEqual(book["checks"]["dashdom"], {"result": "pass", "scripts": 8})
+        self.assertEqual(book["public_corpus_credit"], 0)
+        optimized = book["engines"]["dashdom"]["sha256"]
+        for experiment, baseline in (("threshold", "candidate"), ("combined", "candidate"), ("overall", "baseline")):
+            with self.subTest(experiment=experiment):
+                report = builds.replay(folder / f"{experiment}.jsonl.gz")
+                self.assertEqual(report, json.loads((folder / f"{experiment}.json").read_bytes()))
+                workers = report["run"]["builds"]
+                self.assertEqual(workers["baseline"], original[baseline])
+                if experiment == "threshold":
+                    self.assertNotEqual(workers["candidate"]["sha256"], optimized)
+                else:
+                    self.assertEqual(workers["candidate"]["sha256"], optimized)
+                for result in report["results"].values():
+                    self.assertEqual((result["rounds"], result["private_samples"]), (80, 1600))
+
     def test_document_api_cost_uses_the_workers_from_the_mdbook_check(self):
         folder = builds.ROOT / "docs/results/document-256471c"
         report = builds.replay(folder / "paired.jsonl.gz")

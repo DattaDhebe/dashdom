@@ -627,6 +627,14 @@ compilation leaves the cache empty so another tab can retry. Each tab
 installs its own functions, globals, module map and task queue. Calls from
 JavaScript to the Rust DOM encode a result or error directly into JSON.
 
+The page runtime starts cycle collection at 1 MiB so it can construct
+the long-lived browser objects with fewer scans. QuickJS adjusts the
+threshold after collecting cycles. The separate 32 MiB page heap limit
+applies throughout setup and execution. Each page installs immutable
+constants on both the constructor and its prototype from one set of
+descriptors. The [paired tests](results/page-startup/) measure elapsed
+time and sampled private memory separately.
+
 ```mermaid
 flowchart LR
     Source[Bundled browser APIs] --> Compiler[Temporary compiler]
