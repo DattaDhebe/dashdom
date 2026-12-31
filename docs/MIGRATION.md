@@ -2,13 +2,25 @@
 
 [Español](#español) · [CLI and MCP contract](STABILITY.md) · [SDK examples](../integrations/clients/README.md)
 
-This guide covers v1.9.0 through [v2.1.0](results/v2.1.0/).
+This guide covers v1.9.0 through [v2.1.1](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1).
 It assumes you already have a trusted executable and matching source
 or local packages. The [1.x and 2.x compatibility policy](STABILITY.md)
 covers the core CLI and MCP interfaces. Match SDKs, the Playwright bridge
 and worker helpers to the engine you deploy. The bridge covers a subset
 of Playwright. Test your specific operations separately. DashDOM executes
 JavaScript without graphical layout or screenshots.
+
+## Upgrade to 2.1.1
+
+Keep the same CLI commands and MCP configuration. Restart the local MCP
+server after replacing the executable. The [Markdown preview](SPEC.md#choose-how-much-to-return)
+can include more text and a Results section. Use selectors or structured
+tools for exact values. The JSON overview and article offsets retain
+their previous limits.
+
+Blocking classic scripts can now [write HTML fragments](SPEC.md#writing-html-from-a-classic-script).
+When comparing a scripted crawl against an older baseline, review new
+content and links inserted by these scripts. No new permissions are needed.
 
 ## Upgrade to 2.1.0
 
@@ -257,7 +269,10 @@ sites individually before continuing from a native checkpoint.
 
 ## Español
 
-Esta guía cubre desde la versión 1.9.0 hasta la [2.1.0](results/v2.1.0/).
+Esta guía cubre desde la versión 1.9.0 hasta la 2.1.1. Reinicia el servidor
+MCP al sustituir el ejecutable. La vista Markdown puede incluir más texto
+y resultados de formularios. Los scripts clásicos que bloquean el análisis
+pueden insertar fragmentos completos de HTML con `document.write()`.
 Se mantienen los contratos de la CLI y de MCP. En la versión 2.1.0,
 `crawl --javascript` permite ajustar el límite de scripts por página
 con `--max-scripts N` (de 1 a 256, con 64 por defecto). Si activa

@@ -681,17 +681,17 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 2.1.0
+          ## New in 2.1.1
 
-          * Set a [per-page script budget](https://github.com/DattaDhebe/dashdom/blob/v2.1.0/docs/CRAWLING.md#script-count-per-page) with `crawl --javascript --max-scripts 96`. Choose 1 to 256. The default remains 64.
-          * With `--recover-scripts`, independent scripts can continue after an ordinary module error, including one rejected after top-level `await`. Inspect `pages[].script_issues` before using recovered text.
-          * Network, memory, task and exception limits stay independent. The [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.1.0/docs/MIGRATION.md#upgrade-to-210) covers checkpoint reuse and Rust configuration.
+          * Blocking classic scripts can insert complete HTML fragments with [document.write() and document.writeln()](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/docs/SPEC.md#writing-html-from-a-classic-script). Classic scripts can read document.currentScript.
+          * CLI and MCP Markdown previews now include more records and reserve space for form results, alerts and live status messages.
+          * Existing CLI commands and MCP configurations keep working. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/docs/MIGRATION.md#upgrade-to-211) and the [eight-URL comparison](https://dattadhebe.github.io/dashdom/results/mcp-reads/).
 
           ## Remaining limitations
 
-          * Recovered text can be incomplete. Module syntax errors, uncaught dynamic import failures, invalid MIME types and task failures can still stop a read. Default navigation and MCP stay strict.
+          * The parser handles one complete fragment per write. Embedded scripts remain inert. Markdown remains a bounded preview.
           * The [public read study](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/web-reads) covers 100 read tasks. Success on 95% of 2,000 independent website workflows remains unverified.
-          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.1.0/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
+          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
 
           ## Install
 

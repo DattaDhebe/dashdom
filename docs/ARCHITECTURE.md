@@ -432,6 +432,27 @@ current state before repeating an action that may have submitted a form.
    guarded actions. The engine has no CSS layout, pixel hit testing or
    screenshot output.
 
+### From script output to Markdown
+
+```mermaid
+flowchart LR
+    A[Blocking classic script] --> B[Complete HTML fragment]
+    B --> C[DOM mutation budget]
+    C --> D[Live document]
+    D --> E[Article and overview]
+    D --> F[Additional text and live results]
+    E --> G[Markdown at one revision]
+    F --> G
+    E --> H[JSON overview]
+```
+
+The [script loop](../src/script.rs) clears the active script and insertion
+point before draining promise jobs. Each write uses the existing fragment
+parser and observer hooks. The [Markdown reader](../src/document/overview.rs)
+tracks text nodes already included in the article and reserves separate
+space for form output, status messages and alerts. Both views read one
+revision without issuing further requests.
+
 ### Page storage and buffered data
 
 The page's [Storage objects](SPEC.md#web-storage) route property access

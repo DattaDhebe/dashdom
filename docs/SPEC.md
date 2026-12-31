@@ -1,4 +1,4 @@
-# DashDOM v2.1.0 reference
+# DashDOM v2.1.1 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -8,7 +8,7 @@ See the [1.x and 2.x stability policy](STABILITY.md) for the CLI and MCP guarant
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
-This reference describes the [v2.1.0 release](INSTALL.md). Use `dashdom --version`
+This reference describes the [v2.1.1 release](INSTALL.md). Use `dashdom --version`
 and `dashdom crawl --help` to check a local installation. See the
 [upgrade guide](MIGRATION.md#upgrade-to-210) for the new script count
 option and changes to module recovery. The [conditional static reads](#conditional-static-navigation-source-build),
@@ -822,7 +822,7 @@ fresh references after the load.
 
 ### Writing HTML from a classic script
 
-In the development build, `document.currentScript` identifies the executing
+In v2.1.1, `document.currentScript` identifies the executing
 classic script, including a dynamically loaded external script. It returns
 `null` in modules and after evaluation, including during promise callbacks.
 
@@ -1118,7 +1118,7 @@ price and currency. These are claims from the page. Verify pricing before
 acting. Check `products_truncated` when the input or result limit is reached.
 The CLI prints JSON for `--overview` and plain Markdown for `--markdown`.
 
-In the development build, `--markdown`, MCP `view: "markdown"` and
+In v2.1.1, `--markdown`, MCP `view: "markdown"` and
 `Browser::markdown` read the same revision as the overview and can add
 up to 16 more plain text blocks. A separate allowance of eight results
 keeps a long list from crowding out a form's response. DashDOM looks for
