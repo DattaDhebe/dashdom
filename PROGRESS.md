@@ -1,6 +1,14 @@
 # DashDOM progress
 
-Updated 2026-12-31. DashDOM is distributed under the [MIT license](LICENSE).
+Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
+
+## Development after v2.1.1
+
+[Build 256471c](docs/results/document-256471c/) read the active chapter
+and selected theme from a local Rust Book installation. It retained all
+64 MCP checks. On [100 public sites](docs/results/web-reads/#development-build-256471c)
+it returned 18 clean matches, 45 partial matches and 37 other outcomes.
+In the local Windows comparison it took longer than the v2.1.1 source build.
 
 ## Version 2.1.1
 

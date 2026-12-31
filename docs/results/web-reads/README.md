@@ -2,6 +2,40 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## Development build 256471c
+
+The [fifth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53018902031)
+tested [256471c](https://github.com/DattaDhebe/dashdom/commit/256471ca8286b02925fb50db7a232bc8cae17845)
+on 31 December 2026 UTC. This development build reports the same version
+as v2.1.1 and includes subsequent JavaScript changes. The
+[100 observations](256471c.json) identify the source and executable.
+The previous selectors, phrases, request limits and recovery policy stayed fixed.
+
+![Of 100 sites, 18 matched cleanly, 45 matched after a script issue and 37 missed or were unavailable.](../../../assets/public-reads-256471c.svg)
+
+DashDOM captured 84 original HTML responses for comparison. Of the
+80 containing the requested phrase, 18 matched cleanly and 45 matched
+after script issues. All 63 matches were present in the original HTML.
+No match required JavaScript to produce the target text. The other 37
+sites remain in the denominator. [Inspect each site](https://dattadhebe.github.io/dashdom/compatibility.html?run=256471c).
+
+| v2.0.1 result | Now clean | Now partial | Now missed or unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 15 | 0 | 1 | 16 |
+| Partial | 3 | 43 | 2 | 48 |
+| Missed or unavailable | 0 | 2 | 34 | 36 |
+| **Total** | **18** | **45** | **37** | **100** |
+
+Rust, Ruby and Fedora moved from partial to clean. The Rust Book recorded
+zero script exceptions, down from four. GNU went from a clean read to
+a request failure. MDN and GOV.UK changed from script failures to partial
+reads. Brazil's government portal timed out and El País returned an HTTP
+error. Both had been partial matches.
+
+Each run fetched the pages again. Network and content changes can affect
+the comparison. The [local Rust Book experiment](../document-256471c/)
+holds the inputs fixed and checks two controls that require JavaScript.
+
 ## v2.0.1 recovery
 
 The [fourth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/52761524248)

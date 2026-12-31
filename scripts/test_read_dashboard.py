@@ -19,14 +19,29 @@ class ReadReports(unittest.TestCase):
     def verify_copy(self, name="recovery"):
         path = Mock(spec=Path, stem=name)
         path.name = name + ".json"
-        path.read_bytes.return_value = json.dumps(self.report).encode()
+        path.read_bytes.return_value = (json.dumps(self.report, indent=2) + "\n").encode()
         return dashboard.validate(path, "recover")
 
     def test_historical_reports_still_validate(self):
+        self.assertEqual(set(dashboard.INTEGRITY), set(dashboard.RUNS))
+        html = (dashboard.DOCS / "compatibility.html").read_text(encoding="utf-8")
+        for key, integrity in dashboard.INTEGRITY.items():
+            self.assertIn(f'"{key}": "{integrity}"', html)
         for name, policy, count in (("baseline", "strict", 17), ("recovery", "recover", 16)):
             with self.subTest(name=name):
                 report = dashboard.validate(self.folder / f"{name}.json", policy)
                 self.assertEqual(report["summary"]["matched"], count)
+
+    def test_changed_phrase_result_cannot_pass_with_recomputed_totals(self):
+        self.report = json.loads((self.folder / "988061b.json").read_bytes())
+        self.verify_copy("988061b")
+        row = next(row for row in self.report["cases"] if row["id"] == "www.khanacademy.org")
+        self.assertEqual(row["result"], "text_mismatch")
+        row["result"] = "matched"
+        self.report["summary"] = dashboard.live.summarize(self.report["cases"])
+        self.assertEqual(self.report["summary"]["matched"], 17)
+        with self.assertRaisesRegex(ValueError, "reviewed recording"):
+            self.verify_copy("988061b")
 
     def test_v2_preview_outcomes_on_the_same_100_hosts(self):
         latest = dashboard.validate(self.folder / "ac42533.json", "recover")
@@ -44,7 +59,6 @@ class ReadReports(unittest.TestCase):
         self.assertEqual(latest["summary"]["partial_already_in_html"], 33)
 
     def test_v201_preserves_the_ordered_plan_and_records_separate_outcomes(self):
-        self.assertEqual(dashboard.LATEST, "988061b")
         previous = dashboard.validate(self.folder / "ac42533.json", "recover")
         current = dashboard.validate(self.folder / "988061b.json", "recover")
         self.assertEqual(current["binary_sha256"], "ec611b5af4d7fdf1ae7057840015ef4d39b725a8b132961839f9c2a0bce18441")
@@ -68,15 +82,30 @@ class ReadReports(unittest.TestCase):
     def test_v201_cannot_reuse_an_earlier_recovery_report(self):
         self.report = json.loads((self.folder / "ac42533.json").read_bytes())
         with self.assertRaises(ValueError):
-            self.verify_copy(dashboard.LATEST)
+            self.verify_copy("988061b")
         self.report = json.loads((self.folder / "988061b.json").read_bytes())
         for field in ("github_sha", "github_run_id", "version"):
             with self.subTest(field=field):
                 original = self.report[field]
                 self.report[field] = json.loads((self.folder / "ac42533.json").read_bytes())[field]
                 with self.assertRaises(ValueError):
-                    self.verify_copy(dashboard.LATEST)
+                    self.verify_copy("988061b")
                 self.report[field] = original
+
+    def test_document_build_keeps_the_100_site_denominator(self):
+        self.assertEqual(dashboard.LATEST, "256471c")
+        previous = dashboard.validate(self.folder / "988061b.json", "recover")
+        current = dashboard.validate(self.folder / "256471c.json", "recover")
+        self.assertEqual(current["binary_sha256"], "3aefe8f7bb3c411911115542cc04384d7348ca41b2b7831b26ac85e310ed41ff")
+        self.assertEqual(current["plan_sha256"], previous["plan_sha256"])
+        summary = current["summary"]
+        self.assertEqual((summary["planned"], summary["matched"], summary["partial_matches"]), (100, 18, 45))
+        self.assertEqual((summary["already_in_html"], summary["partial_already_in_html"]), (18, 45))
+        pairs = list(zip(previous["cases"], current["cases"], strict=True))
+        self.assertEqual([a["id"] for a, b in pairs if a["result"] != "matched" and b["result"] == "matched"],
+                         ["doc.rust-lang.org", "www.ruby-lang.org", "fedoraproject.org"])
+        self.assertEqual([a["id"] for a, b in pairs if a["result"] == "matched" and b["result"] != "matched"],
+                         ["www.gnu.org"])
 
     def test_recovery_runs_cannot_be_substituted(self):
         with self.assertRaises(ValueError):

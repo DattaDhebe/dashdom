@@ -197,10 +197,12 @@ resolved promises from its 64-entry buffer, it stops recovering module
 rejections for the page. See the
 [module rules](SPEC.md#javascript-modules) for eligible errors.
 
-The [dashboard](compatibility.html) reads one of four archived runs.
+The [dashboard](compatibility.html) reads one of five archived runs.
+Each download specifies the reviewed report's SHA-256 for browsers
+that enforce fetch integrity. The offline check verifies the same bytes.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each
 run ID, source revision, script policy and ordered task list, then
-recomputes the counts. The [site comparison](results/web-reads/#changes-since-the-v20-preview)
+recomputes the counts. The [site comparison](results/web-reads/#development-build-256471c)
 uses the same hosts in consecutive recovery runs. Opening the dashboard
 contacts none of the tested sites. The headline excludes partial matches.
 

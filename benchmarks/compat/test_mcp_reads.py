@@ -24,18 +24,25 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(counts), 16)
         self.assertEqual(set(counts.values()), {4})
 
-    def test_published_runs_match_the_release_and_original_schedule(self):
+    def test_published_runs_match_their_binaries_and_original_schedule(self):
         package = reads.RESULTS.parent / "v2.1.1" / "packages.json"
         release = json.loads(package.read_bytes())
-        for filename, bundle in (("v2.1.1.json", None), ("v2.1.1-updated.json", "2.1.1")):
-            with self.subTest(filename=filename):
-                report = json.loads((reads.RESULTS / filename).read_bytes())
+        native = release["executables"]["win32-x64"]
+        development = reads.RESULTS.parent / "document-256471c"
+        candidate = json.loads((development / "paired.json").read_bytes())["run"]["builds"]["candidate"]
+        for path, bundle, digest in (
+            (reads.RESULTS / "v2.1.1.json", None, native),
+            (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
+            (development / "mcp.json", "2.1.1", candidate["sha256"]),
+        ):
+            with self.subTest(path=path):
+                report = json.loads(path.read_bytes())
                 cases, schedule = reads.plan(bundle)
                 self.assertEqual(report["expected_bundle"], cases["agent"]["expected_text"])
                 self.assertEqual(report["definitions_sha256"], reads.source_digest("cases.json"))
                 self.assertEqual(report["schedule_sha256"], reads.source_digest("observations.csv"))
                 self.assertEqual(report["version"], release["version"])
-                self.assertEqual(report["sha256"], release["executables"]["win32-x64"])
+                self.assertEqual(report["sha256"], digest)
                 self.assertEqual(report["protocol"], "2025-06-18")
                 self.assertIs(report["closed"], True)
                 passed = Counter()

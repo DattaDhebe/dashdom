@@ -18,6 +18,29 @@ REPORT = COST / "report.json"
 
 
 class PublishedWindowsComparisonTests(unittest.TestCase):
+    def test_document_api_cost_uses_the_workers_from_the_mdbook_check(self):
+        folder = builds.ROOT / "docs/results/document-256471c"
+        report = builds.replay(folder / "paired.jsonl.gz")
+        self.assertEqual(report, json.loads((folder / "paired.json").read_bytes()))
+        inputs = []
+        for side, revision, expected in (
+            ("baseline", "48b2e65", "javascript"), ("candidate", "256471c", "pass")
+        ):
+            with self.subTest(side=side):
+                book = json.loads((folder / f"{revision}-mdbook.json").read_bytes())
+                inputs.append(book["inputs"])
+                self.assertEqual(book["public_corpus_credit"], 0)
+                self.assertEqual(book["idle_ms"], 60)
+                self.assertEqual(book["engines"]["dashdom"]["sha256"], report["run"]["builds"][side]["sha256"])
+                self.assertEqual(book["checks"]["static_control"], {"result": "pass", "scripts": 0})
+                self.assertEqual(book["checks"]["dashdom"], {"result": expected, "scripts": 8})
+                if side == "candidate":
+                    self.assertEqual(book["checks"]["chrome"], {"result": "pass", "scripts": 8})
+                result = report["results"][side]
+                self.assertEqual((result["rounds"], result["private_samples"]), (80, 1600))
+        self.assertEqual(inputs[0], inputs[1])
+        self.assertEqual(inputs[0]["index.html"], "0d8aa459c58914357d89b659ace9b5c5654ae0407c1d592c81ffd0b121c87cea")
+
     def test_warm_comparison_uses_both_release_executables(self):
         for before, after in (("2.0.1", "2.0.2"), ("2.0.2", "2.1.0")):
             with self.subTest(before=before, after=after):

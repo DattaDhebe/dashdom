@@ -37,6 +37,11 @@ See the [protocol and replay instructions](../benchmarks/compat/STARTUP.md).
 
 ## Latest development measurements
 
+The [desktop API comparison](results/document-256471c/) ran two optimized
+Windows GNU builds in matched rounds. It records the cost of the new
+APIs and checks the same local book pages in both builds. The six-browser
+development studies below use separate timing runs.
+
 Each study used the same 20-task workload on a shared Windows workstation.
 Open a build to inspect both trials, the separate private-memory run and
 the ten-session check. The Windows GNU executable has the same digest in

@@ -94,6 +94,7 @@ details p {max-width:78ch}
   <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
   <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
   <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=256471c" id="256471c">Development · 256471c</a>
     <a href="?run=988061b" id="988061b">v2.0.1 · Recovery</a>
     <a href="?run=ac42533" id="ac42533">v2 preview · Recovery</a>
     <a href="?run=recovery" id="recovery">Earlier recovery</a>
@@ -107,7 +108,7 @@ details p {max-width:78ch}
 <aside>
   <p id="note">Loading the recorded run…</p>
   <a id="run" hidden>CI run</a>
-  <a id="raw" href="results/web-reads/988061b.json">Download JSON</a>
+  <a id="raw" href="results/web-reads/256471c.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
 <section id="explore" hidden aria-labelledby="title">
@@ -123,7 +124,7 @@ details p {max-width:78ch}
     <p>Each task specifies a site, language, selector and expected phrase. DashDOM checks the first 100 matches after 300 ms of quiet. Missing pages, blocked requests and timeouts remain in the total. A dash means no measurement was available.</p>
     <p>Eligible scripts are candidates before loading. Some may fail or be blocked. A phrase present in the initial HTML can still be found without JavaScript. A match after scripts alone does not establish that an entire application works.</p>
     <p>The score counts clean matches. DashDOM found the phrase without recording a script issue. In recovery mode, a partial match found the phrase despite a blocked script, a failed load or an exception. Partial matches stay separate.</p>
-    <p>The v2.0.1 run also records failed module dependencies, delayed script failures and startup listener errors through the captured document revision. Earlier recovery runs covered fewer issues. Counts can shift when the same failure becomes visible.</p>
+    <p>Starting with v2.0.1 the runner also records failed module dependencies, delayed script failures and startup listener errors through the captured document revision. Earlier runs covered fewer issues.</p>
     <p>All runs kept the same 100 tasks. Each run fetched new responses. Website changes and network conditions can affect the results.</p>
     <p>The sample favors public information and documentation. It excludes login, checkout and other account actions. Local interaction tests are reported separately.</p>
   </details>
@@ -140,13 +141,21 @@ details p {max-width:78ch}
 "use strict";
 const get = id => document.getElementById(id);
 const runs = {
+  "256471c": ["256471ca8286b02925fb50db7a232bc8cae17845", "53018902031", "recover", "dashdom 2.1.1"],
   "988061b": ["988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "recover", "dashdom 2.0.1"],
   "ac42533": ["ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "recover", "dashdom 2.0.0"],
   "recovery": ["5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "recover", "dashdom 1.0.0"],
   "baseline": ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict", "dashdom 1.0.0"]
 };
+const integrity = {
+  "256471c": "sha256-mwdhHLJGeQWQhPzdKwfIfKKlFLv9wv0ixtJSoR4rjRk=",
+  "baseline": "sha256-XKFQRRIoCSOXRQizsXtZ8+SRY+yTv+s8V6Z4J21DR6w=",
+  "recovery": "sha256-haik99xsghqyUsqWC/XZEg+YkEC1PKWQofUAXPFFmH4=",
+  "ac42533": "sha256-0TNe2vsK4ZJqlfuTjTFYCNioFmrp9KKPudpOMkLCzW0=",
+  "988061b": "sha256-sG6GMlTgp7tuqCNNTZjQ8P8U5J5OOPoWIL4rC3zE0K0="
+};
 const requested = new URLSearchParams(location.search).get("run");
-const runName = Object.hasOwn(runs, requested) ? requested : "988061b";
+const runName = Object.hasOwn(runs, requested) ? requested : "256471c";
 const [revision, workflow, policy, version] = runs[runName];
 get(runName).setAttribute("aria-current","page");
 get("raw").href = "results/web-reads/"+runName+".json";
@@ -187,7 +196,7 @@ function draw(report) {
   const issues = ["exceptions", "failed_sources", "blocked_sources"];
   const valid = row => {
     const success = row.result === "matched" || row.result === "partial_match";
-    if (success && (typeof row.static_match !== "boolean" || !row.initialized ||
+    if (success && (typeof row.static_match !== "boolean" || row.initialized !== true || !Number.isInteger(row.http) ||
         !(row.http >= 200 && row.http < 300) || !Number.isInteger(row.matches) ||
         row.matches < 1 || row.matches > 100)) return false;
     if (policy === "strict") return row.result !== "partial_match" && issues.every(k => !(k in row));
@@ -202,7 +211,8 @@ function draw(report) {
       total !== 100 || new Set(rows.map(r => r.id)).size !== total ||
       matched.length !== report.summary.matched || original !== report.summary.already_in_html ||
       partial !== (report.summary.partial_matches ?? 0)) throw Error("Report mismatch");
-  get("stamp").textContent = "v"+version.split(" ")[1]+" · "+report.finished.slice(0,10)+" · "+revision.slice(0,7);
+  const label = runName === "256471c" ? "Development after v" : "v";
+  get("stamp").textContent = label+version.split(" ")[1]+" · "+report.finished.slice(0,10)+" · "+revision.slice(0,7);
   get("run").href = "https://github.com/DattaDhebe/dashdom/actions/runs/"+report.github_run_id;
   get("run").hidden = false;
   get("score").setAttribute("aria-label",matched.length+" of "+total+" clean matches");
@@ -223,7 +233,7 @@ function draw(report) {
   get("chart").hidden = false;
   get("note").textContent = rows.filter(r=>typeof r.static_match === "boolean").length +
     " sites supplied a control. " + (partial ? "The headline excludes "+partial+" partial matches. " : "") +
-    (runName === "988061b" ? "This run uses wider script diagnostics than earlier runs. " : "") +
+    (["988061b", "256471c"].includes(runName) ? "This run uses wider script diagnostics than the v2 preview. " : "") +
     "All 100 sites stay in the total. Broader website compatibility is unverified.";
   options(get("group"),rows.map(r=>r.group),key=>groups[key]||key);
   options(get("outcome"),rows.map(category),format);
@@ -258,7 +268,7 @@ function draw(report) {
   get("explore").hidden = false;
   filter();
 }
-fetch(get("raw").href).then(response=>{
+fetch(get("raw").href, {integrity:integrity[runName]}).then(response=>{
   if (!response.ok) throw Error("No evidence");
   return response.json();
 }).then(draw).catch(()=>{

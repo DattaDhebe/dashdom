@@ -405,7 +405,8 @@ the original answers, including the desktop bundle link shown before
 the download page changed. After the update, the same binary passed
 [all 64 checks again](docs/results/mcp-reads/v2.1.1-updated.json) with the
 new bundle version as the only change to the expected answers.
-Only DashDOM ran again. The separate 100-site results below are unchanged.
+Only DashDOM ran again. The [development build](docs/results/document-256471c/mcp.json)
+also passed all 64 checks.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
@@ -415,20 +416,22 @@ Only DashDOM ran again. The separate 100-site results below are unchanged.
 
 ### Public reads with JavaScript
 
-The [v2.0.1 study](docs/results/web-reads/#v201-recovery) found **16 clean
-matches, 48 partial matches and 36 misses** across 100 sites. All 64
-matches were already in the original HTML. These results do not verify
-the broader website compatibility target.
+The [development build after v2.1.1](docs/results/web-reads/#development-build-256471c)
+found **18 clean matches, 45 partial matches and 37 misses or unavailable
+pages** across 100 sites. All 63 matched phrases were present in the
+original HTML. The broader website compatibility target remains unverified.
 
-[![Each mark represents a site. Of 100 reads, 16 matched cleanly, 48 matched after a script issue and 36 missed or were unavailable.](assets/public-reads-988061b.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=988061b)
+[![Each mark represents a site. Of 100 reads, 18 matched cleanly, 45 matched after a script issue and 37 missed or were unavailable.](assets/public-reads-256471c.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=256471c)
 
-[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=988061b) ·
-[Compare with the v2.0 preview](docs/results/web-reads/#changes-since-the-v20-preview) ·
-[Download the results](docs/results/web-reads/988061b.json)
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=256471c) ·
+[Compare with v2.0.1](docs/results/web-reads/#development-build-256471c) ·
+[Download the results](docs/results/web-reads/256471c.json)
 
-JavaScript failures fell from 23 to 10. Two previously clean reads
-reported blocked scripts. The patch records more kinds of failures,
-and each run fetched fresh pages. These differences limit comparisons.
+Rust, Ruby and Fedora moved from partial to clean reads. GNU had a
+request failure after a clean read in v2.0.1. Each run used fresh
+responses. With [the same local Rust Book files](docs/results/document-256471c/),
+the development build and Chrome both found the active chapter and
+theme. The previous release stopped on a JavaScript error.
 
 The [300-task study](benchmarks/compat/ROSTER.md) adds two questions.
 Can JavaScript produce an answer missing from the original HTML? Can

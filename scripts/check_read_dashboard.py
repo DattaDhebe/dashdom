@@ -1,8 +1,10 @@
 """Verify published read reports and optionally exercise their controls in Chromium."""
 
 import argparse
+from base64 import b64encode
 from datetime import datetime
 from functools import partial
+from hashlib import sha256
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -24,18 +26,29 @@ class Run(NamedTuple):
     version: str
 
 
-LATEST = "988061b"
+LATEST = "256471c"
 RUNS = {
     "baseline": Run("strict", "c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "dashdom 1.0.0"),
     "recovery": Run("recover", "5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "dashdom 1.0.0"),
     "ac42533": Run("recover", "ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "dashdom 2.0.0"),
-    LATEST: Run("recover", "988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "dashdom 2.0.1"),
+    "988061b": Run("recover", "988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "dashdom 2.0.1"),
+    LATEST: Run("recover", "256471ca8286b02925fb50db7a232bc8cae17845", "53018902031", "dashdom 2.1.1"),
 }
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
+# Redacted reports omit the original page text. Recomputing totals cannot
+# independently detect a changed phrase match. Pin the reviewed bytes too.
+INTEGRITY = {
+    "baseline": "sha256-XKFQRRIoCSOXRQizsXtZ8+SRY+yTv+s8V6Z4J21DR6w=",
+    "recovery": "sha256-haik99xsghqyUsqWC/XZEg+YkEC1PKWQofUAXPFFmH4=",
+    "ac42533": "sha256-0TNe2vsK4ZJqlfuTjTFYCNioFmrp9KKPudpOMkLCzW0=",
+    "988061b": "sha256-sG6GMlTgp7tuqCNNTZjQ8P8U5J5OOPoWIL4rC3zE0K0=",
+    "256471c": "sha256-mwdhHLJGeQWQhPzdKwfIfKKlFLv9wv0ixtJSoR4rjRk=",
+}
 
 
 def validate(path, policy):
-    report = json.loads(path.read_bytes())
+    raw = path.read_bytes()
+    report = json.loads(raw)
     expected = RUNS.get(path.stem)
     if (not expected or policy != expected.policy
             or report.get("github_sha") != expected.commit or report.get("github_run_id") != expected.run_id
@@ -69,12 +82,18 @@ def validate(path, policy):
             live.count(row[key], 64)
         if row["result"] in {"matched", "partial_match"}:
             partial_read = any(row.get(key) for key in ISSUES)
-            if ("static_match" not in row or not row["initialized"] or not 200 <= row.get("http", 0) < 300
+            for key, limit in (("robots", 599), ("subrequests", 8), ("denied", 65535),
+                               ("over_budget", 65535), ("candidates", 1_000_000)):
+                live.count(row.get(key), limit)
+            if ("static_match" not in row or row["initialized"] is not True
+                    or not 200 <= live.count(row.get("http"), 599) < 300
                     or not live.count(row.get("matches"), 100)
                     or partial_read != (row["result"] == "partial_match")):
                 raise ValueError("Incorrect classification of a successful read")
     if report["summary"] != live.summarize(rows):
         raise ValueError(f"{path.name} has an inconsistent summary")
+    if "sha256-" + b64encode(sha256(raw).digest()).decode("ascii") != INTEGRITY[path.stem]:
+        raise ValueError(f"{path.name} differs from the reviewed recording")
     return report
 
 
@@ -112,7 +131,8 @@ def check_ui(reports, chromium):
                     assert page.locator("#score").text_content() == f'{report["summary"]["matched"]}/100'
                     assert "clean" in page.locator("#score").get_attribute("aria-label")
                     assert report["version"].split()[1] in page.locator("#stamp").text_content()
-                    assert ("wider" in page.locator("#note").text_content()) == (name == LATEST)
+                    assert ("wider" in page.locator("#note").text_content()) == (name in {"988061b", "256471c"})
+                    assert ("Development" in page.locator("#stamp").text_content()) == (name == "256471c")
                     assert page.locator("#run").get_attribute("href") == (
                         "https://github.com/DattaDhebe/dashdom/actions/runs/" + report["github_run_id"])
                     assert page.locator("#raw").evaluate("a => a.href") == origin + f"results/web-reads/{name}.json"
@@ -133,6 +153,15 @@ def check_ui(reports, chromium):
                             assert page.locator("#sites tr").count() == expected
                         else:
                             assert page.locator(f'#outcome option[value="{key}"]').count() == 0
+                # A stale or changed download must never populate the score.
+                altered = dict(reports[LATEST], binary_sha256="0" * 64)
+                page.route(origin + f"results/web-reads/{LATEST}.json",
+                           lambda route: route.fulfill(json=altered))
+                page.reload()
+                page.wait_for_selector('#note[role="alert"]')
+                assert not page.locator("#score").text_content()
+                assert not page.locator("#chart").is_visible()
+                assert not page.locator("#sites tr").count()
                 assert not errors, errors
                 browser.close()
         finally:

@@ -20,6 +20,7 @@ REPORTS = {
     "recovery": ROOT / "assets/public-reads.svg",
     "ac42533": ROOT / "assets/public-reads-ac42533.svg",
     "988061b": ROOT / "assets/public-reads-988061b.svg",
+    "256471c": ROOT / "assets/public-reads-256471c.svg",
 }
 
 
@@ -29,8 +30,10 @@ def render(report):
         raise ValueError("Expected ten distinct groups of ten sites")
     summary = report["summary"]
     matched, partial = summary["matched"], summary["partial_matches"]
-    wider = report["version"] == "dashdom 2.0.1"
+    wider = report["github_sha"][:7] in {"988061b", "256471c"}
     policy = "v2.0.1 · Recovery with wider diagnostics" if wider else "JavaScript on · Recovery enabled"
+    if report["github_sha"].startswith("256471c"):
+        policy = "Development · Recovery enabled"
     clean = "No recorded script issue" if wider else "No recorded startup failure"
     missed = len(rows) - matched - partial
     prior = summary["already_in_html"] + summary["partial_already_in_html"]
