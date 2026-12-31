@@ -658,6 +658,13 @@ each Windows worker starts with an empty bytecode cache. All ten pages
 begin receiving HTML together. The test checks that cookies, JavaScript
 state, storage and session history stay separate.
 
+The [500-tab check](results/page-startup/#500-simultaneous-tabs) uses
+20 processes with 25 sessions each. The loopback server waits for every
+initial request. The driver then checks every original document before
+any revisit or close. Static mode reads URLs by snapshot. Scripted mode
+requires each tab's own button handler to report its state. Separate
+report schemas preserve that distinction during offline verification.
+
 Stripping the installer source changes how a built-in method looks to a script. Its
 `Function.prototype.toString` result contains `[native code]`, and its
 internal source locations are unavailable. Classic scripts and modules

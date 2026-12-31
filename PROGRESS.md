@@ -15,6 +15,11 @@ build and v2.1.1 source both took a median 48.1 ms for 20 local tasks.
 The new build passed all 64 public checks and the Rust Book replay.
 Sampled private memory reached 7.66 MiB versus 7.54 MiB for v2.1.1.
 
+The [500-tab trials](docs/results/page-startup/#500-simultaneous-tabs)
+passed with scripts on and off. The scripted trial checked state by
+clicking a button in every tab before the first revisit. The tests ran
+on one Windows machine and do not establish sustained throughput.
+
 ## Version 2.1.1
 
 The [v2.1.1 Windows ZIP](docs/results/v2.1.1/) passed all 32 Markdown and

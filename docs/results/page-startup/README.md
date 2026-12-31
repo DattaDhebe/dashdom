@@ -55,6 +55,39 @@ Ratios below 1 mean shorter elapsed time. Only the combined changes
 against 256471c had bootstrap intervals below 1 in both schedules.
 The measurements cannot separate the contribution of each JavaScript edit.
 
+## 500 simultaneous tabs
+
+On the same Windows development build, 20 native processes each hosted
+25 tabs. The loopback server received all 500 opening requests before
+releasing the first response. Every original tab stayed open until its
+state had been checked. Both trials completed 1,500 distinct GETs and
+3,000 tool calls, with no fixture errors. All 20 workers exited cleanly.
+
+![Peak sampled working memory across 20 workers was 818 MiB with JavaScript and 251 MiB with scripts off. Both peaked on revisit.](working-set.svg)
+
+| Trial | Live tabs | Check after opening | Elapsed | Peak sampled working set | Budget |
+| --- | ---: | --- | ---: | ---: | ---: |
+| [JavaScript on](scripted-500.json) | 500 | Click and verify each tab’s state | 2.948 s | 818.0 MiB | 1,024 MiB |
+| [Scripts off](static-500.json) | 500 | Snapshot each original URL | 1.838 s | 251.2 MiB | 512 MiB |
+
+Each row is one trial including startup. Each bar is the sum of the
+workers’ working sets after that step. Shared memory may count more
+than once, and the seven samples can miss brief spikes. These totals
+differ from private memory in the paired timing experiments.
+
+The button reads a page variable, cookie, history, local storage and
+session storage. Revisits must retain the right values. Closing and
+reusing the tab ID must clear them. In a separate [ten-round check](scripted-100.json),
+four workers passed all 1,000 scripted sessions, 100 at a time.
+These short [loopback tests](../../../benchmarks/compat/SCALE.md) provide
+no duration or distributed deployment guarantee.
+
+The same binary passed the [v1.0.0 client replay](legacy.json) with
+22 tool schemas and 11 requests. Both Playwright clients passed
+[116 of 117 operations](playwright.json). The bridge continues to
+withhold the [protected attribute](../../../integrations/cdp/matrix/INPUT-STATE.md)
+in `read.all`.
+
 ## Verify offline
 
 Run these checks from the repository root with Python 3.11 or newer.
@@ -64,5 +97,7 @@ compare the published answers with the original schedule.
 ```sh
 python -B scripts/test_compare_builds.py
 python -B benchmarks/compat/test_mcp_reads.py
+python -B benchmarks/compat/scale_chart.py --check
+python -B integrations/cdp/matrix/results.py docs/results/page-startup/playwright.json --require-target
 python -B scripts/compare_builds.py --replay docs/results/page-startup/overall.jsonl.gz
 ```

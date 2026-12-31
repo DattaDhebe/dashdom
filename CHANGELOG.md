@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The [concurrency test](benchmarks/compat/SCALE.md) now accepts
+  `--javascript`. A [Windows trial](docs/results/page-startup/#500-simultaneous-tabs)
+  checked 500 live scripted tabs across 20 processes on one machine.
 - QuickJS starts cycle collection at 1 MiB and adapts the threshold as
   pages run. The 32 MiB heap limit stays in force. The [paired comparison](docs/results/page-startup/)
   recorded 64/64 public checks and slightly higher sampled memory.

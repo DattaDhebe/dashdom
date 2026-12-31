@@ -40,11 +40,12 @@ Its median was **69.8 ms** in the first 40 rounds and **67.6 ms**
 in the last 40 rounds.
 [Compare the two schedules](docs/results/v2.1.1/#variation-between-the-two-schedules).
 
-In a [separate concurrency trial](docs/results/engine-4275478/#concurrent-sessions-and-connections),
-four persistent workers handled 100 simultaneous sessions across ten rounds.
-All 1,000 samples passed. Another [static read test](docs/results/static-sessions/)
-held 500 tabs open together across 20 processes with JavaScript off.
-That test ran on one machine and measured a single round.
+In a [separate test with 500 simultaneous tabs](docs/results/page-startup/#500-simultaneous-tabs),
+development build `6a3a799` verified state in every tab with JavaScript
+enabled. Across 20 local workers, peak sampled working memory reached
+818 MiB with scripts on and 251 MiB with scripts off. Each test ran once
+on one Windows machine. A [100-tab test](docs/results/page-startup/scripted-100.json)
+passed all 1,000 sessions across ten rounds.
 
 The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
 stopped after 6 h 52 min when two revisits failed. The full day remains unverified.

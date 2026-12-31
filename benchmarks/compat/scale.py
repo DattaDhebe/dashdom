@@ -1,4 +1,4 @@
-"""Plan or run one bounded static MCP overlap trial on a synthetic loopback site."""
+"""Plan or run a static or scripted MCP overlap trial on a synthetic loopback site."""
 
 import argparse
 import asyncio
@@ -17,7 +17,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_endurance import number, require, unique
 import soak
 
-PHASES = ("open", "snapshot", "revisit", "close", "reopen", "release")
+STATIC_PHASES = ("open", "snapshot", "revisit", "close", "reopen", "release")
+
+
+def phases(javascript):
+    return soak.PHASES if javascript else STATIC_PHASES
 
 
 def options(argv=None):
@@ -26,6 +30,8 @@ def options(argv=None):
     identity.add_argument("--dashdom", type=Path)
     identity.add_argument("--sha256", help="trusted executable digest for offline --check only")
     parser.add_argument("--sessions", type=int, default=4)
+    parser.add_argument("--javascript", action="store_true",
+                        help="use a live script and check each tab's own state with a button click")
     parser.add_argument("--tabs-per-worker", type=int, default=25)
     parser.add_argument("--max-rss-mib", type=int, default=512)
     parser.add_argument("--timeout-seconds", type=int, default=30)
@@ -51,9 +57,10 @@ def digest(binary):
 def plan(args):
     n, size = args.sessions, args.tabs_per_worker
     layout = [min(size, n - offset) for offset in range(0, n, size)]
-    return dict(schema="dashdom-static-scale-v1", executable_sha256=args.sha256 or digest(args.dashdom),
-                origin="loopback", javascript=False, sessions=n, processes=len(layout),
-                sessions_per_worker=layout, expected_gets=n * 3, expected_tool_calls=n * len(PHASES),
+    schema = "dashdom-scripted-scale-v1" if args.javascript else "dashdom-static-scale-v1"
+    return dict(schema=schema, executable_sha256=args.sha256 or digest(args.dashdom),
+                origin="loopback", javascript=args.javascript, sessions=n, processes=len(layout),
+                sessions_per_worker=layout, expected_gets=n * 3, expected_tool_calls=n * len(phases(args.javascript)),
                 rss_limit_mib=args.max_rss_mib, timeout_seconds=args.timeout_seconds)
 
 
@@ -74,18 +81,20 @@ def verify(report, expected):
         number(report[key], 3 * n, 3 * n)
     number(report["fixture_errors"], 0, 0)
     number(report["trial_ms"], 0, expected["timeout_seconds"] * 1000)
-    require(set(report["checks"]) == set(PHASES), "Missing phase")
-    for phase in PHASES:
+    steps = phases(expected["javascript"])
+    require(set(report["checks"]) == set(steps), "Incorrect phases")
+    for phase in steps:
         number(report["checks"][phase], n, n)
     memory = report["sampled_worker_rss_bytes"]
+    require(set(memory) == {"startup", "peak", "samples", "unavailable", *steps}, "Incorrect memory phases")
     number(memory["unavailable"], 0, 0)
-    number(memory["samples"], 1 + len(PHASES), 1 + len(PHASES))
+    number(memory["samples"], 1 + len(steps), 1 + len(steps))
     peak = number(memory["peak"], 1, expected["rss_limit_mib"] * 2**20)
-    require(max(number(memory[key], 1, peak) for key in ("startup", *PHASES)) == peak,
+    require(max(number(memory[key], 1, peak) for key in ("startup", *steps)) == peak,
             "Inconsistent memory samples")
 
 
-async def batch(worker, site, phase, checks):
+async def batch(worker, site, phase, checks, javascript):
     pending = {}
     for slot in worker.slots:
         who, session = soak.owner(1, slot), f"tab-{slot}"
@@ -94,7 +103,7 @@ async def batch(worker, site, phase, checks):
         else:
             tool, arguments = soak.operation(phase, site.origin, who)
             if tool == "dashdom_navigate":
-                arguments["javascript"] = False
+                arguments["javascript"] = javascript
         key = worker.send("tools/call", dict(name=tool, arguments=dict(arguments, session_id=session)))
         pending[key] = who, session
     await worker.proc.stdin.drain()
@@ -104,8 +113,8 @@ async def batch(worker, site, phase, checks):
         result = reply.get("result", {})
         require("error" not in reply and not result.get("isError"), "MCP failure")
         value = result["structuredContent"]
-        if phase in ("close", "release"):
-            require(soak.valid(value, phase, site.origin, who, session), "Incorrect close")
+        if javascript or phase in ("close", "release"):
+            require(soak.valid(value, phase, site.origin, who, session), "Incorrect session state")
         else:
             route = "open" if phase == "snapshot" else phase
             require(value["url"] == f"{site.origin}/{route}/{who}" and value["status"] == 200
@@ -116,7 +125,8 @@ async def batch(worker, site, phase, checks):
 async def run(args, expected):
     workers, site, server = [], soak.Site(), None
     site.begin(1, args.sessions)
-    report = dict(expected, status="failed", phase="startup", checks=dict.fromkeys(PHASES, 0),
+    steps = phases(args.javascript)
+    report = dict(expected, status="failed", phase="startup", checks=dict.fromkeys(steps, 0),
                   started_utc=datetime.now(timezone.utc).isoformat(), system=platform.system(),
                   architecture=platform.machine(), verified_live_sessions=0,
                   sampled_worker_rss_bytes=dict(samples=0, unavailable=0))
@@ -143,18 +153,18 @@ async def run(args, expected):
             require(len(versions) == 1, "Mixed versions")
             report["version"] = versions.pop()
             soak.memory(workers, report, "startup", args.max_rss_mib)
-            for phase in PHASES:
+            for phase in steps:
                 report["phase"] = phase
-                # Finish every open before snapshots, and every snapshot before
-                # any cookie check, close or reuse of a tab identifier.
+                # Every page must remain open until all original documents
+                # have been checked by snapshot or by running their handlers.
                 async with asyncio.TaskGroup() as group:
                     for worker in workers:
-                        group.create_task(batch(worker, site, phase, report["checks"]))
+                        group.create_task(batch(worker, site, phase, report["checks"], args.javascript))
                 soak.memory(workers, report, phase, args.max_rss_mib)
                 require(not site.invalid, "Unexpected request")
                 if phase == "open":
                     require(site.peak == args.sessions, "Missing overlap")
-                if phase == "snapshot":
+                if phase in ("snapshot", "interact"):
                     report["verified_live_sessions"] = report["checks"][phase]
             report["phase"] = "shutdown"
     except (Exception, asyncio.CancelledError) as exc:
