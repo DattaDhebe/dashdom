@@ -38,6 +38,10 @@ use crate::{
 const BINDING_BUDGET: Duration = Duration::from_secs(1);
 const TURN_BUDGET: Duration = Duration::from_millis(300);
 const HEAP_BYTES: usize = 32 * 1024 * 1024;
+// Most objects created by the bundled installer live as long as the page.
+// Avoid repeated cycle scans while constructing that graph. QuickJS adjusts
+// its threshold after the first scan. The hard per-page heap cap is unchanged.
+const INITIAL_GC_BYTES: usize = 1024 * 1024;
 const MAX_TASKS: usize = 512;
 pub(crate) const DEFAULT_SCRIPT_LIMIT: usize = 64;
 
@@ -427,6 +431,7 @@ impl PageLoop {
     fn run(mut self, handle: Handle, sources: Vec<Source>, ready: Reply) -> Result<(), String> {
         let vm = Runtime::new().map_err(|_| "cannot initialize JavaScript")?;
         vm.set_memory_limit(HEAP_BYTES);
+        vm.set_gc_threshold(INITIAL_GC_BYTES);
         vm.set_max_stack_size(512 * 1024);
         let deadline = Rc::new(Cell::new(Instant::now() + TURN_BUDGET));
         let clock = deadline.clone();
@@ -1312,10 +1317,12 @@ mod tests {
         const CHECK: &str = r#"
             const groups = [
                 [Event, {NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}],
-                [DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8, NOT_SUPPORTED_ERR:9,
-                    INVALID_STATE_ERR:11, ABORT_ERR:20, TIMEOUT_ERR:23}],
+                [DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
+                    NO_MODIFICATION_ALLOWED_ERR:7, NOT_SUPPORTED_ERR:9,
+                    INVALID_STATE_ERR:11, ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23}],
                 [Node, {ELEMENT_NODE:1, TEXT_NODE:3, COMMENT_NODE:8, DOCUMENT_NODE:9,
                     DOCUMENT_FRAGMENT_NODE:11}],
+                [EventSource, {CONNECTING:0, OPEN:1, CLOSED:2}],
                 [XMLHttpRequest, {UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}]
             ];
             for (const [type, values] of groups) {
@@ -1331,7 +1338,14 @@ mod tests {
                     target.oldRealm = true;
                 }
             }
-            if ("defineConstants" in globalThis) throw new Error("exposed binding helper");
+            for (const [key, value] of Object.entries({innerWidth:1280, innerHeight:720,
+                                                       devicePixelRatio:1, screen})) {
+                const d = Object.getOwnPropertyDescriptor(globalThis, key);
+                if (!d.enumerable || !d.configurable || d.set || d.get() !== value)
+                    throw new Error("desktop descriptor");
+            }
+            if ("defineConstants" in globalThis || "dimension" in globalThis)
+                throw new Error("exposed binding helper");
         "#;
         for generation in 1..=2 {
             let url = Url::parse("https://example.org/").unwrap();

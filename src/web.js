@@ -71,9 +71,14 @@
             eventState.get(this).immediate = true;
         }
     }
-    for (const target of [Event, Event.prototype])
-        for (const [key, value] of Object.entries({NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3}))
-            Object.defineProperty(target, key, {value, enumerable:true});
+    function defineConstants(type, values) {
+        for (const key of Object.keys(values)) {
+            const descriptor = {value:values[key], enumerable:true};
+            Object.defineProperty(type, key, descriptor);
+            Object.defineProperty(type.prototype, key, descriptor);
+        }
+    }
+    defineConstants(Event, {NONE:0, CAPTURING_PHASE:1, AT_TARGET:2, BUBBLING_PHASE:3});
     class CustomEvent extends Event {
         constructor(type, init = {}) {
             super(type, init);
@@ -296,10 +301,9 @@
                 this.name === "QuotaExceededError" ? 22 : this.name === "TimeoutError" ? 23 : 0;
         }
     }
-    for (const target of [DOMException, DOMException.prototype])
-        for (const [key, value] of Object.entries({HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
-            NO_MODIFICATION_ALLOWED_ERR:7, NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11, ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23}))
-            Object.defineProperty(target, key, {value, enumerable:true});
+    defineConstants(DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
+        NO_MODIFICATION_ALLOWED_ERR:7, NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11,
+        ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23});
 
     // Cancellation runs before the abort event, independent of application
     // listeners (including stopImmediatePropagation and synthetic events).
@@ -456,12 +460,9 @@
             return false;
         }
     }
-    for (const [key, value] of Object.entries({
+    defineConstants(Node, {
         ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8, DOCUMENT_NODE: 9, DOCUMENT_FRAGMENT_NODE: 11
-    })) {
-        for (const target of [Node, Node.prototype])
-            Object.defineProperty(target, key, {value, enumerable:true});
-    }
+    });
     class CharacterData extends Node {
         get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
         get nextElementSibling() { return node(invoke("nextElementSibling", this[nodeId])); }
@@ -2675,9 +2676,7 @@
             cancelTask(state.id);
         }
     }
-    for (const object of [EventSource, EventSource.prototype])
-        for (const [key, value] of Object.entries({CONNECTING:0, OPEN:1, CLOSED:2}))
-            Object.defineProperty(object, key, {value, enumerable:true});
+    defineConstants(EventSource, {CONNECTING:0, OPEN:1, CLOSED:2});
     function requestResource(url, options, xhr) {
         const promise = new Promise((resolve, reject) => {
             const method = String(options.method || "GET").toUpperCase();
@@ -2766,9 +2765,7 @@
             for (const name of ["readystatechange", event, "loadend"]) this.dispatchEvent(new Event(name));
         }
     }
-    for (const target of [XMLHttpRequest, XMLHttpRequest.prototype])
-        for (const [key, value] of Object.entries({UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4}))
-            Object.defineProperty(target, key, {value, enumerable:true});
+    defineConstants(XMLHttpRequest, {UNSENT:0, OPENED:1, HEADERS_RECEIVED:2, LOADING:3, DONE:4});
     function emitInput(el) {
         for (const name of ["input","change"]) el.dispatchEvent(new Event(name, {bubbles:true, composed:name === "input"}));
     }

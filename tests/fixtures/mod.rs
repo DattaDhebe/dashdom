@@ -240,6 +240,17 @@ async fn respond(
             <a href="/wrong">Cancel</a></div>"#.into(),
         "GET /search-data?q=caf%C3%A9+%7E%26&check=on&check=two&go=now&lang=fr+CA" => "received".into(),
         "GET /fallback?q=caf%C3%A9+%7E%26&check=on&check=two&go=now" => "<p>plain form</p>".into(),
+        "GET /cycles" => r#"<output></output><script>
+            const output = document.querySelector("output");
+            const keep = {count:0};
+            keep.self = keep;
+            for (let i = 0; i < 96; ++i) {
+                const temporary = {buffer:new ArrayBuffer(512 * 1024)};
+                temporary.self = temporary;
+                keep.count++;
+            }
+            output.textContent = "Retained " + keep.self.count;
+        </script>"#.into(),
         "GET /heap" => {
             "<script>globalThis.huge = new ArrayBuffer(96 * 1024 * 1024)</script>".into()
         }

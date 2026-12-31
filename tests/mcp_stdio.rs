@@ -768,6 +768,13 @@ async fn errors_are_explicit_and_the_server_remains_usable() {
     );
     assert!(error.contains("background navigation"), "{error}");
     assert!(!site.requests().iter().any(|s| s == "GET /wrong"));
+    // 48 MiB cumulatively in unreachable cycles must fit a 32 MiB heap.
+    // A single live allocation above the limit must still fail.
+    let cycles = client.call(
+        "dashdom_navigate",
+        json!({"url":site.url("/cycles"),"session_id":"busy"}),
+    );
+    assert_eq!(cycles["text"], "Retained 96");
     let error = client.error(
         "dashdom_navigate",
         json!({"url":site.url("/heap"),"session_id":"busy"}),

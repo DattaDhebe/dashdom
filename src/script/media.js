@@ -4,9 +4,13 @@
     const width = 1280, height = 720;
     const screen = Object.freeze({width, height, availWidth:width, availHeight:height,
         colorDepth:24, pixelDepth:24});
-    for (const [name, value] of Object.entries({innerWidth:width, innerHeight:height,
-            devicePixelRatio:1, screen}))
+    function dimension(name, value) {
         Object.defineProperty(globalThis, name, {get:() => value, configurable:true, enumerable:true});
+    }
+    dimension("innerWidth", width);
+    dimension("innerHeight", height);
+    dimension("devicePixelRatio", 1);
+    dimension("screen", screen);
 
     // The first entry is the active value. A recognized but inactive value
     // differs from an unknown feature, including inside a negated condition.
