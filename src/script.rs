@@ -7,7 +7,7 @@ mod indexed;
 mod locale;
 mod modules;
 mod worker;
-pub(crate) use modules::{Kind, Source, SourceIssue};
+pub(crate) use modules::{ClassicElement, Kind, Source, SourceIssue};
 
 use once_cell::sync::OnceCell;
 use rquickjs::{context::EvalOptions, Context, Ctx, Function, Module, Promise, Runtime};
@@ -737,6 +737,7 @@ impl PageLoop {
                             };
                             sources.push(Source {
                                 kind: Kind::Classic,
+                                element: None,
                                 src: message["classic"].as_str().map(str::to_owned),
                                 code,
                             });
@@ -939,9 +940,21 @@ fn dispatch_turn<'js>(
         let mut options = EvalOptions::default();
         options.strict = false;
         options.filename = Some(source.src.unwrap_or_else(|| "dashdom:classic".into()));
-        if let Err(error) = ctx.eval_with_options::<(), _>(source.code, options) {
+        // End the parser turn before handling exceptions or draining promises.
+        // Dynamically inserted scripts have no parser insertion point.
+        let set_script: Function = dispatch.get("setScript").map_err(|_| failure())?;
+        let (element, blocking) = source.element.map_or((None, false), |script| {
+            (Some(script.index), script.parser_blocking)
+        });
+        set_script
+            .call::<_, ()>((element, blocking, event["id"].as_u64()))
+            .map_err(|_| failure())?;
+        let evaluation = ctx
+            .eval_with_options::<(), _>(source.code, options)
+            .map_err(|error| (error, ctx.catch()));
+        set_script.call::<_, ()>(()).map_err(|_| failure())?;
+        if let Err((error, exception)) = evaluation {
             // Exception messages and stacks may echo credentials and source code.
-            let exception = ctx.catch();
             let name = exception
                 .as_object()
                 .and_then(|e| e.get::<_, String>("name").ok());
@@ -1096,6 +1109,7 @@ mod tests {
         let state = State::new(dom);
         let source = Source {
             kind: Kind::Classic,
+            element: None,
             src: None,
             code: "document.addEventListener('click', () => document.title += '!');".into(),
         };
@@ -1176,6 +1190,7 @@ mod tests {
         );
         let source = Source {
             kind: Kind::Classic,
+            element: None,
             src: None,
             code: code.into(),
         };
@@ -1272,6 +1287,7 @@ mod tests {
                 .into_iter()
                 .map(|(kind, code)| Source {
                     kind,
+                    element: None,
                     src: None,
                     code: code.into(),
                 })
@@ -1319,6 +1335,7 @@ mod tests {
             let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
             let source = Source {
                 kind: Kind::Classic,
+                element: None,
                 src: None,
                 code: CHECK.into(),
             };

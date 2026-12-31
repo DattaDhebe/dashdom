@@ -820,6 +820,36 @@ Scripts cannot traverse into another document or reload with `go(0)`.
 Use the MCP history tools to cross documents. They issue a GET, so obtain
 fresh references after the load.
 
+### Writing HTML from a classic script
+
+In the development build, `document.currentScript` identifies the executing
+classic script, including a dynamically loaded external script. It returns
+`null` in modules and after evaluation, including during promise callbacks.
+
+An inline classic script in the original page, or an external classic
+script there without `async` or `defer`, can call `document.write(...parts)`.
+DashDOM joins the arguments and parses one complete HTML fragment per call.
+`document.writeln(...parts)` adds a newline. A script can read the new nodes
+immediately. Repeated calls insert in order after the script. Body content
+written from the head goes before the original body children.
+
+```html
+<main>
+  <script>
+    for (const train of ["G24", "K83"]) {
+      document.write("<p>", train, "</p>");
+    }
+  </script>
+  <footer>End of departures</footer>
+</main>
+```
+
+The page's DOM mutation budget applies. DashDOM parses the initial page
+before execution, so tags cannot span calls. Scripts inside the written
+HTML stay inert. Writes from modules, dynamically loaded scripts, external
+`async` or `defer` scripts and later callbacks are ignored. There is no
+implicit document replacement. See the [script tests](../tests/mcp_stdio/dynamic_scripts.rs).
+
 ### Dynamically inserted classic scripts
 
 A page can create a `script` element with `document.createElement`, set its
@@ -1087,6 +1117,20 @@ and `@graph`. It reports the name and, when available, the first offer's
 price and currency. These are claims from the page. Verify pricing before
 acting. Check `products_truncated` when the input or result limit is reached.
 The CLI prints JSON for `--overview` and plain Markdown for `--markdown`.
+
+In the development build, `--markdown`, MCP `view: "markdown"` and
+`Browser::markdown` read the same revision as the overview and can add
+up to 16 more plain text blocks. A separate allowance of eight results
+keeps a long list from crowding out a form's response. DashDOM looks for
+`output`, `role="status"`, `role="alert"` and polite or assertive
+`aria-live` regions. Each additional block or result can contain up to 512
+Unicode characters, followed by an ellipsis when clipped.
+
+The extra text skips editable fields and content hidden by markup or
+supported inline styles. DashDOM does not compute stylesheet layout.
+For exact values use CSS extraction. For longer articles use the paged
+article tool. The JSON overview and `Overview::markdown()` still describe
+the original preview. See the [content tests](../tests/mcp_stdio/content.rs).
 
 For CSS extraction, `text_only: true` returns `{url, texts}` in document
 order. The same selector and limit apply. All views retain both MCP

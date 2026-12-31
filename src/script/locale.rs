@@ -139,6 +139,7 @@ mod tests {
             let state = State::new(Dom::new(url, 200, "<body>", generation).unwrap());
             let source = Source {
                 kind: Kind::Classic,
+                element: None,
                 src: None,
                 code: code.into(),
             };

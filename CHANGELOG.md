@@ -1,5 +1,14 @@
 # DashDOM releases
 
+## Unreleased
+
+- Classic scripts can read `document.currentScript`. Blocking scripts in
+  the original page can write complete HTML fragments with
+  [`document.write()` and `document.writeln()`](docs/SPEC.md#writing-html-from-a-classic-script).
+- CLI and MCP Markdown previews include more records and reserve space for
+  visible form results, status messages and alerts. The JSON overview and
+  article pagination keep their existing limits.
+
 ## [2.1.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.0) · 2026-12-30
 
 - Set `crawl --javascript --max-scripts N` to allow 1–256 scripts per

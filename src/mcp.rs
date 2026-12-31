@@ -38,7 +38,7 @@ enum View {
     Refs,
     /// First article blocks, table preview, products and named controls.
     Overview,
-    /// Bounded human-readable overview with a source URL and revision.
+    /// Bounded Markdown preview including visible results, source URL and revision.
     Markdown,
 }
 
@@ -48,8 +48,8 @@ impl View {
             Self::Full => json!(page),
             Self::Overview => json!(browser.overview(Some(page.revision))?),
             Self::Markdown => {
-                let overview = browser.overview(Some(page.revision))?;
-                json!({"url":page.url,"revision":page.revision,"markdown":overview.markdown()})
+                let markdown = browser.markdown(Some(page.revision))?;
+                json!({"url":page.url,"revision":page.revision,"markdown":markdown})
             }
             Self::Summary => json!({"url":page.url,"revision":page.revision}),
             Self::Text => json!({

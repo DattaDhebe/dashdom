@@ -656,6 +656,11 @@ impl Browser {
         self.read_page(0, revision, Dom::overview)
     }
 
+    /// Read a bounded Markdown preview including visible results at one revision.
+    pub fn markdown(&self, revision: Option<u64>) -> Result<String, BrowserError> {
+        self.read_page(0, revision, Dom::markdown)
+    }
+
     /// Inspect native controls. Continue a page using its revision and next_offset.
     pub fn controls(
         &self,

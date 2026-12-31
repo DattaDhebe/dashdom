@@ -33,6 +33,13 @@ pub(crate) struct Source {
     pub kind: Kind,
     pub src: Option<String>,
     pub code: String,
+    pub element: Option<ClassicElement>,
+}
+
+/// Captured at discovery, before scripts can change attributes or tree order.
+pub(crate) struct ClassicElement {
+    pub index: usize,
+    pub parser_blocking: bool,
 }
 
 #[derive(Clone)]

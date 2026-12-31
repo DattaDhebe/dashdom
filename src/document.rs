@@ -311,7 +311,18 @@ impl Dom {
             } else {
                 String::new()
             };
-            sources.push(crate::script::Source { kind, src, code });
+            let element =
+                (kind == crate::script::Kind::Classic).then(|| crate::script::ClassicElement {
+                    index: self.indices[&el.id()],
+                    parser_blocking: src.is_none()
+                        || (el.attr("async").is_none() && el.attr("defer").is_none()),
+                });
+            sources.push(crate::script::Source {
+                kind,
+                src,
+                code,
+                element,
+            });
         }
         Some(sources)
     }
@@ -856,6 +867,13 @@ impl Dom {
                 return Ok(Value::Null);
             }
             "connected" => return Ok(json!(self.is_connected(id))),
+            // The parser's insertion point can precede a text or comment node.
+            // Sibling fragments use their parent as the parsing context.
+            "adjacent" => {
+                self.charge(value.len())?;
+                self.insert_fragment(id, id, key, value)?;
+                return Ok(Value::Null);
+            }
             "firstChild"
             | "lastChild"
             | "previousSibling"
@@ -1066,10 +1084,6 @@ impl Dom {
                 if edits_base {
                     self.refresh_base(Some(id));
                 }
-            }
-            "adjacent" => {
-                self.charge(value.len())?;
-                self.insert_fragment(id, id, key, value)?;
             }
             _ => return Err("unknown operation".into()),
         }

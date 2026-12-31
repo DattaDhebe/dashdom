@@ -234,7 +234,7 @@ struct NavigateArgs {
     /// Return a bounded preview with article blocks, controls, products and a table.
     #[arg(long, group = "preview", conflicts_with_all = ["extract", "reading"])]
     overview: bool,
-    /// Print the preview as Markdown instead of JSON.
+    /// Print a Markdown preview with additional text and visible page results.
     #[arg(long, group = "preview", conflicts_with_all = ["extract", "reading"])]
     markdown: bool,
     /// Read normalized body text with character offsets, including beyond the snapshot.
@@ -293,7 +293,7 @@ async fn navigate(
         p.save("default", Some(&browser))?;
     }
     if args.markdown {
-        print!("{}", browser.overview(Some(page.revision))?.markdown());
+        print!("{}", browser.markdown(Some(page.revision))?);
         return Ok(());
     }
     let result = match args.extract {

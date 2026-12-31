@@ -1382,7 +1382,7 @@
             try { classic = invoke("resolveURL", -1, src); }
             catch { /* Invalid URLs fail asynchronously like fetch errors. */ }
         }
-        enqueue({classic}, result => {
+        const id = enqueue({classic}, result => {
             --loadingScripts;
             if (observing && (result.error || result.scriptError)) rejectObservation();
             // A script that threw was still fetched. Report its exception to
@@ -1390,6 +1390,7 @@
             if (result.scriptError) windowEvents.dispatchEvent(new Event("error", {cancelable:true}));
             script.dispatchEvent(new Event(result.error ? "error" : "load"));
         });
+        pending.get(id).script = script;
         ++loadingScripts;
     }
     class HTMLScriptElement extends HTMLElement {
@@ -1817,7 +1818,37 @@
             set(v) { if (v) this.setAttribute(attr,""); else this.removeAttribute(attr); }
         });
     }
+    // The initial tree is already parsed. Keep a stable boundary before the
+    // following sibling so repeated writes preserve order and node identity.
+    // Each call is a complete fragment. Parsed script elements stay inert.
+    let currentScriptId = null, parserBlocking = false, writePoint = null, headPoint = null;
+    function writeFragment(parts, newline) {
+        let html = "";
+        for (const part of parts) html += `${part}`;
+        if (newline) html += "\n";
+        if (!parserBlocking || !html) return;
+        if (!writePoint) {
+            const script = node(currentScriptId);
+            const parent = script.parentNode;
+            if (!parent || !script.isConnected) return;
+            if (localNames.get(parent) === "head") {
+                // Body content written from the head precedes the original body.
+                const body = document.body;
+                if (!body) return;
+                if (headPoint?.parent !== body) headPoint = {parent:body, next:body.firstChild};
+                writePoint = headPoint;
+            } else {
+                writePoint = {parent, next:script.nextSibling};
+            }
+        }
+        const {parent, next} = writePoint;
+        if (next && next.parentNode === parent) invoke("adjacent", next[nodeId], "beforebegin", html);
+        else invoke("adjacent", parent[nodeId], "beforeend", html);
+    }
     class Document extends Parent {
+        get currentScript() { return node(currentScriptId); }
+        write(...parts) { writeFragment(parts, false); }
+        writeln(...parts) { writeFragment(parts, true); }
         get defaultView() { return globalThis; }
         get readyState() { return readiness; }
         get visibilityState() { return "visible"; }
@@ -3040,6 +3071,11 @@
             return output;
         }
         return "";
+    };
+    dispatch.setScript = (index = null, blocking = false, task = null) => {
+        currentScriptId = task == null ? index : pending.get(task)?.script?.[nodeId] ?? null;
+        parserBlocking = blocking;
+        writePoint = null;
     };
     if (recordException) {
         // Rust checks the native error brand before calling this private

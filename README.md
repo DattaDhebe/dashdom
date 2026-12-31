@@ -642,6 +642,19 @@ dashdom crawl https://example.org/ --max-pages 5 --max-depth 1 --delay-ms 1000
 dashdom crawl https://example.org/ --javascript --overview --max-pages 3 --checkpoint my-queue
 ```
 
+**In the development build**, `--markdown` and MCP `view: "markdown"`
+include more records and [live results](docs/SPEC.md#choose-how-much-to-return).
+Try the timetable below. The Markdown includes the first matching departure
+and platform, even though the result sits outside the article.
+
+```sh
+dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&features=step-free" --markdown
+# G24 · 08:15 → 08:45 · Platform 3
+```
+
+The development build also reads content that blocking classic scripts
+insert with [`document.write()`](docs/SPEC.md#writing-html-from-a-classic-script).
+
 See [source build features and tests](docs/DEVELOPMENT.md) for the
 [Python and Node.js clients](integrations/clients/), [Playwright bridge](integrations/cdp/PLAYWRIGHT.md),
 [preference profiles](docs/PROFILES.md), [resumable crawls](docs/CRAWLING.md),

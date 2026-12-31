@@ -1,10 +1,83 @@
-//! Read one document through the public MCP interface after its server has exited.
-use super::Client;
+//! Read live documents through the public MCP interface after their servers exit.
+use super::{keyboard::page, Client};
 use serde_json::json;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::TcpListener,
 };
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn markdown_shows_updated_train_results_outside_the_article() {
+    let mut client = page(
+        r#"<article><h1>Station guide</h1><p>Service information</p></article>
+        <form onsubmit="return false">
+          <input aria-label="Passenger" value="private passenger">
+          <button type="button">Find train</button>
+          <div role="status">Waiting</div>
+          <div aria-live="polite"><span></span><i hidden>private draft</i></div>
+          <output id="arrival"></output>
+          <div hidden><output>private arrival</output></div>
+        </form>
+        <script>
+        document.querySelector('button').onclick = () => {
+            document.querySelector('[role=status]').textContent = 'Train K83 confirmed';
+            document.querySelector('span').textContent = 'Platform 6';
+            document.getElementById('arrival').textContent = 'Arrival 17:35';
+        };
+        </script>"#,
+    )
+    .await;
+    let result = client.call(
+        "dashdom_click",
+        json!({"target":{"role":"button","name":"Find train"},"view":"markdown"}),
+    );
+    let md = result["markdown"].as_str().unwrap();
+    for text in [
+        "Station guide",
+        "Train K83 confirmed",
+        "Platform 6",
+        "Arrival 17:35",
+    ] {
+        assert_eq!(md.matches(text).count(), 1, "{md}");
+    }
+    assert!(!md.contains("Waiting") && !md.contains("private"), "{md}");
+    client.finish();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn markdown_keeps_record_text_and_authors_past_the_article_preview() {
+    let mut client = page(
+        r#"<article><script>
+        for (let i = 1; i <= 10; i++) {
+            const number = String(i).padStart(2, "0");
+            document.write('<div class="record"><p>Observation ', number,
+                '</p><small class="author">Writer ', number, '</small></div>');
+        }
+        </script>
+        <div aria-hidden="true"><small class="author">private writer</small></div>
+        <textarea aria-label="Notes">private notes</textarea>
+        </article>"#,
+    )
+    .await;
+    let authors = client.call(
+        "dashdom_extract",
+        json!({"selector":".record .author","text_only":true,"limit":10}),
+    );
+    assert_eq!(authors["texts"][0], "Writer 01");
+    assert_eq!(authors["texts"][9], "Writer 10");
+    let result = client.call(
+        "dashdom_wait",
+        json!({"selector":"article","text":"Writer 10","view":"markdown"}),
+    );
+    let md = result["markdown"].as_str().unwrap();
+    for i in 1..=10 {
+        for text in [format!("Observation {i:02}"), format!("Writer {i:02}")] {
+            assert_eq!(md.matches(&text).count(), 1, "{md}");
+        }
+    }
+    assert!(!md.contains("private"), "{md}");
+    client.finish();
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn read_articles_and_tables_in_one_live_revision() {

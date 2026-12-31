@@ -30,27 +30,18 @@ pub struct ArticleLink {
     pub href: String,
 }
 
-fn excluded(el: ElementRef<'_>, in_content: bool) -> bool {
-    let name = el.value().name();
+// The article and the Markdown supplement both exclude field contents and
+// non-text fallback markup, even inside an otherwise readable container.
+pub(super) fn omit_text(el: ElementRef<'_>) -> bool {
     hidden_by_markup(el)
-        || (name == "header" && !in_content)
         || matches!(
-            name,
-            "nav"
-                | "aside"
-                | "footer"
-                | "table"
-                | "form"
-                | "fieldset"
-                | "label"
-                | "button"
+            el.value().name(),
+            "button"
                 | "input"
                 | "textarea"
                 | "select"
                 | "option"
                 | "datalist"
-                | "output"
-                | "dialog"
                 | "iframe"
                 | "object"
                 | "embed"
@@ -62,6 +53,24 @@ fn excluded(el: ElementRef<'_>, in_content: bool) -> bool {
         || el
             .attr("contenteditable")
             .is_some_and(|s| !s.eq_ignore_ascii_case("false"))
+}
+
+fn excluded(el: ElementRef<'_>, in_content: bool) -> bool {
+    let name = el.value().name();
+    omit_text(el)
+        || (name == "header" && !in_content)
+        || matches!(
+            name,
+            "nav"
+                | "aside"
+                | "footer"
+                | "table"
+                | "form"
+                | "fieldset"
+                | "label"
+                | "output"
+                | "dialog"
+        )
         || el.attr("role").is_some_and(|role| {
             [
                 "banner",
@@ -152,7 +161,7 @@ fn choose_root(html: ElementRef<'_>) -> Option<ElementRef<'_>> {
 // Collapse whitespace across inline nodes without adding spaces before
 // punctuation. Preformatted blocks preserve their original indentation.
 #[derive(Default)]
-struct Text {
+pub(super) struct Text {
     value: String,
     len: usize,
     space: bool,
@@ -160,7 +169,7 @@ struct Text {
 }
 
 impl Text {
-    fn append(&mut self, input: &str, pre: bool, limit: usize) {
+    pub(super) fn append(&mut self, input: &str, pre: bool, limit: usize) {
         for ch in input.chars() {
             if !pre && ch.is_whitespace() {
                 self.space = self.len > 0;
@@ -178,6 +187,13 @@ impl Text {
             self.value.push(ch);
             self.len += 1;
         }
+    }
+
+    pub(super) fn into_preview(mut self) -> String {
+        if self.clipped {
+            self.value.push('…');
+        }
+        self.value
     }
 }
 
@@ -240,6 +256,10 @@ impl Block {
     }
 }
 
+pub(super) fn is_block(name: &str) -> bool {
+    block_tag(name, "body", false).is_some()
+}
+
 fn block_tag<'a>(name: &'a str, parent: &'a str, empty: bool) -> Option<&'a str> {
     if matches!(parent, "pre" | "code") {
         return None;
@@ -258,6 +278,15 @@ fn block_tag<'a>(name: &'a str, parent: &'a str, empty: bool) -> Option<&'a str>
 
 impl Dom {
     pub(crate) fn article(&self, offset: usize, limit: usize) -> Result<ArticlePage, String> {
+        self.article_with_text(offset, limit, |_| {})
+    }
+
+    pub(super) fn article_with_text(
+        &self,
+        offset: usize,
+        limit: usize,
+        rendered: impl FnMut(NodeId),
+    ) -> Result<ArticlePage, String> {
         if !(1..=20).contains(&limit) {
             return Err("article limit must be between 1 and 20".into());
         }
@@ -272,7 +301,7 @@ impl Dom {
             blocks: Vec::new(),
         };
         if let Some(root) = root {
-            page.collect(self.base_url(), root, limit);
+            page.collect(self.base_url(), root, limit, rendered);
         }
         if offset > page.total {
             return Err("article offset exceeds total".into());
@@ -294,7 +323,13 @@ impl ArticlePage {
         }
     }
 
-    fn collect(&mut self, base: &Url, root: ElementRef<'_>, limit: usize) {
+    fn collect(
+        &mut self,
+        base: &Url,
+        root: ElementRef<'_>,
+        limit: usize,
+        mut rendered: impl FnMut(NodeId),
+    ) {
         // Only the active ancestor tags and anchors are stacked. A single
         // block buffer is flushed on both sides of nested blocks, so parent
         // text stays in order and never repeats descendants.
@@ -334,14 +369,19 @@ impl ArticlePage {
             } else {
                 continue;
             };
-            block.nonempty |= !text.trim().is_empty();
+            let nonempty = !text.trim().is_empty();
+            block.nonempty |= nonempty;
             if self.total >= self.offset && self.blocks.len() < limit {
+                let before = block.content.len;
                 block.append(
                     base,
                     text,
                     matches!(tag, "pre" | "code"),
                     anchors.last().copied(),
                 );
+                if nonempty && block.content.len > before {
+                    rendered(node.id());
+                }
             }
         }
     }
