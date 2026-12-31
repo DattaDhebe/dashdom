@@ -6,22 +6,30 @@ The chart separates Windows development builds from hosted release jobs.
 Run `python -B scripts/benchmark_history.py` to regenerate
 [`results/history.json`](results/history.json) after adding a study.
 
+## Public MCP reads
+
+The v2.1.1 Windows ZIP passed [64 of 64 checks](results/mcp-reads/v2.1.1.json)
+with the original answers and [64 of 64 after the desktop download changed](results/mcp-reads/v2.1.1-updated.json).
+Each run covered eight URLs, two ways of reading each page and four rounds.
+See the [results by page](https://dattadhebe.github.io/dashdom/results/mcp-reads/)
+and [reproduction instructions](../benchmarks/compat/#public-mcp-read-checks).
+
 ## Published Windows downloads
 
-The [six Windows release comparisons](results/release-windows/) use
+The [seven Windows release comparisons](results/release-windows/) use
 the executables from the x64 ZIPs. Each row includes a separate run of
-all five reference browsers. [Replay v2.1.0](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0)
+all five reference browsers. [Replay v2.1.1](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1)
 or inspect the raw timings and memory samples in each release folder.
 
-Check all six reports and the main comparison with
+Check all seven reports and the main comparison with
 `python -B scripts/compare_windows_releases.py --readme README.md`.
 With Playwright 1.66.1 and Chromium available, run
 `python -B scripts/test_browser_replay_ui.py`. Use `--executable PATH` to
 select a local Chrome binary. The interface test serves only local files,
-checks all 18 selections and verifies the error messages for mismatched
+checks all 19 selections and verifies the error messages for mismatched
 reports. No live website is required.
 
-The [two 40-round schedules](results/v2.1.0/#variation-between-the-two-schedules)
+The [two 40-round schedules](results/v2.1.1/#variation-between-the-two-schedules)
 cover all 80 rounds in the six-browser replay. The [matched warm runs](results/v2.1.0/#matched-warm-sessions)
 and [ten-session comparison](results/v2.1.0/#ten-concurrent-javascript-opens) compare the
 v2.0.2 and v2.1.0 ZIPs. The [previous study](results/v2.0.2/) remains available.
@@ -60,6 +68,9 @@ measure overlap and working sets across four processes. The
 on two page sizes. Each study uses a different memory measure.
 
 ## Release studies
+
+The [v2.1.1 release measurements](results/v2.1.1/#hosted-process-measurements)
+cover six runners and five packaged executables. [Download all 30 samples](results/v2.1.1/hosted.json).
 
 The [v2.1.0 release measurements](results/v2.1.0/#hosted-process-measurements)
 cover six runners and five packaged executables. [Download all 30 samples](results/v2.1.0/hosted.json).

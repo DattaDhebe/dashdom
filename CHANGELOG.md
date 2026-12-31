@@ -8,8 +8,9 @@
 - CLI and MCP Markdown previews include more records and reserve space for
   visible form results, status messages and alerts. The JSON overview and
   article pagination keep their existing limits.
-- The [MCP comparison](https://dattadhebe.github.io/dashdom/results/mcp-reads/)
-  covers eight URLs. Writes require complete fragments. Scripts in written
+- The [Windows release](docs/results/v2.1.1/) passed all 64 checks in the
+  [eight-URL MCP comparison](https://dattadhebe.github.io/dashdom/results/mcp-reads/),
+  up from 52 in v2.1.0. Writes require complete fragments. Scripts in written
   HTML remain inert. Markdown is still a bounded preview.
 
 ## [2.1.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.0) · 2026-12-30

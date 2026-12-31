@@ -23,19 +23,19 @@ The script keeps private networking off, spaces each host's requests at
 least 1.05 seconds apart and never retries a miss. It records outcomes,
 tool counts and byte counts. It discards page bodies and error messages.
 
-```sh
-python -B benchmarks/compat/mcp_reads.py --dashdom target/release/dashdom --output original.json
-```
-
-The original desktop agent check expects the exact v2.1.0 bundle URL and
-filename. Once the setup page changes, that check can fail even when the
-read succeeded. For a separate run that expects the new download, set the
-exact version. The other answers and all URLs, selectors and ordering stay
-fixed. Each run needs a new output path.
+To reproduce the [second 64/64 run](../../docs/results/mcp-reads/v2.1.1-updated.json),
+use the v2.1.1 binary and specify the exact bundle version on the desktop
+setup page. Each run needs a new output path.
 
 ```sh
 python -B benchmarks/compat/mcp_reads.py --dashdom target/release/dashdom --bundle-version 2.1.1 --output updated.json
 ```
+
+By default the runner pins the bundle version from the checked-in
+[`server.json`](../../server.json) before visiting any pages.
+Use `--bundle-version 2.1.0` for the [original run](../../docs/results/mcp-reads/v2.1.1.json).
+Its exact URL and filename no longer match the updated desktop page.
+The other answers and all URLs, selectors and ordering stay fixed.
 
 Run `python -B benchmarks/compat/test_mcp_reads.py` for the offline checks.
 The tests pin both the original answer file and the

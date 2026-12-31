@@ -7,7 +7,7 @@ a form, extract links for a crawler, or let an AI agent read a page after
 it updates. Use the JSON CLI, embed the Rust library or connect over local
 MCP. One executable runs without a separate browser, model account or API key.
 
-[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0) · [Website compatibility](#website-compatibility) · [Rust API](docs/RUST.md)
+[Download DashDOM](https://dattadhebe.github.io/dashdom/install.html) · [Install](#install) · [Extract links](#extract-links-for-a-crawler) · [Connect your agent](#connect-your-agent) · [Follow a session](#follow-a-session) · [▶ Watch the benchmarks](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1) · [Website compatibility](#website-compatibility) · [Rust API](docs/RUST.md)
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
@@ -17,27 +17,28 @@ MCP. One executable runs without a separate browser, model account or API key.
 [Review compatibility results](docs/compat-summary.md) ·
 [Inspect a local session](integrations/devtools/)
 
-On Windows 11, [DashDOM v2.1.0](docs/results/v2.1.0/) from the published ZIP took
-**69.5 ms** for 20 local tasks at the median. Chrome for Testing took
-**9.4×** as long, Edge **12.0×** and Playwright Firefox **12.1×**.
+On Windows 11, [DashDOM v2.1.1](docs/results/v2.1.1/) from the published ZIP took
+**68.9 ms** for 20 local tasks at the median. Chrome for Testing took
+**8.4×** as long, Edge **10.9×** and Playwright Firefox **12.3×**.
 Each browser returned the expected answers on all 1,600 measured tasks.
 
-[![DashDOM speedup on this workload. Chrome 9.4×, Edge 12.0×, Brave 11.4×, Playwright Firefox 12.1× and Playwright WebKit 7.4×.](docs/results/release-windows/v2.1.0/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0)
+[![DashDOM speedup on this workload. Chrome 8.4×, Edge 10.9×, Brave 10.2×, Playwright Firefox 12.3× and Playwright WebKit 6.6×.](docs/results/release-windows/v2.1.1/browser-times.svg)](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1)
 
-[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0) ·
+[**▶ Play the six-browser comparison**](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1) ·
 [Compare Windows releases](docs/results/release-windows/) ·
-[Raw samples](docs/results/release-windows/v2.1.0/timing/raw.jsonl.gz)
+[Raw samples](docs/results/release-windows/v2.1.1/timing/raw.jsonl.gz)
 
 The test used DashDOM over MCP and Playwright for the other browsers.
 The 80 rounds exclude startup. In a separate run, the highest sampled
-private memory was **7.7 MiB** for DashDOM and
-**744.8 MiB** for Chrome, including child processes. Brief peaks
+private memory was **7.6 MiB** for DashDOM and
+**763.2 MiB** for Chrome, including child processes. Brief peaks
 may be higher. Background work and system load varied between release runs.
 The [development build](docs/results/engine-4275478/) has separate measurements.
 
-DashDOM's 95th percentile was **92.1 ms** over all 80 rounds.
-Every browser had a lower median in the second 40 rounds.
-[Compare the two schedules](docs/results/v2.1.0/#variation-between-the-two-schedules).
+DashDOM's 95th percentile was **82.4 ms** over all 80 rounds.
+Its median was **69.8 ms** in the first 40 rounds and **67.6 ms**
+in the last 40 rounds.
+[Compare the two schedules](docs/results/v2.1.1/#variation-between-the-two-schedules).
 
 In a [separate concurrency trial](docs/results/engine-4275478/#concurrent-sessions-and-connections),
 four persistent workers handled 100 simultaneous sessions across ten rounds.
@@ -71,9 +72,9 @@ The [previous comparison](docs/results/v2.0.2/#ten-concurrent-javascript-opens) 
 
 ### Startup on six platforms
 
-[![DashDOM v2.1.0 on six shared GitHub runners. Median startup ranged from 2.57 ms to 13.49 ms over five launches per runner.](docs/results/v2.1.0/hosted.svg)](docs/results/v2.1.0/#hosted-process-measurements)
+[![DashDOM v2.1.1 on six shared GitHub runners. Median startup ranged from 3.82 ms to 13.28 ms over five launches per runner.](docs/results/v2.1.1/hosted.svg)](docs/results/v2.1.1/#hosted-process-measurements)
 
-The [30 startup samples](docs/results/v2.1.0/hosted.json) include MCP
+The [30 startup samples](docs/results/v2.1.1/hosted.json) include MCP
 initialization and tool discovery. Idle memory measures a process with
 no page loaded. Windows ARM64 was tested in CI only.
 
@@ -107,6 +108,7 @@ restrictions apply.
 ## New in v2.1.1
 
 [Download v2.1.1](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1) ·
+[Verification report](docs/results/v2.1.1/) ·
 [Upgrade from v2.1.0](docs/MIGRATION.md#upgrade-to-211) ·
 [JavaScript and Markdown checks](#javascript-and-markdown-over-mcp)
 
@@ -400,8 +402,10 @@ in Markdown. These fixes recovered all 12 misses from v2.1.0.
 On 31 December 2026 we checked eight URLs four times in each mode.
 Five URLs came from DashDOM’s own documentation. The v2.1.1 test kept
 the original answers, including the desktop bundle link shown before
-the download page changed. Only DashDOM ran again after the fixes.
-This check leaves the 100-site results below unchanged.
+the download page changed. After the update, the same binary passed
+[all 64 checks again](docs/results/mcp-reads/v2.1.1-updated.json) with the
+new bundle version as the only change to the expected answers.
+Only DashDOM ran again. The separate 100-site results below are unchanged.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
@@ -601,13 +605,13 @@ choose your system on the [download page](https://dattadhebe.github.io/dashdom/i
 **Docker** runs the browser on Linux x64 and ARM64.
 
 ```sh
-docker run --rm ghcr.io/dattadhebe/dashdom:2.1.0 --version
+docker run --rm ghcr.io/dattadhebe/dashdom:2.1.1 --version
 ```
 
 **Python** users can install the prebuilt CLI in a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==2.1.0
+python -m pip install --no-index --find-links https://dattadhebe.github.io/dashdom/wheels/ dashdom==2.1.1
 ```
 
 **MCP bundle.** Find `io.github.DattaDhebe/dashdom` in the
@@ -913,7 +917,7 @@ and the [48 multilingual cases](GOAL.md#prove-the-workflows-first).
 
 Each row of the [Windows chart](#benchmarks) summarizes 80 warm rounds.
 The animation plays the measured medians at one-fifth speed. With reduced
-motion enabled, the chart shows time bars and the [interactive replay](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0)
+motion enabled, the chart shows time bars and the [interactive replay](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1)
 lets you step through the finishes.
 The speedup divides each browser’s median time by DashDOM’s median before
 rounding. P95 is the time within which 95% of rounds finished.
@@ -922,7 +926,9 @@ including its own Firefox and WebKit builds. The chart measures local
 automation time. Startup, public websites and visual rendering quality
 are outside this comparison.
 
-[Compare by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0) · [Versions and method](docs/BENCHMARKS.md#published-windows-downloads) · [Raw observations](docs/results/release-windows/v2.1.0/timing/raw.jsonl.gz)
+[Compare by task and percentile](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1) · [Versions and method](docs/BENCHMARKS.md#published-windows-downloads) · [Raw observations](docs/results/release-windows/v2.1.1/timing/raw.jsonl.gz)
+
+[Replay v2.1.0](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.0) · [v2.1.0 raw samples](docs/results/release-windows/v2.1.0/timing/raw.jsonl.gz)
 
 [Replay v2.0.2](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.0.2) · [v2.0.2 raw samples](docs/results/release-windows/v2.0.2/timing/raw.jsonl.gz)
 

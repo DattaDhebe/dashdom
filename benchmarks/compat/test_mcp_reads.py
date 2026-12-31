@@ -1,7 +1,9 @@
 """Offline checks for the public MCP accuracy rerun."""
 from collections import Counter
+import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock
 
@@ -22,6 +24,34 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(counts), 16)
         self.assertEqual(set(counts.values()), {4})
 
+    def test_published_runs_match_the_release_and_original_schedule(self):
+        package = reads.RESULTS.parent / "v2.1.1" / "packages.json"
+        release = json.loads(package.read_bytes())
+        for filename, bundle in (("v2.1.1.json", None), ("v2.1.1-updated.json", "2.1.1")):
+            with self.subTest(filename=filename):
+                report = json.loads((reads.RESULTS / filename).read_bytes())
+                cases, schedule = reads.plan(bundle)
+                self.assertEqual(report["expected_bundle"], cases["agent"]["expected_text"])
+                self.assertEqual(report["definitions_sha256"], reads.source_digest("cases.json"))
+                self.assertEqual(report["schedule_sha256"], reads.source_digest("observations.csv"))
+                self.assertEqual(report["version"], release["version"])
+                self.assertEqual(report["sha256"], release["executables"]["win32-x64"])
+                self.assertEqual(report["protocol"], "2025-06-18")
+                self.assertIs(report["closed"], True)
+                passed = Counter()
+                for row, step in zip(report["observations"], schedule, strict=True):
+                    key, mode, _ = step
+                    self.assertEqual((row["case"], row["mode"], row["repetition"]), step)
+                    self.assertEqual(row["result"], "pass", step)
+                    self.assertIs(type(row["calls"]), int)
+                    self.assertEqual(row["calls"], 1 if mode == "md" else 2)
+                    self.assertIs(type(row["text_bytes"]), int)
+                    self.assertGreater(row["text_bytes"], 0)
+                    if mode == "css":
+                        self.assertEqual(row["text_bytes"], len(cases[key]["expected_text"].encode()))
+                    passed[mode] += 1
+                self.assertEqual(passed, {"md": 32, "css": 32})
+
     def test_matchers_reject_partial_answers(self):
         case = self.cases["quotes"]
         self.assertFalse(reads.matches("md", case, "Albert Einstein"))
@@ -29,6 +59,18 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(reads.matches("css", case, "Albert Einstein and Jane Austen"))
         self.assertTrue(reads.matches("css", case, "Albert\n Einstein  "))
         self.assertFalse(reads.matches("md", self.cases["routes"], "G24 · 08:15 → 08:45"))
+
+    def test_cli_pins_manifest_before_navigation_and_can_replay_the_original(self):
+        with TemporaryDirectory() as work:
+            args = ["--dashdom", "dashdom", "--output", str(Path(work) / "report.json")]
+            current = reads.parse_args(args)
+            original = reads.parse_args(args + ["--bundle-version", "2.1.0"])
+        cases, schedule = reads.plan(current.bundle_version)
+        manifest = json.loads((reads.ROOT / "server.json").read_bytes())
+        self.assertEqual(current.bundle_version, manifest["version"])
+        self.assertIn(cases["agent"]["expected_text"], [p["identifier"] for p in manifest["packages"]])
+        self.assertEqual(schedule, self.schedule)
+        self.assertEqual(reads.plan(original.bundle_version), (self.cases, self.schedule))
 
     def test_new_bundle_is_a_distinct_exact_expectation(self):
         cases, schedule = reads.plan("2.1.1")

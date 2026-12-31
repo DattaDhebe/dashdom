@@ -12,7 +12,7 @@ from render_browsers import LABELS, render
 from replay_windows_build import ENGINES, verified
 
 RESULTS = Path(__file__).resolve().parents[1] / "docs/results"
-TAGS = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2", "v2.1.0")
+TAGS = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2", "v2.1.0", "v2.1.1")
 sys.path.insert(0, str(RESULTS.parents[1] / "integrations/cdp/matrix"))
 from results import load_report, regressions
 
@@ -137,8 +137,8 @@ def comparison(root, tags, readme=None):
         "Chrome for Testing, Edge, Brave, Playwright Firefox and Playwright WebKit used\n"
         "Playwright. Startup is excluded. Private memory is the highest sampled private\n"
         "commit in a separate trial. Short peaks can fall between samples.",
-        "All six Windows 11 trials shared a machine with background endurance tests.\n"
-        "All six trials used the same Playwright version.\n"
+        "All seven Windows 11 trials used the same Playwright version.\n"
+        "In the v1.8.0 through v2.1.0 trials, the host also ran endurance tests.\n"
         "All five reference browser executables had matching hashes across the runs.\n"
         "System load varied. Differences between rows cannot isolate the effect of a code change.\n"
         "The ratios describe this [local workload](../../../benchmarks/workload.py) only.\n"

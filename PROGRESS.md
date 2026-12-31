@@ -1,6 +1,17 @@
 # DashDOM progress
 
-Updated 2026-12-30. DashDOM is distributed under the [MIT license](LICENSE).
+Updated 2026-12-31. DashDOM is distributed under the [MIT license](LICENSE).
+
+## Version 2.1.1
+
+The [v2.1.1 Windows ZIP](docs/results/v2.1.1/) passed all 32 Markdown and
+32 CSS checks in [each of two runs](https://dattadhebe.github.io/dashdom/results/mcp-reads/).
+Reading script-written authors recovered eight checks. Including train and
+platform details in Markdown recovered four. These checks cover eight URLs.
+The separate 100-site results remain unchanged.
+
+All 30 release files passed verification. The Windows Python and Node
+upgrades from v2.1.0 passed both MCP access modes.
 
 ## Version 2.1.0
 

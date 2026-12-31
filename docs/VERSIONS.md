@@ -264,6 +264,13 @@ tagged run. The seven-day trial and independent workflow review remain open.
    verification. Require all stable contract tests to pass and resolve
    known critical release blockers before tagging.
 
+## v2.1.1 · Scripted content and Markdown
+
+The [Windows release](results/v2.1.1/) passed all 64 [MCP read checks](results/mcp-reads/v2.1.1.json).
+Blocking classic scripts can write complete HTML fragments. Markdown now
+includes the live departure time and platform on the train page.
+The eight URLs cover a narrower task than the [public website study](results/web-reads/).
+
 ## v2.1.0 · Script limits and module recovery
 
 The crawler supports [1–256 scripts per page](CRAWLING.md#script-count-per-page).

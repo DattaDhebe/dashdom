@@ -121,7 +121,10 @@ after NFKC normalization and collapsing whitespace. A failed navigation counted 
 <p>The v2.1.0 release and the earlier development build both reported 2.1.0. The
 <a href="cases.json">test definitions</a> identify each by its SHA-256 digest. The development
 changes were committed as <a href="https://github.com/DattaDhebe/dashdom/commit/1df37543d413ff1c748cc2ba78a588e0620c0f7b">1df3754</a>
-after the development run. The desktop download check expected the v2.1.0 bundle still shown on the setup page during the v2.1.1 test.</p>
+after the development run. The first v2.1.1 run checked the v2.1.0 bundle still shown on the desktop setup page.</p>
+<p>At 16:12 UTC the same Windows binary <a href="v2.1.1-updated.json">passed all 64 checks again</a>
+after the setup page changed. Only the expected desktop bundle version changed, to v2.1.1.
+We kept the same URLs, selectors, order and four rounds. The chart shows the first run.</p>
 <p>The <a href="v2.1.1.json">v2.1.1 observations</a> include each outcome, tool count and returned text size.
 The executable’s SHA-256 matched the <a href="https://github.com/DattaDhebe/dashdom/actions/runs/52994550721/job/164085283794">Windows x64 build</a>.
 The earlier CSV covers v2.1.0, development and Lightpanda. Blank sizes indicate a failed read.</p>

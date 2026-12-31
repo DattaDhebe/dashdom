@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from compat.soak import PROTOCOL, Worker
 
-RESULTS = Path(__file__).resolve().parents[2] / "docs/results/mcp-reads"
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = ROOT / "docs/results/mcp-reads"
 
 
 def plan(bundle_version=None):
@@ -116,14 +117,24 @@ async def measure(binary, bundle_version):
     return report
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dashdom", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--bundle-version", help="Require this exact desktop download (original 2.1.0)")
-    args = parser.parse_args()
+    parser.add_argument("--bundle-version", help="Require this exact desktop download "
+                        "(default: checked-in server.json version, original: 2.1.0)")
+    args = parser.parse_args(argv)
+    if args.bundle_version is None:
+        # Pin the expected answer before any requests, independently of the live page.
+        args.bundle_version = json.loads((ROOT / "server.json").read_bytes())["version"]
     if args.output.exists():
         parser.error("choose a new file to preserve earlier attempts")
+    return args
+
+
+def main():
+    args = parse_args()
+    print(f"Checking the desktop bundle for v{args.bundle_version}")
     report = asyncio.run(measure(args.dashdom.resolve(strict=True), args.bundle_version))
     with args.output.open("x", encoding="utf-8", newline="\n") as out:
         json.dump(report, out, indent=2)

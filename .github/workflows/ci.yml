@@ -78,6 +78,7 @@ jobs:
           python -B scripts/render_hosted.py docs/results/v2.0.1 --check
           python -B scripts/render_hosted.py docs/results/v2.0.2 --check
           python -B scripts/render_hosted.py docs/results/v2.1.0 --check
+          python -B scripts/render_hosted.py docs/results/v2.1.1 --check
           python -B scripts/test_check_release.py
           python -B scripts/test_verify_published.py
           python -B scripts/test_source_sbom.py

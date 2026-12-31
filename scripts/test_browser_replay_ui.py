@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 ORIGIN = "http://benchmark.invalid/"
 PAGE = ORIGIN + "browsers.html"
-RELEASES = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2", "v2.1.0")
+RELEASES = ("v1.8.0", "v1.9.0", "v2.0.0", "v2.0.1", "v2.0.2", "v2.1.0", "v2.1.1")
 SOURCES = ("5fd2016", "cf23c3d", "20b7a85", "1638528", "5c0e7ed", "991a76e",
            "679d0c7", "9831804", "113c270", "8fd8e8d", "4275478")
 BUILDS = (*RELEASES, "v1.0.0", *SOURCES)
@@ -166,7 +166,7 @@ def check(executable):
             "links => links.map(a => a.dataset.build)") == list(reversed(RELEASES))
         check_widths(page)
         assert page.locator("#source-builds").evaluate("e => !e.open")
-        assert page.locator("#runs a").count() == len(BUILDS) == 18
+        assert page.locator("#runs a").count() == len(BUILDS) == 19
         for tag in BUILDS:
             if tag == "v1.0.0":
                 page.locator("#source-builds summary").press("Enter")
