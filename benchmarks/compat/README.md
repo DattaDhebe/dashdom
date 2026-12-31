@@ -10,6 +10,38 @@ Response behavior. These 16 cases have separate before and after reports.
 The [module test](IMPORT_META.md) separately checks import maps, redirect
 targets and the absence of extra requests during resolution.
 
+## Public MCP read checks
+
+The [eight-URL comparison](../../docs/results/mcp-reads/index.html) checks
+Markdown phrases and the first matching CSS text on each page. Four rounds
+give 64 reads. Five of the URLs are DashDOM documentation. Keep these
+results separate from the representative website study.
+
+Run this only when you intend to visit the eight [public URLs](../../docs/results/mcp-reads/cases.json)
+with JavaScript enabled. Use Python 3.11 or newer and a trusted executable.
+The script keeps private networking off, spaces each host's requests at
+least 1.05 seconds apart and never retries a miss. It records outcomes,
+tool counts and byte counts. It discards page bodies and error messages.
+
+```sh
+python -B benchmarks/compat/mcp_reads.py --dashdom target/release/dashdom --output original.json
+```
+
+The original desktop agent check expects the exact v2.1.0 bundle URL and
+filename. Once the setup page changes, that check can fail even when the
+read succeeded. For a separate run that expects the new download, set the
+exact version. The other answers and all URLs, selectors and ordering stay
+fixed. Each run needs a new output path.
+
+```sh
+python -B benchmarks/compat/mcp_reads.py --dashdom target/release/dashdom --bundle-version 2.1.1 --output updated.json
+```
+
+Run `python -B benchmarks/compat/test_mcp_reads.py` for the offline checks.
+The tests pin both the original answer file and the
+[schedule](../../docs/results/mcp-reads/observations.csv). A successful
+run of the offline tests alone contributes no public reads.
+
 ## Startup and script recovery
 
 Run the five [local fixtures](recovery.py) against a trusted executable.

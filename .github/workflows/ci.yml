@@ -45,6 +45,7 @@ jobs:
         shell: bash
         run: |
           python -B benchmarks/compat/test_compat.py -v
+          python -B benchmarks/compat/test_mcp_reads.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
           python -B benchmarks/compat/test_recovery_fixture.py -v
           python -B benchmarks/compat/test_script_limits.py -v
