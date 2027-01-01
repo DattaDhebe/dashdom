@@ -105,8 +105,14 @@ class RehearsalTests(unittest.TestCase):
             with patch.object(probe.subprocess, "run", side_effect=versions):
                 pins = probe.identify(paths)
                 collector.verify({"engines": pins}, paths)
+            versions[2].stdout = b"Microsoft Edge 1.2.3 unknown\n"
+            with patch.object(probe.subprocess, "run", side_effect=versions):
+                self.assertEqual(probe.identify(paths), pins)
             with patch.object(probe.subprocess, "run", side_effect=[versions[0], versions[2]]):
-                self.assertRaises(ValueError, probe.identify, paths)
+                self.assertRaises(collector.PreflightError, probe.identify, paths)
+            versions[2].stdout = b"Microsoft Edge 1.2.3 unexpected\n"
+            with patch.object(probe.subprocess, "run", side_effect=versions):
+                self.assertRaises(collector.PreflightError, probe.identify, paths)
 
 
 if __name__ == "__main__":

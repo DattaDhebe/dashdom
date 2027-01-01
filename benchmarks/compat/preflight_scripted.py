@@ -41,8 +41,12 @@ def identify(paths):
                                  check=True, env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
         labels = {"dashdom": rb"dashdom", "chrome": rb"Google Chrome(?: for Testing)?",
                   "edge": rb"Microsoft Edge", "firefox": rb"Mozilla Firefox"}
-        match = re.fullmatch(labels[engine] + rb" ([0-9]+(?:\.[0-9]+){1,3})\s*", version.stdout)
-        require(match and collector.identity(path) == identity, "Could not pin version")
+        # Some Linux Edge builds append their channel as the literal word "unknown".
+        suffix = rb"(?: unknown)?" if engine == "edge" else b""
+        match = re.fullmatch(labels[engine] + rb" ([0-9]+(?:\.[0-9]+){1,3})" + suffix + rb"\s*",
+                             version.stdout)
+        if not match or collector.identity(path) != identity:
+            raise collector.PreflightError(f"{engine} binary or version could not be pinned")
         engines[engine] = dict(binary_sha256=digest, version=match[1].decode("ascii"))
     r.engine_identities(engines)
     return engines
