@@ -4,6 +4,13 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 2eb7660](docs/results/blob-reads/#native-decoder-follow-up)
+moves whole-body UTF-8 decoding into Rust and preserves the byte and
+script limits. It retained all three binary comparison tasks and
+[64/64 public reads](docs/results/blob-reads/decoder-mcp.json).
+The [v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
+also passed all 64 checks on 1 January 2027.
+
 [Build 077ed44](docs/results/blob-reads/) passed all three local
 timetable and ticket checks, up from one on a054d0f. Chrome, Edge,
 Firefox and WebKit also passed all three. DashDOM now preserves binary

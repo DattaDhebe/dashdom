@@ -1,0 +1,40 @@
+{
+  "mode": "blob_reads_loopback",
+  "public_corpus_credit": 0,
+  "page_sha256": {
+    "text": "d49c9452dfc57e499471dd1ac1527200f9bfb20f8d2cfdb56dcf911a65fadfc0",
+    "binary": "78b3cbd803d94ffdbea1227101feccd8a3e63d7c632e41089599c243ccacdcae",
+    "preview": "6a55b60279126dc6973583b1459b257fc0891895af1b2bb12cedae6b59371a4b"
+  },
+  "feed_sha256": {
+    "/board.txt": "0232f45a030033b75ebf340a93105e286c9276d703b9f3fe2cff2fe4d4bb7a09",
+    "/board.bin": "b4677c0c8014bbabf6a5b03fe7b544b1e012cfda6f6ca0785172c2f88a7fff58"
+  },
+  "expected_sha256": "b966bc259c6fb48006f2fe1b57d5aeebdf6c487b410e3da18412a2457fa6f411",
+  "binary_sha256": {
+    "dashdom": "ccabbd0ddf1cda1e36661c005518f8e4d10b2c12954770de5bdcd7e2e611f169"
+  },
+  "checks": {
+    "dashdom": {
+      "text": {
+        "phase": "complete",
+        "passed": true,
+        "version": "2.1.1",
+        "requests": 3
+      },
+      "binary": {
+        "phase": "complete",
+        "passed": true,
+        "version": "2.1.1",
+        "requests": 3
+      },
+      "preview": {
+        "phase": "complete",
+        "passed": true,
+        "version": "2.1.1",
+        "requests": 2
+      }
+    }
+  },
+  "passed": true
+}

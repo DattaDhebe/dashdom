@@ -96,6 +96,20 @@ The [raw samples](paired.jsonl.gz) came from a shared Windows host
 with a separate endurance check every minute. Compare builds only
 within this run. The published Windows packages use MSVC.
 
+## Native decoder follow-up
+
+The [Intel macOS job](https://github.com/DattaDhebe/dashdom/actions/runs/53102420737/job/164438149944)
+reported a JavaScript execution failure in the large UTF-8 regression
+test on the earlier implementation. [Build 2eb7660](https://github.com/DattaDhebe/dashdom/commit/2eb76602ec3fb6e02031d7e1ce9aaf06b12d85ec)
+moves whole-body byte decoding into Rust. It keeps the original test,
+the 300 ms script turn limit and the 8 MiB input and output limits.
+
+On Windows the new build passed [all three local workflows](decoder.json)
+and [64/64 public reads](decoder-mcp.json). The same-day
+[Windows v2.1.1 download](../mcp-reads/v2.1.1-2027-01-01.json) also passed
+all 64 public reads. The timing and memory results above apply to the
+earlier pair of builds.
+
 ## Reproduce
 
 From the repository root, use Python 3.11 or later to check the saved
@@ -103,6 +117,7 @@ records and regenerate the illustration in memory.
 
 ```sh
 python -B scripts/test_blob_reads.py
+python -B scripts/check_blob_reads.py --verify docs/results/blob-reads/before.json docs/results/blob-reads/decoder.json
 python -B scripts/check_blob_reads.py --all-browsers --verify docs/results/blob-reads/before.json docs/results/blob-reads/after.json
 python -B scripts/render_timetable_bytes.py --check
 python -B benchmarks/compat/scale.py --sha256 0c94ef0a1d73bff100cb3437d9d53d22db8a6c7bc136deb75ffdb57fa55088b8 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/blob-reads/script-500.json
