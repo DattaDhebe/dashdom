@@ -954,6 +954,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
             "const installMedia = ",
             include_str!("script/media.js"),
             ";\n",
+            "const makeHeaders = ",
+            include_str!("script/headers.js"),
+            ";\n",
             "const installWebSocket = ",
             include_str!("script/web_socket.js"),
             ";\n",
@@ -1201,9 +1204,10 @@ impl Task {
             let _ = network.event_source(request, &origin, &stream).await;
             return json!({"type":"task","id":id,"error":"event stream ended"});
         }
-        match network.fetch(request, Some(&origin), self.xhr).await {
-            Ok((url, status, body)) => json!({
-                "type":"task","id":id,"url":url.as_str(),"status":status,"body":body
+        match network.fetch(request, &origin, self.xhr).await {
+            Ok((reply, info)) => json!({
+                "type":"task","id":id,"url":reply.url.as_str(),"status":reply.status,
+                "body":reply.body,"info":info
             }),
             Err(error) => json!({"type":"task","id":id,"error":error.to_string()}),
         }

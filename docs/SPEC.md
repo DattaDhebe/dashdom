@@ -1303,8 +1303,29 @@ the complete example with different catalogs and both response orders.
   `reader.closed`, `reader.cancel()` and unlocked `stream.cancel()` are
   supported. Cancellation discards only the remaining buffered data for
   that response. User-defined sources, BYOB readers, piping, async iteration,
-  streaming network delivery, raw binary readers, response headers, status
-  text, type and redirect metadata remain unavailable.
+  streaming network delivery and raw binary readers remain unavailable.
+- **Response metadata in development builds.** `Response.headers` is an
+  iterable `Headers` list. Use `get`, `has`, `keys`, `values`, `entries` or
+  `forEach`. Lookups ignore case. Network lists are immutable. Use
+  `new Headers(response.headers)` for an editable copy with `append`,
+  `set` and `delete`. Local `Response` constructors accept `headers` and
+  `statusText`, infer content types for text, JSON and URL-encoded data,
+  and ignore cookie-setting fields. A clone has an independent list.
+  `type` is `basic` for a same-origin fetch and `default` for a constructed
+  response. `redirected` reports whether the transport followed a redirect.
+  HTTP/1 uses the conventional phrase for the status code. HTTP/2 supplies
+  no reason phrase. Custom wire phrases are unavailable.
+- **Network header limits.** Fetch and XHR expose only the final response's
+  `Cache-Control`, `Content-Language`, `Content-Length`, `Content-Type`,
+  `Expires`, `Last-Modified` and `Pragma`. DashDOM uses the seven default
+  [Fetch safelisted names](https://fetch.spec.whatwg.org/#cors-safelisted-response-header-name)
+  even on same-origin requests. Every list allows 128 fields and 16 KiB
+  of names and values combined, counting repetitions. Excess data fails
+  the operation. Arbitrary request headers remain unsupported. For POST
+  requests only the existing restricted content types can be selected.
+  Buffered XHR exposes `responseURL`, `statusText`, `getResponseHeader()`
+  and [`getAllResponseHeaders()`](https://xhr.spec.whatwg.org/#the-getallresponseheaders()-method)
+  at completion. Reopening or aborting clears response metadata.
 - **Document lifecycle.** `document.readyState` starts at `loading` and
   changes to `interactive` before `DOMContentLoaded`. Each state change
   dispatches `readystatechange`. After microtasks and pending dynamic
@@ -1363,7 +1384,7 @@ the complete example with different catalogs and both response orders.
   selector tied to completion to avoid partial results. A timed-out wait
   does not resubmit.
 - **Limits of compatibility.** No complete DOM, browser event ordering, CSS
-  rendering, shared frame contexts, service workers, arbitrary headers or
+  rendering, shared frame contexts, service workers, arbitrary request headers or
   cross-document JavaScript location navigation.
   A click, press, select, edit or fill can trigger navigation within the same turn.
   Cross-document navigation from page startup, timers or network callbacks

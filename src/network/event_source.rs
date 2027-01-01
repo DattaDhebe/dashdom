@@ -48,6 +48,7 @@ impl Network {
                 Destination::Connect,
                 None,
                 Some(stream),
+                None,
             ),
         )
         .await

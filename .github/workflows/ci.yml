@@ -133,6 +133,7 @@ jobs:
           python -B scripts/test_scheduled_callbacks.py
           python -B scripts/test_vue_transition.py
           python -B scripts/test_callback_reports.py
+          python -B scripts/test_angular_http.py
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/test_event_stream.py
           python -B benchmarks/compat/test_dedicated_worker.py
@@ -470,7 +471,9 @@ jobs:
           python -B scripts/check_vue_transition.py target/release/dashdom "$RUNNER_TEMP"
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
-        run: python -B scripts/check_spa_builds.py target/release/dashdom --build
+        run: |
+          python -B scripts/check_spa_builds.py target/release/dashdom --build
+          python -B scripts/check_angular_http.py target/release/dashdom
       - name: Type-check SDK consumers using the pinned SPA compiler
         if: matrix.os == 'ubuntu-24.04'
         env:

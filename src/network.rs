@@ -1,10 +1,12 @@
 //! All page loads and script requests go through the same checked transport.
 mod event_source;
 mod events;
+mod response_headers;
 mod revalidation;
 mod web_socket;
 mod worker;
 pub(crate) use event_source::EventStream;
+use response_headers::FetchInfo;
 pub(crate) use revalidation::StoredDocument;
 pub(crate) use web_socket::{SocketCommand, WebSocket};
 #[cfg(test)]
@@ -369,18 +371,28 @@ impl Network {
     pub async fn fetch(
         &self,
         request: Request,
-        source: Option<&Url>,
+        source: &Url,
         xhr: bool,
-    ) -> Result<(Url, u16, String), BrowserError> {
-        let mut event = self.events.start(&request, source, xhr);
-        let response = self
-            .fetch_for(request, source, Destination::Connect)
-            .await
-            .map(ResponseBody::parts);
+    ) -> Result<(ResponseBody, FetchInfo), BrowserError> {
+        let mut event = self.events.start(&request, Some(source), xhr);
+        let mut info = FetchInfo::default();
+        let response = tokio::time::timeout(
+            REQUEST_TIMEOUT,
+            self.follow(
+                request,
+                Some(source),
+                Destination::Connect,
+                None,
+                None,
+                Some(&mut info),
+            ),
+        )
+        .await
+        .unwrap_or(Err(BrowserError::Timeout));
         if let Some(event) = &mut event {
-            event.finish(response.as_ref().ok().map(|(_, status, _)| *status));
+            event.finish(response.as_ref().ok().map(|reply| reply.status));
         }
-        response
+        response.map(|reply| (reply, info))
     }
 
     pub async fn fetch_for(
@@ -391,7 +403,7 @@ impl Network {
     ) -> Result<ResponseBody, BrowserError> {
         tokio::time::timeout(
             REQUEST_TIMEOUT,
-            self.follow(request, source, kind, None, None),
+            self.follow(request, source, kind, None, None, None),
         )
         .await
         .map_err(|_| BrowserError::Timeout)?
@@ -404,7 +416,7 @@ impl Network {
     ) -> Result<ResponseBody, BrowserError> {
         tokio::time::timeout(
             REQUEST_TIMEOUT,
-            self.follow(request, None, Destination::Document, Some(slot), None),
+            self.follow(request, None, Destination::Document, Some(slot), None, None),
         )
         .await
         .map_err(|_| BrowserError::Timeout)?
@@ -492,6 +504,7 @@ impl Network {
         kind: Destination,
         mut validation: Option<&mut Option<Box<StoredDocument>>>,
         stream: Option<&EventStream>,
+        metadata: Option<&mut FetchInfo>,
     ) -> Result<ResponseBody, BrowserError> {
         let module = matches!(kind, Destination::Module);
         let worker = matches!(kind, Destination::Worker);
@@ -745,6 +758,11 @@ impl Network {
                 if blocked || !content.request(Destination::Ancestor, &target, &target) {
                     return Err(BrowserError::ContentPolicy);
                 }
+            }
+            // Only page fetch and XHR request metadata. Do not forward any
+            // intermediate redirect headers, documents or script sources.
+            if let Some(info) = metadata {
+                *info = FetchInfo::read(&response, redirects > 0)?;
             }
             let body = if let Some(stream) = stream {
                 stream.consume(response, &target).await?;

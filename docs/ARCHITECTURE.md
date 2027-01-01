@@ -648,6 +648,21 @@ tree order, even after a move. The [jQuery check](results/jquery/)
 reorders a list, inserts a parsed card and clicks its button. Code that
 inserts untrusted markup still needs to sanitize it.
 
+### Response metadata
+
+For a page fetch or XHR the [transport](../src/network.rs) follows
+approved requests and [filters the final headers](../src/network/response_headers.rs)
+before serializing any metadata to QuickJS. Seven names pass the filter.
+The worker checks the field count and total bytes before delivering
+the buffered body and metadata together. Intermediate redirects,
+cookie fields and custom headers never enter the page's response list.
+An incomplete body yields an error without a header list.
+
+The [page bindings](../src/script/headers.js) give each clone its own
+list and preserve its mutation rules. The network journal still records
+request outcomes without storing headers. The debugger and MCP response
+shapes are unchanged.
+
 ### Page callbacks
 
 In development builds the [page loop](../src/script.rs) waits for the

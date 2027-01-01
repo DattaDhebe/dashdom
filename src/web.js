@@ -2511,13 +2511,14 @@
     }
     // The host already supplies bounded UTF-8 text. A clone shares only
     // immutable data and cancellation, never the consumed flag.
+    const headerLists = makeHeaders(refusal);
     const responses = new WeakMap(), streams = new WeakMap(), readers = new WeakMap();
-    function initResponse(target, status, body, url = "", signal = null) {
+    function initResponse(target, meta, body, signal = null) {
         // A null stream means a response without a body. A consumed body
         // still exposes its original stream, even after releasing the text.
         // Stream data never references its own WeakMap key.
         const data = {body, signal, used:false, offset:0, reader:null, error:undefined};
-        responses.set(target, {status, url, data, stream:body === null ? null : undefined});
+        responses.set(target, {meta, data, stream:body === null ? null : undefined});
         return target;
     }
     function nullBody(status) {
@@ -2648,33 +2649,43 @@
         finishBody(state);
         return body.startsWith("\uFEFF") ? body.slice(1) : body;
     }
+    function localResponse(target, body, init, type) {
+        if (init != null && typeof init !== "object" && typeof init !== "function")
+            throw new TypeError("expected response options");
+        const value = init?.status;
+        const status = value === undefined ? 200 : (+value & 0xffff);
+        if (status < 200 || status > 599) throw new RangeError("invalid response status");
+        const reason = init?.statusText;
+        const statusText = reason === undefined ? "" : headerLists.bytes(reason);
+        if (/[\x00-\x08\x0a-\x1f\x7f]/.test(statusText)) throw new TypeError("invalid status text");
+        if (body !== null) {
+            if (nullBody(status)) throw new TypeError("status cannot have a body");
+            if (body instanceof URLSearchParams) type = "application/x-www-form-urlencoded;charset=UTF-8";
+            else if (typeof body !== "string") throw new TypeError("expected a string or URLSearchParams");
+            else if (!type) type = "text/plain;charset=UTF-8";
+            body = String(body).replace(/[\uD800-\uDFFF]/gu, "\uFFFD");
+        }
+        const headers = headerLists.local(init?.headers, type);
+        return initResponse(target, {status, statusText, headers, type:"default", url:"", redirected:false}, body);
+    }
     class Response {
         constructor(body = null, init = {}) {
-            if (init != null && typeof init !== "object" && typeof init !== "function")
-                throw new TypeError("expected response options");
-            if (init?.headers !== undefined || init?.statusText !== undefined)
-                throw new TypeError("response headers and status text unavailable");
-            const value = init?.status;
-            const status = value === undefined ? 200 : (+value & 0xffff);
-            if (status < 200 || status > 599) throw new RangeError("invalid response status");
-            if (body !== null) {
-                if (nullBody(status)) throw new TypeError("status cannot have a body");
-                if (typeof body !== "string" && !(body instanceof URLSearchParams))
-                    throw new TypeError("expected a string or URLSearchParams");
-                body = String(body).replace(/[\uD800-\uDFFF]/gu, "\uFFFD");
-            }
-            initResponse(this, status, body);
+            localResponse(this, body, init);
         }
         static json(value, init) {
             const body = stringify(value);
             if (body === undefined) throw new TypeError("expected a JSON value");
-            return new Response(body, init);
+            return localResponse(Object.create(Response.prototype), body, init, "application/json");
         }
         get [Symbol.toStringTag]() { return "Response"; }
-        get url() { return responses.get(this).url; }
-        get status() { return responses.get(this).status; }
+        get url() { return responses.get(this).meta.url; }
+        get redirected() { return responses.get(this).meta.redirected; }
+        get type() { return responses.get(this).meta.type; }
+        get headers() { return responses.get(this).meta.headers; }
+        get status() { return responses.get(this).meta.status; }
+        get statusText() { return responses.get(this).meta.statusText; }
         get ok() {
-            const {status} = responses.get(this);
+            const {status} = responses.get(this).meta;
             return status >= 200 && status < 300;
         }
         get body() {
@@ -2694,8 +2705,9 @@
                 streams.set(state.stream, {reader:true});
                 state.stream = undefined;
             }
-            const {status, url, data} = state;
-            return initResponse(Object.create(Response.prototype), status, data.body, url, data.signal);
+            const {meta, data} = state;
+            return initResponse(Object.create(Response.prototype),
+                {...meta, headers:headerLists.clone(meta.headers)}, data.body, data.signal);
         }
         async text() { return readResponse(this); }
         async json() { return parse(readResponse(this)); }
@@ -2850,8 +2862,12 @@
             if (!["GET","POST"].includes(method)) throw new TypeError("unsupported method");
             if (options.body instanceof FormData) throw new TypeError("multipart forms unavailable");
             const encoding = options.body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "";
+            // Only Content-Type passes to the existing restricted POST transport.
+            const fields = options.headers;
+            const contentType = fields instanceof headerLists.Headers ? fields.get("content-type") :
+                fields?.["Content-Type"] || fields?.["content-type"];
             const request = {url:invoke("resolveURL", -1, url), post:method === "POST", body:String(options.body ?? ""),
-                content_type:String(options.headers?.["Content-Type"] || options.headers?.["content-type"] || encoding)};
+                content_type:String(contentType || encoding)};
             const signal = signalState(options.signal);
             if (signal?.reason !== undefined) return reject(signal.reason);
             const cancel = reason => {
@@ -2862,10 +2878,11 @@
             const id = enqueue({request, xhr, cancellable:!!signal}, result => {
                 signal?.algorithms.delete(cancel);
                 if (result.error) return reject(refusal(new TypeError(result.error)));
-                const {url, status, body} = result;
-                if (xhr) return resolve({status, body});
-                resolve(initResponse(Object.create(Response.prototype), status,
-                    nullBody(status) ? null : body, url.split("#", 1)[0], signal));
+                const {url, status, body, info} = result;
+                const meta = {url:url.split("#", 1)[0], status, type:"basic", redirected:info.redirected,
+                    statusText:info.statusText, headers:headerLists.received(info.headers)};
+                if (xhr) return resolve({meta, body});
+                resolve(initResponse(Object.create(Response.prototype), meta, nullBody(status) ? null : body, signal));
             });
             signal?.algorithms.add(cancel);
         });
@@ -2874,10 +2891,11 @@
     }
     // Reopening an XHR silently cancels its previous send. Its queued promise
     // handlers must not report a stale error or overwrite the new response.
-    const xhrRequests = new WeakMap();
+    const xhrRequests = new WeakMap(), xhrResponses = new WeakMap();
     function resetRequest(xhr) {
         const controller = xhrRequests.get(xhr);
         xhrRequests.delete(xhr);
+        xhrResponses.delete(xhr);
         controller?.abort();
         xhr.status = 0;
         xhr.response = null;
@@ -2893,6 +2911,21 @@
             this.dispatchEvent(new Event("readystatechange"));
         }
         setRequestHeader(key, value) { this.headers[key] = value; }
+        get responseURL() { return xhrResponses.get(this)?.url ?? ""; }
+        get statusText() { return xhrResponses.get(this)?.statusText ?? ""; }
+        getResponseHeader(name) {
+            if (!arguments.length) throw new TypeError("expected header name");
+            const key = headerLists.bytes(name);
+            if (!/^[a-zA-Z-]+$/.test(key)) return null;
+            return xhrResponses.get(this)?.headers.get(key) ?? null;
+        }
+        getAllResponseHeaders() {
+            const headers = xhrResponses.get(this)?.headers;
+            if (!headers) return "";
+            let text = "";
+            for (const [key, value] of headers) text += key + ": " + value + "\r\n";
+            return text;
+        }
         send(body) {
             if (this.readyState !== 1 || xhrRequests.has(this))
                 throw new DOMException("Request is not ready to send.", "InvalidStateError");
@@ -2907,7 +2940,8 @@
                 if (this.responseType === "json") {
                     try { this.response = parse(response.body); } catch { this.response = null; }
                 }
-                this.status = response.status;
+                xhrResponses.set(this, response.meta);
+                this.status = response.meta.status;
                 this.finish("load");
             }, () => {
                 if (xhrRequests.get(this) !== controller) return;
@@ -3242,7 +3276,7 @@
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){}, getComputedStyle,
-        Storage, fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
+        Storage, fetch, Headers:headerLists.Headers, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         requestAnimationFrame, cancelAnimationFrame, Performance, performance,
         IdleDeadline, PageTransitionEvent,

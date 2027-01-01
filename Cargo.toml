@@ -13,6 +13,7 @@ include = [
     "/src/**/*.rs",
     "/src/web.js",
     "/src/script/copy_record.js",
+    "/src/script/headers.js",
     "/src/script/indexed.js",
     "/src/script/locale.js",
     "/src/script/media.js",
