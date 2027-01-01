@@ -1002,14 +1002,16 @@ impl PageLoop {
 struct Installer {
     web: Vec<u8>,
     ranges: Vec<u8>,
+    channels: Vec<u8>,
 }
 
 enum Binding {
     Web,
     Ranges,
+    Channels,
 }
 
-// Compile both bundled modules under the same limits. The short-lived
+// Compile the bundled modules under the same limits. The short-lived
 // compiler has no host bindings and runs no JS.
 fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
     let compiler = Runtime::new()?;
@@ -1070,6 +1072,10 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
                 "dashdom:ranges",
                 concat!("export default ", include_str!("script/ranges.js")),
             )?,
+            channels: compile(
+                "dashdom:channels",
+                concat!("export default ", include_str!("script/channels.js")),
+            )?,
         })
     })
 }
@@ -1083,13 +1089,14 @@ impl Installer {
         let bytes = match binding {
             Binding::Web => &self.web,
             Binding::Ranges => &self.ranges,
+            Binding::Channels => &self.channels,
         };
         // SAFETY: The compiler uses bundled sources and this QuickJS build.
         // The immutable bytes outlive every page. No page data, files or
         // network responses can supply a bytecode buffer.
         let module = unsafe { Module::load(ctx, bytes)? };
         let (module, ready) = module.eval()?;
-        // Both exports are synchronous. First use can be inside a page
+        // All exports are synchronous. First use can be inside a page
         // callback, where draining pending jobs would run other code early.
         ready.result::<()>().ok_or(rquickjs::Error::WouldBlock)??;
         module.get("default")
@@ -1111,6 +1118,12 @@ fn browser_installer<'js>(
         "loadRanges",
         Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
             installer.load(ctx, Binding::Ranges)
+        })?,
+    )?;
+    host.set(
+        "loadChannels",
+        Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
+            installer.load(ctx, Binding::Channels)
         })?,
     )?;
     installer.load(ctx.clone(), Binding::Web)
@@ -1358,6 +1371,15 @@ mod tests {
 
     #[test]
     fn deferred_range_bytecode_is_absent_from_the_initial_runtime() {
+        check_deferred_module("loadRanges", "Range");
+    }
+
+    #[test]
+    fn deferred_channel_bytecode_is_absent_from_the_initial_runtime() {
+        check_deferred_module("loadChannels", "MessageChannel");
+    }
+
+    fn check_deferred_module(loader: &str, name: &str) {
         let runtime = Runtime::new().unwrap();
         runtime.set_memory_limit(HEAP_BYTES);
         let context = Context::full(&runtime).unwrap();
@@ -1368,12 +1390,12 @@ mod tests {
             ctx.globals().set("host", host).unwrap();
         });
         // Hold the same core module and host throughout. Measure only the
-        // extra module, before its factory creates classes or live ranges.
+        // extra module, before its factory creates classes or live objects.
         runtime.run_gc();
         let before = runtime.memory_usage();
         context.with(|ctx| {
             let host: Function = ctx.globals().get("host").unwrap();
-            let load: Function = host.get("loadRanges").unwrap();
+            let load: Function = host.get(loader).unwrap();
             let factory: Function = load.call(()).unwrap();
             ctx.globals().set("factory", factory).unwrap();
         });
@@ -1382,7 +1404,7 @@ mod tests {
         assert!(after.js_func_count > before.js_func_count);
         assert!(after.js_func_code_size > before.js_func_code_size);
         println!(
-            "Range module: {} additional functions, {} code bytes, {} additional QuickJS heap bytes",
+            "{name} module: {} additional functions, {} code bytes, {} additional QuickJS heap bytes",
             after.js_func_count - before.js_func_count,
             after.js_func_code_size - before.js_func_code_size,
             after.memory_used_size - before.memory_used_size

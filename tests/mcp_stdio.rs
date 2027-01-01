@@ -5,6 +5,8 @@ mod auxiliary_documents;
 mod blob;
 #[path = "mcp_stdio/blob_fetch.rs"]
 mod blob_fetch;
+#[path = "mcp_stdio/channels.rs"]
+mod channels;
 #[path = "mcp_stdio/content.rs"]
 mod content;
 #[path = "mcp_stdio/cors.rs"]

@@ -139,6 +139,7 @@ jobs:
           python -B scripts/test_angular_http.py
           python -B scripts/test_check_lit.py
           python -B scripts/test_blob_reads.py
+          python -B scripts/test_message_channels.py
           python -B scripts/check_worker_blobs.py --verify docs/results/worker-blobs/before.json docs/results/worker-blobs/after.json
           python -B integrations/cdp/matrix/results.py docs/results/worker-blobs/playwright.json --require-target
           python -B benchmarks/compat/scale.py --sha256 b940f614ba61f83f10d3fb60eb867c91668a98ed494da6b6eb1ad4dea18b100d --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/worker-blobs/script-500.json
@@ -507,6 +508,7 @@ jobs:
               "https://registry.npmjs.org/$name/-/$file" -o "$RUNNER_TEMP/$file"
           done
           python -B scripts/check_frameworks.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_react_channels.py --dashdom target/release/dashdom --packages "$RUNNER_TEMP"
           python -B scripts/check_jquery.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_jquery_ready.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_scheduled_callbacks.py --dashdom target/release/dashdom
@@ -514,6 +516,7 @@ jobs:
           python -B scripts/check_lit.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_blob_reads.py target/release/dashdom
           python -B scripts/check_worker_blobs.py --dashdom target/release/dashdom
+          python -B scripts/check_message_channels.py --dashdom target/release/dashdom
           python -B scripts/check_date_reads.py target/release/dashdom
           python -B scripts/check_frame_reads.py target/release/dashdom
           python -B scripts/check_media_fallback.py target/release/dashdom

@@ -14,7 +14,7 @@
     }
     let address = parse(locationJSON);
     const mutationTargets = new Map(), customDefinitions = new Map();
-    let frameSeen = false, rangeAPI;
+    let frameSeen = false, rangeAPI, channelAPI;
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "", splice) {
@@ -167,7 +167,8 @@
         // Each phase takes a new snapshot. Removals still affect this snapshot.
         const list = listeners.get(current === globalThis ? windowEvents : current).get(event.type);
         const pending = list ? [...list] : [];
-        if (!capture) {
+        // MessagePort handlers use the listener list to keep registration order.
+        if (!capture && !(event.type === "message" && channelAPI?.isPort(current))) {
             const name = "on" + event.type;
             let handler = current[name];
             if (javascript && handler === undefined && current instanceof Element &&
@@ -3102,17 +3103,45 @@
     function fetch(url, options = {}) {
         return requestResource(url, options ?? {}, false);
     }
+    const portEvent = {};
     class MessageEvent extends Event {
-        constructor(type, init = {}) {
+        constructor(type, init = {}, delivery = null) {
             super(type, init);
+            const ports = delivery === portEvent ? init.ports : Array.from(init.ports ?? []);
+            if (ports.some(port => !channelAPI?.isPort(port)))
+                throw new TypeError("expected message ports");
             Object.defineProperties(this, {
-                data:{value:init.data ?? null, enumerable:true},
+                data:{value:delivery === portEvent ? init.data : init.data ?? null, enumerable:true},
                 origin:{value:String(init.origin ?? ""), enumerable:true},
                 lastEventId:{value:String(init.lastEventId ?? ""), enumerable:true},
                 source:{value:null, enumerable:true},
-                ports:{value:Object.freeze([]), enumerable:true}
+                ports:{value:Object.freeze(ports), enumerable:true}
             });
         }
+    }
+    const detachBuffer = Function.prototype.call.bind(ArrayBuffer.prototype.transfer);
+    let loadingChannels = false;
+    function channelBindings() {
+        if (channelAPI) return channelAPI;
+        if (loadingChannels) throw new TypeError("Recursive channel initialization");
+        loadingChannels = true;
+        try {
+            channelAPI = host.loadChannels()({
+                EventTarget, DOMException, enqueue, cancelTask, refusal, Blob:blobs.Blob,
+                typedName, typedFields, dataFields, bufferLength, detachBuffer,
+                message:(data, ports) => new MessageEvent("message", {data, ports}, portEvent)
+            });
+            return channelAPI;
+        } finally {
+            loadingChannels = false;
+        }
+    }
+    for (const name of ["MessageChannel", "MessagePort", "structuredClone"]) {
+        Object.defineProperty(globalThis, name, {
+            configurable:true,
+            get() { return channelBindings()[name]; },
+            set(value) { Object.defineProperty(this, name, {configurable:true, writable:true, value}); }
+        });
     }
     const {WebSocket, CloseEvent} = installWebSocket({
         observing, rejectObservation, EventTarget, MessageEvent, Event, DOMException,
