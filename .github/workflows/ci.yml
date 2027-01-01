@@ -128,6 +128,7 @@ jobs:
           python -B benchmarks/compat/test_web_api.py
           python -B benchmarks/compat/test_wpt_encoding.py
           python -B scripts/test_compare_builds.py
+          python -B scripts/test_check_jquery.py
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/test_event_stream.py
           python -B benchmarks/compat/test_dedicated_worker.py
@@ -193,6 +194,8 @@ jobs:
           python -B benchmarks/compat/scale.py --sha256 c95c656a266c7a76f7e5a15f873f0243a78bc0fa3e1f88f5bd97b0dd39e68608 --sessions 500 --check docs/results/static-sessions/scale-500-a66b029.json
           python -B benchmarks/compat/scale.py --sha256 fc16f5e937ff9a411940bb1614ffdf88da3c506981834e2b502dcf6ff17d5956 --sessions 100 --check docs/results/static-sessions/scale-100-4275478.json
           python -B benchmarks/compat/scale.py --sha256 fc16f5e937ff9a411940bb1614ffdf88da3c506981834e2b502dcf6ff17d5956 --sessions 500 --check docs/results/static-sessions/scale-500-4275478.json
+          python -B benchmarks/compat/scale.py --sha256 1e38aa5743fcd23c70f2f6430578e1eaeb40ca6c86eca0922c7b0eaa15d441a9 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/jquery/script-500.json
+          python -B integrations/cdp/matrix/results.py docs/results/jquery/playwright.json --require-target
           python -B benchmarks/compat/test_seven_day.py --dashdom target/release/dashdom --version "$(target/release/dashdom --version | cut -d' ' -f2)" -v
           python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom

@@ -24,16 +24,24 @@ class Run(NamedTuple):
     commit: str
     run_id: str
     version: str
+    wider: bool = False
+    development: bool = False
 
 
-LATEST = "256471c"
+# Register studies in chronological order. Different development builds may
+# share an executable version, so each keeps its own revision and workflow.
 RUNS = {
     "baseline": Run("strict", "c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "dashdom 1.0.0"),
     "recovery": Run("recover", "5fd2016614fc68da1b371757b56802a16b21cbc5", "52583230696", "dashdom 1.0.0"),
     "ac42533": Run("recover", "ac42533ee5f6c7c11bc69b7c962b7e6a1ad25a02", "52731477219", "dashdom 2.0.0"),
-    "988061b": Run("recover", "988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "dashdom 2.0.1"),
-    LATEST: Run("recover", "256471ca8286b02925fb50db7a232bc8cae17845", "53018902031", "dashdom 2.1.1"),
+    "988061b": Run("recover", "988061b09bb71f1d93e01fd607a937331a406894", "52761524248", "dashdom 2.0.1",
+                   wider=True),
+    "256471c": Run("recover", "256471ca8286b02925fb50db7a232bc8cae17845", "53018902031", "dashdom 2.1.1",
+                   wider=True, development=True),
+    "bbfa588": Run("recover", "bbfa5881ae2c3f6584de22ce5434df531acbf03b", "53027280276", "dashdom 2.1.1",
+                   wider=True, development=True),
 }
+LATEST = next(reversed(RUNS))
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
 # Redacted reports omit the original page text. Recomputing totals cannot
 # independently detect a changed phrase match. Pin the reviewed bytes too.
@@ -43,6 +51,7 @@ INTEGRITY = {
     "ac42533": "sha256-0TNe2vsK4ZJqlfuTjTFYCNioFmrp9KKPudpOMkLCzW0=",
     "988061b": "sha256-sG6GMlTgp7tuqCNNTZjQ8P8U5J5OOPoWIL4rC3zE0K0=",
     "256471c": "sha256-mwdhHLJGeQWQhPzdKwfIfKKlFLv9wv0ixtJSoR4rjRk=",
+    "bbfa588": "sha256-HRmLFDrx33ohSzN9DW4IIwIqGaE1zL7PtPikOtZYdkg=",
 }
 
 
@@ -130,9 +139,11 @@ def check_ui(reports, chromium):
                     assert hosts == [row["id"] for row in report["cases"]]
                     assert page.locator("#score").text_content() == f'{report["summary"]["matched"]}/100'
                     assert "clean" in page.locator("#score").get_attribute("aria-label")
-                    assert report["version"].split()[1] in page.locator("#stamp").text_content()
-                    assert ("wider" in page.locator("#note").text_content()) == (name in {"988061b", "256471c"})
-                    assert ("Development" in page.locator("#stamp").text_content()) == (name == "256471c")
+                    stamp = page.locator("#stamp").text_content()
+                    assert report["version"].split()[1] in stamp and report["github_sha"][:7] in stamp
+                    assert ("wider" in page.locator("#note").text_content()) == RUNS[name].wider
+                    assert ("Development" in stamp) == RUNS[name].development
+                    assert page.locator("#strip").evaluate("bar => bar.getAnimations({subtree:true}).length") == 0
                     assert page.locator("#run").get_attribute("href") == (
                         "https://github.com/DattaDhebe/dashdom/actions/runs/" + report["github_run_id"])
                     assert page.locator("#raw").evaluate("a => a.href") == origin + f"results/web-reads/{name}.json"

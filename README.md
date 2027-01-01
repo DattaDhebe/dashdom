@@ -406,8 +406,9 @@ the original answers, including the desktop bundle link shown before
 the download page changed. After the update, the same binary passed
 [all 64 checks again](docs/results/mcp-reads/v2.1.1-updated.json) with the
 new bundle version as the only change to the expected answers.
-Only DashDOM ran again. Both the [document API build](docs/results/document-256471c/mcp.json)
-and the [startup optimization](docs/results/page-startup/) retained all 64 passes.
+Only DashDOM ran again. The [document API build](docs/results/document-256471c/mcp.json),
+[startup optimization](docs/results/page-startup/) and
+[HTML parser build](docs/results/jquery/mcp.json) each retained all 64 passes.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
@@ -415,24 +416,33 @@ and the [startup optimization](docs/results/page-startup/) retained all 64 passe
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
 
+### Parsing HTML with jQuery
+
+The development build on `main` can parse HTML in a separate document,
+move nodes into the live page and compare their order. In a
+[local test with jQuery 3.7.1 and 4.0.0](docs/results/jquery/), DashDOM
+and Chrome both put three stops in the expected order and read the
+route after clicking a button. The previous build failed before the
+click in both versions. [See the supported HTML APIs](docs/SPEC.md#parsing-html-into-a-separate-document).
+
 ### Public reads with JavaScript
 
-The [development build after v2.1.1](docs/results/web-reads/#development-build-256471c)
-found **18 clean matches, 45 partial matches and 37 misses or unavailable
-pages** across 100 sites. All 63 matched phrases were present in the
+The [development build bbfa588](docs/results/web-reads/#development-build-bbfa588)
+found **16 clean matches, 43 partial matches and 41 misses or unavailable
+pages** across 100 sites. All 59 matched phrases were present in the
 original HTML. The broader website compatibility target remains unverified.
 
-[![Each mark represents a site. Of 100 reads, 18 matched cleanly, 45 matched after a script issue and 37 missed or were unavailable.](assets/public-reads-256471c.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=256471c)
+[![Each mark represents a site. Of 100 reads, 16 matched cleanly, 43 matched after a script issue and 41 missed or were unavailable.](assets/public-reads-bbfa588.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=bbfa588)
 
-[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=256471c) ·
-[Compare with v2.0.1](docs/results/web-reads/#development-build-256471c) ·
-[Download the results](docs/results/web-reads/256471c.json)
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=bbfa588) ·
+[Compare with 256471c](docs/results/web-reads/#development-build-bbfa588) ·
+[Download the results](docs/results/web-reads/bbfa588.json)
 
-Rust, Ruby and Fedora moved from partial to clean reads. GNU had a
-request failure after a clean read in v2.0.1. Each run used fresh
-responses. With [the same local Rust Book files](docs/results/document-256471c/),
-the development build and Chrome both found the active chapter and
-theme. The previous release stopped on a JavaScript error.
+The previous run had 18 clean matches. Arch Linux had a request
+failure and Hindi Wikipedia reported a JavaScript error. Each run used
+fresh responses. The [Rust Book](docs/results/document-256471c/) and
+[jQuery](docs/results/jquery/) tests use fixed local files to isolate
+changes in how DashDOM runs JavaScript.
 
 The [300-task study](benchmarks/compat/ROSTER.md) adds two questions.
 Can JavaScript produce an answer missing from the original HTML? Can

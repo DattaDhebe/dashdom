@@ -1,0 +1,44 @@
+{
+  "mode": "jquery_loopback",
+  "public_corpus_credit": 0,
+  "page_sha256": "b3c3ae4c47ac7942f1942ecb44ad72e50253c05748dc649ef0445391a33e1c37",
+  "archives_sha256": {
+    "3.7.1": "68a9f787516da47c680e09c187bcbac4536b6f85d90eb882844e12919e583f53",
+    "4.0.0": "7ac123e4992439dc6a966cb4444fceb7f4698db94904a1256df542d5deb80f59"
+  },
+  "binary_sha256": {
+    "dashdom": "0c88110ba9cb846178650d52851453b1cba5c1d22605a3d866f058ec5f5f3712",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
+  },
+  "checks": {
+    "3.7.1": {
+      "dashdom": {
+        "phase": "scripted",
+        "passed": false,
+        "version": "2.1.1",
+        "requests": 3
+      },
+      "chrome": {
+        "phase": "complete",
+        "passed": true,
+        "version": "159.0.8154.112",
+        "requests": 3
+      }
+    },
+    "4.0.0": {
+      "dashdom": {
+        "phase": "scripted",
+        "passed": false,
+        "version": "2.1.1",
+        "requests": 3
+      },
+      "chrome": {
+        "phase": "complete",
+        "passed": true,
+        "version": "159.0.8154.112",
+        "requests": 3
+      }
+    }
+  },
+  "passed": false
+}

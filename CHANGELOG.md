@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Page scripts can parse HTML with `DOMParser`, create a separate HTML
+  document and copy or move nodes into the page. `compareDocumentPosition`
+  follows the current tree order. The [jQuery check](docs/results/jquery/)
+  now passes with 3.7.1 and 4.0.0. XML parsing remains unsupported.
 - The [concurrency test](benchmarks/compat/SCALE.md) now accepts
   `--javascript`. A [Windows trial](docs/results/page-startup/#500-simultaneous-tabs)
   checked 500 live scripted tabs across 20 processes on one machine.

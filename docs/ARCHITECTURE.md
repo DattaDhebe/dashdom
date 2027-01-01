@@ -197,12 +197,12 @@ resolved promises from its 64-entry buffer, it stops recovering module
 rejections for the page. See the
 [module rules](SPEC.md#javascript-modules) for eligible errors.
 
-The [dashboard](compatibility.html) reads one of five archived runs.
+The [dashboard](compatibility.html) reads one of six archived runs.
 Each download specifies the reviewed report's SHA-256 for browsers
 that enforce fetch integrity. The offline check verifies the same bytes.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each
 run ID, source revision, script policy and ordered task list, then
-recomputes the counts. The [site comparison](results/web-reads/#development-build-256471c)
+recomputes the counts. The [site comparison](results/web-reads/#development-build-bbfa588)
 uses the same hosts in consecutive recovery runs. Opening the dashboard
 contacts none of the tested sites. The headline excludes partial matches.
 
@@ -611,6 +611,33 @@ Writing a URL component updates the original node through the attribute
 mutation path. Requests still pass the network checks when navigation
 actually begins. The [Rust Book replay](../benchmarks/compat/#rust-book-navigation-and-theme)
 exercises these paths with the installed documentation.
+
+### Parsing HTML outside the active page
+
+In the development build, [DOMParser and createHTMLDocument](SPEC.md#parsing-html-into-a-separate-document)
+give a script a separate document to inspect. The [Rust implementation](../src/document/auxiliary.rs)
+charges the source, URL and nodes to the page's existing mutation budget.
+It stores the parsed tree under a separate document root in the same
+arena. Parsing runs no scripts and issues no network requests.
+
+```mermaid
+flowchart TD
+    HTML[HTML string] --> Parser[HTML parser]
+    Parser --> Root[Separate document root]
+    Root -->|Read| Fields[Text and resolved links]
+    Root -->|importNode| Copy[Copy with new handles]
+    Root -->|adoptNode| Move[Detach and keep handles]
+    Copy -->|Insert| Page[Active document]
+    Move -->|Insert| Page
+    Page -->|Agent click| Handler[Page event handler]
+```
+
+A node can be connected to either document. Agent actions require the
+active root. Moving a subtree changes its owner and base URL while
+preserving JavaScript references. Comparing nodes follows the current
+tree order, even after a move. The [jQuery check](results/jquery/)
+reorders a list, inserts a parsed card and clicks its button. Code that
+inserts untrusted markup still needs to sanitize it.
 
 ### JavaScript startup
 

@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from check_read_dashboard import validate
+from check_read_dashboard import RUNS, validate
 
 GROUPS = {
     "language": "Languages", "web": "Web tools", "infra": "Infrastructure",
@@ -17,10 +17,8 @@ GROUPS = {
     "multilingual": "Multilingual",
 }
 REPORTS = {
-    "recovery": ROOT / "assets/public-reads.svg",
-    "ac42533": ROOT / "assets/public-reads-ac42533.svg",
-    "988061b": ROOT / "assets/public-reads-988061b.svg",
-    "256471c": ROOT / "assets/public-reads-256471c.svg",
+    name: ROOT / "assets" / ("public-reads.svg" if name == "recovery" else f"public-reads-{name}.svg")
+    for name, study in RUNS.items() if study.policy == "recover"
 }
 
 
@@ -30,11 +28,13 @@ def render(report):
         raise ValueError("Expected ten distinct groups of ten sites")
     summary = report["summary"]
     matched, partial = summary["matched"], summary["partial_matches"]
-    wider = report["github_sha"][:7] in {"988061b", "256471c"}
-    policy = "v2.0.1 · Recovery with wider diagnostics" if wider else "JavaScript on · Recovery enabled"
-    if report["github_sha"].startswith("256471c"):
+    study = next(run for run in RUNS.values() if run.commit == report["github_sha"])
+    policy = "JavaScript on · Recovery enabled"
+    if study.development:
         policy = "Development · Recovery enabled"
-    clean = "No recorded script issue" if wider else "No recorded startup failure"
+    elif study.wider:
+        policy = f"v{study.version.split()[1]} · Recovery with wider diagnostics"
+    clean = "No recorded script issue" if study.wider else "No recorded startup failure"
     missed = len(rows) - matched - partial
     prior = summary["already_in_html"] + summary["partial_already_in_html"]
     caption = f"{prior} of {matched + partial} matched phrases were in the original HTML."
@@ -87,8 +87,11 @@ text{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;fill:#fff6e2}}
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--run", choices=REPORTS, help="limit output to a single recorded study")
     args = parser.parse_args()
     for name, path in REPORTS.items():
+        if args.run and args.run != name:
+            continue
         report = validate(ROOT / f"docs/results/web-reads/{name}.json", "recover")
         content = render(report)
         if args.check:

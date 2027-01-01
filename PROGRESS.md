@@ -4,6 +4,19 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build bbfa588](docs/results/jquery/) passed a scripted click with both
+jQuery 3.7.1 and 4.0.0, matching Chrome. It retained 64/64 MCP reads,
+987/987 URL cases and 116/117 Playwright operations in each client.
+All [six platform jobs](https://github.com/DattaDhebe/dashdom/actions/runs/53027280263)
+passed. The 500-tab scripted trial peaked at 842.9 MiB across 20 worker
+working sets. On the separate 20-task workload, time was within the
+measured variation and sampled private memory rose from 8.20 to 8.59 MiB.
+
+The [sixth public run](docs/results/web-reads/#development-build-bbfa588)
+recorded 16 clean matches, 43 partial matches and 41 other outcomes.
+The two previously clean sites that dropped out were Arch Linux and
+Hindi Wikipedia. All 59 matches were already in the HTML.
+
 [Build 256471c](docs/results/document-256471c/) read the active chapter
 and selected theme from a local Rust Book installation. It retained all
 64 MCP checks. On [100 public sites](docs/results/web-reads/#development-build-256471c)

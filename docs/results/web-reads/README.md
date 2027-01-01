@@ -2,6 +2,46 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## Development build bbfa588
+
+The [sixth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53027280276)
+tested [bbfa588](https://github.com/DattaDhebe/dashdom/commit/bbfa5881ae2c3f6584de22ce5434df531acbf03b)
+on 31 December 2026 UTC. Both development builds report version 2.1.1.
+The [recording](bbfa588.json) identifies the source commit and executable.
+The same 100 tasks ran with the same selectors, phrases, request limits
+and script recovery policy. [Inspect each site](https://dattadhebe.github.io/dashdom/compatibility.html?run=bbfa588).
+
+![Of 100 sites, 16 matched cleanly, 43 matched after a script issue and 41 missed or were unavailable.](../../../assets/public-reads-bbfa588.svg)
+
+DashDOM captured 82 original HTML responses. Of the 78 containing the
+requested phrase, 16 matched cleanly, 43 matched after script issues
+and 19 failed to return the requested phrase. All 59 matches were
+already present in the HTML. No clean match required JavaScript.
+
+| Result on 256471c | Now clean | Now partial | Now missed or unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 16 | 0 | 2 | 18 |
+| Partial | 0 | 40 | 5 | 45 |
+| Missed or unavailable | 0 | 3 | 34 | 37 |
+| **Total** | **16** | **43** | **41** | **100** |
+
+Of the two lost clean reads, Arch Linux failed at the access request
+and Hindi Wikipedia reported a JavaScript error. Go, MIT OpenCourseWare,
+Mexico's government portal and WHO also reported JavaScript errors
+after partial reads. Ubuntu timed out. Preact, Brazil's government portal
+and Le Monde moved to partial matches.
+
+All five sites that went from a match to a JavaScript error returned
+HTTP 200 and contained the expected text in the HTML. Mexico's portal
+failed during initialization. The other four passed initialization
+before the error. Across all 12 JavaScript errors, five occurred during
+initialization and seven after it. The recording omits error messages.
+
+Each run fetched fresh responses. The counts alone cannot isolate the
+effect of the engine changes. The separate [jQuery comparison](../jquery/)
+keeps the local page and library bytes fixed and requires a scripted
+result after a click. It contributes no points to this study.
+
 ## Development build 256471c
 
 The [fifth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53018902031)

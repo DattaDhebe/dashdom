@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 from unittest.mock import Mock
@@ -22,11 +23,24 @@ class ReadReports(unittest.TestCase):
         path.read_bytes.return_value = (json.dumps(self.report, indent=2) + "\n").encode()
         return dashboard.validate(path, "recover")
 
-    def test_historical_reports_still_validate(self):
+    def test_dashboard_links_and_integrity_match_all_registered_studies(self):
         self.assertEqual(set(dashboard.INTEGRITY), set(dashboard.RUNS))
         html = (dashboard.DOCS / "compatibility.html").read_text(encoding="utf-8")
-        for key, integrity in dashboard.INTEGRITY.items():
-            self.assertIn(f'"{key}": "{integrity}"', html)
+        links = re.findall(r'<a href="\?run=(\w+)" id="\1">', html)
+        self.assertEqual(links, list(reversed(dashboard.RUNS)))
+        self.assertIn(f'id="raw" href="results/web-reads/{dashboard.LATEST}.json"', html)
+        pins = json.loads(re.search(r'const integrity = (\{.*?\n\});', html, re.S)[1])
+        self.assertEqual(pins, dashboard.INTEGRITY)
+        studies = json.loads(re.search(r'const runs = (\{.*?\n\});', html, re.S)[1])
+        self.assertEqual(set(studies), set(dashboard.RUNS))
+        for name, run in dashboard.RUNS.items():
+            with self.subTest(name=name):
+                flags = {key: True for key in ("wider", "development") if getattr(run, key)}
+                record = [run.commit, run.run_id, run.policy, run.version]
+                self.assertEqual(studies[name], record + ([flags] if flags else []))
+                dashboard.validate(self.folder / f"{name}.json", run.policy)
+
+    def test_historical_reports_still_validate(self):
         for name, policy, count in (("baseline", "strict", 17), ("recovery", "recover", 16)):
             with self.subTest(name=name):
                 report = dashboard.validate(self.folder / f"{name}.json", policy)
@@ -93,7 +107,6 @@ class ReadReports(unittest.TestCase):
                 self.report[field] = original
 
     def test_document_build_keeps_the_100_site_denominator(self):
-        self.assertEqual(dashboard.LATEST, "256471c")
         previous = dashboard.validate(self.folder / "988061b.json", "recover")
         current = dashboard.validate(self.folder / "256471c.json", "recover")
         self.assertEqual(current["binary_sha256"], "3aefe8f7bb3c411911115542cc04384d7348ca41b2b7831b26ac85e310ed41ff")
@@ -106,6 +119,24 @@ class ReadReports(unittest.TestCase):
                          ["doc.rust-lang.org", "www.ruby-lang.org", "fedoraproject.org"])
         self.assertEqual([a["id"] for a, b in pairs if a["result"] == "matched" and b["result"] != "matched"],
                          ["www.gnu.org"])
+
+    def test_development_reports_with_the_same_version_keep_separate_outcomes(self):
+        previous = dashboard.validate(self.folder / "256471c.json", "recover")
+        current = dashboard.validate(self.folder / "bbfa588.json", "recover")
+        self.assertEqual(current["version"], previous["version"])
+        self.assertNotEqual(current["binary_sha256"], previous["binary_sha256"])
+        self.assertEqual(current["binary_sha256"], "041ff4578b589d0859e8cf0c3caed2139f579a18227404d82faa670a9608cfd5")
+        self.assertEqual(current["plan_sha256"], previous["plan_sha256"])
+        summary = current["summary"]
+        self.assertEqual((summary["planned"], summary["pages_with_control"]), (100, 82))
+        self.assertEqual((summary["matched"], summary["partial_matches"]), (16, 43))
+        self.assertEqual((summary["already_in_html"], summary["partial_already_in_html"]), (16, 43))
+        lost = [(a["id"], b["result"]) for a, b in zip(previous["cases"], current["cases"], strict=True)
+                if a["result"] == "matched" and b["result"] != "matched"]
+        self.assertEqual(lost, [("archlinux.org", "access_request"), ("hi.wikipedia.org", "javascript")])
+        self.report = previous
+        with self.assertRaisesRegex(ValueError, "expected build and CI run"):
+            self.verify_copy("bbfa588")
 
     def test_recovery_runs_cannot_be_substituted(self):
         with self.assertRaises(ValueError):

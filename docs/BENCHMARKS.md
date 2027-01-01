@@ -37,6 +37,13 @@ See the [protocol and replay instructions](../benchmarks/compat/STARTUP.md).
 
 ## Latest development measurements
 
+The [HTML parser comparison](results/jquery/) checked jQuery 3.7.1 and
+4.0.0 against Chrome. Both versions passed on bbfa588 and failed on
+6a3a799. On the separate 20-task workload, median time changed from
+48.38 to 48.86 ms. Both timing intervals included parity. Peak sampled
+private memory grew from 8.20 to 8.59 MiB. The [500-tab trial](results/jquery/script-500.json)
+measured combined working sets across 20 workers, a different measure.
+
 The [desktop API comparison](results/document-256471c/) ran two optimized
 Windows GNU builds in matched rounds. It records the cost of the new
 APIs and checks the same local book pages in both builds. The six-browser

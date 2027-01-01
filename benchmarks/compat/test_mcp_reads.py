@@ -32,11 +32,14 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         candidate = json.loads((development / "paired.json").read_bytes())["run"]["builds"]["candidate"]
         startup = reads.RESULTS.parent / "page-startup"
         optimized = json.loads((startup / "overall.json").read_bytes())["run"]["builds"]["candidate"]
+        jquery = reads.RESULTS.parent / "jquery"
+        parser = json.loads((jquery / "candidate.json").read_bytes())["binary_sha256"]["dashdom"]
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
             (development / "mcp.json", "2.1.1", candidate["sha256"]),
             (startup / "mcp.json", "2.1.1", optimized["sha256"]),
+            (jquery / "mcp.json", "2.1.1", parser),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())
