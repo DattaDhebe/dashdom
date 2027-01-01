@@ -343,6 +343,10 @@ impl Network {
         self.crawl.as_ref().is_some_and(|access| access.observing())
     }
 
+    pub(crate) fn comparison_diagnostics(&self) -> bool {
+        self.script_issues.is_some() && self.crawl.as_ref().is_some_and(|a| a.compares_static())
+    }
+
     pub(crate) fn script_limit(&self) -> usize {
         self.crawl
             .as_ref()
@@ -411,8 +415,7 @@ impl Network {
         // A comparison must not treat a caught fetch/XHR failure as proof
         // that the result is static or absent. This is only diagnostic for
         // opt-in comparisons with script recovery, never a retry.
-        if self.script_issues.is_some() && self.crawl.as_ref().is_some_and(|a| a.compares_static())
-        {
+        if self.comparison_diagnostics() {
             use crate::script::SourceIssue;
             match &response {
                 Err(error) => {

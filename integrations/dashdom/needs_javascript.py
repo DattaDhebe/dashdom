@@ -25,7 +25,7 @@ def reproduction(url, selector, expected):
         if (url, selector, expected) == example:
             return f"{RUN} --approved-example {name}"
     # Keep URLs, credentials in query strings, page data and shell syntax out of logs.
-    return f'{RUN} --approved-url "$APPROVED_URL" --selector "$SELECTOR" --expected "$EXPECTED"'
+    return f'{RUN} --approved-url "$APPROVED_URL" --selector="$SELECTOR" --expected="$EXPECTED"'
 
 
 def approved_page(url):
@@ -35,13 +35,14 @@ def approved_page(url):
         raise ValueError
     parts = urlsplit(url)
     host = parts.hostname or ""
-    if (parts.scheme != "https" or parts.netloc != host or "." not in host
+    if (parts.scheme != "https" or parts.netloc.lower() not in (host, host + ":443")
+            or "." not in host or len(host) > 253
             or host.endswith((".localhost", ".local", ".internal"))
             or not re.fullmatch(r"[a-z][a-z0-9-]*", host.split(".")[-1])
             or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
                        for label in host.split("."))):
         raise ValueError
-    return parts._replace(path=parts.path or "/").geturl()
+    return parts._replace(netloc=host, path=parts.path or "/").geturl()
 
 
 def valid_inputs(selector, expected):
@@ -82,19 +83,22 @@ def compare(before, after, expected, source):
 def interpret(report, url, expected):
     """A partial crawl or a recovered script exception cannot prove absence."""
     try:
-        if (report["blocked"] or report["truncated"] or report.get("retry_failures")
-                or len(report["pages"]) != 1):
+        if (report["blocked"] or report["truncated"] is not False or report.get("retry_failures", []) != []
+                or not isinstance(report["pages"], list) or len(report["pages"]) != 1):
             return uncertain("blocked_or_incomplete")
         page = report["pages"][0]
         if page["url"] != url:
             return uncertain("source_changed")
-        if page.get("error") or page["status"] != 200:
+        if page.get("error") is not None or page["status"] != 200:
             return uncertain("page_or_script_failed")
         control, issues, stats = page["control"], page["script_issues"], report["javascript"]
         if control["initialized"] is not True:
             return uncertain("initialization_failed")
-        if (stats["blocked_by_robots"] or stats["over_budget"] or issues["blocked_sources"]
-                or issues["failed_sources"] or issues["exceptions"]):
+        counters = (report["blocked"], stats["blocked_by_robots"], stats["over_budget"],
+                    issues["blocked_sources"], issues["failed_sources"], issues["exceptions"])
+        if any(type(n) is not int or n < 0 for n in counters):
+            return uncertain("incomplete_evidence")
+        if any(counters):
             return uncertain("blocked_or_failed_script", "same_response")
         return compare(control["texts"], page["texts"], expected, "same_response")
     except (KeyError, TypeError, AttributeError):

@@ -194,6 +194,37 @@ class Workflow(unittest.TestCase):
         self.assertEqual(page.compare([], ["answer"], "answer", "unknown"),
                          page.uncertain("source_unverified"))
 
+    def test_custom_input_and_incomplete_evidence(self):
+        # Preserve query and path case. Canonicalize only the DNS name and
+        # default HTTPS port so a matching crawl URL can be checked exactly.
+        public = "https://EXAMPLE.com:443/Sample?filter=CANARY"
+        canonical = "https://example.com/Sample?filter=CANARY"
+        url = self.install(PREVIEW)
+        args = [*self.command, "crawl", url, "--max-pages", "1", "--max-depth", "0", "--javascript",
+                "--compare-static", "--recover-scripts", "--idle-ms", "300", "--extract=#result"]
+        report = json.loads(subprocess.check_output(args, timeout=30))
+        self.assertEqual(page.interpret(report, canonical, CUSTOM[2]), page.uncertain("source_changed"))
+        report["pages"][0]["url"] = canonical
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                [], 0, stdout=json.dumps(report).encode())) as run:
+            result = page.check(BINARY, public, *CUSTOM[1:])
+        self.assertIn(canonical, run.call_args.args[0])
+        self.assertEqual(result["outcome"], "observed_only_after_scripts")
+        self.assertNotIn("CANARY", json.dumps(result))
+        for obj, key in ((report, "blocked"), (report, "truncated"), (report["javascript"], "over_budget"),
+                         (report["pages"][0]["script_issues"], "failed_sources")):
+            with self.subTest(key=key), patch.dict(obj, {key: None}):
+                self.assertEqual(page.interpret(report, canonical, CUSTOM[2])["outcome"], "inconclusive")
+
+    def test_page_cannot_submit_a_form(self):
+        for method in ("get", "post"):
+            with self.subTest(method=method):
+                url = self.install(('<p id=result>answer</p><form action="/submitted" method="' + method
+                                    + '"></form><script>document.querySelector("form").submit()</script>').encode())
+                result = page.read_crawl(self.command, url, *CUSTOM[1:])
+                self.assertEqual(result["outcome"], "inconclusive", result)
+                self.assertEqual(len(self.site.captures), 1)
+
     def test_blocked_requests(self):
         for script in (b'<script src="https://other.invalid/no.js"></script>',
                        b'<script src="/denied"></script>'):
@@ -207,11 +238,22 @@ class Workflow(unittest.TestCase):
         for code in (b"Promise.reject(Error('CANARY'))",
                      b"fetch('https://other.invalid/no').catch(()=>{})",
                      b"fetch('/missing').catch(()=>{})",
+                     b"import('https://other.invalid/no.js').catch(()=>{})",
+                     b"import('/missing').catch(()=>{})",
                      b"const xhr=new XMLHttpRequest();xhr.open('GET','/missing');xhr.send()"):
             with self.subTest(code=code):
                 url = self.install(b"<p id=result>answer</p><script>" + code + b"</script>")
                 result = page.read_crawl(self.command, url, *CUSTOM[1:])
                 self.assertEqual(result["outcome"], "inconclusive", result)
+
+    def test_import_diagnostics_are_opt_in(self):
+        url = self.install(b"<p id=result>answer</p><script>import('/missing').catch(()=>{})</script>")
+        args = [*self.command, "crawl", url, "--max-pages", "1", "--max-depth", "0",
+                "--javascript", "--recover-scripts", "--idle-ms", "300", "--extract=#result"]
+        report = json.loads(subprocess.check_output(args, timeout=30))
+        self.assertEqual(report["pages"][0]["texts"], ["answer"])
+        self.assertEqual(report["pages"][0]["script_issues"],
+                         {"exceptions": 0, "failed_sources": 0, "blocked_sources": 0})
 
     def test_ambiguous_or_truncated(self):
         for before in (["value", "value"], ["v" * 1000 + "…"], None):
@@ -232,7 +274,8 @@ class Workflow(unittest.TestCase):
     def test_reject_unsafe_inputs_before_browser(self):
         with patch.object(subprocess, "run") as run, redirect_stdout(StringIO()) as out:
             for url in ("http://example.com/", "https://127.0.0.1", "https://example.com:1234/",
-                        "https://user@example.com/", "https://test.local/", "https://localhost",
+                        "https://user@example.com/", "https://user@example.com:443/",
+                        "https://test.local/", "https://localhost",
                         "https://example.com/#secret", "https://example.com\\@example.org/"):
                 with self.assertRaises(ValueError):
                     page.check(BINARY, url, *CUSTOM[1:])

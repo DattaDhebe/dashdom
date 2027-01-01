@@ -669,6 +669,9 @@ impl PageLoop {
                 let mut result = dispatch_turn(
                     &ctx, &dispatch, initial, delivery, &deadline, &modules, &mut jobs,
                 )?;
+                if self.network.comparison_diagnostics() {
+                    jobs.imports.report_failures(&self.network);
+                }
                 if !action && (result.navigation.is_some() || result.popup.is_some()) {
                     return Err(String::from("background navigation is unsupported"));
                 }

@@ -28,7 +28,8 @@ submitted. The documentation heading is already in the response.
 
 To apply the same test to a different page, provide an approved HTTPS URL,
 a unique CSS selector and the expected visible text. Use a public DNS name
-on the default port. Keep credentials, signed URLs, tokens and private
+on the default port. The helper lowercases the host and removes an explicit
+`:443`. It preserves path and query case. Keep credentials, signed URLs, tokens and private
 content out of arguments, shell history and logs.
 
 ```sh
@@ -65,12 +66,13 @@ and stops the process after 30 seconds. It has no action, form submission,
 profile, cookie import, private-network or alternate-origin options.
 Approve scripts and the associated reads before running it.
 
-Reported blocks, script issues (even recoverable ones), timeouts, a
-different URL, multiple matches and truncated text are inconclusive.
+Reported blocks, missing counters, script issues (even recoverable ones),
+timeouts, a different URL, multiple matches and truncated text are inconclusive.
 The observed DOM can still change after the quiet interval. v2.1.1's
-crawl report does not expose every failed fetch or XHR handled by page
-code. The development build counts rejected fetches and XHR, HTTP errors
-and script exclusions by document policy, plus unhandled page promise
+crawl report does not expose every failed fetch, XHR or dynamic import
+handled by page code. The development build counts rejected fetches and
+XHR, denied or failed dynamic imports (including evaluation errors),
+HTTP errors and script exclusions by document policy, plus unhandled page promise
 rejections outstanding at extraction, in [comparison mode](../../docs/CRAWLING.md).
 If other evidence shows a blocked request or script failure,
 report **inconclusive** even when the text matched. Separate navigations
@@ -111,6 +113,8 @@ GET-only restriction. The [Reader](../dashdom-reader/) remains script-free.
 
 ```sh
 python -B integrations/dashdom/test_needs_javascript.py --dashdom /path/to/dashdom
+# Run this second command only with a current development build.
+python -B integrations/dashdom/test_needs_javascript.py --dashdom /path/to/development/dashdom --development
 ```
 
 The suite serves the actual train and installation pages on an ephemeral
@@ -122,7 +126,9 @@ hashes the exact HTML it sends. The changed-source test varies only a
 comment and requires an inconclusive result. Another fixture puts the
 answer in the ninth output after the Markdown preview's eight results.
 The selector still finds it. Failure cases include a throwing script,
-blocked script sources and a simulated process timeout.
+blocked sources, a page attempting to submit a form and a simulated
+process timeout. The development check also tests a script that catches
+a failed import while the expected answer remains visible.
 
 ## Draft evidence for the Awesome Copilot maintainers
 

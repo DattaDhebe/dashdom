@@ -64,6 +64,10 @@ async fn read_until(
                 "/shared.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\nexport const label='Ready'"
                 }
+                "/reject.js" => {
+                    "200 OK\r\nContent-Type: text/javascript\r\n\r\n\
+                     await new Promise(resolve => setTimeout(resolve, 1)); throw Error('sensitive')"
+                }
                 "/entry.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\n\
                     import '/shared.js'; import '/child.js?token=sensitive'; globalThis.bad = true;"
@@ -289,6 +293,35 @@ async fn comparison_counts_only_rejections_still_unhandled_at_the_read() {
     let (normal, _) = read_until(&unhandled, false, 8, false, None, Some("#settled")).await;
     assert_eq!(normal.pages[0].error, None);
     assert!(normal.pages[0].script_issues.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_records_caught_import_failures_without_changing_page_fallbacks() {
+    for (source, blocked, failed) in [
+        ("http://OTHER_HOST/module.js", 1, 0),
+        ("/private/asset.js", 1, 0),
+        ("/missing.js", 0, 1),
+        ("/wrong-mime", 0, 1),
+        ("/entry.js", 0, 1),
+        ("/reject.js", 0, 1),
+        ("/shared.js", 0, 0),
+    ] {
+        let script = format!(
+            r#"<script>
+                import("{source}").then(module => module.label, () => "Ready")
+                    .then(value => setTimeout(() => {{
+                        const main = document.querySelector("main");
+                        main.textContent = value;
+                        main.id = "settled";
+                    }}, 1));
+            </script>"#
+        );
+        let (report, paths) = read_until(&script, true, 8, false, None, Some("#settled")).await;
+        recovered(&report, blocked, failed);
+        if blocked > 0 {
+            assert_eq!(paths, ["/robots.txt", "/"]);
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

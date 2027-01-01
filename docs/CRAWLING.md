@@ -373,6 +373,10 @@ In development, when combining `--recover-scripts` and `--compare-static`,
 these counters also cover Fetch and XHR data sources. A refused request
 increments `blocked_sources`. A transport failure or HTTP status of 400
 or higher increments `failed_sources`, even if page code handles the error.
+The same comparison counts a denied dynamic `import()` as blocked and a
+failed load, link or module evaluation as failed. An import that rejects
+after top-level `await` counts when it settles. Catching the rejection
+can still display a fallback, so a matching result alone is inconclusive.
 Excluding one or more initial scripts by document policy adds one blocked
 source. The page's unhandled promise rejections still pending at the
 comparison read contribute to the exception count, up to 64 total.
@@ -383,8 +387,9 @@ whether the selected result needs JavaScript. v2.1.1 predates this change.
 For a missing or denied static import, DashDOM skips the entire dependent
 module script. Three module tags sharing one missing file can count as
 three failures with one GET. A failed dependency never supplies empty
-exports. Tags excluded by document policy before loading are outside
-these counters. Source counts saturate at 64 per category.
+exports. Outside comparison mode, tags excluded by document policy
+before loading are outside these counters. Source counts saturate at
+64 per category.
 
 With recovery enabled, a module that loads and links successfully can
 still throw during evaluation. DashDOM counts an eligible rejection once
