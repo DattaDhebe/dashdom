@@ -62,7 +62,7 @@ class Pilot(unittest.TestCase):
         self.assertEqual(fixed["public_corpus_credit"], 0)
 
     def test_plan_is_not_a_score(self):
-        data = p.verify(p.RESULTS / "launch/pilot")
+        data = p.verify(p.RESULTS / "launch/pilot/v2")
         self.assertEqual([r["untested"] for r in data["rows"]], [10, 10, 10])
         with tempfile.TemporaryDirectory() as root:
             dest = Path(root) / "pilot"
@@ -71,6 +71,23 @@ class Pilot(unittest.TestCase):
             (dest / "report.json").write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 p.verify(dest)
+
+    def test_only_the_revised_plan_can_be_registered(self):
+        old = p.verify(p.RESULTS / "launch/pilot")
+        self.assertEqual(old["plan_sha256"], p.ORIGINAL)
+        original, current = p.candidates(archived=True), p.candidates()
+        self.assertEqual([i for i, (a, b) in enumerate(zip(original, current), 1) if a != b], [4])
+        self.assertEqual(current[3]["target_id"], "withDocumentWrite")
+        marker, rows = trial()
+        marker["plan_sha256"] = p.ORIGINAL
+        with self.assertRaisesRegex(ValueError, "superseded"):
+            p.classify(rows, marker, archived=True)
+        with self.assertRaisesRegex(ValueError, "registration"):
+            p.classify(rows, marker)
+        mixed = [dict(key, status="untested", reason="review_pending") for key in p.schedule()]
+        mixed[3].update(list(p.schedule(archived=True))[3])
+        with self.assertRaisesRegex(ValueError, "different task"):
+            p.classify(mixed)
 
     def test_issues_and_static_matches_are_not_successes(self):
         marker, records = trial()

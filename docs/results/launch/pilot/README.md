@@ -1,9 +1,9 @@
 # Does the answer require JavaScript?
 
-**Planning record, 1 January 2027.** The [ten candidate questions](../../../../benchmarks/compat/pilot/candidates.json)
-are unverified hypotheses. The [30 slots](raw.jsonl) have status
+**Planning record, 1 January 2027.** The [ten candidate questions](../../../../benchmarks/compat/pilot/candidates-v2.json)
+are unverified hypotheses. The [30 slots](v2/raw.jsonl) have status
 `untested`, ten for each engine. No pilot visits, matches, failures or
-speed ratios are claimed. See the [derived counts](report.json).
+speed ratios are claimed. See the [derived counts](v2/report.json).
 The separate [Linux smoke](../protocol-three/) runs one local scripted
 fixture and the [train page](../train/windows-x64.json) is project-owned.
 
@@ -20,7 +20,7 @@ data entry, clicks and all other interaction.
 | 1 | [toscrape.com](https://quotes.toscrape.com/js/page/2/) | `div.quote:nth-child(4) small.author` → Marilyn Monroe |
 | 2 | [playwright.dev](https://demo.playwright.dev/todomvc/) | `header.header` → todos |
 | 3 | [orangehrmlive.com](https://opensource-demo.orangehrmlive.com/web/index.php/auth/login) | `h5.orangehrm-login-title` → Login |
-| 4 | [todomvc.com](https://todomvc.com/examples/react/dist/) | `.todoapp .header` → todos |
+| 4 | [selenium.dev](https://www.selenium.dev/selenium/web/simpleTest.html) | `#withDocumentWrite` → with document.write and with document.write again |
 | 5 | [saucedemo.com](https://www.saucedemo.com/) | `div.login_logo` → Swag Labs |
 | 6 | [scrapingcourse.com](https://www.scrapingcourse.com/javascript-rendering/) | `.product-item:first-child .product-name` → Chaz Kangeroo Hoodie |
 | 7 | [demoqa.com](https://demoqa.com/) | `.category-cards .card:first-child .card-body` → Elements |
@@ -38,6 +38,42 @@ qualify. Keep that record and any future revised plan separate. The
 illustrates a candidate page. A published example alone does not establish
 permission for repeated measurements.
 
+## A correction before registration
+
+The [first plan](../../../../benchmarks/compat/pilot/candidates.json) expected
+one secondary GET on React TodoMVC. The [distribution HTML](https://github.com/tastejs/todomvc/blob/ff43b02e59dfa604386bb382034b2cd07c2bcd8a/examples/react/dist/index.html)
+references two scripts. Its [base script](https://github.com/tastejs/todomvc/blob/ff43b02e59dfa604386bb382034b2cd07c2bcd8a/examples/react/dist/base.js)
+also requests site data and can load cross-origin analytics. This does
+not fit the proposed request budget and same-origin rules. The original
+[schedule](raw.jsonl) and [report](report.json) are retained. No first
+attempts or site scores existed. The old plan can only replay unscored.
+
+The second plan changes question 4 only. Selenium's [source](https://github.com/SeleniumHQ/selenium/blob/571fe1bdf0eccbfd2100107f70c94f4e44d7d282/common/src/web/simpleTest.html)
+and [Pages branch](https://github.com/SeleniumHQ/selenium/blob/gh-pages/web/simpleTest.html)
+shared Git blob `399a00996d71c64fd798ecb2de92cb712ad0ea98`. The selected
+element initially contains a script. Two inline writes produce its visible
+text. On the [local source check](v2/source.json), Windows v2.1.1 and
+Chrome 159 both returned one empty value without scripts and the proposed
+answer with scripts. The test used identical source bytes and excluded
+the image. The source file includes a form. No controls were activated.
+This remains an unverified live task.
+
+The [OrangeHRM component](https://github.com/orangehrm/orangehrm/blob/230e9cfbe33c45a81e0186d5077709171cea2c7e/src/client/src/orangehrmAuthenticationPlugin/pages/Login.vue)
+supports the proposed selector in question 3 but uses a translation
+key. Verify the language and the actual rendered answer in the approved
+rehearsal. A repository revision cannot establish deployment or permission.
+
+To reproduce the source check, use an existing checkout of the cited
+Selenium revision, a published DashDOM v2.1.1 executable, Python Playwright
+1.66.1 and Chrome. Supply the unchanged HTML bytes without newline
+conversion. The [checker](../../../../benchmarks/compat/pilot_source.py)
+requires the reviewed file digest before launching either browser.
+
+```sh
+python -B benchmarks/compat/pilot_source.py --check docs/results/launch/pilot/v2/source.json
+python -B benchmarks/compat/pilot_source.py --source "$SELENIUM/common/src/web/simpleTest.html" --dashdom "$DASHDOM" --chrome "$CHROME" --out source-new.json
+```
+
 ## Worked preflight
 
 The earlier [practice page](../../scripted-preflight/) has a separate URL.
@@ -50,6 +86,7 @@ the page-two question in the pilot.
 ```sh
 python -B benchmarks/compat/launch_pilot.py --practice
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot
+python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot/v2
 python -B benchmarks/compat/test_launch_pilot.py
 python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts
 python -B benchmarks/compat/preflight_scripted.py ../pilot-drafts/01.json
@@ -128,8 +165,10 @@ python -B benchmarks/compat/launch_pilot.py --check ../pilot-run
 The rehearsal runner supports DashDOM, Chrome, Edge and Firefox.
 The Linux guest used for the local comparison has **no external route**.
 The live pilot still needs task reviews, networked isolation and a verified
-Lightpanda adapter for the same network, static-control and quiet-window
-rules. Its ordinary MCP evaluation does not prove those properties.
+Lightpanda adapter for the same public network, static-control and quiet-window
+rules. The [offline adapter](../pilot-control/) classified eight local
+controls correctly, including two failures the MCP console did not expose.
+It requires loopback-only isolation and cannot broker public visits.
 Until then, the scorer cannot establish live correctness or performance.
 Neither a rehearsal nor these planned rows changes the [100-site audit](../../web-reads/)
 or the separate 300-task protocol.

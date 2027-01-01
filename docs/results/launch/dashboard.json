@@ -1168,13 +1168,13 @@
       "unavailable": 0,
       "untested": 10,
       "series": null,
-      "raw": "results/launch/pilot/raw.jsonl",
+      "raw": "results/launch/pilot/v2/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot",
       "note": "Plan only · no attempts",
       "binary_sha256": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8",
       "status": "planned",
       "public_corpus_credit": 0,
-      "plan_sha256": "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa",
+      "plan_sha256": "6e023a10ada48ecb3e3efdf14dad5b6ddca51742448233a4275bfd57f426673e",
       "change": null
     },
     {
@@ -1192,13 +1192,13 @@
       "unavailable": 0,
       "untested": 10,
       "series": null,
-      "raw": "results/launch/pilot/raw.jsonl",
+      "raw": "results/launch/pilot/v2/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot",
       "note": "Plan only · no attempts",
       "binary_sha256": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
       "status": "planned",
       "public_corpus_credit": 0,
-      "plan_sha256": "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa",
+      "plan_sha256": "6e023a10ada48ecb3e3efdf14dad5b6ddca51742448233a4275bfd57f426673e",
       "change": null
     },
     {
@@ -1216,13 +1216,13 @@
       "unavailable": 0,
       "untested": 10,
       "series": null,
-      "raw": "results/launch/pilot/raw.jsonl",
+      "raw": "results/launch/pilot/v2/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot",
       "note": "Plan only · no attempts",
       "binary_sha256": "b1e32173f639e0eee91aae2fef4c370c623e3a26a7c9ba68a20349657ff41933",
       "status": "planned",
       "public_corpus_credit": 0,
-      "plan_sha256": "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa",
+      "plan_sha256": "6e023a10ada48ecb3e3efdf14dad5b6ddca51742448233a4275bfd57f426673e",
       "change": null
     }
   ]

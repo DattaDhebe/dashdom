@@ -200,7 +200,7 @@ def protocol_rows(*, earlier=False):
 
 
 def pilot_rows():
-    folder = "launch/pilot/"
+    folder = "launch/pilot/v2/"
     sys.path.insert(0, str(ROOT / "benchmarks"))
     from compat.launch_pilot import PINS, verify
 

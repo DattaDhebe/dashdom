@@ -120,9 +120,9 @@ class Evidence(unittest.TestCase):
                              ("planned", 10, 10, 0))
             self.assertIn("no attempts", row["note"])
             self.assertIsNone(row["change"])
-        archived = dashboard.DATA / "launch/pilot"
+        archived = dashboard.DATA / "launch/pilot/v2"
         with TemporaryDirectory() as temp, patch.object(dashboard, "DATA", Path(temp)):
-            folder = Path(temp) / "launch/pilot"
+            folder = Path(temp) / "launch/pilot/v2"
             folder.mkdir(parents=True)
             with self.assertRaises(FileNotFoundError):
                 list(dashboard.pilot_rows())

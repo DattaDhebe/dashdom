@@ -18,8 +18,9 @@ import review_tasks
 import roster as r
 
 RESULTS = HERE.parents[1] / "docs/results"
-PLAN = HERE / "pilot/candidates.json"
-PIN = "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa"
+PLAN = HERE / "pilot/candidates-v2.json"
+PIN = "6e023a10ada48ecb3e3efdf14dad5b6ddca51742448233a4275bfd57f426673e"
+ORIGINAL = "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa"
 HOST = "Linux x64"
 DATE = "2027-01-01"
 PINS = {
@@ -29,9 +30,10 @@ PINS = {
 }
 
 
-def candidates():
-    tasks = r.read(PLAN)
-    r.require(len(tasks) == 10 and r.digest(tasks) == PIN, "Candidate definitions changed")
+def candidates(archived=False):
+    tasks = r.read(PLAN.with_name("candidates.json") if archived else PLAN)
+    r.require(len(tasks) == 10 and r.digest(tasks) == (ORIGINAL if archived else PIN),
+              "Candidate definitions changed")
     rows = [probe.candidate(task) for task in tasks]
     sites = [row["site"] for row in rows]
     r.require(len(set(sites)) == 10 and not any(a.endswith("." + b) for a in sites for b in sites),
@@ -40,8 +42,8 @@ def candidates():
     return rows
 
 
-def schedule():
-    rows = candidates()
+def schedule(archived=False):
+    rows = candidates(archived)
     for engine, (_, _, sha) in PINS.items():
         for number, row in enumerate(rows, 1):
             yield dict(engine=engine, binary_sha256=sha, case=number, task_sha256=r.digest(row))
@@ -71,7 +73,7 @@ def drafts(folder):
                                     startup="fresh", quiet_ms=300))
     for i, row in enumerate(rows, 1):
         task = {k: v for k, v in row.items() if k != "id"}
-        draft = review_tasks.template("scripted", "css")
+        draft = review_tasks.template("scripted", "id" if "target_id" in task else "css")
         draft["task"] = task
         write(folder / f"{i:02}.json", task)
         write(folder / f"{i:02}-review.json", draft)
@@ -143,9 +145,10 @@ def metrics(item, duration):
                 and sample["response_bytes"] and calls != 0 and sample["wall_ns"] <= 80 * 10**9)
 
 
-def classify(attempts, registration=None):
-    scheduled = list(schedule())
-    tasks = candidates()
+def classify(attempts, registration=None, *, archived=False):
+    r.require(not archived or registration is None, "The superseded plan cannot be scored")
+    scheduled = list(schedule(archived))
+    tasks = candidates(archived)
     r.require(len(attempts) == len(scheduled), "Every first attempt or pending slot is required")
     counts = {e: Counter() for e in PINS}
     last = None
@@ -205,7 +208,7 @@ def classify(attempts, registration=None):
         totals = {k: counts[engine][k] for k in ("correct", "partial", "failed", "unavailable", "untested")}
         rows.append(dict(engine=label, version=version, channel="release" if engine == "dashdom" else "reference",
                          platform=HOST, date=day, workload="Scripted public pilot", total=10, **totals))
-    report = dict(schema="scripted-pilot-v1", plan_sha256=PIN, public_corpus_credit=0,
+    report = dict(schema="scripted-pilot-v1", plan_sha256=ORIGINAL if archived else PIN, public_corpus_credit=0,
                   status="planned" if registration is None else "first_attempts", rows=rows)
     if registration is not None:
         report.update(misses=misses, timing_withheld=sorted(withheld))
@@ -224,7 +227,11 @@ def derive(folder):
     records = [json.loads(line, object_pairs_hook=r.unique) for line in raw.splitlines()]
     registration = folder / "registration.json"
     if not registration.exists():
-        return classify(records)
+        # The first plan was retired before registration. Only its exact
+        # unscored schedule may replay. Never mix slots from two plans.
+        archived = records == [dict(key, status="untested", reason="review_pending")
+                               for key in schedule(archived=True)]
+        return classify(records, archived=archived)
     marker = r.read(registration)
     r.require(host_digest(r.read(folder / "host.json")) == marker["host_sha256"], "Host record changed")
     return classify(records, marker)
