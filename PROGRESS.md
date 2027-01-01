@@ -4,6 +4,22 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 0cdcfcc](docs/results/message-channels/) passed five message
+channel cases, up from one. React scheduled tasks through a page-local
+port during both mounting and hydration. The build also passed 64/64
+public MCP reads, 987/987 URL constructor cases and 116/117 Playwright
+operations in both clients. All 500 tabs completed the scripted trial
+with a combined peak working set sample of 959.4 MiB. The
+[paired measurements](docs/results/message-channels/#timing-and-private-memory)
+showed higher private memory peaks on both attempts. Timing differences
+were inconclusive.
+
+The [tenth live study](docs/results/web-reads/#development-build-0cdcfcc)
+recorded 17 clean reads, 48 partial reads and 35 other outcomes. Three
+sites changed categories. None of the 65 matches required JavaScript
+to reveal the answer. The [dashboard](docs/compatibility.html?run=0cdcfcc)
+retains all 100 sites in the score when filtering.
+
 [Build 745b171](docs/results/worker-blobs/) passed four local worker
 cases, up from one. Chrome, Edge, Firefox and WebKit agreed on all
 four outputs. The same build passed 64/64 public MCP reads on eight

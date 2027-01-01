@@ -140,6 +140,8 @@ jobs:
           python -B scripts/test_check_lit.py
           python -B scripts/test_blob_reads.py
           python -B scripts/test_message_channels.py
+          python -B integrations/cdp/matrix/results.py docs/results/message-channels/playwright.json --require-target
+          python -B benchmarks/compat/scale.py --sha256 c2751da1eab8e76f4f51ab90fc8664fc6606c6fa1241e9362224d8e7d81ef939 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/message-channels/script-500.json
           python -B scripts/check_worker_blobs.py --verify docs/results/worker-blobs/before.json docs/results/worker-blobs/after.json
           python -B integrations/cdp/matrix/results.py docs/results/worker-blobs/playwright.json --require-target
           python -B benchmarks/compat/scale.py --sha256 b940f614ba61f83f10d3fb60eb867c91668a98ed494da6b6eb1ad4dea18b100d --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/worker-blobs/script-500.json

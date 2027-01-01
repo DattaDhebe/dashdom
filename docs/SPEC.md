@@ -1680,6 +1680,49 @@ the page busy, so wait for the answer or close the socket before waiting
 for idle. Binary messages, subprotocols and extensions are unsupported.
 See the [local browser comparison](results/web-api/#websocket-text-messages).
 
+### Message channels and structured cloning
+
+The development build supports [local message channels](https://html.spec.whatwg.org/multipage/web-messaging.html#channel-messaging)
+inside one scripted document. Libraries can yield between units of work
+and receive a message in a later turn.
+
+```js
+const {port1, port2} = new MessageChannel();
+port1.onmessage = event => {
+    document.querySelector("output").textContent = event.data.train;
+    port1.close();
+    port2.close();
+};
+port2.postMessage({train: "G24"});
+```
+
+- Assigning `onmessage` enables delivery. When using `addEventListener`,
+  call `start()` to enable the queue. Each message is a separate task.
+  Microtasks run between deliveries. Use an explicit readiness selector
+  if a message updates the answer after network activity ends.
+- Each port can hold 128 messages. Up to 128 deliveries can be ready
+  across the page. One host task at a time schedules them under the
+  normal page limits. A paused inbox does not keep the page busy.
+- Closing a receiving port cancels its queued deliveries. Closing a
+  sending port preserves messages already posted to the other endpoint.
+  A transferred port starts paused at its destination. It retains its
+  inbox and peer. Event listeners stay on the original object.
+- `structuredClone(value, {transfer})` and port messages support primitives
+  other than symbols, plain data objects, sparse arrays, maps, sets, dates,
+  regular expressions, Blobs, ArrayBuffers and common typed views. Cycles,
+  repeated references and shared backing buffers within a clone retain
+  their relationships. Up to 16 document-local MessagePorts or whole
+  ArrayBuffers may transfer in one operation. Functions, accessors on
+  records, DOM nodes and unlisted ports are rejected.
+- Each snapshot permits 512 visited values, 16 nesting levels, arrays
+  of length up to 512, 16,384 UTF-16 code units of keys and string data,
+  and 64 KiB of backing buffers. Blob storage uses the document's existing
+  Blob limits. Oversize messages raise `QuotaExceededError`.
+- These ports cannot cross tabs, frames or dedicated worker runtimes.
+  SharedArrayBuffer, cross-window messaging and arbitrary platform
+  objects are outside this subset. Dedicated workers retain their
+  separate message format.
+
 ### Dedicated workers
 
 DashDOM v1.6.0 can run one [classic dedicated worker](https://html.spec.whatwg.org/multipage/workers.html)

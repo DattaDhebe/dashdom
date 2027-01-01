@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A document can now schedule work with `MessageChannel` and transfer
+  local ports or ArrayBuffers. `structuredClone` preserves cycles, repeated
+  references and shared views within a snapshot. The [five local cases](docs/results/message-channels/)
+  passed in DashDOM, Chrome, Edge, Firefox and WebKit. Pinned React
+  used its message scheduler during both mounting and hydration.
+
 - Pages can use a classic worker backed by a JavaScript Blob owned by
   the current document. Revoking the URL after construction preserves
   the worker's source. Blocked object URLs deliver independent error

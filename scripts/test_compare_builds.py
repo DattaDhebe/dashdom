@@ -33,6 +33,8 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("selection-reads", "paired", "before", "after"),
             ("selection-reads/on-demand", "paired", "../after", "after"),
             ("worker-blobs", "paired", "before", "after"),
+            ("message-channels", "paired", "before", "after"),
+            ("message-channels", "repeat", "before", "after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):

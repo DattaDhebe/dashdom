@@ -47,6 +47,8 @@ RUNS = {
                    wider=True, development=True),
     "5a448ef": Run("recover", "5a448ef8d3e963e779048268d963cb2e093cd7a8", "53113696121", "dashdom 2.1.1",
                    wider=True, development=True),
+    "0cdcfcc": Run("recover", "0cdcfcc7438471dce4d55680b934a3d2424b3dff", "53132695532", "dashdom 2.1.1",
+                   wider=True, development=True),
 }
 LATEST = next(reversed(RUNS))
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
@@ -62,6 +64,7 @@ INTEGRITY = {
     "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",
     "6b82827": "sha256-090y1IWqNhfeb7A+RlgXHWQ7Pj3QDXTWoSGCI4zePDA=",
     "5a448ef": "sha256-0FMGRTiokyYKOTG46BYCwhm3Jwmz1xf8zf1VsYJNwys=",
+    "0cdcfcc": "sha256-NZgbxbISve5nbkyW8xErDypURPoon1Dl9T+k5faeinQ=",
 }
 
 

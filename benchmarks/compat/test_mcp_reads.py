@@ -74,6 +74,12 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads((workers / "script-500.json").read_bytes())["executable_sha256"], built)
         self.assertEqual(json.loads((workers / "playwright.json").read_bytes())["binary_sha256"], built)
         self.assertEqual(json.loads((workers / "legacy.json").read_bytes())["executable_sha256"], built)
+        channels = reads.RESULTS.parent / "message-channels"
+        ports = json.loads((channels / "after.json").read_bytes())["binary_sha256"]["dashdom"]
+        self.assertEqual(json.loads((channels / "before.json").read_bytes())["binary_sha256"]["dashdom"], built)
+        self.assertEqual(json.loads((channels / "playwright.json").read_bytes())["binary_sha256"], ports)
+        for filename in ("legacy.json", "script-500.json"):
+            self.assertEqual(json.loads((channels / filename).read_bytes())["executable_sha256"], ports)
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -92,6 +98,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (selections / "mcp.json", "2.1.1", selected),
             (deferred / "mcp.json", "2.1.1", lazy),
             (workers / "mcp.json", "2.1.1", built),
+            (channels / "mcp.json", "2.1.1", ports),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

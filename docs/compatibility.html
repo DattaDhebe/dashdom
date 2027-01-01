@@ -103,6 +103,7 @@ details p {max-width:78ch}
   <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
   <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
   <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=0cdcfcc" id="0cdcfcc">Development · 0cdcfcc</a>
     <a href="?run=5a448ef" id="5a448ef">Development · 5a448ef</a>
     <a href="?run=6b82827" id="6b82827">Development · 6b82827</a>
     <a href="?run=00e2b0d" id="00e2b0d">Development · 00e2b0d</a>
@@ -121,7 +122,7 @@ details p {max-width:78ch}
 <aside>
   <p id="note">Loading the recorded run…</p>
   <a id="run" hidden>CI run</a>
-  <a id="raw" href="results/web-reads/5a448ef.json">Download JSON</a>
+  <a id="raw" href="results/web-reads/0cdcfcc.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
 <section id="explore" hidden aria-labelledby="title">
@@ -159,6 +160,7 @@ details p {max-width:78ch}
 "use strict";
 const get = id => document.getElementById(id);
 const runs = {
+  "0cdcfcc": ["0cdcfcc7438471dce4d55680b934a3d2424b3dff", "53132695532", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "5a448ef": ["5a448ef8d3e963e779048268d963cb2e093cd7a8", "53113696121", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "6b82827": ["6b82827bc0b579592fddc7a38a91697c7d395d68", "53091236495", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "00e2b0d": ["00e2b0de6367e5009040c595ac028ca43925d926", "53086527881", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
@@ -170,6 +172,7 @@ const runs = {
   "baseline": ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict", "dashdom 1.0.0"]
 };
 const integrity = {
+  "0cdcfcc": "sha256-NZgbxbISve5nbkyW8xErDypURPoon1Dl9T+k5faeinQ=",
   "5a448ef": "sha256-0FMGRTiokyYKOTG46BYCwhm3Jwmz1xf8zf1VsYJNwys=",
   "6b82827": "sha256-090y1IWqNhfeb7A+RlgXHWQ7Pj3QDXTWoSGCI4zePDA=",
   "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",

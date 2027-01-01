@@ -211,7 +211,7 @@ Each download specifies the reviewed report's SHA-256 for browsers
 that enforce fetch integrity. The offline check verifies the same bytes.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each
 run ID, source revision, script policy and ordered task list, then
-recomputes the counts. The [site comparison](results/web-reads/#development-build-5a448ef)
+recomputes the counts. The [site comparison](results/web-reads/#development-build-0cdcfcc)
 pairs consecutive studies with the same script policy and diagnostic
 scope. On request the dashboard verifies the earlier report, joins by
 host and checks each site's group and language. Filtering changed
@@ -634,6 +634,39 @@ Each delivery uses the same acknowledgment path as server-sent events.
 The page has a bounded command queue. Only the pending socket task owns
 the connection. Cancellation drops the transport and discards further
 deliveries. See [limits and error behavior](SPEC.md#websocket-text-messages).
+
+### Document-local message channels
+
+The [channel module](../src/script/channels.js) loads on first use
+of `MessageChannel`, `MessagePort` or `structuredClone`. Each document
+owns its ports, inboxes and runnable queue. The module shares no queue
+with other tabs and needs no network or thread of its own.
+
+```mermaid
+sequenceDiagram
+    participant S as Sending port
+    participant C as Page clone operation
+    participant Q as Receiving inbox
+    participant P as Page task loop
+    S->>C: Submit value and transfer list
+    C->>C: Check graph, byte limits and queue capacity
+    C->>Q: Commit transfers and queue snapshot
+    alt Already enabled
+        Q->>P: Schedule the next task
+    else Paused
+        Q->>P: Wait for start or onmessage assignment
+    end
+    loop One task per message
+        P->>P: Dispatch message and drain microtasks
+    end
+```
+
+Transferring a port moves its endpoint and pending messages into a
+paused queue. It leaves listeners on the old wrapper. Closing a port
+removes its undelivered messages from the runnable queue. Host task
+accounting and cancellation still use the page scheduler. See the
+[limits](SPEC.md#message-channels-and-structured-cloning) and
+[regression cases](../tests/mcp_stdio/channels.rs).
 
 ### Dedicated workers
 

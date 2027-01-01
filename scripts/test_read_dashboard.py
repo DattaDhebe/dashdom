@@ -207,6 +207,27 @@ class ReadReports(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected build and CI run"):
             self.verify_copy("5a448ef")
 
+    def test_0cdcfcc_keeps_all_three_changes_with_unchanged_totals(self):
+        previous = dashboard.validate(self.folder / "5a448ef.json", "recover")
+        report = dashboard.validate(self.folder / "0cdcfcc.json", "recover")
+        self.assertEqual(report["binary_sha256"], "4e10bd772a9bfeebb97a6fa840ec2cab0e0ae8b0114e8c584b42f64b90ab1b7c")
+        self.assertEqual(report["plan_sha256"], previous["plan_sha256"])
+        summary = report["summary"]
+        self.assertEqual((summary["planned"], summary["pages_with_control"], summary["static_matches"]), (100, 84, 80))
+        self.assertEqual((summary["matched"], summary["partial_matches"]), (17, 48))
+        self.assertEqual((summary["already_in_html"], summary["partial_already_in_html"]), (17, 48))
+        changes = [(a["id"], a["result"], b["result"])
+                   for a, b in zip(previous["cases"], report["cases"], strict=True)
+                   if a["result"] != b["result"]]
+        self.assertEqual(changes, [
+            ("www.gnu.org", "request_failed", "access_error"),
+            ("www.lemonde.fr", "javascript", "partial_match"),
+            ("elpais.com", "partial_match", "http_status"),
+        ])
+        self.report = previous
+        with self.assertRaisesRegex(ValueError, "expected build and CI run"):
+            self.verify_copy("0cdcfcc")
+
     def test_script_failure_phase_requires_a_recorded_html_control(self):
         report = dashboard.validate(self.folder / "bbfa588.json", "recover")
         phases = [dashboard.failure_phase(row) for row in report["cases"]]

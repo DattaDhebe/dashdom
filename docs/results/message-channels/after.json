@@ -1,0 +1,185 @@
+{
+  "binary_sha256": {
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521",
+    "dashdom": "c2751da1eab8e76f4f51ab90fc8664fc6606c6fa1241e9362224d8e7d81ef939"
+  },
+  "checks": {
+    "chrome": {
+      "close": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "start": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "yield": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      }
+    },
+    "dashdom": {
+      "close": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "start": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "yield": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      }
+    },
+    "edge": {
+      "close": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "start": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "yield": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      }
+    },
+    "firefox": {
+      "close": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "start": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "yield": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      }
+    },
+    "webkit": {
+      "close": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "start": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "yield": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      }
+    }
+  },
+  "expected_sha256": "d7c99e0f7f2bef914aa61901948c46c72d5b8ffc8a2b78b235e4ceaaab8ad9f1",
+  "mode": "message_channels_loopback",
+  "page_sha256": {
+    "close": "a5047e15185e65802aa66037766c8925938bd444169a2c904211067d28a54309",
+    "control": "8195e921f35eda40becd0c85ba0722edea0340e27fb97e890f0b93dc7fb93ea2",
+    "reply": "9566589c5cfe7c655660434e664249f01ba301f5e17661d0a0999b34819c91d1",
+    "start": "2559a43b750f392639c46194d88a6b4db0c04132a84f28a1f38971992b9a148c",
+    "yield": "effa7ce88b2482c307fdc55668a68eabd86f3912a2b1ec08f02df4d0bf199ed4"
+  },
+  "passed": {
+    "chrome": 5,
+    "dashdom": 5,
+    "edge": 5,
+    "firefox": 5,
+    "webkit": 5
+  },
+  "public_corpus_credit": 0
+}

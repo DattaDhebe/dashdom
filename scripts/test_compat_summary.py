@@ -44,7 +44,8 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(row["policy"], policy)
         for key, counts in {"988061b": (86, 16, 48), "256471c": (84, 18, 45),
                             "bbfa588": (82, 16, 43), "00e2b0d": (84, 17, 48),
-                            "6b82827": (84, 18, 46), "5a448ef": (85, 17, 48)}.items():
+                            "6b82827": (84, 18, 46), "5a448ef": (85, 17, 48),
+                            "0cdcfcc": (84, 17, 48)}.items():
             row = result["scripted"][key]
             self.assertEqual((row["controls"], row["clean"], row["partial"]), counts)
             self.assertEqual((row["clean_only_after_scripts"], row["selected"]), (0, 100))

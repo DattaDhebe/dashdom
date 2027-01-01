@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_message_channels as channels
+import check_react_channels as react
 
 
 def reports():
@@ -28,6 +29,31 @@ def reports():
 
 
 class MessageChannels(unittest.TestCase):
+    def test_published_react_trials_match_the_same_binaries_and_application(self):
+        directory = Path(__file__).resolve().parents[1] / "docs/results/message-channels"
+        def read(name):
+            return json.loads((directory / (name + ".json")).read_bytes())
+
+        channels.verify(read("before"), read("after"))
+        pages = read("react-before")["page_sha256"]
+        self.assertEqual(set(pages), {"mounted", "hydrated"})
+        self.assertNotEqual(pages["mounted"], pages["hydrated"])
+        for digest in pages.values():
+            self.assertRegex(digest, r"^[a-f0-9]{64}$")
+        for stage, fixed in (("before", False), ("after", True)):
+            cases = read(stage)
+            expected = dict(
+                mode="react_channel_loopback", public_corpus_credit=0, passed=fixed,
+                binary_sha256=cases["binary_sha256"]["dashdom"], page_sha256=pages,
+                packages={name: pin for name, _, pin in react.app.RUNTIMES["react"]},
+                checks={mode: dict(app_passed=True, passed=fixed, clean_exit=True, requests=5,
+                                   version=cases["checks"]["dashdom"]["control"]["version"],
+                                   phase="complete" if fixed else "scheduler",
+                                   scheduler="delivered" if fixed else "unsupported")
+                        for mode in pages})
+            self.assertEqual(json.dumps(read("react-" + stage), sort_keys=True),
+                             json.dumps(expected, sort_keys=True))
+
     def test_pages_require_execution_and_have_no_ready_made_answer(self):
         self.assertEqual(set(channels.PAGES), {"control", "reply", "start", "close", "yield"})
         for name, body in channels.PAGES.items():

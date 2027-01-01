@@ -539,7 +539,7 @@ were partial. The default strict mode stopped on the error.
 
 ### Public reads with JavaScript
 
-The [development build 5a448ef](docs/results/web-reads/#development-build-5a448ef)
+[Development build 0cdcfcc](docs/results/web-reads/#development-build-0cdcfcc)
 found **17 clean matches, 48 partial matches and 35 misses or unavailable
 pages** across 100 sites. All 65 matched phrases were present in the
 original HTML. The broader website compatibility target remains unverified.
@@ -549,16 +549,17 @@ Chrome, Edge and Firefox all read the fourth author from a page that
 creates its quotes with JavaScript. No engine found the answer in the
 static control. This practice task adds no points to the 100-site score.
 
-[![Each mark represents a site. Of 100 reads, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](assets/public-reads-5a448ef.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef)
+[![Each mark represents a site. Of 100 reads, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](assets/public-reads-0cdcfcc.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=0cdcfcc)
 
-[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef) ·
-[Compare with 6b82827](docs/results/web-reads/#development-build-5a448ef) ·
-[Download the results](docs/results/web-reads/5a448ef.json)
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=0cdcfcc) ·
+[Compare with 5a448ef](docs/results/web-reads/#development-build-0cdcfcc) ·
+[Download the results](docs/results/web-reads/0cdcfcc.json)
 
-Choose **Only changes since 6b82827** to see the five sites that changed
-outcome. GNU went from a clean match to a failed request. Ubuntu, MIT
-OpenCourseWare and El País became partial matches. Each run used fresh
-responses. The [inline frames](docs/results/frame-reads/),
+Choose **Only changes since 5a448ef** to see three changes behind the
+unchanged totals. Le Monde became a partial match, El País returned
+HTTP 403 and GNU's failure category changed. Each study uses fresh
+responses. The [message channel](docs/results/message-channels/),
+[inline frame](docs/results/frame-reads/),
 [binary timetable](docs/results/blob-reads/),
 [Angular and Lit](docs/results/framework-clients/),
 [Vue](docs/results/scheduled-callbacks/),
@@ -606,6 +607,13 @@ In a [separate event stream test](docs/results/web-api/#server-sent-events),
 all four delivered two messages while the server kept the response open.
 DashDOM supports one bounded, same-origin subscription
 per page at a time.
+
+Development build `0cdcfcc` passed [5/5 local message channel workflows](docs/results/message-channels/),
+up from 1/5. Chrome, Edge, Firefox and WebKit passed all five. The
+[React test](docs/results/message-channels/#react-integration) observed
+the framework's own scheduler message during both mounting and hydration.
+The [API guide](docs/SPEC.md#message-channels-and-structured-cloning)
+covers port delivery, transfer and `structuredClone` limits.
 
 The [dedicated worker test](docs/results/web-api/#dedicated-workers)
 also passed in all four engines. It queues a message during startup and

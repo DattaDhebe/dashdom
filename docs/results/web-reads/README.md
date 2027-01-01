@@ -2,6 +2,36 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## Development build 0cdcfcc
+
+The [tenth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53132695532)
+tested [0cdcfcc](https://github.com/DattaDhebe/dashdom/commit/0cdcfcc7438471dce4d55680b934a3d2424b3dff)
+on 1 January 2027 UTC. The [recording](0cdcfcc.json) preserves the run
+record and all 100 ordered first attempts. The plan, script recovery
+policy, request budgets and scoring rules stayed fixed.
+
+![17 clean matches, 48 partial matches and 35 other outcomes across 100 sites.](../../../assets/public-reads-0cdcfcc.svg)
+
+The browser captured 84 original HTML responses. Of the 80 that contained
+the answer, 17 yielded a clean match and 48 a partial match. The remaining
+15 did not yield a match. All 65 matches were present before JavaScript.
+The [dashboard](https://dattadhebe.github.io/dashdom/compatibility.html?run=0cdcfcc)
+shows the following changes when **Only changes since 5a448ef** is active.
+
+| Site | 5a448ef | 0cdcfcc |
+| --- | --- | --- |
+| GNU | Request failed | Access error |
+| Le Monde | Script failure during initialization | Partial match |
+| El País | Partial match | HTTP 403 |
+
+Le Monde produced the requested text alongside three blocked script
+sources and four exceptions. Six of the seven JavaScript failures were
+during initialization. The European Space Agency page still failed at
+that stage. The site returned different results under the restricted
+[local replay](../worker-blobs/) and the live test. The study cannot
+isolate code effects from changes in content or access. Use the fixed
+[message channel cases](../message-channels/) for a direct comparison.
+
 ## Development build 5a448ef
 
 The [ninth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53113696121)

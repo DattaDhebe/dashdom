@@ -19,6 +19,7 @@ Each DashDOM run fetched fresh responses for the same 100 sites. Each HTML contr
 | [Development 00e2b0d](results/web-reads/00e2b0d.json) | 84/100 | 17/100 | 48/100 | 0/100 |
 | [Development 6b82827](results/web-reads/6b82827.json) | 84/100 | 18/100 | 46/100 | 0/100 |
 | [Development 5a448ef](results/web-reads/5a448ef.json) | 85/100 | 17/100 | 48/100 | 0/100 |
+| [Development 0cdcfcc](results/web-reads/0cdcfcc.json) | 84/100 | 17/100 | 48/100 | 0/100 |
 
 A clean match found the phrase without a recorded script issue. Partial matches found it despite an issue and stay out of the clean count. The v2.0.1 run used wider diagnostics for failed module dependencies, delayed script failures and startup listener errors. Both reporting coverage and live responses can change the counts. These runs tested text retrieval only. The [300-workflow study](../benchmarks/compat/ROSTER.md) needs separate first attempts with all four engines.
 

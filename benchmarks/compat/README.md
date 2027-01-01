@@ -8,6 +8,11 @@ The [live practice result](../../docs/results/scripted-preflight/) shows
 how to check a scripted task before registration. For the separate local
 worker comparison see [classic Blob workers](../../docs/results/worker-blobs/).
 
+The [message channel comparison](../../docs/results/message-channels/)
+checks two-way messages, delivery order and task scheduling. A separate
+React probe verifies that the framework itself sends a scheduler message
+before the test accepts the result.
+
 Use the [local web API comparison](WEB_API.md) for MutationObserver and
 Response behavior. These 16 cases have separate before and after reports.
 The [module test](IMPORT_META.md) separately checks import maps, redirect
