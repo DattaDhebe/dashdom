@@ -1,0 +1,185 @@
+{
+  "accepted": true,
+  "baseline": "88cc799 Windows GNU",
+  "binaries": {
+    "baseline": {
+      "sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
+      "name": "dashdom.exe",
+      "version": "dashdom 0.1.0"
+    },
+    "candidate": {
+      "sha256": "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897",
+      "name": "dashdom.exe",
+      "version": "dashdom 2.1.1"
+    }
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "seed": 375923,
+      "startup": {
+        "baseline": {
+          "cold_ns": 10778700,
+          "response_bytes": 5440
+        },
+        "candidate": {
+          "cold_ns": 14034700,
+          "response_bytes": 26101
+        }
+      },
+      "totals": {
+        "baseline": {
+          "tasks": 800,
+          "calls": 1800,
+          "response_bytes": 1899178,
+          "groups": {
+            "documents": {
+              "tasks": 160,
+              "calls": 160,
+              "response_bytes": 262256
+            },
+            "extraction": {
+              "tasks": 160,
+              "calls": 320,
+              "response_bytes": 744659
+            },
+            "dynamic": {
+              "tasks": 160,
+              "calls": 280,
+              "response_bytes": 107502
+            },
+            "forms": {
+              "tasks": 160,
+              "calls": 680,
+              "response_bytes": 580057
+            },
+            "navigation": {
+              "tasks": 160,
+              "calls": 360,
+              "response_bytes": 204704
+            }
+          }
+        },
+        "candidate": {
+          "tasks": 800,
+          "calls": 1800,
+          "response_bytes": 877420,
+          "groups": {
+            "documents": {
+              "tasks": 160,
+              "calls": 160,
+              "response_bytes": 252976
+            },
+            "extraction": {
+              "tasks": 160,
+              "calls": 320,
+              "response_bytes": 148019
+            },
+            "dynamic": {
+              "tasks": 160,
+              "calls": 280,
+              "response_bytes": 91262
+            },
+            "forms": {
+              "tasks": 160,
+              "calls": 680,
+              "response_bytes": 242539
+            },
+            "navigation": {
+              "tasks": 160,
+              "calls": 360,
+              "response_bytes": 142624
+            }
+          }
+        }
+      },
+      "ratio": 0.46199987573571305,
+      "passed": true
+    },
+    {
+      "trial": 2,
+      "seed": 887419,
+      "startup": {
+        "baseline": {
+          "cold_ns": 10443100,
+          "response_bytes": 5440
+        },
+        "candidate": {
+          "cold_ns": 9588000,
+          "response_bytes": 26101
+        }
+      },
+      "totals": {
+        "baseline": {
+          "tasks": 800,
+          "calls": 1800,
+          "response_bytes": 1900468,
+          "groups": {
+            "documents": {
+              "tasks": 160,
+              "calls": 160,
+              "response_bytes": 262263
+            },
+            "extraction": {
+              "tasks": 160,
+              "calls": 320,
+              "response_bytes": 745960
+            },
+            "dynamic": {
+              "tasks": 160,
+              "calls": 280,
+              "response_bytes": 107496
+            },
+            "forms": {
+              "tasks": 160,
+              "calls": 680,
+              "response_bytes": 580050
+            },
+            "navigation": {
+              "tasks": 160,
+              "calls": 360,
+              "response_bytes": 204699
+            }
+          }
+        },
+        "candidate": {
+          "tasks": 800,
+          "calls": 1800,
+          "response_bytes": 877484,
+          "groups": {
+            "documents": {
+              "tasks": 160,
+              "calls": 160,
+              "response_bytes": 252983
+            },
+            "extraction": {
+              "tasks": 160,
+              "calls": 320,
+              "response_bytes": 148082
+            },
+            "dynamic": {
+              "tasks": 160,
+              "calls": 280,
+              "response_bytes": 91256
+            },
+            "forms": {
+              "tasks": 160,
+              "calls": 680,
+              "response_bytes": 242544
+            },
+            "navigation": {
+              "tasks": 160,
+              "calls": 360,
+              "response_bytes": 142619
+            }
+          }
+        }
+      },
+      "ratio": 0.46171995529522203,
+      "passed": true
+    }
+  ],
+  "failures": 0,
+  "timeouts": 0,
+  "retries": 0
+}

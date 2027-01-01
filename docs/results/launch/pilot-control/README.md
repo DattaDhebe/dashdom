@@ -114,6 +114,8 @@ page and the inert control. Both reference browsers made an additional
 request that received a denial. The log records the denial without its
 URL. Even though both displayed the expected number, the requests prevent
 an equivalent comparison. No timing or live-site credit follows.
+The [Windows follow-up](../window-ids/) shows why the DashDOM result
+was empty and verifies the development fix on the same source bytes.
 
 To repeat on an isolated Linux x64 guest, put the unchanged file from
 the pinned upstream revision in `sources/bennadel.github.io.html`. The

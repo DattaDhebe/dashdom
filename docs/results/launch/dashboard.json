@@ -651,6 +651,30 @@
     {
       "study": "playwright",
       "workload": "Locked operations",
+      "engine": "DashDOM",
+      "version": "6f7a1ef",
+      "channel": "development",
+      "date": "2027-01-02",
+      "platform": "Windows x64",
+      "total": 117,
+      "correct": 116,
+      "partial": 0,
+      "failed": 1,
+      "unavailable": 0,
+      "untested": 0,
+      "series": "locked",
+      "raw": "results/launch/window-ids/matrix.json",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/playwright#reproduce",
+      "note": "Two clients · 1.66.1",
+      "binary_sha256": "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897",
+      "change": {
+        "since": "642782c",
+        "correct": 0
+      }
+    },
+    {
+      "study": "playwright",
+      "workload": "Locked operations",
       "engine": "Chrome",
       "version": "159.0.8154.112",
       "channel": "reference",
@@ -825,6 +849,27 @@
     {
       "study": "playwright",
       "workload": "Open shadow roots",
+      "engine": "DashDOM",
+      "version": "6f7a1ef · ZIP",
+      "channel": "development",
+      "date": "2027-01-02",
+      "platform": "Windows x64",
+      "total": 20,
+      "correct": 20,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/window-ids/components.json",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/playwright#reproduce",
+      "note": "Two clients · 1.66.1",
+      "binary_sha256": "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897",
+      "change": null
+    },
+    {
+      "study": "playwright",
+      "workload": "Open shadow roots",
       "engine": "Chrome",
       "version": "159.0.8154.112",
       "channel": "reference",
@@ -860,7 +905,7 @@
       "series": null,
       "raw": "results/launch/imports/compact/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/imports",
-      "note": "1,899,178 bytes · 1,800 calls",
+      "note": "1,899,178 bytes · 1,800 calls · Paired with 8d0d28e",
       "binary_sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
       "measurements": {
         "tasks": 800,
@@ -966,7 +1011,7 @@
       "series": null,
       "raw": "results/launch/imports/compact/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/imports",
-      "note": "1,900,468 bytes · 1,800 calls",
+      "note": "1,900,468 bytes · 1,800 calls · Paired with 8d0d28e",
       "binary_sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
       "measurements": {
         "tasks": 800,
@@ -1072,7 +1117,7 @@
       "series": null,
       "raw": "results/launch/callbacks/compact/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/callbacks",
-      "note": "1,899,178 bytes · 1,800 calls",
+      "note": "1,899,178 bytes · 1,800 calls · Paired with 642782c",
       "binary_sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
       "measurements": {
         "tasks": 800,
@@ -1178,7 +1223,7 @@
       "series": null,
       "raw": "results/launch/callbacks/compact/raw.jsonl",
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/callbacks",
-      "note": "1,900,468 bytes · 1,800 calls",
+      "note": "1,900,468 bytes · 1,800 calls · Paired with 642782c",
       "binary_sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
       "measurements": {
         "tasks": 800,
@@ -1233,6 +1278,218 @@
       "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/callbacks",
       "note": "877,484 bytes · 1,800 calls · 53.83% fewer bytes",
       "binary_sha256": "12c02607142412e63c27d27bd00bca6924da068cba25858a94b0576e66ff2804",
+      "measurements": {
+        "tasks": 800,
+        "calls": 1800,
+        "response_bytes": 877484,
+        "groups": {
+          "documents": {
+            "tasks": 160,
+            "calls": 160,
+            "response_bytes": 252983
+          },
+          "extraction": {
+            "tasks": 160,
+            "calls": 320,
+            "response_bytes": 148082
+          },
+          "dynamic": {
+            "tasks": 160,
+            "calls": 280,
+            "response_bytes": 91256
+          },
+          "forms": {
+            "tasks": 160,
+            "calls": 680,
+            "response_bytes": 242544
+          },
+          "navigation": {
+            "tasks": 160,
+            "calls": 360,
+            "response_bytes": 142619
+          }
+        }
+      },
+      "change": null
+    },
+    {
+      "study": "history",
+      "workload": "Local replies · trial 1",
+      "engine": "DashDOM",
+      "version": "88cc799",
+      "channel": "development",
+      "date": "2027-01-02",
+      "platform": "Windows x64",
+      "total": 800,
+      "correct": 800,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/window-ids/compact/raw.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/window-ids",
+      "note": "1,899,178 bytes · 1,800 calls · Paired with 6f7a1ef",
+      "binary_sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
+      "measurements": {
+        "tasks": 800,
+        "calls": 1800,
+        "response_bytes": 1899178,
+        "groups": {
+          "documents": {
+            "tasks": 160,
+            "calls": 160,
+            "response_bytes": 262256
+          },
+          "extraction": {
+            "tasks": 160,
+            "calls": 320,
+            "response_bytes": 744659
+          },
+          "dynamic": {
+            "tasks": 160,
+            "calls": 280,
+            "response_bytes": 107502
+          },
+          "forms": {
+            "tasks": 160,
+            "calls": 680,
+            "response_bytes": 580057
+          },
+          "navigation": {
+            "tasks": 160,
+            "calls": 360,
+            "response_bytes": 204704
+          }
+        }
+      },
+      "change": null
+    },
+    {
+      "study": "history",
+      "workload": "Local replies · trial 1",
+      "engine": "DashDOM",
+      "version": "6f7a1ef",
+      "channel": "development",
+      "date": "2027-01-02",
+      "platform": "Windows x64",
+      "total": 800,
+      "correct": 800,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/window-ids/compact/raw.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/window-ids",
+      "note": "877,420 bytes · 1,800 calls · 53.80% fewer bytes",
+      "binary_sha256": "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897",
+      "measurements": {
+        "tasks": 800,
+        "calls": 1800,
+        "response_bytes": 877420,
+        "groups": {
+          "documents": {
+            "tasks": 160,
+            "calls": 160,
+            "response_bytes": 252976
+          },
+          "extraction": {
+            "tasks": 160,
+            "calls": 320,
+            "response_bytes": 148019
+          },
+          "dynamic": {
+            "tasks": 160,
+            "calls": 280,
+            "response_bytes": 91262
+          },
+          "forms": {
+            "tasks": 160,
+            "calls": 680,
+            "response_bytes": 242539
+          },
+          "navigation": {
+            "tasks": 160,
+            "calls": 360,
+            "response_bytes": 142624
+          }
+        }
+      },
+      "change": null
+    },
+    {
+      "study": "history",
+      "workload": "Local replies · trial 2",
+      "engine": "DashDOM",
+      "version": "88cc799",
+      "channel": "development",
+      "date": "2027-01-02",
+      "platform": "Windows x64",
+      "total": 800,
+      "correct": 800,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/window-ids/compact/raw.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/window-ids",
+      "note": "1,900,468 bytes · 1,800 calls · Paired with 6f7a1ef",
+      "binary_sha256": "47e01886729ce3b58f4f277793824f93b8b42e75f49b978c5b6feefb36d5693c",
+      "measurements": {
+        "tasks": 800,
+        "calls": 1800,
+        "response_bytes": 1900468,
+        "groups": {
+          "documents": {
+            "tasks": 160,
+            "calls": 160,
+            "response_bytes": 262263
+          },
+          "extraction": {
+            "tasks": 160,
+            "calls": 320,
+            "response_bytes": 745960
+          },
+          "dynamic": {
+            "tasks": 160,
+            "calls": 280,
+            "response_bytes": 107496
+          },
+          "forms": {
+            "tasks": 160,
+            "calls": 680,
+            "response_bytes": 580050
+          },
+          "navigation": {
+            "tasks": 160,
+            "calls": 360,
+            "response_bytes": 204699
+          }
+        }
+      },
+      "change": null
+    },
+    {
+      "study": "history",
+      "workload": "Local replies · trial 2",
+      "engine": "DashDOM",
+      "version": "6f7a1ef",
+      "channel": "development",
+      "date": "2027-01-02",
+      "platform": "Windows x64",
+      "total": 800,
+      "correct": 800,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/window-ids/compact/raw.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/window-ids",
+      "note": "877,484 bytes · 1,800 calls · 53.83% fewer bytes",
+      "binary_sha256": "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897",
       "measurements": {
         "tasks": 800,
         "calls": 1800,

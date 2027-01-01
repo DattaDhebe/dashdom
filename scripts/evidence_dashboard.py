@@ -29,8 +29,13 @@ DEV_DATE = "2027-01-01"  # See results/launch/{compact,playwright}/README.md.
 DEV = "3905adc43967d91170205f461a787dcdf7bf54dc068f27a7a11406df77ad4fbd"
 PROMISE = "c769cb05a6c62193e19e6cacb04cb52656ea7a8d2c074d9610d1bb61f1716c6a"
 CALLBACKS = "12c02607142412e63c27d27bd00bca6924da068cba25858a94b0576e66ff2804"
-CALLBACK_DATE = "2027-01-02"
+WINDOW_IDS = "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897"
 IMPORTS = "e843421f86c03cabc8675fe36c70303b247169ab6b81eaf2fb3af6cf19bb14c6"
+RECHECKS = (
+    ("imports", "8d0d28e", DEV_DATE, IMPORTS),
+    ("callbacks", "642782c", "2027-01-02", CALLBACKS),
+    ("window-ids", "6f7a1ef", "2027-01-02", WINDOW_IDS),
+)
 START = "b5a7aed7d394b1870bae9d2a94f2529af33d7a137e322796d0b56a1916ba906b"
 CHROME = "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
 PAGES = {"compatibility": "Public reads", "playwright": "Playwright", "history": "All studies"}
@@ -112,16 +117,16 @@ def playwright_rows():
         ("locked", "mixed-tabs/playwright.json", "86a9d63", "development", DEV_DATE, START),
         ("locked", "launch/playwright/playwright.json", "75edc50", "development", DEV_DATE, DEV),
         ("locked", "launch/verification/matrix.json", "1527729", "development", DEV_DATE, PROMISE),
-        ("locked", "launch/imports/matrix.json", "8d0d28e", "development", DEV_DATE, IMPORTS),
-        ("locked", "launch/callbacks/matrix.json", "642782c", "development", CALLBACK_DATE, CALLBACKS),
+        *(("locked", f"launch/{folder}/matrix.json", commit, "development", day, digest)
+          for folder, commit, day, digest in RECHECKS),
         ("locked", "playwright/chromium.json", "159.0.8154.112", "reference", "2026-12-29", CHROME),
         ("roots", "launch/playwright/release.json", release, "release", DEV_DATE, native),
         ("roots", "launch/playwright/before.json", "86a9d63", "development", DEV_DATE, START),
         ("roots", "launch/playwright/after.json", "75edc50", "development", DEV_DATE, DEV),
         ("roots", "launch/playwright/consumer.json", "75edc50 · ZIP", "development", DEV_DATE, DEV),
         ("roots", "launch/verification/components.json", "1527729 · ZIP", "development", DEV_DATE, PROMISE),
-        ("roots", "launch/imports/components.json", "8d0d28e · ZIP", "development", DEV_DATE, IMPORTS),
-        ("roots", "launch/callbacks/components.json", "642782c · ZIP", "development", CALLBACK_DATE, CALLBACKS),
+        *(("roots", f"launch/{folder}/components.json", commit + " · ZIP", "development", day, digest)
+          for folder, commit, day, digest in RECHECKS),
         ("roots", "launch/playwright/chrome.json", "159.0.8154.112", "reference", DEV_DATE, CHROME),
     ]:
         locked = case == "locked"
@@ -137,8 +142,8 @@ def playwright_rows():
 
 
 def compact_rows():
-    yield from compact_trial_rows("imports", "8d0d28e", DEV_DATE, IMPORTS)
-    yield from compact_trial_rows("callbacks", "642782c", CALLBACK_DATE, CALLBACKS)
+    for check in RECHECKS:
+        yield from compact_trial_rows(*check)
 
 
 def compact_trial_rows(name, candidate, day, digest):
@@ -154,6 +159,8 @@ def compact_trial_rows(name, candidate, day, digest):
             note = f'{result["response_bytes"]:,} bytes · {result["calls"]:,} calls'
             if side == "candidate":
                 note += f' · {(1-trial["ratio"])*100:.2f}% fewer bytes'
+            else:
+                note += f" · Paired with {candidate}"
             row = record("history", f'Local replies · trial {trial["trial"]}', version, "development",
                          day, WINDOWS, 800, result["tasks"], 0, folder + "raw.jsonl",
                          GITHUB + "tree/main/docs/results/launch/" + name, note=note,
