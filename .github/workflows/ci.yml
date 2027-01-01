@@ -210,13 +210,20 @@ jobs:
         if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'
         shell: bash
         run: echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
+      - name: Test all targets with the release MCP executable on Intel macOS
+        if: matrix.os == 'macos-15-intel'
+        run: |
+          cargo build --locked --release
+          DASHDOM_TEST_BIN="$GITHUB_WORKSPACE/target/release/dashdom" cargo test --locked --all-targets
       - run: cargo test --locked --all-targets
+        if: matrix.os != 'macos-15-intel'
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: Build the Cargo source archive including embedded JavaScript
         if: matrix.os == 'ubuntu-24.04'
         run: cargo package --locked --offline
       - run: cargo build --locked --release
+        if: matrix.os != 'macos-15-intel'
       - name: Verify scripted navigation and theme selection in the installed Rust Book
         if: matrix.os == 'ubuntu-24.04'
         run: |
