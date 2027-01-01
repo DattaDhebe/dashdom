@@ -14,7 +14,9 @@ jobs:
       github.repository == 'DattaDhebe/dashdom' &&
       github.run_attempt == '1' &&
       (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[scripted-preflight]'))
-    runs-on: ubuntu-24.04
+    # The reference broker needs unprivileged, disconnected browser namespaces.
+    # Recheck support on newer images before the hosted 22.04 retirement.
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     concurrency: dashdom-public-reads
     steps:
@@ -30,6 +32,8 @@ jobs:
           python -B benchmarks/compat/preflight_scripted.py benchmarks/compat/practice/quotes.json
           test -x /opt/google/chrome/chrome
           test -x /opt/microsoft/msedge/msedge
+          /opt/google/chrome/chrome --version
+          /opt/microsoft/msedge/msedge --version
           /usr/bin/unshare --user --map-current-user --net --pid --fork --kill-child=KILL --mount-proc -- /usr/bin/true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
