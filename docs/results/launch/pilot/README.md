@@ -253,7 +253,8 @@ The command checks all 30 first attempts and prints only the registration
 digest and the SHA-256 of the exact raw file. It does not copy files.
 The scorer rejects reused digests across evidence types, future timestamps
 and sample counts that cannot fit the 5 ms interval. Independent review
-is still needed to verify the contents of the private records. Each engine's date is the UTC day it first ran.
+is still needed to verify the contents of the private records. Each
+engine's date is the UTC day it first ran.
 
 After privacy review and approval for publication, put only `host.json`,
 `registration.json`, `raw.jsonl` and `report.json` under
