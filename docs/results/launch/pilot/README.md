@@ -7,6 +7,11 @@ speed ratios are claimed. See the [derived counts](v2/report.json).
 The separate [Linux smoke](../protocol-three/) runs one local scripted
 fixture and the [train page](../train/windows-x64.json) is project-owned.
 
+The [source review](REVIEW.md) flags conflicts with three hypotheses and
+offers three possible replacements. Two produced the predicted changes
+in all three [offline workers](../pilot-control/#two-candidate-documents).
+No deployment, site permission or live request count has been confirmed.
+
 ## Questions to review
 
 Each row asks for the text of one element after a direct, anonymous
@@ -213,6 +218,13 @@ python -B benchmarks/compat/launch_pilot.py --check ../pilot-run
 ```
 
 The rehearsal runner supports DashDOM, Chrome, Edge and Firefox.
+Use the [host-only preflight](../../../../benchmarks/compat/COLLECT_ROSTER.md#try-one-scripted-task-before-registering-the-study)
+to test a proposed collector without providing a URL. In the
+[GitHub Linux check](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704162),
+Chrome and Edge were installed, but the runner refused the unprivileged
+network namespace required by the rehearsal. No live tasks ran.
+The separate network-disabled container passed eight local Lightpanda
+controls. That container check cannot substitute for rehearsal isolation.
 The Linux guest used for the local comparison has **no external route**.
 The live pilot still needs task reviews, networked isolation and a verified
 Lightpanda adapter for the same public network, static-control and quiet-window

@@ -56,6 +56,45 @@ check the quiet period only. The [DashDOM and Chrome source check](../pilot/v2/s
 used the same bytes on Windows. The separate hosts preclude a speed comparison.
 This source check earns zero live-site credit.
 
+## Two candidate documents
+
+**6/6 exact before-and-after pairs on 1 January 2027 UTC.** The
+[ordered list and nested tree](../pilot/REVIEW.md#three-possible-replacements-from-public-source)
+were replayed from two pinned upstream files in one unprivileged
+Linux x64 VM with loopback only. The counter proposal was outside
+this two-file comparison. Neither deployed site was contacted.
+
+| Source | Original target | After scripts | DashDOM v2.1.1 | Lightpanda 1.0.11 | Chromium 156 |
+| --- | --- | --- | --- | --- | --- |
+| Ordered list | Three Two | Three Two One | Matched | Matched | Matched |
+| Nested tree | Empty | Fish trout salmon Tree Huge sequoia oak Flowering apple tree magnolia | Matched | Matched | Matched |
+
+The [initial partial recording](examples-interrupted.jsonl) contains two
+completed reads. The harness counted Chromium's shutdown command as a
+read command and stopped. We copied the command list before shutdown,
+kept the source digests and expectations fixed, and reran both controls
+from the beginning. The [complete record](examples.jsonl) is independent.
+The checker rejects incomplete schedules and mismatched observations.
+
+DashDOM used two local responses with identical bytes and switched scripting
+off and on through MCP. Lightpanda MCP and Chromium CDP used an inert
+`DOMParser` control and a scripted navigation. All three used a fresh
+worker per example. The host metadata includes the proposed pilot policy.
+These source checks use a 10-second read deadline, collect no comparable
+performance samples and earn zero live-site credit. This exercise measures
+target text only and cannot establish layout or list numbering behavior.
+
+To reproduce, copy the exact [pinned source bytes](../pilot/REVIEW.md#sha-256-of-the-reviewed-html-bytes)
+from existing upstream checkouts to `sources/wpt.live.html` and
+`sources/js.cx.html`. Use the unprivileged [Linux guest and pinned
+binaries](../protocol-three/) with only loopback, then run the following.
+
+```sh
+python3 -B benchmarks/compat/pilot_examples.py --sources sources --host "$HOST_DESCRIPTION" --dashdom "$DASHDOM" --lightpanda "$LIGHTPANDA" --chromium "$CHROME" --out examples-new.jsonl
+python3 -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot-control/examples.jsonl
+python3 -B benchmarks/compat/test_pilot_examples.py -v
+```
+
 ## Replay offline
 
 ```sh

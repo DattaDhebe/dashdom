@@ -35,7 +35,9 @@ SELECT = r"""root => Array.from(root.querySelectorAll(%s), el => {
 READ = lp.READ.replace(lp.SELECT, SELECT)
 
 
-def observe(binary, body):
+def observe(binary, body, selector=TARGET):
+    select = SELECT.replace(json.dumps(TARGET), json.dumps(selector))
+    read = lp.READ.replace(lp.SELECT, select)
     row = dict(complete=False, before=None, after=None)
     with tempfile.TemporaryFile() as errors, lp.fixture(body) as (base, log):
         worker = smoke.Worker("lightpanda", binary, errors)
@@ -51,11 +53,11 @@ def observe(binary, body):
                 if step == "control":
                     raw = body.decode("utf8")
                     row["static_sha256"] = digest(raw.encode("utf8"))
-                    code = ("return (" + SELECT + ")(new DOMParser().parseFromString(" +
+                    code = ("return (" + select + ")(new DOMParser().parseFromString(" +
                             json.dumps(raw) + ",'text/html'));")
                     row["before"] = json.loads(lp.tool(worker, "evaluate", script=code, timeout=2000))
             start = time.monotonic_ns()
-            result = json.loads(lp.tool(worker, "evaluate", script=READ, timeout=2000))
+            result = json.loads(lp.tool(worker, "evaluate", script=read, timeout=2000))
             end = time.monotonic_ns()
             require(result["url"] == base + "/page", "Unexpected destination")
             row.update(after=result["texts"], mutations=result["changes"], window_ns=end - start,
@@ -73,11 +75,11 @@ def observe(binary, body):
     return row
 
 
-def classify(row):
+def classify(row, source=SOURCE, expected=EXPECTED):
     if row["complete"] is not True or row["clean"] is not True or row["log_truncated"] is not False:
         return "incomplete"
-    if row["static_sha256"] != SOURCE or row["requests"] != [
-            ["/control", digest(b"<!doctype html><body></body>")], ["/page", SOURCE]]:
+    if row["static_sha256"] != source or row["requests"] != [
+            ["/control", digest(b"<!doctype html><body></body>")], ["/page", source]]:
         return "unmatched_input"
     require(row["calls"] == ["goto", "evaluate", "goto", "evaluate", "consoleLogs"]
             and smoke.integer(row["reply_bytes"], 1)
@@ -88,9 +90,9 @@ def classify(row):
         return "script_error"
     if min(row["window_ns"], row["network_quiet_ns"]) < 300_000_000:
         return "unsettled"
-    if row["before"] != EXPECTED["before"]:
+    if row["before"] != expected["before"]:
         return "wrong_initial_state"
-    return "scripted" if row["after"] == EXPECTED["after"] else "miss"
+    return "scripted" if row["after"] == expected["after"] else "miss"
 
 
 def check(path):
