@@ -24,12 +24,12 @@ a release build and the optional dependencies for the named tests.
 | 4 | [Read-only comparison](integrations/dashdom/) passed [16 development tests](docs/results/launch/window-ids/) | `python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom.exe --development` |
 | 5 | [Ten sources reviewed](docs/results/launch/pilot/REVIEW.md), [6/6 offline examples](docs/results/launch/pilot-control/#two-candidate-documents) and a [separate 0/3 counter check](docs/results/launch/pilot-control/#counter-source-separate-first-attempts). Keep all 30 attempts offline pending a reviewer and approved isolated host. Verify matched request controls before collection | `python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot/v2` |
 | 6 | [Issue form, guides](CONTRIBUTING.md) and [train preview](docs/TRAIN_RESULT.md) verified | `python -B scripts/check_contributing.py --form` |
-| 7 | [Wheel checks passed](docs/results/launch/packages/#wheel-metadata-follow-up). No first publisher designated. Verify ownership and obtain approval before any upload | `python -B scripts/test_prepare_registry.py -v` |
+| 7 | [24 npm archives reproduced](docs/results/launch/packages/#npm-archive-replay) and [wheel checks passed](docs/results/launch/packages/#wheel-metadata-follow-up). No first publisher designated. Verify ownership and obtain approval before any upload | `python -B scripts/test_prepare_registry.py -v` |
 | 8 | [Bridge ZIP](docs/results/launch/playwright/) passed 20/20 additional checks. `read.all` remains protected, 116/117 | `python -B integrations/cdp/test_shadow.py --replay` |
 | 9 | [Hermes, LangChain](integrations/frameworks/SCRIPTED.md) and [agent-browser](integrations/frameworks/AGENT_BROWSER.md) tested | `python -B integrations/frameworks/test_scripted.py --dashdom target/release/dashdom.exe --hermes --langchain` |
-| 10 | [Three evidence pages](docs/EVIDENCE.md), 53 validated rows | `python -B scripts/test_evidence_dashboard.py` |
+| 10 | [Three evidence pages](docs/EVIDENCE.md), 59 validated rows | `python -B scripts/test_evidence_dashboard.py` |
 | 11 | [Pinned consumer](examples/action-consumer/) and hosted Action passed. Four failure paths verified on all five targets | `python -B scripts/test_launch_install.py -v` |
-| 12 | [Linux smoke](docs/results/launch/protocol-three/), [paired time](docs/results/launch/paired-linux/) and [both byte trials](docs/results/launch/window-ids/) passed. Public timings await #5 | `python -B benchmarks/compat/test_protocol_smoke.py` |
+| 12 | [Linux smoke](docs/results/launch/protocol-three/), [12 offline decisions](docs/results/launch/pilot-control/#measuring-the-worker-separately), [paired time](docs/results/launch/paired-linux/) and [both byte trials](docs/results/launch/window-ids/) passed. Public timings await #5 | `python -B benchmarks/compat/test_protocol_smoke.py` |
 
 ## Development after v2.1.1
 
