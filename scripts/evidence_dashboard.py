@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import csv
 from datetime import date
+from hashlib import sha256
 from html import escape
 import json
 from pathlib import Path
@@ -18,6 +19,8 @@ DATA = DOCS / "results"
 OUTPUT = DATA / "launch/dashboard.json"
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "integrations/cdp"))
+sys.path.insert(0, str(ROOT / "benchmarks"))
+from compat.protocol_smoke import unique_fields
 
 GITHUB = "https://github.com/DattaDhebe/dashdom/"
 COUNTS = ("correct", "partial", "failed", "unavailable", "untested")
@@ -37,7 +40,7 @@ def require(condition, message):
 
 
 def read(name):
-    return json.loads((DATA / name).read_bytes())
+    return json.loads((DATA / name).read_bytes(), object_pairs_hook=unique_fields)
 
 
 def record(study, workload, version, channel, day, platform, total, correct, failed, raw, reproduce,
@@ -174,14 +177,15 @@ def paired_rows():
 
 def protocol_rows(*, earlier=False):
     # Recalculate every cold and warm group from the same ordered raw stream as the report.
-    sys.path.insert(0, str(ROOT / "benchmarks"))
     from compat.protocol_smoke import summarize
 
     name = "protocol" if earlier else "protocol-three"
     folder = "launch/" + name + "/"
     raw = folder + "raw.jsonl"
-    report = summarize([json.loads(line) for line in (DATA / raw).read_bytes().splitlines()])
-    require(report == read(folder + "report.json"), "protocol report does not match its observations")
+    report = summarize(json.loads(line, object_pairs_hook=unique_fields)
+                       for line in (DATA / raw).read_bytes().splitlines())
+    require(json.dumps(report, sort_keys=True) == json.dumps(read(folder + "report.json"), sort_keys=True),
+            "protocol report does not match its observations")
     schedule = report["schedule"]
     require(schedule["os"].startswith("Linux-") and "x86_64" in schedule["os"], "unexpected protocol host")
     engines = {"dashdom", "lightpanda"} if earlier else {"dashdom", "lightpanda", "chromium"}
@@ -202,12 +206,56 @@ def protocol_rows(*, earlier=False):
         yield dict(row, measurements=result)
 
 
-def pilot_rows():
-    folder = "launch/pilot/v2/"
-    sys.path.insert(0, str(ROOT / "benchmarks"))
-    from compat.launch_pilot import PINS, verify
+def pilot_entry(path):
+    """Validate privately. Never copy or publish a collector directory."""
+    from compat import launch_pilot as pilot
 
-    report = verify(DATA / folder)
+    report = pilot.verify(path)
+    require(report["status"] == "first_attempts", "Expected registered pilot attempts")
+    marker = pilot.r.read(path / "registration.json")
+    return dict(registration_sha256=pilot.r.digest(marker),
+                raw_sha256=sha256((path / "raw.jsonl").read_bytes()).hexdigest()), report
+
+
+def pilot_runs():
+    from compat import launch_pilot as pilot
+
+    base = "launch/pilot/"
+    plan = pilot.verify(DATA / base / "v2")
+    require(plan["status"] == "planned" and plan["plan_sha256"] == pilot.PIN,
+            "Keep the v2 plan unchanged and register results separately")
+    index = read(base + "runs.json")
+    require(type(index) is list, "Expected a list of recorded pilot runs")
+    if not index:
+        yield base + "v2/", None, plan
+        return
+    seen = set()
+    for entry in index:
+        pilot.r.fields(entry, ["registration_sha256", "raw_sha256"])
+        key = entry["registration_sha256"]
+        pilot.r.pin(key)
+        pilot.r.pin(entry["raw_sha256"])
+        require(key not in seen, "Duplicate pilot registration")
+        seen.add(key)
+        folder = base + "runs/" + key + "/"
+        path = DATA / folder
+        require(not path.is_symlink() and not path.parent.is_symlink()
+                and {p.name for p in path.iterdir()} == {"registration.json", "host.json", "raw.jsonl", "report.json"}
+                and all(p.is_file() and not p.is_symlink() for p in path.iterdir()),
+                "Expected only the four reviewed pilot evidence files")
+        actual, report = pilot_entry(path)
+        require(actual == entry, "Pilot evidence differs from its index")
+        yield folder, entry, report
+
+
+def pilot_rows():
+    for folder, entry, report in pilot_runs():
+        yield from pilot_builds(folder, entry, report)
+
+
+def pilot_builds(folder, entry, report):
+    from compat.launch_pilot import PINS
+
     builds = {name: (key, digest) for key, (name, _, digest) in PINS.items()}
     for row in report["rows"]:
         require(row["total"] == 10, "pilot plan size changed")
@@ -220,6 +268,10 @@ def pilot_rows():
                       row["platform"], row["total"], raw=folder + "raw.jsonl",
                       reproduce=GITHUB + "tree/main/docs/results/launch/pilot", engine=row["engine"],
                       **{key: row[key] for key in COUNTS}, note=note, binary=digest)
+        if entry:
+            item.update(entry, misses=[miss for miss in report["misses"] if miss["engine"] == engine],
+                        timing_withheld=report["timing_withheld"])
+            item["note"] += " · Run " + entry["registration_sha256"][:12]
         if measured:
             item["measurements"] = measured
         yield dict(item, status=report["status"], public_corpus_credit=report["public_corpus_credit"],
@@ -271,6 +323,22 @@ def timing(row):
                 f'<br>{data["response_bytes"]:,} reply bytes<br>{data["peak_kib"]:,} KiB worker peak</p>'
                 f'<p>DashDOM / Lightpanda<br>Median block ratio {row["median_ratio"]:.4f}'
                 f'<br>95% interval {low:.4f}–{high:.4f}</p></details>')
+    if row["study"] == "pilot" and row["status"] == "first_attempts":
+        if row["timing_withheld"]:
+            reasons = {"incomplete_measurements": "missing measurements or unclean shutdown",
+                       "incorrect_or_unavailable": "incorrect or unavailable answers",
+                       "different_inputs": "response bytes differed between engines"}
+            note = ", ".join(reasons[reason] for reason in row["timing_withheld"])
+            details = "".join(f'<li>Case {miss["case"]} · {escape(miss["reason"].replace("_", " "))}</li>'
+                              for miss in row["misses"])
+            return ('<details><summary>Why timing was withheld</summary>'
+                    f'<p>Across all three engines · {note}</p>'
+                    + (f'<ul>{details}</ul>' if details else '<p>No misses for this engine.</p>') + '</details>')
+        data = row["measurements"]
+        calls = (f'{data["mcp_calls"]:,} MCP calls' if data["mcp_calls"] is not None else "CDP only")
+        return (f'<details><summary>Cold reads · n={data["n"]}</summary>'
+                f'<p>{data["tasks_per_active_s"]:.2f} reads/s<br>{data["response_bytes"]:,} reply bytes'
+                f'<br>{calls}<br>{data["peak_tree_rss_bytes"]/2**20:.2f} MiB peak tree RSS</p></details>')
     if row["study"] != "protocol":
         return ""
     result = row["measurements"]
@@ -358,7 +426,12 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="verify three pages and all rows offline")
     mode.add_argument("--write", action="store_true", help="regenerate checked-in pages and JSON")
+    mode.add_argument("--pilot-entry", type=Path, help="verify a private pilot run and print only its index digests")
     args = parser.parse_args()
+    if args.pilot_entry:
+        entry, _ = pilot_entry(args.pilot_entry)
+        print(json.dumps(entry, indent=2))
+        return
     rows = collect()
     outputs = generate(rows)
     for destination, text in outputs.items():

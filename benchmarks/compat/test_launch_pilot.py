@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import launch_pilot as p
@@ -128,6 +129,50 @@ class Pilot(unittest.TestCase):
             rows[0]["metrics"][field] = value
             with self.assertRaises(ValueError):
                 p.classify(rows, marker)
+
+    def test_report_dates_follow_each_engines_first_start(self):
+        marker, rows = trial()
+        # Each engine's first attempt crosses midnight, long after registration.
+        for i, row in enumerate(rows):
+            start = datetime(2027, 1, 2 + i // 10, 23, 59, 59, tzinfo=timezone.utc)
+            start += timedelta(seconds=8 * (i % 10))
+            row.update(start=start.isoformat(), finish=(start + timedelta(seconds=3)).isoformat())
+        with patch.object(p, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = p.timepoint(rows[-1]["finish"])
+            report = p.classify(rows, marker)
+        self.assertEqual([row["date"] for row in report["rows"]], ["2027-01-02", "2027-01-03", "2027-01-04"])
+
+    def test_future_registration_and_attempts_rejected_on_replay_and_before_dispatch(self):
+        marker, rows = trial()
+        before = p.timepoint(marker["registered_at"]) - timedelta(microseconds=1)
+        with patch.object(p, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = before
+            with self.assertRaisesRegex(ValueError, "Registration is in the future"):
+                p.validate_prefix([], marker)
+            with self.assertRaisesRegex(ValueError, "Registration is in the future"):
+                p.classify(rows, marker)
+        with patch.object(p, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = p.timepoint(rows[0]["start"])
+            p.validate_prefix([], marker)
+            with self.assertRaisesRegex(ValueError, "Attempt is in the future"):
+                p.validate_prefix(rows[:1], marker)
+            with self.assertRaisesRegex(ValueError, "Attempt is in the future"):
+                p.classify(rows, marker)
+
+    def test_rss_sample_count_bounded_by_measured_wall_time(self):
+        marker, rows = trial()
+        metrics = rows[0]["metrics"]
+        metrics.update(wall_ns=5_000_000, memory_samples=2)
+        self.assertIn("cold", p.classify(rows, marker))
+        metrics["wall_ns"] -= 1
+        with self.assertRaisesRegex(ValueError, "Too many memory samples"):
+            p.validate_prefix(rows[:1], marker)
+        with self.assertRaisesRegex(ValueError, "Too many memory samples"):
+            p.classify(rows, marker)
+        metrics["memory_samples"] = 1
+        self.assertIn("cold", p.classify(rows, marker))
+        metrics["memory_samples"] = 0
+        self.assertEqual(p.classify(rows, marker)["timing_withheld"], ["incomplete_measurements"])
 
     def test_independent_same_response_control_is_required_for_correctness(self):
         marker, rows = trial()
