@@ -7,6 +7,41 @@ scoring protocol](ROSTER.md). The default cohort contains 100 frozen
 task checks the change caused by one approved button click. Neither
 of the read cohorts operates controls.
 
+## Try one scripted task before registering the study
+
+The [single-task preflight](preflight_scripted.py) uses the same
+collector and controls on one candidate page. It accepts the
+[scripted task fields](ROSTER.md) without a review digest. It rejects
+clicks, requests for multiple documents and arbitrary CSS. The example
+uses a [practice page](practice/quotes.json) from the public read tests.
+The question asks for the first author in a list inserted by JavaScript.
+
+By default the tool validates the task and prints only its digest.
+Use Python 3.11 or later. For a live run, follow the Linux setup below
+and supply the four trusted executables and a new private output path.
+
+```sh
+task=benchmarks/compat/practice/quotes.json
+python -B benchmarks/compat/preflight_scripted.py "$task"
+python -B benchmarks/compat/preflight_scripted.py "$task" --live \
+  --revision "$(git rev-parse HEAD)" --output "$study/probe.json" \
+  --dashdom "$DASHDOM" --chrome "$CHROME" --edge "$EDGE" --firefox "$FIREFOX"
+python -B benchmarks/compat/preflight_scripted.py "$task" --check "$study/probe.json"
+```
+
+All four workers must start with the expected versions and isolation
+before the first site request. Each gets a single attempt with at least
+60 seconds between browsers. Each engine compares the original document
+and the settled result from its own response. Responses can vary between
+browsers. A completed result contains build hashes, times, counts,
+fixed outcomes and normalized answer digests. No page content or review
+notes enter the report. If a process stops mid-attempt, keep its partial
+report. The tool refuses to overwrite or resume it.
+
+A successful check means the task is ready for human review. It adds
+zero passes to the registered study. The [optional workflow](../../.github/workflows/scripted-preflight.yml)
+runs only the fixed practice task and prints the verified observations.
+
 ## Check the plan offline
 
 Use Python 3.11 or later. First register the entire study, including the
@@ -97,8 +132,8 @@ detect deliberate history replacement.
    eight). A task pinned to more than one document gets a partial result
    without a visit. Compare the static and initialized reads from the
    same response. The final answer must be absent from the static control.
-2. Wait for at least 300 ms of DOM and network quiet. The registered body
-   ID must match exactly one element with the reviewed starting text, or
+2. Wait for at least 300 ms of DOM and network quiet. The registered ID or
+   class selector under the body must match exactly one element with the reviewed starting text, or
    no element when `before` is null. Empty text and absence are distinct.
 3. Close the request gate. The reference worker also requires a receipt
    from its network broker. Resolve a unique enabled HTML
@@ -147,7 +182,7 @@ use it for submission, authentication, purchases or changes to user data.
   navigation prevent credit. Reads use the existing markup-based text
   projection. CSS layout and visual rendering are outside the assertion.
   Legacy reads compare a normalized case-folded fragment in up to 100
-  matches. Scripted reads require one exact answer at the reviewed body ID.
+  matches. Scripted reads require one exact answer at the reviewed ID or class target under the body.
   The scorer checks the static control and exact request counts. A full
   static result buffer or a scripted answer reaching the native
   1,000-character text limit is conservatively incomplete.

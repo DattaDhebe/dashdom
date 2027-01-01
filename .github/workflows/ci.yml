@@ -53,6 +53,8 @@ jobs:
           python -B benchmarks/compat/test_script_counts.py -v
           python -B benchmarks/compat/script_counts.py
           python -B benchmarks/compat/test_roster.py -v
+          python -B benchmarks/compat/test_preflight_scripted.py -v
+          python -B benchmarks/compat/test_week_status.py -v
           python -B benchmarks/compat/test_review_tasks.py -v
           python -B benchmarks/compat/test_collect_roster.py -v
           python -B benchmarks/compat/test_roster_reference_action.py -v

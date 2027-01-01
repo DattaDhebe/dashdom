@@ -1,0 +1,10 @@
+{
+  "site": "toscrape.com",
+  "url": "https://quotes.toscrape.com/js/",
+  "language": "en",
+  "group": "practice",
+  "target_css": "div.quote:nth-child(4) small.author",
+  "after": "Albert Einstein",
+  "documents": 1,
+  "subrequests": 1
+}

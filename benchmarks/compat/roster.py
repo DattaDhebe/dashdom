@@ -91,9 +91,13 @@ def starter():
 def identities(plan):
     string(plan["run_id"], r"[a-z0-9][a-z0-9_-]{7,63}")
     pin(plan["revision"], 40)
-    fields(plan["engines"], ENGINES)
+    engine_identities(plan["engines"])
+
+
+def engine_identities(engines):
+    fields(engines, ENGINES)
     hashes = set()
-    for name, engine in plan["engines"].items():
+    for name, engine in engines.items():
         fields(engine, ["version", "binary_sha256"])
         pattern = r"[1-9]\d*\.\d+\.\d+" if name == "dashdom" else r"[1-9]\d*(?:\.\d+){1,3}"
         string(engine["version"], pattern)
@@ -110,9 +114,60 @@ def domain(value):
     return domain_name
 
 
+def target_field(row):
+    require(isinstance(row, dict) and ("target_id" in row) != ("target_css" in row),
+            "Choose exactly one ID or class target")
+    return "target_css" if "target_css" in row else "target_id"
+
+
+# Use only class compounds, optional type and position, and two combinators.
+# Neither engine receives user-defined selector lists or arbitrary pseudo-classes.
+CLASS_STEP = re.compile(
+    r"([a-z][a-z0-9-]{0,31})?((?:\.[A-Za-z][A-Za-z0-9_-]{0,63}){1,3})"
+    r"(:first-child|:nth-child\((?:[1-9][0-9]?|100)\))?"
+)
+
+
+def target_selector(row):
+    """Validate the review target and scope both adapters to the document body."""
+    field = target_field(row)
+    if field == "target_id":
+        target = "#" + string(row[field], r"[A-Za-z][A-Za-z0-9_-]{0,127}")
+    else:
+        target = row[field]
+        require(isinstance(target, str) and 0 < len(target) <= 256, "Invalid CSS target length")
+        steps = re.split(r" > | ", target)
+        require(len(steps) <= 4, "Too many CSS steps")
+        for step in steps:
+            match = CLASS_STEP.fullmatch(string(step))
+            require(match and match[1] not in {"html", "head", "body", "title", "script", "style",
+                                               "noscript", "template"}, "Invalid CSS target")
+            classes = match[2].split(".")[1:]
+            require(len(classes) == len(set(classes)), "Repeated class")
+    return f"body {target}:not(title)"
+
+
+def definition_key(name, row):
+    # Reordering classes or spelling first-child as nth-child(1) must not
+    # admit a copy of an existing task. Keep the reviewed spelling in pins.
+    selector = target_selector(row).replace(":nth-child(1)", ":first-child")
+    selector = re.sub(r"(?:\.[A-Za-z][A-Za-z0-9_-]*){2,3}",
+                      lambda m: "." + ".".join(sorted(m[0].split(".")[1:])), selector)
+    return name, selector, row.get("button"), row.get("before"), row["after"]
+
+
 def task(row, cohort):
-    names = {"site", "url", "language", "group", "target_id", "after", "review_sha256",
-             "documents", "subrequests"}
+    require(isinstance(row, dict) and "review_sha256" in row, "Missing task review")
+    payload = row.copy()
+    review = payload.pop("review_sha256")
+    pin(review)
+    return dict(candidate(payload, cohort), review_sha256=review)
+
+
+def candidate(row, cohort):
+    """Validate an unregistered task. A candidate cannot be used as a reviewed task."""
+    require(cohort in COHORTS[1:], "Expected scripted or interaction task")
+    names = {"site", "url", "language", "group", target_field(row), "after", "documents", "subrequests"}
     if cohort == "interaction":
         names.update({"button", "before"})
     fields(row, names)
@@ -125,9 +180,8 @@ def task(row, cohort):
             and not site.startswith("www."), "Use a canonical HTTPS URL on the reviewed site")
     string(row["language"], r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*")
     string(row["group"], r"[a-z][a-z0-9-]{1,39}")
-    string(row["target_id"], r"[A-Za-z][A-Za-z0-9_-]{0,127}")
+    target_selector(row)
     string(row["after"])
-    pin(row["review_sha256"])
     require(number(row["documents"], 3) >= 1, "Missing document request")
     number(row["subrequests"], 8)
     if cohort == "interaction":
@@ -155,7 +209,7 @@ def register(plan):
             site = row["site"]
             require(not any(site == other or site.endswith("." + other) or other.endswith("." + site)
                             for other in sites), "Repeated or overlapping site")
-            definition = (name, row["target_id"], row.get("button"), row.get("before"), row["after"])
+            definition = definition_key(name, row)
             require(definition not in definitions and row["review_sha256"] not in reviews,
                     "Duplicate task definition or review")
             sites.add(site)

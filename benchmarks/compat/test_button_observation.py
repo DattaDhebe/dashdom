@@ -11,7 +11,22 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from threading import Thread
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from collect_roster import selector
+
+
+CLASS_TARGET = "div.quote:nth-child(4) small.author"
+CHILD_TARGET = ".panel:first-child > div.quote:nth-child(4) > small.author"
+
+
+def class_target_markup(text):
+    return f"""<section><div class="panel"><i></i><i></i><i></i>
+        <div class="quote"><small class="author">{text}</small></div>
+        <div class="quote"><small class="author">Other</small></div>
+        </div></section>"""
 
 
 @dataclass(frozen=True)
@@ -27,6 +42,7 @@ class Case:
     budget: int = 0
     before: tuple[str, ...] = ("--expect-before", "Choose")
     invalid_options: tuple[str, ...] = ()
+    target_css: str = ""
 
     @property
     def invalid(self):
@@ -38,6 +54,8 @@ GUARD = ("document", "javascript")
 ROUTE = ("request_failed", "document", "javascript")
 CASES = (
     Case("exact prior text and one script GET", external=True, budget=1),
+    Case("one author in a list", target_css=CLASS_TARGET),
+    Case("direct child in the first panel", target_css=CHILD_TARGET),
     Case("asynchronous insertion", absent=True, before=("--expect-absent",)),
     Case("ambiguous disabled duplicate", DOCUMENT,
          extra_html="<button type=button disabled>Show departures</button>"),
@@ -86,14 +104,15 @@ CASES = (
 
 
 def fixture(case):
-    result = "" if case.absent else "<p id=answer>Static</p>"
-    setup = "" if case.absent else "document.getElementById('answer').textContent = 'Choose';"
+    result = class_target_markup("Static") if case.target_css else "<p id=answer>Static</p>"
+    node = "document.querySelector('small.author')" if case.target_css else "document.getElementById('answer')"
+    setup = "" if case.absent else node + ".textContent = 'Choose';"
     show = """setTimeout(() => {
         const out = document.createElement('p');
         out.id = 'answer';
         out.textContent = value;
         document.body.appendChild(out);
-    }, 5);""" if case.absent else "document.getElementById('answer').textContent = value;"
+    }, 5);""" if case.absent else node + ".textContent = value;"
     script = f"""
         const button = document.getElementById('show');
         let clicks = 0;
@@ -118,7 +137,7 @@ def fixture(case):
     tag = '<script src="/app.js"></script>' if case.external else f"<script>{script}</script>"
     html = f"""<!doctype html><title>Schedule</title>{policy}
         <button id=show type=button aria-label="Show departures">Times</button>
-        {result}{case.extra_html}{tag}"""
+        {"" if case.absent else result}{case.extra_html}{tag}"""
     return {
         "/robots.txt": ("text/plain", "User-agent: *\nAllow: /\n"),
         "/read": ("text/html", html),
@@ -196,10 +215,11 @@ def run_case(binary, case):
         server.routes, server.journal = fixture(case), []
         origin = f"http://127.0.0.1:{server.server_port}"
         url = origin + "/read"
+        target = selector({"target_css": case.target_css}) if case.target_css else "#answer"
         args = [binary, "--allow-private-network", "--allow-origin", origin, "--json-errors",
                 "crawl", url, "--max-pages", "1", "--max-depth", "0", "--concurrency", "1",
                 "--delay-ms", "2000", "--javascript", "--max-subrequests", str(case.budget),
-                "--idle-ms", "300", "--compare-static", "--limit", "100", "--extract", "#answer",
+                "--idle-ms", "300", "--compare-static", "--limit", "100", "--extract", target,
                 "--observe-button", "Show departures", *case.before, *case.invalid_options]
         thread = Thread(target=server.serve_forever, args=(0.03,), daemon=True)
         thread.start()

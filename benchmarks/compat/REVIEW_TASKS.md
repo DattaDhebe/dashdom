@@ -17,6 +17,21 @@ python -B benchmarks/compat/review_tasks.py template scripted > ../dashdom-study
 python -B benchmarks/compat/review_tasks.py template interaction > ../dashdom-study/action-draft.json
 ```
 
+For pages without a stable ID, choose a [class-based target](ROSTER.md#selecting-the-answer)
+when creating the draft. Both cohorts accept `--target css`.
+
+```sh
+python -B benchmarks/compat/review_tasks.py template scripted --target css > ../dashdom-study/class-draft.json
+```
+
+Supply exactly one target. The default template uses `target_id`.
+The class template uses `target_css`, for example
+`.panel:first-child > .departure.time`. Review the exact path against
+both states of the page. A selector returning multiple final elements
+cannot pass. The review digest covers the original spelling. Reordering
+classes or changing `:first-child` to `:nth-child(1)` does not create a
+distinct task.
+
 Fill in one draft after reviewing the page, its permitted use and its
 expected behavior independently of the evaluated build. The `task` object
 uses the [roster fields](ROSTER.md#before-collecting). The helper computes

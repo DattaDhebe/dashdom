@@ -368,7 +368,10 @@ def reference(browser, task):
             if initial or issues or response is None or response.status != 200 or page.url != url:
                 return {"result": "partial"}
             stamp = activity.changes
-            target = page.locator("css=" + selector(row))
+            # Playwright's default CSS engine enters open shadow roots.
+            # Match the native document selector for new class targets.
+            engine = "css:light=" if "target_css" in row else "css="
+            target = page.locator(engine + selector(row))
             if action and enabled:
                 stable = page.evaluate_handle(WATCH)
             texts.append(Reference.texts(target))

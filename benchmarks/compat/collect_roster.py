@@ -31,7 +31,7 @@ def wire_url(row):
 
 
 def selector(row):
-    return row["selector"] if "selector" in row else f'body #{row["target_id"]}:not(title)'
+    return row["selector"] if "selector" in row else r.target_selector(row)
 
 
 def verify_initial(row, initial):
@@ -116,7 +116,7 @@ def native_record(row, report):
         return {"result": "unavailable"}
     control = page["control"]
     if control["initialized"] is not True or (
-            "target_id" in row and not r.number(control["script_candidates"], 1_000_000)):
+            "selector" not in row and not r.number(control["script_candidates"], 1_000_000)):
         return {"result": "failed"}
     extra = {}
     if "button" in row:

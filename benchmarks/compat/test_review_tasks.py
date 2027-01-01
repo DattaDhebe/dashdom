@@ -92,10 +92,32 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reviews.inspect(self.notes)
 
+    def test_class_reviews_use_exactly_one_target_and_bind_its_spelling(self):
+        for name in reviews.NEW:
+            draft = reviews.template(name, "css")
+            self.assertIn("target_css", draft["task"])
+            self.assertNotIn("target_id", draft["task"])
+            item = self.sample(name)
+            item["task"]["target_css"] = ".row:first-child > .time"
+            with self.assertRaises(ValueError):
+                reviews.definition(item)
+            del item["task"]["target_id"]
+            original = self.submit(item)["review_sha256"]
+            item["task"]["target_css"] = ".row:nth-child(1) > .time"
+            self.assertNotEqual(original, reviews.definition(item)[1]["review_sha256"])
+            other = self.sample(name, 1)
+            del other["task"]["target_id"]
+            other["task"].update(target_css=item["task"]["target_css"], after=item["task"]["after"])
+            with self.assertRaisesRegex(ValueError, "Repeated definition"):
+                self.submit(other)
+
     def test_complete_set_roundtrips_and_rebinds_changes(self):
         for name in reviews.NEW:
             for index in range(100):
                 item = self.sample(name, index)
+                if index == 1:
+                    del item["task"]["target_id"]
+                    item["task"]["target_css"] = ".row:first-child > .time"
                 _, row = reviews.definition(item)
                 (self.notes / (row["review_sha256"] + ".json")).write_bytes(reviews.encode(item))
         self.assertTrue(reviews.inspect(self.notes)["definitions_complete"])

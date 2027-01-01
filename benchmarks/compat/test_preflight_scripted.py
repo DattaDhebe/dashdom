@@ -1,0 +1,113 @@
+"""Offline checks for unscored, single-site rehearsals."""
+from contextlib import redirect_stdout
+import copy
+from datetime import datetime, timedelta, timezone
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import preflight_scripted as probe
+from preflight_scripted import r, collector
+
+TASK = HERE / "practice/quotes.json"
+ENGINES = {name: {"version": "1.2.3", "binary_sha256": r.digest(name)} for name in r.ENGINES}
+REV = r.digest("revision")[:40]
+
+
+class RehearsalTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = r.read(TASK)
+        self.row = probe.candidate(self.raw)
+        self.observed = collector.observation(self.row, [], [self.row["after"]], 200, 1, 1)
+        self.calls, self.saves = [], []
+        self.sleep = self.enterContext(patch.object(probe.time, "sleep"))
+        times = [datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=i*61 + n)
+                 for i in range(4) for n in (0, 1)]
+        self.enterContext(patch.object(probe, "clock", side_effect=[t.isoformat() for t in times]))
+        self.enterContext(redirect_stdout(io.StringIO()))
+
+    def run_trial(self):
+        def attempt(engine, row):
+            self.calls.append((engine, row))
+            return {"ready": True} if row is None else self.observed.copy()
+
+        return probe.rehearse(self.row, REV, ENGINES, attempt, lambda obj: self.saves.append(copy.deepcopy(obj)))
+
+    def test_offline_default_and_no_review_substitution(self):
+        with patch.object(probe, "live") as live:
+            self.assertEqual(probe.main([str(TASK)]), 0)
+            live.assert_not_called()
+        self.assertEqual(collector.selector(self.row), "body div.quote:nth-child(4) small.author:not(title)")
+        self.assertRaises(ValueError, r.task, self.raw, "scripted")
+        for update in (dict(documents=2), dict(before=None, button="Click"), dict(review_sha256=r.digest("x")),
+                       dict(url="http://quotes.toscrape.com/js/"), dict(target_css=".a, .b")):
+            self.assertRaises(ValueError, probe.candidate, dict(self.raw, **update))
+
+    def test_separate_report_first_attempt_pacing_and_privacy(self):
+        report = self.run_trial()
+        self.assertEqual(self.calls, [(name, row) for row in (None, self.row) for name in r.ENGINES])
+        self.assertEqual(self.sleep.call_count, 3)
+        self.assertTrue(all(c.args == (60,) for c in self.sleep.call_args_list))
+        self.assertEqual(len(self.saves), 8)
+        for saved in self.saves[::2]:
+            self.assertIsNone(saved["attempts"][-1]["finished"])
+            self.assertEqual(saved["attempts"][-1]["observation"], {"result": "failed"})
+        self.assertEqual(self.saves[-1], report)
+        self.assertNotIn(self.raw["after"], str(report))
+        self.assertNotIn(self.raw["url"], str(report))
+        self.assertNotEqual(report["format"], r.RESULT)
+        self.assertEqual(report["public_corpus_credit"], 0)
+        self.assertTrue(probe.inspect(self.row, report)["ready_for_review"])
+
+    def test_all_workers_must_preflight_before_any_visit(self):
+        attempt = Mock(side_effect=[{"ready": True}] * 3 + [{"result": "failed"}])
+        save = Mock()
+        with self.assertRaises(collector.PreflightError):
+            probe.rehearse(self.row, REV, ENGINES, attempt, save)
+        save.assert_not_called()
+        self.assertTrue(all(c.args[1] is None for c in attempt.call_args_list))
+
+    def test_wrong_or_missing_control_is_not_success(self):
+        report = self.run_trial()
+        for item in (dict(static_match=True), dict(subrequests=2), dict(script_issues=1),
+                     dict(matches=2), dict(settled=False), dict(answer_sha256=r.digest("other"))):
+            trial = copy.deepcopy(report)
+            trial["attempts"][2]["observation"].update(item)
+            self.assertFalse(probe.inspect(self.row, trial)["ready_for_review"])
+        report["attempts"][0]["observation"] = {"result": "denied"}
+        self.assertEqual(probe.inspect(self.row, report)["outcomes"]["dashdom"], "denied")
+
+    def test_reject_changed_task_timestamps_order_or_unsafe_output(self):
+        report = self.run_trial()
+        self.assertRaises(ValueError, probe.inspect, dict(self.row, after="wrong"), report)
+        self.assertRaises(ValueError, probe.inspect, self.row, dict(report, public_corpus_credit=1))
+        for replacement in (dict(engine="dashdom"), dict(started=report["attempts"][0]["finished"]),
+                            dict(finished="2027-01-01T00:00:00"), dict(url="private")):
+            trial = copy.deepcopy(report)
+            trial["attempts"][1].update(replacement)
+            self.assertRaises(ValueError, probe.inspect, self.row, trial)
+        report["attempts"].pop()
+        self.assertRaises(ValueError, probe.inspect, self.row, report)
+
+    def test_checks_browser_brand_and_digest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths = {name: Path(temp)/name for name in r.ENGINES}
+            for name, path in paths.items():
+                path.write_text(name, encoding="ascii")
+            versions = [subprocess.CompletedProcess([], 0, label+b" 1.2.3\n") for label in
+                        (b"dashdom", b"Google Chrome", b"Microsoft Edge", b"Mozilla Firefox")]
+            with patch.object(probe.subprocess, "run", side_effect=versions):
+                pins = probe.identify(paths)
+                collector.verify({"engines": pins}, paths)
+            with patch.object(probe.subprocess, "run", side_effect=[versions[0], versions[2]]):
+                self.assertRaises(ValueError, probe.identify, paths)
+
+
+if __name__ == "__main__":
+    unittest.main()

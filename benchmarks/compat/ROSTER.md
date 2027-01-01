@@ -35,7 +35,7 @@ and original plan hash are fixed. Files are limited to 2 MiB apiece.
 | Cohort | Entries | Required evidence |
 | --- | ---: | --- |
 | `legacy` | 100 | The reviewed selector and case-folded phrase from `live_workflows.plan()`. All original hosts, in original order, including earlier failures |
-| `scripted` | 100 | Exact visible answer absent in the same HTML response before scripts, then present once in the settled DOM |
+| `scripted` | 100 | Exact answer absent from the target in the same HTML response before scripts, then present once in the settled DOM |
 | `interaction` | 100 | The same control plus an exact state before one permitted read-only button click and a different answer afterward |
 
 Populate the two new arrays with one task per distinct public site.
@@ -57,9 +57,39 @@ complete records without publishing any candidate inputs.
 }
 ```
 
+### Selecting the answer
+
+Each scripted or interaction task needs exactly one of `target_id` or
+`target_css`. An existing ID task keeps its original registration digest.
+For a page without stable IDs, replace the `target_id` field with a
+class-based path such as `"target_css": "div.quote:nth-child(4) small.author"`.
+This selects the author inside a quote that is its parent's fourth
+element child. All element siblings count, including those without
+the `quote` class.
+
+- Use one to four steps within 256 characters. Each step contains
+  one to three distinct classes and may start with a lowercase element
+  name. Class names start with an ASCII letter and use up to 64 ASCII
+  letters, digits, hyphens or underscores. Element names start with
+  a lowercase letter and use up to 32 lowercase letters, digits or hyphens.
+- Separate descendants with a single space. For a direct child, use
+  one space on each side of `>`. A step can end in `:first-child` or
+  `:nth-child(N)` with a decimal integer from 1 to 100 and no leading
+  zeros. For example, `.panel:first-child > .departure.time` selects
+  a child with both classes in a panel that is itself a first child.
+- Both adapters scope class paths to the document body, exclude title
+  elements and stay outside shadow trees. Omit the body prefix. The
+  grammar excludes selector lists, attribute tests and other pseudo-classes.
+- The final target must resolve to exactly one element with the expected
+  text. A duplicate earns no credit even if the first answer is correct.
+  Request counts, static controls and answer checks apply equally to
+  both target types. Changing the reviewed path changes the registration.
+
+### Interactions
+
 An interaction task also has `"button": "Afficher les horaires"` and
 `"before": "Choisir une destination"`. Use `null` if the target must be
-absent before the click. Use a stable target ID, a unique accessible
+absent before the click. Use a stable answer target, a unique accessible
 button name and an approved operation that stays within the document.
 The [button collector](COLLECT_ROSTER.md#one-reviewed-button) requires a
 direct document, an explicit `type="button"` and no requests after the

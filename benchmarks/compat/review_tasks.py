@@ -17,9 +17,10 @@ SIZE = 100
 LIMIT = 32 * 1024
 
 
-def template(name):
+def template(name, target="id"):
     roster.require(name in NEW, "Expected scripted or interaction")
-    fields = ["site", "url", "group", "language", "target_id", "after", "documents", "subrequests"]
+    roster.require(target in ("id", "css"), "Expected id or css")
+    fields = ["site", "url", "group", "language", "target_" + target, "after", "documents", "subrequests"]
     notes = ["reviewed_on", "reviewer_ref", "purpose", "permission", "control", "request_basis"]
     if name == "interaction":
         fields.extend(["button", "before"])
@@ -34,7 +35,7 @@ def encode(item):
 def definition(item):
     roster.fields(item, ["cohort", "task", "review"])
     name, task, review = item["cohort"], item["task"], item["review"]
-    blank = template(name)
+    blank = template(name, roster.target_field(task).removeprefix("target_"))
     roster.fields(task, blank["task"])
     roster.fields(review, blank["review"])
     reviewed = date.fromisoformat(roster.string(review["reviewed_on"], r"\d{4}-\d{2}-\d{2}"))
@@ -86,7 +87,7 @@ def reviewed(directory, extra=None):
         roster.require(not any(site == other or site.endswith("." + other)
                                or other.endswith("." + site) for other in sites),
                        "Repeated or overlapping site")
-        key = (name, row["target_id"], row.get("button"), row.get("before"), row["after"])
+        key = roster.definition_key(name, row)
         roster.require(key not in definitions, "Repeated definition")
         definitions.add(key)
         sites.add(site)
@@ -145,7 +146,9 @@ def verify_reviews(plan, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    actions.add_parser("template").add_argument("cohort", choices=NEW)
+    draft = actions.add_parser("template")
+    draft.add_argument("cohort", choices=NEW)
+    draft.add_argument("--target", choices=("id", "css"), default="id")
     for name, files in [("record", ["draft"]), ("inspect", []),
                         ("assemble", ["identity", "output"]), ("verify", ["plan"])]:
         cmd = actions.add_parser(name)
@@ -155,7 +158,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == "template":
-            result = template(args.cohort)
+            result = template(args.cohort, args.target)
         elif args.action == "record":
             result = record(args.directory, args.draft)
         elif args.action == "inspect":

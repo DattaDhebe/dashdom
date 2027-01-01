@@ -8,6 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import roster
 import roster_reference as ref
+from test_button_observation import CHILD_TARGET, CLASS_TARGET, class_target_markup
 
 
 ROW = dict(id="schedule.invalid", url="https://schedule.invalid/times", language="en",
@@ -16,12 +17,23 @@ ROW = dict(id="schedule.invalid", url="https://schedule.invalid/times", language
 BUTTON = '<button type="button">Show departures</button>'
 
 
-def fixture(*, button=BUTTON, absent=False, extra=""):
+def fixture(*, button=BUTTON, absent=False, extra="", target_css=None):
     initial = "" if absent else '<p id="departure">Choose</p>'
+    row = dict(ROW, before=None if absent else ROW["before"])
+    if target_css:
+        del row["target_id"]
+        row["target_css"] = target_css
+        initial = class_target_markup("Choose")
+        # A shadow-root copy must not contribute another document match.
+        extra += f"""
+            const host = document.body.appendChild(document.createElement('div'));
+            host.attachShadow({{mode:"open"}}).innerHTML = `{class_target_markup("Other")}`;
+        """
+    lookup = "document.querySelector('small.author')" if target_css else "document.getElementById('departure')"
     html = """<!doctype html><meta charset="utf-8"><main>""" + initial + button + """</main>
     <script>
     document.querySelector("button").addEventListener("click", () => {
-        let output = document.getElementById("departure");
+        let output = """ + lookup + """;
         if (!output) {
             output = document.createElement("p");
             output.id = "departure";
@@ -33,10 +45,12 @@ def fixture(*, button=BUTTON, absent=False, extra=""):
     </script>"""
     document = dict(headers={"content-type": "text/html; charset=utf-8"},
                     body=base64.b64encode(html.encode()).decode("ascii"))
-    return dict(row=dict(ROW, before=None if absent else ROW["before"]), document=document)
+    return dict(row=row, document=document)
 
 
 def cases():
+    yield "author-in-list", fixture(target_css=CLASS_TARGET), "pass"
+    yield "direct-child", fixture(target_css=CHILD_TARGET), "pass"
     yield "initial-text", fixture(), "pass"
     yield "initial-absence", fixture(absent=True), "pass"
     yield "duplicate", fixture(button=BUTTON * 2), "miss"

@@ -1,0 +1,65 @@
+name: Scripted website preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/document-compatibility]
+
+permissions:
+  contents: read
+
+jobs:
+  practice:
+    if: >-
+      github.repository == 'DattaDhebe/dashdom' &&
+      github.run_attempt == '1' &&
+      (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[scripted-preflight]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency: dashdom-public-reads
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check the task and network namespace before contacting the practice site
+        run: |
+          python -B benchmarks/compat/test_preflight_scripted.py
+          python -B benchmarks/compat/preflight_scripted.py benchmarks/compat/practice/quotes.json
+          test -x /opt/google/chrome/chrome
+          test -x /opt/microsoft/msedge/msedge
+          /usr/bin/unshare --user --map-current-user --net --pid --fork --kill-child=KILL --mount-proc -- /usr/bin/true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build native client and install the Firefox reference
+        run: |
+          cargo build --locked --release --bin dashdom
+          python -m venv target/trial-env
+          target/trial-env/bin/python -m pip install playwright==1.66.1
+          target/trial-env/bin/python -m playwright install firefox
+      - name: Run a read-only rehearsal with one first attempt per engine
+        run: |
+          py=target/trial-env/bin/python
+          firefox="$("$py" -c 'from playwright.sync_api import sync_playwright
+          with sync_playwright() as p: print(p.firefox.executable_path)')"
+          mkdir -m 700 target/practice
+          "$py" -B benchmarks/compat/preflight_scripted.py benchmarks/compat/practice/quotes.json \
+            --live --revision "$GITHUB_SHA" --output target/practice/report.json \
+            --dashdom target/release/dashdom --chrome /opt/google/chrome/chrome \
+            --edge /opt/microsoft/msedge/msedge --firefox "$firefox"
+      - name: Record the checks without page text
+        if: always() && hashFiles('target/practice/report.json') != ''
+        run: |
+          python -B - <<'PY'
+          import sys, json
+          from pathlib import Path
+          sys.path.insert(0, 'benchmarks/compat')
+          import preflight_scripted as probe
+          row = probe.candidate(probe.r.read(Path('benchmarks/compat/practice/quotes.json')))
+          report = probe.r.read(Path('target/practice/report.json'))
+          result = probe.inspect(row, report)
+          print('PREFLIGHT ' + json.dumps(report, separators=(',', ':')))
+          sys.exit(int(not result['ready_for_review']))
+          PY

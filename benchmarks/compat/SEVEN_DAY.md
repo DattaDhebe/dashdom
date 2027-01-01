@@ -92,6 +92,53 @@ the latest session rows, aggregate counts, timing summaries and up to 168
 hourly memory buckets. The verifier reads at most 256 KiB plus one byte.
 The driver keeps a bounded timing histogram in memory.
 
+### Check the Windows driver after reconnecting
+
+A saved `running` checkpoint can outlive its driver. On the same Windows
+host, keep an optional local `week-process.json` beside `week.json`.
+Record the Python driver's numeric `Pid`, its exact UTC creation time
+in `Started` and the sibling path in `Checkpoint`. For example, given
+the PowerShell process object `$driver` from the original launch, the
+following expression prints the JSON to save locally.
+
+```powershell
+[ordered]@{
+    Pid = $driver.Id
+    Started = $driver.StartTime.ToUniversalTime().ToString('o')
+    Checkpoint = 'week.json'
+} | ConvertTo-Json
+```
+
+Use the same path form for both files. For example, if `Checkpoint`
+is `results/week.json`, pass `results/week-process.json`. Keep the
+sidecar private because it may also contain local paths. The inspector
+derives the checkpoint name from the supplied filename. It never opens
+paths from JSON, starts a process or changes either file.
+
+```sh
+python -B benchmarks/compat/week_status.py --process week-process.json --version 1.9.0 --sha256 SHA256 --max-rss-mib 512
+python -B benchmarks/compat/test_week_status.py -v
+```
+
+The inspector keeps the weekly verifier's `status` and `accepted` values.
+Only a completed, verified trial exits zero. Read the separate `driver`
+field to check whether the original process was observed at inspection.
+
+| Driver | Meaning |
+| --- | --- |
+| `live` | The creation time matches to 100 ns and the process is still running. Check that later snapshots advance. |
+| `exited` | The process with the recorded creation time has exited. |
+| `missing` | The recorded PID is absent. |
+| `pid_reused` | A process with a different creation time has that PID. Leave it alone. |
+| `unverifiable` | The sidecar is missing or inconsistent, Windows could not confirm identity, or the host is unsupported. Investigate before starting another trial. |
+
+If a missing or reused PID predates the estimated boot time by more
+than two minutes, `boot_warning` reports `reboot_or_clock_change`.
+Clock adjustments can mimic a reboot. Neither that warning nor the age
+of the checkpoint proves a stop. A missing driver and an unfinished
+checkpoint mean the trial lacks final evidence. Preserve that checkpoint,
+record the observation separately and use a new filename for any fresh run.
+
 ## Limits of the evidence
 
 The driver rejects gaps above 90 seconds between round starts on either

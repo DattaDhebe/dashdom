@@ -149,6 +149,26 @@ class Collector(unittest.TestCase):
                                       ([SECRET] * 100, answer, "partial"), ([], ["x" * 1000], "partial")):
             self.assertEqual(c.observation(row, before, after, 200, 1, 2), {"result": reason})
 
+    def test_scripted_class_target_requires_real_scripts_and_exact_result(self):
+        row = dict(self.scripted, target_css="div.quote:nth-child(4) small.author")
+        del row["target_id"]
+        data = worker(row)
+        with patch.object(c.live, "command", return_value=Mock(returncode=0, stdout=json.dumps(data))) as run:
+            record = c.native("browser", "1.5.0", row)
+        args = run.call_args.args[1]
+        self.assertEqual(args[args.index("--extract") + 1], "body div.quote:nth-child(4) small.author:not(title)")
+        self.assertEqual(r.outcome("scripted", row, record), "pass")
+        page = data["pages"][0]
+        page["texts"] *= 2
+        self.assertEqual(c.native_record(row, data), {"result": "miss"})
+        page["texts"] = page["control"]["texts"] = [row["after"]]
+        self.assertEqual(r.outcome("scripted", row, c.native_record(row, data)), "control")
+        page["control"].update(texts=[], script_candidates=0)
+        self.assertEqual(c.native_record(row, data), {"result": "failed"})
+        del page["control"]["script_candidates"]
+        with self.assertRaises(KeyError):
+            c.native_record(row, data)
+
     def test_action_uses_pinned_request_count_and_redacts_both_states(self):
         task = self.cohorts["interaction"][0]
         original = list(c.live.OPTIONS)

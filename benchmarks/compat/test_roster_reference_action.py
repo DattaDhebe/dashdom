@@ -128,6 +128,20 @@ class Replay:
 
 
 class Action(unittest.TestCase):
+    def test_class_targets_use_the_same_light_dom_selector_in_both_contexts(self):
+        for action in (False, True):
+            replay = Replay(target_css="div.quote:nth-child(4) small.author")
+            del replay.row["target_id"]
+            if not action:
+                del replay.row["button"], replay.row["before"]
+                replay.texts.pop(1)
+            record = replay.run()
+            cohort = "interaction" if action else "scripted"
+            self.assertEqual(roster.outcome(cohort, replay.row, record), "pass")
+            for context in (replay.static, replay.context):
+                context.new_page.return_value.locator.assert_called_once_with(
+                    "css:light=body div.quote:nth-child(4) small.author:not(title)")
+
     def test_exact_initial_state_then_one_bound_activation(self):
         for before in ("Choose", None):
             replay = Replay(before=before, subrequests=3)

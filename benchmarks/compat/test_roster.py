@@ -59,6 +59,9 @@ class Roster(unittest.TestCase):
 
     def test_legacy_and_complete_denominator(self):
         self.assertEqual(self.cohorts["legacy"], r.live.plan())
+        # The original all-ID test plan keeps its pre-extension receipt.
+        self.assertEqual(self.pins["registration"],
+                         "998f231d506f4e814eed78a39fe937b7b6fe2ecefbc7ad508a20ce3b27b2544f")
         self.assertEqual(len({row["id"] for rows in self.cohorts.values() for row in rows}), 300)
         with self.assertRaises(ValueError):
             r.register(r.starter())
@@ -67,6 +70,59 @@ class Roster(unittest.TestCase):
                          (300, 100, 200))
         self.assertFalse(alone["gate_90"])
         self.assertEqual(self.score(reversed(self.reports))["verified"], 300)
+
+    def test_class_targets_bind_identity_and_keep_control_gates(self):
+        spec = copy.deepcopy(self.spec)
+        for name in ("scripted", "interaction"):
+            task = spec[name][0]
+            del task["target_id"]
+            task["target_css"] = "div.quote:nth-child(4) small.author"
+        pins, cohorts = r.register(spec)
+        self.assertEqual(pins["cohorts"]["legacy"], self.pins["cohorts"]["legacy"])
+        for name in ("scripted", "interaction"):
+            row = cohorts[name][0]
+            self.assertEqual(r.target_selector(row), "body div.quote:nth-child(4) small.author:not(title)")
+            self.assertNotEqual(pins["cohorts"][name], self.pins["cohorts"][name])
+            report = shard(pins, name, cohorts[name])
+            record = report["cases"][0]["observations"]["chrome"]
+            self.assertEqual(r.outcome(name, row, record), "pass")
+            for update in (dict(matches=2), dict(static_match=True)):
+                self.assertEqual(r.outcome(name, row, dict(record, **update)), "control")
+            report["cases"][0]["task_sha256"] = r.digest(self.cohorts[name][0])
+            with self.assertRaises(ValueError):
+                r.score(spec, pins["registration"], [report])
+        with self.assertRaises(ValueError):
+            r.score(spec, self.pins["registration"], [])
+
+    def test_css_grammar_and_exclusive_targets(self):
+        row = dict(self.spec["scripted"][0])
+        del row["target_id"]
+        for css in (".quote", ".a.b.c:first-child > small.author", "li.item:nth-child(100)",
+                    ".board .row > .label .name"):
+            with self.subTest(css=css):
+                item = r.task(dict(row, target_css=css), "scripted")
+                self.assertEqual(r.target_selector(item), "body " + css + ":not(title)")
+        for css in (None, [], "", "div", "body .a", "title.name", "#id", ".1bad", ".a.a",
+                    ".a.b.c.d", ".x .y .z .r .n", ".x>.y", ".x  .y", ".a > .b ", ".x\n.y",
+                    ".x,.y", ".a + .b", ".a ~ .b", ".x[value]", ".x:has(.b)", ".a:first-of-type",
+                    ".x:nth-child(0)", ".x:nth-child(01)", ".x:nth-child(101)", ".x:nth-child(odd)",
+                    ".x:last-child", ".a/*comment*/.b", ".x >> text=match", ".x\\.y",
+                    ".x:nth-child(1):first-child", "." + "x" * 65, " ".join(["." + "x" * 64] * 4)):
+            with self.subTest(css=css), self.assertRaises(ValueError):
+                r.task(dict(row, target_css=css), "scripted")
+        for extra in ({}, {"target_id": "sample", "target_css": ".x"}, {"selector": ".x"},
+                      {"selector": ".x", "target_css": ".x"}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                r.task(dict(row, **extra), "scripted")
+
+    def test_css_aliases_cannot_duplicate_a_definition(self):
+        spec = copy.deepcopy(self.spec)
+        for index, css in enumerate((".quote.featured:first-child", ".featured.quote:nth-child(1)")):
+            row = spec["scripted"][index]
+            del row["target_id"]
+            row.update(target_css=css, after="Same")
+        with self.assertRaisesRegex(ValueError, "Duplicate task definition"):
+            r.register(spec)
 
     def test_malformed_duplicate_and_placeholder_rejection(self):
         for change in [
