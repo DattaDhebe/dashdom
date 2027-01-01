@@ -1,20 +1,21 @@
-# DashDOM v2.1.1 on Windows 11
+# DashDOM browser benchmarks
 
-[Replay all six browsers](https://dattadhebe.github.io/dashdom/browsers.html?build=v2.1.1) · [Inspect the raw timings](https://github.com/DattaDhebe/dashdom/blob/6ef43cc2bbcc6009dd8981cf274626289a6532ae/docs/results/release-windows/v2.1.1/timing/report.json)
+[**Open the interactive dashboard**](https://dattadhebe.github.io/dashdom/race.html) · [View the HTML source](https://github.com/DattaDhebe/dashdom/blob/main/docs/race.html)
 
-Each round had 20 local tasks. The process was already running. DashDOM used MCP. The five other browsers used Playwright. These animations show selected results from the same 80 rounds. The bars animate to the recorded values, and their motion does not represent elapsed time. All six browsers produced 1,600 correct results each. The local server logged four connection resets during the test. All 80 rounds are included. Machine load varied. This test excludes startup, live websites, rendering and model inference.
+Select **Play race** to see all six browser icons move at speeds based on the recorded times. Use **Chart** to return to the exact measurements.
 
-![Median time for 20 local tasks for DashDOM 68.9 ms, Chrome for Testing 577.1 ms, Microsoft Edge 749.5 ms](dashdom-median.gif)
+| Explore a result | What it shows |
+| --- | --- |
+| [Median time](https://dattadhebe.github.io/dashdom/race.html) | DashDOM took 68.9 ms for a typical round of 20 local tasks. |
+| [95th percentile](https://dattadhebe.github.io/dashdom/race.html?metric=p95) | 95% of DashDOM rounds finished in 82.4 ms or less. |
+| [Accuracy](https://dattadhebe.github.io/dashdom/race.html?metric=accuracy) | All six browsers returned 1,600 correct answers each. |
 
-![P95 TIME FOR 20 LOCAL TASKS for DASHDOM 82.4 ms, CHROME FOR TESTING 668.6 ms, MICROSOFT EDGE 849.2 ms](dashdom-p95.gif)
+Compare individual tasks in [documents](https://dattadhebe.github.io/dashdom/race.html?task=documents), [text extraction](https://dattadhebe.github.io/dashdom/race.html?task=extraction), [dynamic JavaScript](https://dattadhebe.github.io/dashdom/race.html?task=dynamic), [forms](https://dattadhebe.github.io/dashdom/race.html?task=forms) or [navigation](https://dattadhebe.github.io/dashdom/race.html?task=navigation). **Copy link** shares the selected comparison.
 
-![Median time for 20 local tasks for DASHDOM 68.9 ms, WEBKIT 457 ms, FIREFOX 844.8 ms](dashdom-webkit.gif)
+## How the test ran
 
-![Median time for 20 local tasks for DASHDOM 68.9 ms, CHROME FOR TESTING 577.1 ms, BRAVE 702.4 ms](dashdom-brave.gif)
+DashDOM v2.1.1 used MCP. Chrome for Testing, Microsoft Edge, Brave and the Playwright builds of Firefox and WebKit used Playwright. The test used warm sessions on Windows 11. DashDOM skips rendering work that desktop browsers may perform. Startup, live sites and model inference were excluded.
 
-![DASHDOM ACROSS TWO SCHEDULES for SCHEDULE 375923 69.8 ms, SCHEDULE 887419 67.6 ms, COMBINED 68.9 ms](dashdom-spread.gif)
+The two trials had 40 rounds each. Machine load varied and the local server logged four connection resets. All 80 rounds are included. Open **How we tested** for the trial medians.
 
-![P95 TIME FOR 20 LOCAL TASKS for DASHDOM 82.4 ms, WEBKIT 553.7 ms, FIREFOX 1017.4 ms](dashdom-tail.gif)
-
-![CORRECT ANSWERS BY BROWSER for DASHDOM 1600, CHROME FOR TESTING 1600, MICROSOFT EDGE 1600](dashdom-answers.gif)
-
+[Timing report](https://github.com/DattaDhebe/dashdom/blob/6ef43cc2bbcc6009dd8981cf274626289a6532ae/docs/results/release-windows/v2.1.1/timing/report.json) · [Test setup](https://github.com/DattaDhebe/dashdom/blob/main/docs/results/v2.1.1/README.md#windows-zip-comparison)
