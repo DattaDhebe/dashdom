@@ -152,6 +152,18 @@ impl Dom {
     }
 
     fn from_tree(url: Url, status: u16, html: Html, generation: u64) -> Self {
+        // Size both handle tables from the parsed arena. Text and comments
+        // acquire handles lazily. Most documents have no template fragments
+        // and can skip the separate walk to detach them.
+        let mut elements = 0;
+        let mut has_fragments = false;
+        for node in html.tree.nodes() {
+            match node.value() {
+                Node::Element(_) => elements += 1,
+                Node::Fragment => has_fragments = true,
+                _ => {}
+            }
+        }
         let mut dom = Self {
             history: History::default(),
             history_changed: false,
@@ -160,11 +172,11 @@ impl Dom {
             base: None,
             has_base_elements: false,
             has_inline_frames: false,
-            nodes: Vec::new(),
+            nodes: Vec::with_capacity(elements),
             templates: Default::default(),
             shadows: Default::default(),
             documents: Default::default(),
-            indices: HashMap::new(),
+            indices: HashMap::with_capacity(elements),
             generation,
             revision: generation.saturating_mul(1_000_000),
             budget: MAX_WRITES,
@@ -195,7 +207,9 @@ impl Dom {
                 }
             }
         }
-        dom.detach_template_contents(dom.html.tree.root().id());
+        if has_fragments {
+            dom.detach_template_contents(dom.html.tree.root().id());
+        }
         dom
     }
 
@@ -1470,6 +1484,44 @@ fn truncate(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn initial_handles_preserve_control_order_and_lazy_text_with_or_without_templates() {
+        for template in ["", "<template><button>Hidden</button></template>"] {
+            let mut dom = Dom::new(
+                Url::parse("https://example.org").unwrap(),
+                200,
+                format!(
+                    "<main>{}<a href='/next'>Next</a>{template}<button>Save</button></main>",
+                    "<span>text<!--note--></span>".repeat(1000)
+                ),
+                7,
+            )
+            .unwrap();
+            let count = dom
+                .html
+                .tree
+                .nodes()
+                .filter(|n| n.value().is_element())
+                .count();
+            assert_eq!(dom.nodes.len(), count);
+            assert_eq!(dom.indices.len(), count);
+            let page = dom.snapshot();
+            assert_eq!(page.elements.len(), 2);
+            assert_eq!(page.elements[0].reference, "g7-e0");
+            assert_eq!(page.elements[1].text, "Save");
+            let text = dom
+                .html
+                .tree
+                .nodes()
+                .find(|n| n.value().is_text())
+                .unwrap()
+                .id();
+            assert_eq!(dom.node_handle(text), (count, 3));
+            assert_eq!(dom.node_handle(text), (count, 3));
+            assert_eq!(dom.snapshot().elements, page.elements);
+        }
+    }
 
     #[test]
     fn shadow_cycle_preflight_preserves_earlier_children_and_revision() {

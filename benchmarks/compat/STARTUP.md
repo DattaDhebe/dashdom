@@ -15,7 +15,9 @@ settings and source revisions with the results. Let builds and other heavy
 jobs finish before recording.
 
 The commands below run from the repository root in PowerShell. Install
-psutil in the recording environment if needed.
+psutil in the recording environment if needed. Recordings use each binary's
+default worker pool. The recorder stops before launching either process
+if `TOKIO_WORKER_THREADS` is set in its environment.
 
 ```powershell
 python -m pip install psutil==7.2.2
@@ -33,6 +35,25 @@ are no discarded warm-ups or retries.
 For a quick check of the setup, use `--smoke` in place of `--pairs 20`.
 Only this mode accepts identical executables. It runs two pairs and omits
 confidence intervals. Use the results solely to check the harness.
+
+### Larger documents
+
+Add `--dense` to exercise HTML parsing, DOM indexing and selector matching
+during each simultaneous open. The server prepends 1,000 sibling divs,
+each containing one span, to each initial response. The script must find
+exactly 1,000 matches for `div.tile > span` before it sets storage or
+registers the button handler. The click and revisit checks require both
+effects. The subsequent documents stay the same size as the standard
+fixture. Neither fixture downloads external assets.
+
+```powershell
+python -B scripts/compare_startup.py --dense --baseline $before --candidate $after --pairs 30 --out target/dense-pairs
+python -B scripts/compare_startup.py --dense --replay target/dense-pairs
+```
+
+The two workloads have distinct recording formats. Use `--dense` on
+both commands for the larger pages and omit it on both for the original
+pages. A mismatched replay fails. Compare builds within each workload.
 
 ## What a worker does
 

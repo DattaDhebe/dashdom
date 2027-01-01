@@ -3,6 +3,8 @@
 Each pair alternates baseline/candidate order. The opening clock starts at
 the ten-party HTTP barrier and stops after the tenth verified reply.
 --smoke runs two validation pairs and permits one executable on both sides.
+--dense adds 1,000 div/span pairs to every initial page. Specify it again
+when replaying a dense recording. Leave TOKIO_WORKER_THREADS unset to record.
 Replay requires only Python 3.11+ and the matching checkout. See
 benchmarks/compat/STARTUP.md for the protocol and interpretation.
 """
@@ -10,6 +12,7 @@ import argparse
 from datetime import datetime, timezone
 from hashlib import file_digest, sha256
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -32,6 +35,7 @@ SEED = 202012
 RAW = "opens.jsonl"
 REPORT = "report.json"
 SCHEMA = "dashdom-concurrent-opens-v1"
+DENSE_SCHEMA = "dashdom-dense-opens-1000-v1"
 MAX_PAIRS = 1000
 MAX_LINE = 4096
 MAX_COUNTER = 2**63 - 1
@@ -99,6 +103,25 @@ class LoopbackSite(sessions.Site):
         self.server_name, self.server_port = self.server_address
 
 
+class DenseSite(LoopbackSite):
+    # Build the additional markup once, outside the timed barrier.
+    tiles = "".join(f'<div class="tile" data-index="{i}"><span></span></div>' for i in range(1000))
+    guard = """
+        if (document.querySelectorAll("div.tile > span").length !== 1000)
+            throw new Error("incomplete tile list");
+    """
+
+    def fixture(self, path, cookie):
+        reply = super().fixture(path, cookie)
+        if reply is None or not path.startswith("/open/"):
+            return reply
+        header, page = reply
+        # If the count is wrong, the script cannot set storage or register
+        # the click handler. Both effects are required by sessions.verify.
+        require(page.count("<script>") == 1, "Unexpected initial session script")
+        return header, self.tiles + page.replace("<script>", "<script>" + self.guard, 1)
+
+
 class OpenChecks(dict):
     """Observe the original verifier's successful counter increments only."""
     def __init__(self, process, record):
@@ -123,12 +146,13 @@ class OpenChecks(dict):
             self.record.update(verified_open_ns=self.stamps, dispatch_to_barrier_ns=self.released - self.dispatch)
 
 
-def run(path, expected, psutil):
+def run(path, expected, psutil, *, dense=False):
     require(digest(path) == expected, "Executable changed before launch")
     row = dict(status="failed", phase="start", clean_exit=False, started_utc=datetime.now(timezone.utc).isoformat(),
                executable_sha256=expected, sessions=N, processes=1, origin="loopback")
     try:
-        with LoopbackSite() as site:
+        site_type = DenseSite if dense else LoopbackSite
+        with site_type() as site:
             require(site.server_address[0] == "127.0.0.1", "Expected the loopback fixture")
             thread = Thread(target=site.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
             thread.start()
@@ -167,15 +191,18 @@ def order(index):
     return SIDES if index % 2 == 0 else SIDES[::-1]
 
 
-def collect(folder, paths, pairs, smoke, pins):
+def collect(folder, paths, pairs, smoke, pins, *, dense=False):
     require(sys.platform == "win32", "Recording requires Windows")
+    require("TOKIO_WORKER_THREADS" not in os.environ,
+            "Unset TOKIO_WORKER_THREADS to measure each executable's default worker pool")
     hashes = {side: digest(path) for side, path in paths.items()}
     check_hashes(hashes, smoke, pins)
     try:
         import psutil
     except ImportError as exc:
         raise ValueError("Recording requires psutil. Install it with python -m pip install psutil") from exc
-    header = dict(schema=SCHEMA, mode="smoke" if smoke else "paired", pairs=pairs, hashes=hashes,
+    header = dict(schema=DENSE_SCHEMA if dense else SCHEMA, mode="smoke" if smoke else "paired",
+                  pairs=pairs, hashes=hashes,
                   sources=sources(), system=platform.system(), architecture=platform.machine(),
                   python=platform.python_version(), psutil=psutil.__version__,
                   started_utc=datetime.now(timezone.utc).isoformat())
@@ -186,7 +213,7 @@ def collect(folder, paths, pairs, smoke, pins):
         emit(header)
         for i in range(pairs):
             for side in order(i):
-                row = run(paths[side], hashes[side], psutil)
+                row = run(paths[side], hashes[side], psutil, dense=dense)
                 emit(dict(pair=i + 1, side=side, **row))
                 if row["status"] != "passed":
                     return  # Keep the failing attempt. No retries or partial comparison.
@@ -274,7 +301,7 @@ def stamp(value):
     return item
 
 
-def replay(folder, pins=None):
+def replay(folder, pins=None, *, dense=False):
     raw = read(local_path(folder) / RAW, (2 * MAX_PAIRS + 2) * MAX_LINE)
     lines = raw.splitlines()
     require(2 <= len(lines) <= 2 * MAX_PAIRS + 2 and all(0 < len(line) <= MAX_LINE for line in lines),
@@ -285,8 +312,11 @@ def replay(folder, pins=None):
                             "python", "psutil", "started_utc"}, "Unexpected metadata fields")
     digests, count = header["hashes"], header["pairs"]
     raw_sha256 = sha256(raw).hexdigest()
-    require(header["sources"] == sources() or raw_sha256 in ARCHIVED_RECORDINGS, "Changed harness")
-    require(header["schema"] == SCHEMA and header["system"] == "Windows"
+    require(header["schema"] == (DENSE_SCHEMA if dense else SCHEMA),
+            "Wrong startup workload. Use --dense only for dense recordings")
+    require(header["sources"] == sources() or (not dense and raw_sha256 in ARCHIVED_RECORDINGS),
+            "Changed harness")
+    require(header["system"] == "Windows"
             and all(isinstance(header[k], str) and re.fullmatch(r"[a-zA-Z0-9_.+-]{1,64}", header[k])
                     for k in ("python", "psutil", "architecture"))
             and N == 10 and len(sessions.PHASES) == 6, "Changed harness or host")
@@ -322,8 +352,8 @@ def replay(folder, pins=None):
                 metrics=compare(samples, smoke))
 
 
-def check_saved(folder, pins=None):
-    report = replay(folder, pins)
+def check_saved(folder, pins=None, *, dense=False):
+    report = replay(folder, pins, dense=dense)
     saved = decode(read(folder / REPORT, 1 << 20))
     # Compare JSON types too. In Python, True == 1 and 1.0 == 1.
     require(json.dumps(saved, sort_keys=True, allow_nan=False) == json.dumps(report, sort_keys=True),
@@ -333,6 +363,8 @@ def check_saved(folder, pins=None):
 
 def display(report):
     info = report["per_build"]
+    if report["run"]["schema"] == DENSE_SCHEMA:
+        print("Dense workload with 1,000 div/span pairs on each initial page")
     print(f'{info["workers"]} pairs | per build {info["completed_checks"]} checks and '
           f'{info["verified_requests"]} verified requests | all passed')
     if report["run"]["mode"] == "smoke":
@@ -349,6 +381,8 @@ def display(report):
     if "bootstrap_95_speedup" in focus:
         lo, hi = focus["bootstrap_95_speedup"]
         print(f'Open median paired speedup {focus["median_speedup"]:.3f}x [{lo:.3f}, {hi:.3f}]')
+        print(f'Open ratio by launch order | baseline first {focus["baseline_first_speedup"]:.3f}x '
+              f'| candidate first {focus["candidate_first_speedup"]:.3f}x')
 
 
 def main(argv=None):
@@ -356,6 +390,7 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path)
     mode.add_argument("--replay", type=Path)
+    parser.add_argument("--dense", action="store_true", help="Record or replay the dense page workload")
     length = parser.add_mutually_exclusive_group()
     length.add_argument("--pairs", type=int, help="Even number of pairs, default 20")
     length.add_argument("--smoke", action="store_true")
@@ -374,15 +409,15 @@ def main(argv=None):
             pairs = 2 if args.smoke else 20 if args.pairs is None else args.pairs
             require(2 <= pairs <= MAX_PAIRS and not pairs % 2, f"Use an even pair count from 2 to {MAX_PAIRS}")
             paths = {s: executable(getattr(args, s)) for s in SIDES}
-            collect(folder, paths, pairs, args.smoke, pins or None)
-            report = replay(folder, pins or None)
+            collect(folder, paths, pairs, args.smoke, pins or None, dense=args.dense)
+            report = replay(folder, pins or None, dense=args.dense)
             with (folder / REPORT).open("x", encoding="utf-8", newline="\n") as out:
                 json.dump(report, out, indent=2, allow_nan=False)
                 out.write("\n")
         else:
             require(not (args.baseline or args.candidate or args.smoke or args.pairs is not None),
-                    "Replay accepts only the output directory and optional digest pins")
-            report = check_saved(args.replay, pins or None)
+                    "Replay accepts only the output directory, optional --dense and digest pins")
+            report = check_saved(args.replay, pins or None, dense=args.dense)
         display(report)
     except (KeyError, TypeError, ValueError, OSError, OverflowError, RecursionError) as exc:
         parser.error(f"Cannot verify startup comparison ({type(exc).__name__}) {exc}")

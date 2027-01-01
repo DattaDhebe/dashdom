@@ -3,9 +3,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from threading import Barrier, Lock
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -43,6 +45,8 @@ class StartupTests(unittest.TestCase):
         self.enterContext(patch.object(startup.sessions, "Worker", side_effect=AssertionError("No worker")))
         self.enterContext(patch.object(startup, "LoopbackSite", side_effect=AssertionError("No server")))
         self.enterContext(patch.dict(sys.modules, {"psutil": None}))
+        self.enterContext(patch.dict(os.environ))
+        os.environ.pop("TOKIO_WORKER_THREADS", None)
 
     def store(self, records):
         self.raw.write_bytes(b"".join(json.dumps(row).encode() + b"\n" for row in records))
@@ -68,6 +72,62 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(row["verified_open_ns"], list(range(1, 11)))
         self.assertEqual(row["dispatch_to_barrier_ns"], 10)
         self.assertEqual(row["after_open"], dict(user_ns=1_000_000, kernel_ns=2_000_000, private_bytes=1234))
+
+    def test_dense_open_has_guarded_markup_and_preserves_followup_pages(self):
+        # Exercise the actual parent fixture without binding an HTTP server.
+        site = object.__new__(startup.DenseSite)
+        site.lock, site.barrier = Lock(), Barrier(1)
+        site.pending = site.peak = site.requests = 0
+        site.seen = set()
+        for name in startup.sessions.SESSIONS:
+            cookie, html = site.fixture(f"/open/{name}", "")
+            self.assertEqual(cookie, f"owner={name}; Path=/")
+            tiles, rest = html.split("<button")
+            self.assertEqual(tiles.strip(), "".join(
+                f'<div class="tile" data-index="{i}"><span></span></div>' for i in range(1000)))
+            guard = rest.index('document.querySelectorAll("div.tile > span").length !== 1000')
+            failure = rest.index('throw new Error', guard)
+            for effect in ("localStorage.setItem", "sessionStorage.setItem", "history.replaceState", ".onclick"):
+                self.assertLess(failure, rest.index(effect))
+            for phase, expected in (("revisit", f"owner={name}"), ("reopen", "")):
+                header, page = site.fixture(f"/{phase}/{name}", expected)
+                self.assertEqual(header, "")
+                self.assertNotIn("tile", page)
+                self.assertIn(startup.sessions.STATE, page)
+        self.assertEqual(len(site.seen), 30)
+        self.assertIsNone(site.fixture("/open/tab-00", ""))
+        self.assertIsNone(site.fixture("/open/unknown", ""))
+
+    def test_dense_replay_requires_explicit_workload_and_current_source_pins(self):
+        rows = fixture(smoke=True)
+        self.store(rows)
+        with self.assertRaisesRegex(ValueError, "Wrong startup workload"):
+            startup.replay(self.root, dense=True)
+        rows[0]["schema"] = startup.DENSE_SCHEMA
+        self.store(rows)
+        summary = startup.replay(self.root, dense=True)
+        self.report.write_text(json.dumps(summary), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Wrong startup workload"):
+            startup.check_saved(self.root)
+        self.reject("--replay", self.root)
+        with redirect_stdout(StringIO()) as output, patch.dict(os.environ, {"TOKIO_WORKER_THREADS": "4"}):
+            startup.main(["--dense", "--replay", str(self.root)])
+        self.assertIn("Dense workload", output.getvalue())
+        rows[0]["sources"]["scripts/compare_startup.py"] = "a" * 64
+        self.store(rows)
+        with self.assertRaisesRegex(ValueError, "Changed harness"):
+            startup.replay(self.root, dense=True)
+
+    def test_no_inherited_worker_override_during_recording(self):
+        folder = self.root / "new"
+        for dense in (True, False):
+            for value in ("", "2", "8"):
+                with (self.subTest(dense=dense, value=value),
+                      patch.object(startup.sys, "platform", "win32"),
+                      patch.dict(os.environ, {"TOKIO_WORKER_THREADS": value}),
+                      self.assertRaisesRegex(ValueError, "Unset TOKIO_WORKER_THREADS")):
+                    startup.collect(folder, {}, 2, True, None, dense=dense)
+        self.assertFalse(folder.exists())
 
     def test_paired_units_interval_and_order(self):
         rows = fixture()
@@ -170,6 +230,12 @@ class StartupTests(unittest.TestCase):
             startup.check_saved(self.root)
 
     def test_fresh_output_and_order_with_an_offline_recorder(self):
+        self.check_recorder(dense=False)
+
+    def test_dense_recording_tags_all_workers_and_output(self):
+        self.check_recorder(dense=True)
+
+    def check_recorder(self, *, dense):
         rows = fixture(smoke=True)
         begin, end = (rows[0]["started_utc"], rows[-1]["finished_utc"])
         times = iter([begin, end])
@@ -196,6 +262,8 @@ class StartupTests(unittest.TestCase):
         before = alias / ".." / files[0].name
         args = ["--baseline", str(before), "--candidate", str(files[1]), "--out", str(folder),
                 "--smoke", "--baseline-sha256", digest, "--candidate-sha256", digest]
+        if dense:
+            args.append("--dense")
         with (patch.object(startup, "run", side_effect=samples) as record,
               patch.object(startup, "datetime", Clock),
               patch.object(startup.sys, "platform", "win32"),
@@ -206,9 +274,12 @@ class StartupTests(unittest.TestCase):
             startup.main(args)
             expected = [path.resolve(strict=True) for path in files]
             self.assertEqual([call.args[0] for call in record.call_args_list], expected + expected[::-1])
+            self.assertEqual([call.kwargs["dense"] for call in record.call_args_list], [dense] * 4)
         self.assertEqual({p.name for p in folder.iterdir()}, {startup.REPORT, startup.RAW})
         self.reject(*args)
-        self.assertEqual(startup.check_saved(folder)["per_build"]["completed_checks"], 120)
+        summary = startup.check_saved(folder, dense=dense)
+        self.assertEqual(summary["per_build"]["completed_checks"], 120)
+        self.assertEqual(summary["run"]["schema"], startup.DENSE_SCHEMA if dense else startup.SCHEMA)
 
     def test_invalid_cli_and_binary_inputs_never_start_a_worker(self):
         exe = self.root / "test.exe"

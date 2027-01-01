@@ -342,7 +342,24 @@ impl Cli {
     }
 }
 
-async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
+fn browser_runtime(command: &Command) -> std::io::Result<tokio::runtime::Runtime> {
+    let mut builder = tokio::runtime::Builder::new_multi_thread();
+    // Each scripted document has its own JS thread. Avoid starting a full
+    // per-CPU I/O pool in every agent process. Leave explicit choices and
+    // the parallel crawler's scheduling to Tokio.
+    let limit = match command {
+        Command::Navigate(_) => Some(2),
+        Command::Mcp(_) => Some(8),
+        Command::Crawl(_) | Command::Setup(_) => None,
+    };
+    if let Some(cap) = limit.filter(|_| std::env::var_os("TOKIO_WORKER_THREADS").is_none()) {
+        let cpus = std::thread::available_parallelism().map_or(1, usize::from);
+        builder.worker_threads(cpus.min(cap));
+    }
+    builder.enable_all().build()
+}
+
+fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     let policy = cli.network_policy()?;
     let storage =
         cli.profile_dir.is_some() || cli.profile_origin.is_some() || !cli.persist_key.is_empty();
@@ -358,11 +375,12 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
         }
         return setup::configure(options, &cli.origins, cli.https_only, &policy);
     }
+    let runtime = browser_runtime(&cli.command)?;
     if matches!(&cli.command, Command::Mcp(args) if args.access == Access::Reader) {
         if storage || cli.allow_cross_origin_modules {
             return Err("reader access excludes storage profiles and cross-origin modules".into());
         }
-        return mcp::reader::serve_stdio(policy).await;
+        return runtime.block_on(mcp::reader::serve_stdio(policy));
     }
     let profile = match (&cli.profile_dir, &cli.profile_origin, &cli.persist_key) {
         (None, None, keys) if keys.is_empty() => None,
@@ -373,8 +391,8 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     };
     match cli.command {
         Command::Setup(_) => unreachable!("setup was handled before opening a profile"),
-        Command::Mcp(_) => mcp::serve_with_profile(policy, profile).await,
-        Command::Navigate(args) => navigate(policy, args, profile).await,
+        Command::Mcp(_) => runtime.block_on(mcp::serve_with_profile(policy, profile)),
+        Command::Navigate(args) => runtime.block_on(navigate(policy, args, profile)),
         Command::Crawl(args) => {
             let args = *args;
             let options = CrawlOptions {
@@ -430,18 +448,17 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
                     )
                     .into());
                 }
-                let report = crawl_with_button(
+                let report = runtime.block_on(crawl_with_button(
                     &args.url,
                     policy,
                     options,
                     settings,
                     name,
                     args.expect_before,
-                )
-                .await?;
+                ))?;
                 serde_json::to_string_pretty(&report)?
             } else {
-                let report = crawl_with(&args.url, policy, options, settings).await?;
+                let report = runtime.block_on(crawl_with(&args.url, policy, options, settings))?;
                 serde_json::to_string_pretty(&report)?
             };
             println!("{output}");
@@ -450,11 +467,10 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     }
 }
 
-#[tokio::main]
-async fn main() {
+fn main() {
     let cli = Cli::parse();
     let json_errors = cli.json_errors;
-    if let Err(error) = run(cli).await {
+    if let Err(error) = run(cli) {
         if json_errors {
             let diagnostic = error.downcast_ref::<BrowserError>()
                 .map(BrowserError::diagnostic)
@@ -470,6 +486,56 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_pool_defaults_and_operator_override() {
+        // Keep environment changes out of the shared test process.
+        const CHILD: &str = "DASHDOM_TEST_POOL_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            for count in [None, Some("1"), Some("12")] {
+                let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+                child
+                    .arg("--exact")
+                    .arg(std::thread::current().name().unwrap())
+                    .env(CHILD, "1")
+                    .env_remove("TOKIO_WORKER_THREADS");
+                if let Some(count) = count {
+                    child.env("TOKIO_WORKER_THREADS", count);
+                }
+                let result = child.output().unwrap();
+                assert!(
+                    result.status.success()
+                        && String::from_utf8_lossy(&result.stdout).contains("1 passed"),
+                    "{}{}",
+                    String::from_utf8_lossy(&result.stdout),
+                    String::from_utf8_lossy(&result.stderr),
+                );
+            }
+            return;
+        }
+        let cpus = std::thread::available_parallelism().map_or(1, usize::from);
+        let requested = std::env::var("TOKIO_WORKER_THREADS")
+            .ok()
+            .map(|n| n.parse::<usize>().unwrap());
+        let count = |args: &[&str]| {
+            let cli = Cli::try_parse_from(["dashdom"].iter().chain(args)).unwrap();
+            browser_runtime(&cli.command)
+                .unwrap()
+                .metrics()
+                .num_workers()
+        };
+        let expected = requested.unwrap_or(cpus.min(8));
+        assert_eq!(count(&["mcp"]), expected);
+        assert_eq!(count(&["mcp", "--access", "reader"]), expected);
+        assert_eq!(
+            count(&["navigate", "https://example.org"]),
+            requested.unwrap_or(cpus.min(2))
+        );
+        assert_eq!(
+            count(&["crawl", "https://example.org"]),
+            requested.unwrap_or(cpus)
+        );
+    }
 
     #[test]
     fn crawl_schema_requires_structured_output() {
