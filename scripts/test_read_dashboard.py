@@ -182,6 +182,31 @@ class ReadReports(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected build and CI run"):
             self.verify_copy("6b82827")
 
+    def test_5a448ef_counts_every_site_and_keeps_a_blocked_source_partial(self):
+        previous = dashboard.validate(self.folder / "6b82827.json", "recover")
+        report = dashboard.validate(self.folder / "5a448ef.json", "recover")
+        self.assertEqual(report["binary_sha256"], "9f17da585be4635475c0af63d528c4afe8bf3eec8d3ec358140077bc7fa7d590")
+        self.assertEqual(report["plan_sha256"], previous["plan_sha256"])
+        summary = report["summary"]
+        self.assertEqual((summary["planned"], summary["pages_with_control"], summary["static_matches"]), (100, 85, 81))
+        self.assertEqual((summary["matched"], summary["partial_matches"]), (17, 48))
+        self.assertEqual((summary["already_in_html"], summary["partial_already_in_html"]), (17, 48))
+        changes = [(a["id"], a["result"], b["result"])
+                   for a, b in zip(previous["cases"], report["cases"], strict=True)
+                   if a["result"] != b["result"]]
+        self.assertEqual(changes, [
+            ("www.gnu.org", "matched", "request_failed"),
+            ("ubuntu.com", "timeout", "partial_match"),
+            ("www.esa.int", "partial_match", "javascript"),
+            ("ocw.mit.edu", "javascript", "partial_match"),
+            ("elpais.com", "http_status", "partial_match"),
+        ])
+        nhk = next(row for row in report["cases"] if row["id"] == "www.nhk.or.jp")
+        self.assertEqual((nhk["exceptions"], nhk["blocked_sources"], nhk["result"]), (0, 1, "partial_match"))
+        self.report = previous
+        with self.assertRaisesRegex(ValueError, "expected build and CI run"):
+            self.verify_copy("5a448ef")
+
     def test_script_failure_phase_requires_a_recorded_html_control(self):
         report = dashboard.validate(self.folder / "bbfa588.json", "recover")
         phases = [dashboard.failure_phase(row) for row in report["cases"]]

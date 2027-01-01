@@ -45,6 +45,8 @@ RUNS = {
                    wider=True, development=True),
     "6b82827": Run("recover", "6b82827bc0b579592fddc7a38a91697c7d395d68", "53091236495", "dashdom 2.1.1",
                    wider=True, development=True),
+    "5a448ef": Run("recover", "5a448ef8d3e963e779048268d963cb2e093cd7a8", "53113696121", "dashdom 2.1.1",
+                   wider=True, development=True),
 }
 LATEST = next(reversed(RUNS))
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
@@ -59,6 +61,7 @@ INTEGRITY = {
     "bbfa588": "sha256-HRmLFDrx33ohSzN9DW4IIwIqGaE1zL7PtPikOtZYdkg=",
     "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",
     "6b82827": "sha256-090y1IWqNhfeb7A+RlgXHWQ7Pj3QDXTWoSGCI4zePDA=",
+    "5a448ef": "sha256-0FMGRTiokyYKOTG46BYCwhm3Jwmz1xf8zf1VsYJNwys=",
 }
 
 
@@ -177,6 +180,35 @@ def check_ui(reports, chromium):
                         rows = Counter(top for top, _ in links)
                         assert list(rows.values()) == [min(columns, len(RUNS) - start)
                                                        for start in range(0, len(RUNS), columns)]
+                    sequence = list(RUNS)
+                    position = sequence.index(name)
+                    previous = sequence[position - 1] if position else None
+                    comparable = bool(previous and RUNS[previous].policy == RUNS[name].policy
+                                      and RUNS[previous].wider == RUNS[name].wider)
+                    toggle = page.locator("#toggle")
+                    assert toggle.is_visible() == comparable
+                    if comparable:
+                        assert previous in toggle.text_content()
+                        toggle.press("Enter")
+                        page.wait_for_selector('#toggle[aria-pressed="true"]')
+                        old = {row["id"]: row for row in reports[previous]["cases"]}
+
+                        def category(row):
+                            return (row["result"], row.get("static_match") if row["result"] == "matched" else None)
+
+                        changed = [row["id"] for row in report["cases"] if category(row) != category(old[row["id"]])]
+                        assert page.locator("#sites tr").evaluate_all(
+                            "rows => rows.map(row => row.cells[0].firstChild.textContent)") == changed
+                        assert page.locator("#sites .prior").count() == len(changed)
+                        assert page.locator("#score").text_content() == f'{report["summary"]["matched"]}/100'
+                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                        if changed:
+                            page.fill("#search", changed[0])
+                            assert page.locator("#sites .prior").count() >= 1
+                        page.locator("button[type=reset]").press("Enter")
+                        page.wait_for_function("document.querySelectorAll('#sites tr').length === 100")
+                        assert toggle.get_attribute("aria-pressed") == "false"
+                        assert not page.locator("#sites .prior").count()
                     page.select_option("#group", "web")
                     assert page.locator("#sites tr").count() == 10
                     page.fill("#search", "unknown.invalid")
@@ -201,6 +233,22 @@ def check_ui(reports, chromium):
                     {result:"javascript"}, {result:"javascript", initialized:false},
                     {result:"javascript", static_match:true, initialized:null}
                 ].every(row => !failurePhase(row))""")
+                # A failed comparison leaves the current run and its filters usable.
+                previous = list(RUNS)[-2]
+                earlier = origin + f"results/web-reads/{previous}.json"
+                page.route(earlier, lambda route: route.fulfill(json=reports[LATEST]))
+                page.reload()
+                page.locator("#toggle").wait_for(state="visible")
+                page.locator("#toggle").press("Enter")
+                page.wait_for_function("document.querySelector('#comparison').textContent.includes('Could not verify')")
+                assert page.locator("#sites tr").count() == 100
+                assert page.locator("#toggle").get_attribute("aria-pressed") == "false"
+                assert page.locator("#score").text_content() == f'{reports[LATEST]["summary"]["matched"]}/100'
+                page.unroute(earlier)
+                page.locator("#toggle").press("Enter")
+                page.wait_for_selector('#toggle[aria-pressed="true"]')
+                page.locator("#toggle").press("Enter")
+                assert page.locator("#sites tr").count() == 100
                 # A stale or changed download must never populate the score.
                 altered = dict(reports[LATEST], binary_sha256="0" * 64)
                 page.route(origin + f"results/web-reads/{LATEST}.json",

@@ -211,9 +211,13 @@ Each download specifies the reviewed report's SHA-256 for browsers
 that enforce fetch integrity. The offline check verifies the same bytes.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each
 run ID, source revision, script policy and ordered task list, then
-recomputes the counts. The [site comparison](results/web-reads/#development-build-6b82827)
-uses the same hosts in consecutive recovery runs. Opening the dashboard
-contacts none of the tested sites. The headline excludes partial matches.
+recomputes the counts. The [site comparison](results/web-reads/#development-build-5a448ef)
+pairs consecutive studies with the same script policy and diagnostic
+scope. On request the dashboard verifies the earlier report, joins by
+host and checks each site's group and language. Filtering changed
+outcomes preserves the full denominator and excludes partial matches
+from the headline. A failed comparison leaves the current run visible.
+Opening the dashboard contacts none of the tested sites.
 
 ### A single reviewed interaction
 

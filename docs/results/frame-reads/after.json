@@ -1,0 +1,212 @@
+{
+  "mode": "frame_reads_loopback",
+  "public_corpus_credit": 0,
+  "page_sha256": {
+    "parser": "4d8d0a5e3328dcacc836c7ad49c3aa21fedca87d2d29763139629e98cf170f96",
+    "write": "be31f879886964d4f7cf8832048ed11a3224be7ab150f4bbf484a269c7a80890",
+    "copy": "a6d70813e84b0c723e5e2e4c8aa12fbb11fc0c652f18b75ea3834b458b185470",
+    "preview": "6b41e7d99ec74ae2f0369d7976280190c740db9e4bd9d1ca6fb89600bfe0c3a6",
+    "reinsert": "82df24440ed354f8be09f04db9db3b6d5d8bbf45f01579fcfe3d8313f82fb86e"
+  },
+  "expected_sha256": "440ea42b87c28a96a12f3a56ba6894a70557ebcf515c49895fbb4387ae49333e",
+  "binary_sha256": {
+    "dashdom": "9dcb53ec4df29d03d66da194930314c67b6fab9dc51a2b197092b56869811f56",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
+  },
+  "checks": {
+    "dashdom": {
+      "parser": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "write": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "copy": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "preview": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "reinsert": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      }
+    },
+    "chrome": {
+      "parser": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "write": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "copy": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "preview": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "reinsert": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      }
+    },
+    "edge": {
+      "parser": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "write": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "copy": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "preview": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "reinsert": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      }
+    },
+    "firefox": {
+      "parser": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "write": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "copy": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "preview": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "reinsert": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      }
+    },
+    "webkit": {
+      "parser": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "write": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "copy": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "preview": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "27.2",
+        "requests": 2
+      },
+      "reinsert": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      }
+    }
+  },
+  "passed_tasks": {
+    "dashdom": 5,
+    "chrome": 5,
+    "edge": 5,
+    "firefox": 5,
+    "webkit": 5
+  },
+  "tasks": 5,
+  "passed": true
+}

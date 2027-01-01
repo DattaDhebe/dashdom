@@ -2,6 +2,48 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## Development build 5a448ef
+
+The [ninth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53113696121)
+tested [5a448ef](https://github.com/DattaDhebe/dashdom/commit/5a448ef8d3e963e779048268d963cb2e093cd7a8)
+on 1 January 2027 UTC. The [recording](5a448ef.json) contains the single
+run record and all 100 ordered site records from the workflow log. The
+plan, script recovery policy and request limits stayed fixed.
+[Explore the five changed outcomes](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef)
+by selecting **Only changes since 6b82827**.
+
+![Of 100 sites, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](../../../assets/public-reads-5a448ef.svg)
+
+DashDOM captured 85 original HTML responses. Of the 81 containing the
+requested phrase, 17 matched cleanly, 48 matched despite a script issue
+and 16 did not yield a match. All 65 matches were already in the HTML.
+Each row follows the same sites from the eighth run to the ninth.
+
+| Result on 6b82827 | Now clean | Now partial | Now missed or unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 17 | 0 | 1 | 18 |
+| Partial | 0 | 45 | 1 | 46 |
+| Missed or unavailable | 0 | 3 | 33 | 36 |
+| **Total** | **17** | **48** | **35** | **100** |
+
+| Site | 6b82827 | 5a448ef |
+| --- | --- | --- |
+| GNU | Clean | Request failed |
+| Ubuntu | Timeout | Partial |
+| European Space Agency | Partial | Script failure during initialization |
+| MIT OpenCourseWare | Script failure after initialization | Partial |
+| El País | HTTP 403 | Partial |
+
+NHK remained partial. Its exception count fell from two to zero while
+one script source remained blocked. It made three subrequests, up from
+two. The two studies each recorded eight JavaScript failures. Seven
+occurred during initialization in this run, up from six.
+
+Live content and availability vary. These results cannot isolate the
+effect of a code change. The [inline frame comparison](../frame-reads/)
+uses fixed inputs to check whether a parent script can prepare and
+read a document in a hidden frame.
+
 ## Development build 6b82827
 
 The [eighth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53091236495)

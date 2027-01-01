@@ -11,6 +11,19 @@ MCP. One executable runs without a separate browser, model account or API key.
 
 [**Developer challenges →**](https://dattadhebe.github.io/dashdom/challenges.html) · [Español](https://dattadhebe.github.io/dashdom/challenges.html?lang=es) · [Selector tutorial](https://dattadhebe.github.io/dashdom/) · [♡ Sponsor DashDOM](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)
 
+### Try a JavaScript page
+
+After [installing DashDOM](#install), find the first train with bike
+space and step-free access. The page computes the match in JavaScript.
+
+```sh
+dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&features=step-free" --markdown
+# G24 · 08:15 → 08:45 · Platform 3
+```
+
+Run the same command with `--no-js` to see the timetable before the
+page selects a train. The result above appears only with scripts enabled.
+
 ## Benchmarks
 
 [Explore benchmark history](https://dattadhebe.github.io/dashdom/history.html) ·
@@ -408,7 +421,7 @@ the download page changed. After the update, the same binary passed
 new bundle version as the only change to the expected answers.
 Only DashDOM ran again. On 1 January 2027, the
 [v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
-and [development build `b46792e`](docs/results/date-reads/mcp.json)
+and [development build `5a448ef`](docs/results/frame-reads/mcp.json)
 each passed **64/64** on that schedule with the updated link.
 
 [Compare scores by URL](https://dattadhebe.github.io/dashdom/results/mcp-reads/#by-url) ·
@@ -416,6 +429,17 @@ each passed **64/64** on that schedule with the updated link.
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Reading an inline frame
+
+Some pages build a preview inside a hidden frame before copying the
+result to the main page. Development build `5a448ef` can read the ticket
+**E12 Platform 7** even after the page changes its draft to “Expired”.
+DashDOM went from **1/5 to 5/5** on the local frame tasks. Chrome, Edge,
+Firefox and WebKit passed all five on both runs.
+
+[Compare the answers](docs/results/frame-reads/) ·
+[Try the frame API](docs/SPEC.md#inline-iframe-documents)
 
 ### Reading a departure in local time
 
@@ -481,20 +505,22 @@ were partial. The default strict mode stopped on the error.
 
 ### Public reads with JavaScript
 
-The [development build 6b82827](docs/results/web-reads/#development-build-6b82827)
-found **18 clean matches, 46 partial matches and 36 misses or unavailable
-pages** across 100 sites. All 64 matched phrases were present in the
+The [development build 5a448ef](docs/results/web-reads/#development-build-5a448ef)
+found **17 clean matches, 48 partial matches and 35 misses or unavailable
+pages** across 100 sites. All 65 matched phrases were present in the
 original HTML. The broader website compatibility target remains unverified.
 
-[![Each mark represents a site. Of 100 reads, 18 matched cleanly, 46 matched after a script issue and 36 missed or were unavailable.](assets/public-reads-6b82827.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=6b82827)
+[![Each mark represents a site. Of 100 reads, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](assets/public-reads-5a448ef.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef)
 
-[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=6b82827) ·
-[Compare with 00e2b0d](docs/results/web-reads/#development-build-6b82827) ·
-[Download the results](docs/results/web-reads/6b82827.json)
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef) ·
+[Compare with 6b82827](docs/results/web-reads/#development-build-5a448ef) ·
+[Download the results](docs/results/web-reads/5a448ef.json)
 
-GNU moved from an access error to a clean match. Ubuntu and Hindi
-Wikipedia moved from partial matches to timeouts. Each run used fresh
-responses. The [binary timetable](docs/results/blob-reads/),
+Choose **Only changes since 6b82827** to see the five sites that changed
+outcome. GNU went from a clean match to a failed request. Ubuntu, MIT
+OpenCourseWare and El País became partial matches. Each run used fresh
+responses. The [inline frames](docs/results/frame-reads/),
+[binary timetable](docs/results/blob-reads/),
 [Angular and Lit](docs/results/framework-clients/),
 [Vue](docs/results/scheduled-callbacks/),
 [Rust Book](docs/results/document-256471c/) and [jQuery](docs/results/jquery/)
@@ -753,13 +779,8 @@ dashdom crawl https://example.org/ --javascript --overview --max-pages 3 --check
 
 **In v2.1.1**, `--markdown` and MCP `view: "markdown"`
 include more records and [live results](docs/SPEC.md#choose-how-much-to-return).
-Try the timetable below. The Markdown includes the first matching departure
-and platform, even though the result sits outside the article.
-
-```sh
-dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&features=step-free" --markdown
-# G24 · 08:15 → 08:45 · Platform 3
-```
+The [train example](#try-a-javascript-page) shows how to read a result
+that sits outside the article.
 
 DashDOM v2.1.1 also reads content that blocking classic scripts
 insert with [`document.write()`](docs/SPEC.md#writing-html-from-a-classic-script).

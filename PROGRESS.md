@@ -4,6 +4,20 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 5a448ef](docs/results/frame-reads/) passed all five local frame
+checks, up from one on b46792e. Parent scripts can write a timetable in
+pieces and copy content to the main page. Child scripts and network
+navigation remain outside this API. The same build passed
+[64/64 MCP reads](docs/results/frame-reads/mcp.json) and opened
+[500 scripted tabs](docs/results/frame-reads/script-500.json) at once.
+The highest combined working set sample was 941.7 MiB.
+
+The [ninth Linux study](docs/results/web-reads/#development-build-5a448ef)
+recorded 17 clean, 48 partial and 35 missed or unavailable reads.
+All 65 matches were present in the original HTML. The
+[dashboard](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef)
+can now show only sites that changed outcome between comparable runs.
+
 [Build b46792e](docs/results/date-reads/) passed five local date checks,
 up from one on 2eb7660. It matched Node on 2,688 UTC formatting cases
 across 28 locales and retained [64/64 public MCP reads](docs/results/date-reads/mcp.json).

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Page scripts can build a document in a connected [inline frame](docs/SPEC.md#inline-iframe-documents),
+  write HTML in pieces and copy the result into the main page. The
+  [five local comparisons](docs/results/frame-reads/) include a click
+  and frame removal. Child scripts stay inert and frames make no
+  network requests.
+- The [website dashboard](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef)
+  now shows which sites changed outcome between comparable runs.
+  The [ninth Linux study](docs/results/web-reads/#development-build-5a448ef)
+  found 17 clean and 48 partial matches. All 65 phrases were present
+  in the original HTML.
 - Page scripts can format [Gregorian dates and times](docs/SPEC.md#localized-dates-and-times)
   with `Intl.DateTimeFormat` and the three `Date.toLocale*` methods.
   [Five local checks](docs/results/date-reads/) cover UTC, daylight saving,

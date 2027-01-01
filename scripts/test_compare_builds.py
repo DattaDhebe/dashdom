@@ -27,6 +27,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("framework-clients", "paired", "lit-before", "lit-after"),
             ("blob-reads", "paired", "before", "after"),
             ("date-reads", "paired", "before", "after"),
+            ("frame-reads", "paired", "before", "after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):

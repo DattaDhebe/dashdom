@@ -49,6 +49,10 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads((dates / "matrix.json").read_bytes())["binary_sha256"]["dashdom"], instant)
         self.assertEqual(json.loads((dates / "playwright.json").read_bytes())["binary_sha256"], instant)
         self.assertEqual(json.loads((dates / "legacy.json").read_bytes())["executable_sha256"], instant)
+        frames = reads.RESULTS.parent / "frame-reads"
+        scratch = json.loads((frames / "after.json").read_bytes())["binary_sha256"]["dashdom"]
+        self.assertEqual(json.loads((frames / "playwright.json").read_bytes())["binary_sha256"], scratch)
+        self.assertEqual(json.loads((frames / "legacy.json").read_bytes())["executable_sha256"], scratch)
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -62,6 +66,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (blobs / "mcp.json", "2.1.1", payload),
             (blobs / "decoder-mcp.json", "2.1.1", decoder),
             (dates / "mcp.json", "2.1.1", instant),
+            (frames / "mcp.json", "2.1.1", scratch),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

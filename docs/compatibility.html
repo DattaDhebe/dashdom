@@ -56,6 +56,11 @@ input,select,button {width:100%; min-height:2.85rem; padding:.55rem .7rem; borde
   font:400 1rem system-ui,sans-serif; color:var(--ink); background:var(--light); margin-top:.35rem}
 button {width:auto; background:var(--ink); color:var(--paper); border-color:var(--ink); cursor:pointer; padding:0 1.1rem}
 button:hover {background:#155456}
+#compare {display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.1rem}
+#toggle {min-width:0; padding:.6rem 1rem; background:var(--light); color:var(--ink)}
+#toggle[aria-pressed="true"] {background:var(--ink); color:var(--paper)}
+#comparison {flex:1 1 23rem; color:var(--quiet); font-size:.9rem}
+td .prior {margin-top:.25rem; color:var(--ink)}
 table {border-spacing:0; width:100%; table-layout:fixed; font-size:.94rem}
 th,td {text-align:left; padding:.84rem .45rem; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
 th {font-size:.81rem; color:var(--quiet)}
@@ -98,6 +103,7 @@ details p {max-width:78ch}
   <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
   <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
   <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=5a448ef" id="5a448ef">Development · 5a448ef</a>
     <a href="?run=6b82827" id="6b82827">Development · 6b82827</a>
     <a href="?run=00e2b0d" id="00e2b0d">Development · 00e2b0d</a>
     <a href="?run=bbfa588" id="bbfa588">Development · bbfa588</a>
@@ -115,7 +121,7 @@ details p {max-width:78ch}
 <aside>
   <p id="note">Loading the recorded run…</p>
   <a id="run" hidden>CI run</a>
-  <a id="raw" href="results/web-reads/6b82827.json">Download JSON</a>
+  <a id="raw" href="results/web-reads/5a448ef.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
 <section id="explore" hidden aria-labelledby="title">
@@ -126,6 +132,10 @@ details p {max-width:78ch}
     <label>Outcome<select id="outcome"><option value="">All outcomes</option></select></label>
     <button type="reset">Reset</button>
   </form>
+  <div id="compare" hidden>
+    <button type="button" id="toggle" aria-pressed="false" aria-controls="sites"></button>
+    <span id="comparison" role="status"></span>
+  </div>
   <details>
     <summary>What counts as a match?</summary>
     <p>Each task specifies a site, language, selector and expected phrase. DashDOM checks the first 100 matches after 300 ms of quiet. Missing pages, blocked requests and timeouts remain in the total. A dash means no measurement was available.</p>
@@ -149,6 +159,7 @@ details p {max-width:78ch}
 "use strict";
 const get = id => document.getElementById(id);
 const runs = {
+  "5a448ef": ["5a448ef8d3e963e779048268d963cb2e093cd7a8", "53113696121", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "6b82827": ["6b82827bc0b579592fddc7a38a91697c7d395d68", "53091236495", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "00e2b0d": ["00e2b0de6367e5009040c595ac028ca43925d926", "53086527881", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "bbfa588": ["bbfa5881ae2c3f6584de22ce5434df531acbf03b", "53027280276", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
@@ -159,6 +170,7 @@ const runs = {
   "baseline": ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict", "dashdom 1.0.0"]
 };
 const integrity = {
+  "5a448ef": "sha256-0FMGRTiokyYKOTG46BYCwhm3Jwmz1xf8zf1VsYJNwys=",
   "6b82827": "sha256-090y1IWqNhfeb7A+RlgXHWQ7Pj3QDXTWoSGCI4zePDA=",
   "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",
   "bbfa588": "sha256-HRmLFDrx33ohSzN9DW4IIwIqGaE1zL7PtPikOtZYdkg=",
@@ -170,7 +182,7 @@ const integrity = {
 };
 const requested = new URLSearchParams(location.search).get("run");
 const runName = Object.hasOwn(runs, requested) ? requested : document.querySelector(".runs a").id;
-const [revision, workflow, policy, version, study = {}] = runs[runName];
+const [revision, , policy, version, study = {}] = runs[runName];
 get(runName).setAttribute("aria-current","page");
 get("raw").href = "results/web-reads/"+runName+".json";
 const groups = {language:"Languages", web:"Web tools", infra:"Infrastructure", community:"Community",
@@ -206,7 +218,11 @@ function options(select, keys, describe) {
     select.add(new Option(describe(key)+" ("+n+")",key));
   }
 }
-function draw(report) {
+async function readRun(name) {
+  const [revision, workflow, policy, version] = runs[name];
+  const response = await fetch("results/web-reads/"+name+".json", {integrity:integrity[name]});
+  if (!response.ok) throw Error("No evidence");
+  const report = await response.json();
   const rows = report.cases;
   const total = rows.length;
   const matched = rows.filter(r => r.result === "matched");
@@ -230,6 +246,9 @@ function draw(report) {
       total !== 100 || new Set(rows.map(r => r.id)).size !== total ||
       matched.length !== report.summary.matched || original !== report.summary.already_in_html ||
       partial !== (report.summary.partial_matches ?? 0)) throw Error("Report mismatch");
+  return {rows, total, matched, original, partial, report};
+}
+function draw({rows, total, matched, original, partial, report}) {
   const label = study.development ? "Development after v" : "v";
   get("stamp").textContent = label+version.split(" ")[1]+" · "+report.finished.slice(0,10)+" · "+revision.slice(0,7);
   get("run").href = "https://github.com/DattaDhebe/dashdom/actions/runs/"+report.github_run_id;
@@ -256,10 +275,53 @@ function draw(report) {
     "All 100 sites stay in the total. Broader website compatibility is unverified.";
   options(get("group"),rows.map(r=>r.group),key=>groups[key]||key);
   options(get("outcome"),rows.map(category),format);
+  // Compare adjacent studies only when they share a policy and diagnostic scope.
+  const previous = get(runName).nextElementSibling?.id;
+  const toggle = get("toggle"), status = get("comparison");
+  let prior = null, pending = null;
+  const comparing = () => toggle.getAttribute("aria-pressed") === "true";
+  const changed = row => category(row) !== category(prior.get(row.id));
+  function showChanges(enabled) {
+    toggle.setAttribute("aria-pressed",String(enabled));
+    status.textContent = enabled
+      ? rows.filter(changed).length+" of "+total+" sites changed outcome. Each run used fresh responses. The score includes all sites."
+      : "";
+  }
+  if (previous && runs[previous][2] === policy && !!runs[previous][4]?.wider === !!study.wider) {
+    get("compare").hidden = false;
+    toggle.textContent = "Only changes since "+previous;
+    toggle.addEventListener("click",async () => {
+      if (pending) return;
+      if (!prior) {
+        const request = pending = readRun(previous);
+        toggle.setAttribute("aria-busy","true");
+        status.textContent = "Checking the previous run…";
+        try {
+          const older = await request;
+          if (pending !== request) return;
+          const index = new Map(older.rows.map(row => [row.id,row]));
+          if (!rows.every(row => index.has(row.id) && index.get(row.id).group === row.group &&
+              index.get(row.id)?.language === row.language)) throw Error("Mismatched site list");
+          prior = index;
+        } catch {
+          if (pending !== request) return;
+          status.textContent = "Could not verify the previous run. The selected run is still available.";
+          return;
+        } finally {
+          if (pending === request) {
+            pending = null;
+            toggle.removeAttribute("aria-busy");
+          }
+        }
+      }
+      showChanges(!comparing());
+      filter();
+    });
+  }
   function filter() {
     const search = get("search").value.trim().toLowerCase();
     const group = get("group").value, outcome = get("outcome").value;
-    const selected = rows.filter(r => (!group || r.group === group) && (!outcome || category(r) === outcome) &&
+    const selected = rows.filter(r => (!comparing() || changed(r)) && (!group || r.group === group) && (!outcome || category(r) === outcome) &&
       (r.id+" "+r.language).toLowerCase().includes(search));
     const body = get("sites");
     body.replaceChildren();
@@ -273,6 +335,7 @@ function draw(report) {
       const result = add(tr,"td",format(category(row)));
       result.dataset.label = "After JavaScript";
       result.className = row.result === "matched" ? "success" : "missed";
+      if (comparing()) add(result,"small","Previously "+format(category(prior.get(row.id)))).className = "prior";
       const phase = failurePhase(row);
       if (phase) add(result,"small",phase).className = "failure-phase";
       if (row.http >= 300) add(result,"small","HTTP "+row.http);
@@ -284,15 +347,17 @@ function draw(report) {
     get("empty").hidden = selected.length !== 0;
   }
   get("filters").addEventListener("input",filter);
-  get("filters").addEventListener("reset",()=>setTimeout(filter,0));
+  get("filters").addEventListener("reset",() => {
+    pending = null;
+    toggle.removeAttribute("aria-busy");
+    showChanges(false);
+    setTimeout(filter,0);
+  });
   get("filters").addEventListener("submit",event=>event.preventDefault());
   get("explore").hidden = false;
   filter();
 }
-fetch(get("raw").href, {integrity:integrity[runName]}).then(response=>{
-  if (!response.ok) throw Error("No evidence");
-  return response.json();
-}).then(draw).catch(()=>{
+readRun(runName).then(draw).catch(()=>{
   get("note").setAttribute("role","alert");
   get("note").textContent = "The recorded run could not be verified. Open the JSON data or try again using the hosted page.";
 });

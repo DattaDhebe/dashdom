@@ -138,6 +138,9 @@ jobs:
           python -B scripts/test_blob_reads.py
           python -B scripts/test_date_reads.py
           python -B scripts/test_frame_reads.py
+          python -B scripts/check_frame_reads.py --all-browsers --verify docs/results/frame-reads/before.json docs/results/frame-reads/after.json
+          python -B benchmarks/compat/scale.py --sha256 9dcb53ec4df29d03d66da194930314c67b6fab9dc51a2b197092b56869811f56 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/frame-reads/script-500.json
+          python -B integrations/cdp/matrix/results.py docs/results/frame-reads/playwright.json --require-target
           python -B scripts/check_date_reads.py --all-browsers --verify docs/results/date-reads/before.json docs/results/date-reads/after.json
           python -B scripts/check_locale_matrix.py --verify docs/results/date-reads/matrix.json
           python -B benchmarks/compat/scale.py --sha256 b245346960454126261ba1fb23be590d79897996958dfbc9e1375a12e29299ab --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/date-reads/script-500.json
