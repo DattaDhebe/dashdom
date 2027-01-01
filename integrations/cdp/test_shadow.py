@@ -46,13 +46,17 @@ def page_digest():
 def replay():
     root = HERE.parents[2] / "docs/results"
     saved = root / "launch/playwright"
-    for name, reference, passed in [
-        ("before", root / "mixed-tabs/playwright.json", 4),
-        ("after", saved / "playwright.json", 20),
-        ("chrome", root / "playwright/chromium.json", 20),
-        ("consumer", saved / "playwright.json", 20),
+    verification = root / "launch/verification"
+    for path, reference, passed in [
+        (saved / "release.json", root / "release-windows/v2.1.1/playwright.json", 4),
+        (saved / "before.json", root / "mixed-tabs/playwright.json", 4),
+        (saved / "after.json", saved / "playwright.json", 20),
+        (saved / "chrome.json", root / "playwright/chromium.json", 20),
+        (saved / "consumer.json", saved / "playwright.json", 20),
+        (verification / "components.json", verification / "matrix.json", 20),
     ]:
-        report = json.loads((saved / (name + ".json")).read_bytes())
+        name = path.stem
+        report = json.loads(path.read_bytes())
         expected = expectations(name == "chrome")
         clients = report["results"]
         if (report["playwright"] != VERSION or report["engine"] != ("chromium" if name == "chrome" else "dashdom")

@@ -6,11 +6,16 @@ because the branch has no release. Identify it by its SHA-256 in each file.
 
 | Worker and bridge | Locked operations | Separate component fixture |
 | --- | ---: | ---: |
-| [Windows ZIP v2.1.1](../../release-windows/v2.1.1/playwright.json) | 116/117 | Untested |
+| [Windows ZIP v2.1.1](../../release-windows/v2.1.1/playwright.json) | 116/117 | [4/20](release.json) |
 | [Starting source 86a9d63](../../mixed-tabs/playwright.json) | 116/117 | [4/20](before.json) |
 | [Development](playwright.json) | 116/117 | [20/20](after.json) |
 | Development, fresh ZIP consumer | Untested | [20/20](consumer.json) |
 | Chrome for Testing 159.0.8154.112 | [117/117](../../playwright/chromium.json) | [20/20](chrome.json) |
+
+A [second development build](../verification/) repeated the 116/117
+matrix and 20/20 ZIP consumer results after the diagnostic changes.
+The v2.1.1 component check uses the released executable with the bridge
+from its tagged sources and the same 20-observation client harness.
 
 Each cell requires both stock clients. The [fixture](../../../../integrations/cdp/matrix/shadow.html)
 loads declarative and script-created roots, resolves duplicate field IDs,

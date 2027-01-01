@@ -46,12 +46,12 @@ conditions.
   117 operations with both Python and Node.js. The
   [open-root fixture](results/launch/playwright/) adds a separate set
   of 20 paired checks. Each pair requires two passes. A mismatch or
-  client error in either client fails that operation. No release
-  observations are available for those 20 extra checks. They remain
-  untested for the ZIP. The earlier Chrome matrix uses the UTC archive
-  date because its JSON omits a timestamp. Dates for the launch fixture
-  and the untested release row refer to the fixture study.
-- **Local replies.** The [two compact trials](results/launch/compact/)
+  client error in either client fails that operation. The tagged v2.1.1
+  bridge and release ZIP passed four of the 20. Development ZIPs passed
+  all 20. The earlier Chrome matrix uses the UTC archive date because
+  its JSON omits a timestamp. Dates for the additional cases refer to
+  the fixture study.
+- **Local replies.** The [two compact rechecks](results/launch/verification/)
   each cover 20 tasks in 40 paired blocks on Windows x64. Each side has
   800 measured task executions. The table compares complete response
   bytes against the fixed baseline within each trial. A byte count alone

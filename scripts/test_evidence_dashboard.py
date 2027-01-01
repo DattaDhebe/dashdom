@@ -41,11 +41,11 @@ class Evidence(unittest.TestCase):
             b[study] += " changed"
             self.assertIsNone(dashboard.comparisons([a, b])[1]["change"])
 
-    def test_release_scope_and_unrun_checks(self):
+    def test_release_scope_and_development_checks(self):
         roots = [r for r in self.rows if r["workload"] == "Open shadow roots"]
         release, = [r for r in roots if r["channel"] == "release"]
-        self.assertEqual((release["correct"], release["failed"], release["untested"]), (0, 0, 20))
-        changed, = [r for r in roots if r["change"]]
+        self.assertEqual((release["correct"], release["failed"], release["untested"]), (4, 16, 0))
+        changed, = [r for r in roots if r["change"] and r["change"]["correct"]]
         self.assertEqual((changed["correct"], changed["change"]["correct"]), (20, 16))
         compact = [r for r in self.rows if r["study"] == "history"]
         self.assertEqual([r["correct"] for r in compact], [800] * 4)
@@ -171,10 +171,10 @@ def check_ui(executable):
             assert save.value.path().read_bytes() == dashboard.OUTPUT.read_bytes()
             if name == "playwright":
                 panel.locator("select[name=workload]").select_option("Open shadow roots")
-                assert visible.count() == 5
+                assert visible.count() == 6
                 page.locator("#state").select_option("gap")
                 assert page.locator("#operations tr:visible").count() == 1
-                assert visible.count() == 5
+                assert visible.count() == 6
             elif name == "compatibility":
                 page.locator("#sites tr").first.wait_for()
                 assert page.locator("#sites tr").count() == 100

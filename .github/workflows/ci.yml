@@ -46,6 +46,10 @@ jobs:
         run: |
           python -B benchmarks/compat/test_compat.py -v
           python -B benchmarks/compat/test_mcp_reads.py -v
+          python -B benchmarks/compat/test_launch_pilot.py -v
+          python -B benchmarks/compat/test_protocol_smoke.py -v
+          python -B scripts/test_prepare_registry.py -v
+          python -B scripts/test_evidence_dashboard.py
           python -B benchmarks/compat/test_mdbook.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
           python -B benchmarks/compat/test_recovery_fixture.py -v
@@ -225,6 +229,7 @@ jobs:
           python -B scripts/test_measure_replies.py -v
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
           python -B scripts/measure_replies.py --replay docs/results/launch/compact
+          python -B scripts/measure_replies.py --replay docs/results/launch/verification/compact
       - run: cargo fmt --all -- --check
       - name: Avoid overlapping JavaScript worker deadlines on shared Windows and Intel Mac runners
         if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'
@@ -255,6 +260,7 @@ jobs:
         run: |
           python -B scripts/check_home.py --dashdom target/release/dashdom
           python -B scripts/check_contributing.py
+          python -B integrations/frameworks/test_scripted.py --dashdom target/release/dashdom
           python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom --development
       - name: Verify scripted navigation and theme selection in the installed Rust Book
         if: matrix.os == 'ubuntu-24.04'
