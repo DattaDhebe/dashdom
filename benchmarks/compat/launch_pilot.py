@@ -205,8 +205,12 @@ def _inspect(attempts, registration, *, archived, prefix):
             r.require(check["task_sha256"] == r.digest(task), "Mismatched review")
             r.pin(check["review_sha256"])
             r.pin(check["rehearsal_sha256"])
-        for key in ("review_sha256", "rehearsal_sha256"):
-            r.require(len({check[key] for check in registration["reviews"]}) == 10, "Repeated evidence")
+        # Each file has a distinct schema or task. A task or host cannot
+        # stand in for a review, or a review for a separate rehearsal.
+        digests = [registration["plan_sha256"], registration["host_sha256"]]
+        for check in registration["reviews"]:
+            digests.extend(check.values())
+        r.require(len(set(digests)) == len(digests), "Repeated evidence")
     for expected, item in zip(scheduled, attempts, strict=True):
         r.require(isinstance(item, dict) and type(item.get("case")) is int
                   and all(item.get(k) == v for k, v in expected.items()),

@@ -130,6 +130,19 @@ class Pilot(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.classify(rows, marker)
 
+    def test_evidence_cannot_be_reused_across_document_types(self):
+        for field in ("task_sha256", "review_sha256", "host_sha256", "plan_sha256"):
+            with self.subTest(field=field):
+                marker, rows = trial()
+                check = marker["reviews"][0]
+                check["rehearsal_sha256"] = marker[field] if field in marker else check[field]
+                for row in rows:
+                    row["registration"] = p.r.digest(marker)
+                with self.assertRaisesRegex(ValueError, "Repeated evidence"):
+                    p.validate_prefix([], marker)
+                with self.assertRaisesRegex(ValueError, "Repeated evidence"):
+                    p.classify(rows, marker)
+
     def test_report_dates_follow_each_engines_first_start(self):
         marker, rows = trial()
         # Each engine's first attempt crosses midnight, long after registration.
