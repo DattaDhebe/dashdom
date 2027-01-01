@@ -146,6 +146,29 @@ def compact_rows():
             yield dict(row, measurements=result)
 
 
+def paired_rows():
+    folder = "launch/paired-linux/"
+    # Replay the tagged harness separately from the public-site modules.
+    report = json.loads(subprocess.check_output(
+        [sys.executable, "-B", ROOT / "benchmarks/compat/launch_pair.py", "--check"], timeout=90))
+    for trial in report["trials"]:
+        for key, engine in (("dashdom", "DashDOM"), ("lightpanda", "Lightpanda")):
+            binary = report["binaries"][key]
+            measures = trial["engines"][key]
+            note = "Comparison withheld"
+            if report["accepted"]:
+                note = f'{measures["median_ms"]:.3f} ms median · {measures["p95_ms"]:.3f} ms p95'
+            row = record("paired", f'Local paired time · trial {trial["trial"]}',
+                         binary["version"].split()[-1], "release" if key == "dashdom" else "reference",
+                         DEV_DATE, "Linux x64", measures["samples"], measures["successes"],
+                         measures["samples"] - measures["successes"], folder + "paired/raw.jsonl",
+                         GITHUB + "tree/main/docs/results/launch/paired-linux", engine=engine,
+                         note=note, binary=binary["sha256"])
+            if report["accepted"]:
+                row.update(measurements=measures, median_ratio=trial["median_ratio"], ci95=trial["ci95"])
+            yield row
+
+
 def protocol_rows(*, earlier=False):
     # Recalculate every cold and warm group from the same ordered raw stream as the report.
     sys.path.insert(0, str(ROOT / "benchmarks"))
@@ -217,7 +240,7 @@ def comparisons(rows):
 
 def collect():
     return comparisons([*protocol_rows(), *protocol_rows(earlier=True), *web_rows(), *mcp_rows(),
-                        *playwright_rows(), *compact_rows(), *pilot_rows()])
+                        *playwright_rows(), *compact_rows(), *paired_rows(), *pilot_rows()])
 
 
 INTRO = {
@@ -227,8 +250,8 @@ INTRO = {
     "history": ("Local reply trials cover 20 tasks across 40 blocks. Reply bytes measure message size only. "
                 "Public sites can change between runs. Use the workload filter to keep the studies separate."),
     "playwright": ("The locked matrix counts an operation once when both clients pass. Open shadow roots use "
-                   "a separate fixture. A client error counts as a failure. The release has no recorded run "
-                   "on that fixture."),
+                   "a separate fixture. A client error counts as a failure. The v2.1.1 worker and its tagged "
+                   "bridge passed four of the twenty additional checks."),
 }
 
 
@@ -237,6 +260,14 @@ def styles():
 
 
 def timing(row):
+    if row["study"] == "paired" and "measurements" in row:
+        data = row["measurements"]
+        low, high = row["ci95"]
+        return ('<details><summary>Paired time and replies</summary>'
+                f'<p>{data["success_per_second"]:.2f} tasks/s<br>{data["mcp_calls"]:,} MCP calls'
+                f'<br>{data["response_bytes"]:,} reply bytes<br>{data["peak_kib"]:,} KiB worker peak</p>'
+                f'<p>DashDOM / Lightpanda<br>Median block ratio {row["median_ratio"]:.4f}'
+                f'<br>95% interval {low:.4f}–{high:.4f}</p></details>')
     if row["study"] != "protocol":
         return ""
     result = row["measurements"]

@@ -37,6 +37,11 @@ conditions.
   Both [release runs](results/mcp-reads/) use the original expected answers.
   Mismatches and script errors count as failed. See the
   [train regression](TRAIN_RESULT.md) for a controlled follow-up.
+- **Local paired time.** The [Linux x64 run](results/launch/paired-linux/) compares
+  v2.1.1 with Lightpanda 1.0.11 over two trials of 40 blocks each. Expand
+  a row to see the ratio and its interval, MCP call count, response bytes
+  and worker peak. Each engine's row contains 800 timed tasks. The same
+  paired ratio is shown on both rows for a trial.
 - **Scripted public pilot.** The [ten proposed tasks](results/launch/pilot/)
   await review and approval. Each engine has ten untested entries and no
   scored attempts. The plan date and binary pins identify the proposed

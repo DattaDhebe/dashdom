@@ -48,6 +48,7 @@ jobs:
           python -B benchmarks/compat/test_mcp_reads.py -v
           python -B benchmarks/compat/test_launch_pilot.py -v
           python -B benchmarks/compat/test_protocol_smoke.py -v
+          python -B benchmarks/compat/test_launch_pair.py -v
           python -B scripts/test_prepare_registry.py -v
           python -B scripts/test_evidence_dashboard.py
           python -B benchmarks/compat/test_mdbook.py -v

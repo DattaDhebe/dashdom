@@ -75,6 +75,17 @@ class Evidence(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     list(dashboard.mcp_rows())
 
+    def test_paired_time_and_bytes(self):
+        rows = [r for r in self.rows if r["study"] == "paired"]
+        self.assertEqual(len(rows), 4)
+        for row in rows:
+            self.assertEqual((row["correct"], row["failed"], row["total"]), (800, 0, 800))
+            self.assertLessEqual(row["ci95"][1], .80)
+            self.assertIn("95% interval", dashboard.timing(row))
+            self.assertEqual(row["measurements"]["mcp_calls"], 1800 if row["engine"] == "DashDOM" else 800)
+            self.assertIsNone(row["change"])
+        self.assertNotIn("no recorded run", dashboard.INTRO["playwright"])
+
     def test_local_protocol_timings_are_verified(self):
         archived = dashboard.read("launch/protocol-three/report.json")
         recorded = [r for r in self.rows if r["workload"] == "Local scripted reads"]
@@ -194,6 +205,10 @@ def check_ui(executable):
                 panel.locator("select[name=workload]").select_option("Local scripted reads")
                 panel.locator("summary").first.press("Enter")
                 assert "ms p95" in panel.locator("details[open]").inner_text()
+                panel.locator("select[name=workload]").select_option("Local paired time · trial 1")
+                assert visible.count() == 2
+                visible.first.locator("summary").press("Enter")
+                assert "95% interval" in visible.first.locator("details[open]").inner_text()
                 panel.locator("select[name=workload]").select_option("Local replies · trial 1")
                 panel.locator("select[name=platform]").select_option("Linux x64")
                 assert visible.count() == 0 and "No matching" in panel.locator("#evidence-count").inner_text()
