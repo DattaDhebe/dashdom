@@ -40,6 +40,8 @@ RUNS = {
                    wider=True, development=True),
     "bbfa588": Run("recover", "bbfa5881ae2c3f6584de22ce5434df531acbf03b", "53027280276", "dashdom 2.1.1",
                    wider=True, development=True),
+    "00e2b0d": Run("recover", "00e2b0de6367e5009040c595ac028ca43925d926", "53086527881", "dashdom 2.1.1",
+                   wider=True, development=True),
 }
 LATEST = next(reversed(RUNS))
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
@@ -52,6 +54,7 @@ INTEGRITY = {
     "988061b": "sha256-sG6GMlTgp7tuqCNNTZjQ8P8U5J5OOPoWIL4rC3zE0K0=",
     "256471c": "sha256-mwdhHLJGeQWQhPzdKwfIfKKlFLv9wv0ixtJSoR4rjRk=",
     "bbfa588": "sha256-HRmLFDrx33ohSzN9DW4IIwIqGaE1zL7PtPikOtZYdkg=",
+    "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",
 }
 
 
@@ -142,6 +145,7 @@ def check_ui(reports, chromium):
                         page.wait_for_url(origin + "compatibility.html?run=" + name)
                     page.wait_for_selector(f'[id="{name}"][aria-current="page"]')
                     assert page.locator('[aria-current="page"]').count() == 1
+                    assert page.locator(".runs a").evaluate_all("links => links.map(link => link.id)") == list(reversed(RUNS))
                     page.wait_for_function("document.querySelectorAll('#sites tr').length === 100")
                     hosts = page.locator("#sites tr").evaluate_all(
                         "rows => rows.map(row => row.cells[0].firstChild.textContent)")
@@ -159,9 +163,11 @@ def check_ui(reports, chromium):
                     assert page.locator("#run").get_attribute("href") == (
                         "https://github.com/DattaDhebe/dashdom/actions/runs/" + report["github_run_id"])
                     assert page.locator("#raw").evaluate("a => a.href") == origin + f"results/web-reads/{name}.json"
-                    for width in (1280, 760, 390, 320):
+                    for width in (1280, 1060, 760, 591, 390, 320):
                         page.set_viewport_size({"width": width, "height": 900})
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                        assert page.locator(".runs a").evaluate_all(
+                            "links => links.every(a => a.scrollWidth <= a.clientWidth && a.offsetHeight >= 44)")
                     page.select_option("#group", "web")
                     assert page.locator("#sites tr").count() == 10
                     page.fill("#search", "unknown.invalid")

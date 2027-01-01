@@ -4,6 +4,21 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 00e2b0d](docs/results/jquery/#independent-ready-handlers) recovered
+the text from a second ready handler when the first threw an error.
+Both jQuery versions produced one recorded exception. Strict mode
+still stopped on the error. The build passed all 64 public MCP checks,
+987 URL cases and the v1.0.0 client replay. Both Playwright clients
+passed 116 of 117 operations. All [six platform jobs and packaging](https://github.com/DattaDhebe/dashdom/actions/runs/53086527965)
+passed. [Timing and memory](docs/results/jquery/#callback-timing-and-memory)
+were similar within a paired run on a busy Windows machine.
+
+The [seventh public run](docs/results/web-reads/#development-build-00e2b0d)
+recorded 17 clean matches, 48 partial matches and 35 other outcomes.
+JavaScript failures after initialization fell from seven to two.
+The five changed reads were partial. None required JavaScript to
+produce the requested text.
+
 [Build bbfa588](docs/results/jquery/) passed a scripted click with both
 jQuery 3.7.1 and 4.0.0, matching Chrome. It retained 64/64 MCP reads,
 987/987 URL cases and 116/117 Playwright operations in each client.

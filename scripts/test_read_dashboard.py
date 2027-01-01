@@ -138,6 +138,25 @@ class ReadReports(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected build and CI run"):
             self.verify_copy("bbfa588")
 
+    def test_00e2b0d_keeps_partial_matches_and_script_failure_phases_separate(self):
+        previous = dashboard.validate(self.folder / "bbfa588.json", "recover")
+        report = dashboard.validate(self.folder / "00e2b0d.json", "recover")
+        self.assertEqual(report["binary_sha256"], "ac5a0c93a691932a3067b17a523f3bd7c97f54a6f1e209dd08fcff95161d90a2")
+        self.assertEqual(report["plan_sha256"], previous["plan_sha256"])
+        summary = report["summary"]
+        self.assertEqual((summary["planned"], summary["pages_with_control"]), (100, 84))
+        self.assertEqual((summary["matched"], summary["partial_matches"]), (17, 48))
+        self.assertEqual((summary["already_in_html"], summary["partial_already_in_html"]), (17, 48))
+        phases = [dashboard.failure_phase(row) for row in report["cases"]]
+        self.assertEqual(phases.count("During initialization"), 6)
+        self.assertEqual(phases.count("After initialization"), 2)
+        gained = [a["id"] for a, b in zip(previous["cases"], report["cases"], strict=True)
+                  if a["result"] != "matched" and b["result"] == "matched"]
+        self.assertEqual(gained, ["archlinux.org"])
+        self.report = previous
+        with self.assertRaisesRegex(ValueError, "expected build and CI run"):
+            self.verify_copy("00e2b0d")
+
     def test_script_failure_phase_requires_a_recorded_html_control(self):
         report = dashboard.validate(self.folder / "bbfa588.json", "recover")
         phases = [dashboard.failure_phase(row) for row in report["cases"]]

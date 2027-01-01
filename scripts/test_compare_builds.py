@@ -20,13 +20,16 @@ REPORT = COST / "report.json"
 class PublishedWindowsComparisonTests(unittest.TestCase):
     def test_jquery_cost_uses_both_browser_builds_from_the_scripted_checks(self):
         folder = builds.ROOT / "docs/results/jquery"
-        report = builds.replay(folder / "paired.jsonl.gz")
-        self.assertEqual(report, json.loads((folder / "paired.json").read_bytes()))
-        for side in ("baseline", "candidate"):
-            recorded = json.loads((folder / f"{side}.json").read_bytes())
-            self.assertEqual(recorded["binary_sha256"]["dashdom"], report["run"]["builds"][side]["sha256"])
-            timing = report["results"][side]
-            self.assertEqual((timing["rounds"], timing["private_samples"]), (80, 1600))
+        for name, before, after in (("paired", "baseline", "candidate"),
+                                    ("ready-paired", "ready-before", "ready-after")):
+            with self.subTest(comparison=name):
+                report = builds.replay(folder / f"{name}.jsonl.gz")
+                self.assertEqual(report, json.loads((folder / f"{name}.json").read_bytes()))
+                for side, result in (("baseline", before), ("candidate", after)):
+                    recorded = json.loads((folder / f"{result}.json").read_bytes())
+                    self.assertEqual(recorded["binary_sha256"]["dashdom"], report["run"]["builds"][side]["sha256"])
+                    timing = report["results"][side]
+                    self.assertEqual((timing["rounds"], timing["private_samples"]), (80, 1600))
 
     def test_page_startup_experiments_replay_against_the_original_builds(self):
         folder = builds.ROOT / "docs/results/page-startup"

@@ -2,6 +2,57 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## Development build 00e2b0d
+
+The [seventh Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53086527881)
+tested [00e2b0d](https://github.com/DattaDhebe/dashdom/commit/00e2b0de6367e5009040c595ac028ca43925d926)
+on 1 January 2027 UTC. The [recording](00e2b0d.json) contains all
+100 first attempts. The plan, selectors, phrases and request limits
+stayed fixed. Both builds used script recovery. This build also counts
+eligible errors from timers and idle callbacks as script issues.
+[Explore the results](https://dattadhebe.github.io/dashdom/compatibility.html?run=00e2b0d).
+
+![Of 100 sites, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](../../../assets/public-reads-00e2b0d.svg)
+
+DashDOM captured 84 original HTML responses. Of the 80 containing the
+requested phrase, 17 matched cleanly, 48 matched despite script issues
+and 15 did not yield a match. All 65 matches were present in the
+original HTML. Partial reads receive no clean-match credit.
+
+| Result on bbfa588 | Now clean | Now partial | Now missed or unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 16 | 0 | 0 | 16 |
+| Partial | 0 | 42 | 1 | 43 |
+| Missed or unavailable | 1 | 6 | 34 | 41 |
+| **Total** | **17** | **48** | **35** | **100** |
+
+Arch Linux returned a clean match after an access request failure.
+Ubuntu moved from a timeout to a partial match. Le Monde moved from
+a partial match to a JavaScript error during initialization.
+
+Five sites that previously failed after initialization returned partial
+matches. All five had the same number of script candidates and requests
+in both runs. The table counts recovered exceptions only. Blocked
+scripts are tracked separately in the recording.
+
+| Site | Exceptions on bbfa588 | Exceptions on 00e2b0d |
+| --- | ---: | ---: |
+| Go | 0 | 1 |
+| NIST | 0 | 1 |
+| WHO | 1 | 3 |
+| International Committee of the Red Cross | 3 | 5 |
+| Hindi Wikipedia | 0 | 1 |
+
+JavaScript errors after initialization fell from seven to two.
+MIT OpenCourseWare and OpenStax still failed at that stage. Six
+other sites failed during initialization. Next.js, CERN and USGS each
+reached the diagnostic cap of 65 candidates at the 64-script limit.
+
+Each run used fresh responses. The results cannot isolate why an
+individual site changed. The [local jQuery test](../jquery/#independent-ready-handlers)
+holds the inputs fixed and verifies both the recovered text and the
+exception count.
+
 ## Development build bbfa588
 
 The [sixth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53027280276)

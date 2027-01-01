@@ -43,7 +43,7 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(row["version"], compat.check_read_dashboard.RUNS[key].version)
             self.assertEqual(row["policy"], policy)
         for key, counts in {"988061b": (86, 16, 48), "256471c": (84, 18, 45),
-                            "bbfa588": (82, 16, 43)}.items():
+                            "bbfa588": (82, 16, 43), "00e2b0d": (84, 17, 48)}.items():
             row = result["scripted"][key]
             self.assertEqual((row["controls"], row["clean"], row["partial"]), counts)
             self.assertEqual((row["clean_only_after_scripts"], row["selected"]), (0, 100))

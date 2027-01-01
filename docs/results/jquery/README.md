@@ -52,12 +52,34 @@ required three local GETs for robots.txt, the document and jQuery.
 Chrome requested the document and, with scripts enabled, the library.
 The test uses a 300 ms quiet interval to catch a delayed exception.
 
-This test isolates one way a page can fail after initialization. It
-cannot establish which scripts caused errors in the [public study](../web-reads/).
-The timing, memory and other checks below describe the earlier parser
-comparison. Each callback recording includes its own executable hash.
+The [callback build](https://github.com/DattaDhebe/dashdom/commit/00e2b0de6367e5009040c595ac028ca43925d926)
+also passed [all 64 public MCP checks](ready-mcp.json) across eight
+URLs. Its [v1.0.0 client replay](ready-legacy.json) and
+[Playwright matrix](ready-playwright.json) reproduced the parser build's
+outcomes, including the `read.all` limitation.
 
-## Timing and memory
+The jQuery test isolates one way a page can fail after initialization.
+It cannot establish which scripts caused errors in the [public study](../web-reads/).
+
+## Callback timing and memory
+
+The [callback comparison](ready-paired.json) used the same Windows GNU
+executables as the two ready-handler recordings. The shared machine was
+busy during this run. Compare the two builds within this table only.
+
+| Build | Median per 20 tasks | P95 | Highest sampled private memory |
+| --- | ---: | ---: | ---: |
+| bbfa588 | 101.70 ms | 176.90 ms | 9.81 MiB |
+| 00e2b0d | 101.12 ms | 159.72 ms | 9.81 MiB |
+
+Each build ran 80 measured rounds and a separate 1,600 private-memory
+samples. The median paired time ratios were 0.983 and 0.968. The first
+95% bootstrap interval included 1 (0.952–1.028). The second was just
+below 1 (0.935–0.998). These results do not establish a consistent
+speedup. The [raw observations](ready-paired.jsonl.gz) cover the standard
+20 tasks. They exclude startup and the jQuery test.
+
+## HTML parser timing and memory
 
 We used the same Windows 11 machine and Rust 1.101.0 release profile in
 both builds. Each worker completed 1,600 measured tasks over 80 rounds,
@@ -77,7 +99,7 @@ time. Sampling can miss short peaks. A separate local endurance trial
 ran once per minute on this shared host. Compare only these two builds
 within this test. The published Windows packages use MSVC.
 
-## Other checks on the same executable
+## Other checks on the HTML parser build
 
 - The [eight-URL MCP test](mcp.json) passed all 32 Markdown and 32 CSS
   checks on the original schedule with the v2.1.1 download link.

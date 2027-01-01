@@ -37,6 +37,12 @@ See the [protocol and replay instructions](../benchmarks/compat/STARTUP.md).
 
 ## Latest development measurements
 
+The [callback comparison](results/jquery/#callback-timing-and-memory)
+tested the same 20 tasks on a busy Windows host. The median changed from
+101.70 to 101.12 ms and both builds reached 9.81 MiB in private-memory
+samples. Only one of the two paired intervals excluded parity. Workload
+on this machine varied between experiments.
+
 The [HTML parser comparison](results/jquery/) checked jQuery 3.7.1 and
 4.0.0 against Chrome. Both versions passed on bbfa588 and failed on
 6a3a799. On the separate 20-task workload, median time changed from

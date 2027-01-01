@@ -55,6 +55,16 @@ class JQueryReadyTests(unittest.TestCase):
                                         passed=recovered)
                     })
 
+    def test_callback_build_retains_client_results(self):
+        root = Path(__file__).resolve().parents[1] / "docs/results/jquery"
+        for name, field in (("legacy", "executable_sha256"), ("playwright", "binary_sha256")):
+            original = json.loads((root / f"{name}.json").read_bytes())
+            latest = json.loads((root / f"ready-{name}.json").read_bytes())
+            for result, path in ((original, "ready-before"), (latest, "ready-after")):
+                evidence = json.loads((root / f"{path}.json").read_bytes())
+                self.assertEqual(result.pop(field), evidence["binary_sha256"]["dashdom"])
+            self.assertEqual(original, latest)
+
     def native(self, case="throwing", mode="recover", *, trace=TRACE, stats=BUDGET, stderr=b"", **changes):
         page = dict(url=ORIGIN + PAGE, status=200, control=CONTROL, texts=["Route 24"])
         if mode == "recover":
