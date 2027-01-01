@@ -181,6 +181,15 @@ caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
 .short-name{display:none}
 @media(prefers-reduced-motion:reduce){.bar{transition:none}button:active,a.btn:active{transform:none}}
 @media(forced-colors:active){.bar{background:CanvasText}.metric [aria-pressed=true]{outline:2px solid Highlight}}
+
+#movie{width:min(30rem,92vw);max-height:94dvh}
+#movie .body{display:grid;gap:.9rem;padding:1rem 1.3rem 1.3rem}
+#movie .dialog-top{padding:.7rem 1.3rem}
+#movie p{margin:0;text-align:center}
+#preview{display:block;max-height:55dvh;max-width:100%;width:auto;border-radius:.75rem;margin:auto;background:#0c1420}
+#save,#save:hover{background:var(--button);color:#201305;font-size:1rem}
+@media(max-width:960px){.lead{flex-wrap:wrap}}
+@media(max-width:575px){.go{gap:.4rem;flex-wrap:wrap}.go button{font-size:.9rem;padding-inline:.6rem}.go .icon{width:1rem}}
 </style>
 </head>
 <body>
@@ -242,6 +251,7 @@ caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
       </div>
     </div>
     <div class="go" id="playback">
+      <button class="secondary" id="export"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save video</button>
       <button id="reset" class="secondary" hidden><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg>Chart</button>
       <button id="play" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play race</button>
     </div>
@@ -346,6 +356,14 @@ caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
 <dialog id="manual" aria-labelledby="manualTitle">
   <div class="dialog-top"><h2 id="manualTitle">Link to this view</h2><button class="square" aria-label="Close" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="body"><input id="url" type="text" readonly aria-label="Share URL"></div>
+</dialog>
+<dialog id="movie" aria-labelledby="movieTitle">
+  <div class="dialog-top"><h2 id="movieTitle">Save race video</h2><button class="square" aria-label="Close" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="body">
+    <video id="preview" playsinline controls muted hidden aria-label="Race video preview"></video>
+    <p id="progress" role="status"></p>
+    <a id="save" class="primary btn" hidden download>Download</a>
+  </div>
 </dialog>
 <noscript>Enable JavaScript for the interactive chart. The complete results are in the <a href="https://github.com/DattaDhebe/dashdom/blob/6ef43cc2bbcc6009dd8981cf274626289a6532ae/docs/results/release-windows/v2.1.1/timing/report.json">timing report</a>.</noscript>
 <script>
@@ -704,6 +722,220 @@ $('share').addEventListener('click',async()=>{
   }catch{
     pauseRace();$('url').value=link;$('manual').showModal();$('url').select();
   }
+});
+
+// Render the same measurements and playback scale in a portrait feed layout.
+async function raceLogo(key) {
+  const symbol = $('logo-'+key);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox',symbol.getAttribute('viewBox'));
+  svg.setAttribute('width', '180');
+  svg.setAttribute('height','180');
+  if(symbol.hasAttribute('fill'))svg.setAttribute('fill',symbol.getAttribute('fill'));
+  svg.append(...Array.from(symbol.children,child=>child.cloneNode(true)));
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
+  const image=new Image();
+  try {image.src=url;await image.decode();return image}
+  finally {URL.revokeObjectURL(url)}
+}
+async function raceFilm(){
+  const rows=lanes.map(({key,value,el})=>({key,value,from:el.style.getPropertyValue('--start'),to:el.style.getPropertyValue('--end')}));
+  const task=$('scope').value, metric=mode, slow=factor, full=task==='block';
+  const digits=full?1:2, last=rows[5].value*slow;
+  const logos=Object.fromEntries(await Promise.all(rows.map(async r=>[r.key,await raceLogo(r.key)])));
+  const canvas=document.createElement('canvas');
+  canvas.width=1080;canvas.height=1350;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  const gold='#ffad63',fg='#f8faff',sub='#bfcede';
+  function label(str,x,y,size,weight=600,color=fg,align='left',limit=978){
+    ctx.font=weight+' '+size+'px "Segoe UI",Arial,sans-serif';
+    ctx.fillStyle=color;ctx.textAlign=align;
+    ctx.fillText(str,x,y,limit);
+  }
+  function rect(x,y,w,h,r,color){
+    if(w<=0)return;
+    ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+  }
+  const titles={block:'20 local tasks',documents:'Reading documents',extraction:'Text extraction',dynamic:'Dynamic JavaScript',forms:'Filling forms',navigation:'Page navigation'};
+  const metricLabel=metric==='median'?'Median':'95th percentile';
+  const still=()=> {
+    const grad=ctx.createLinearGradient(0,0,900,1350);
+    grad.addColorStop(0,'#101f2f');grad.addColorStop(1,'#070d15');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,1080,1350);
+    ctx.drawImage(logos.dashdom,51,29,84,84);
+    label('DashDOM',149,87,48,750);
+    label('v2.1.1',400,85,33,500,sub);
+    label('Windows 11',1024,85,35,550,sub,'right');
+    label(titles[task],52,189,81,750);
+    label(metricLabel+(full?' per round':' per task')+'   ·   '+(full?'80 rounds':'320 timings')+'   ·   Warm sessions',55,251,36,500,sub);
+    rect(35,288,1010,880,38,'#142131');
+    rect(35,288,1010,145,30,'#28262a');
+    rect(35,310,7,100,3,gold);
+    rows.forEach(({key,value},i)=>{
+      const y=290+i*146;
+      if(i>0)rect(64,y,948,2,0,'#243446');
+      label(names[key],79,y+57,43,650,i===0?gold:fg,'left',540);
+      label(fmt(value,digits)+' ms',998,y+57,47,700,i===0?gold:fg,'right');
+    });
+    label('DashDOM via MCP   ·   Others via Playwright',540,1302,37,500,sub,'center');
+  };
+  still();
+  const base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height;
+  base.getContext('2d').drawImage(canvas,0,0);
+  function frame(t){
+    const dt=Math.max(0,t-950), final=dt>last+1150;
+    ctx.drawImage(base,0,0);
+    rows.forEach(({key,value,from,to},i)=>{
+      const y=392+i*146;
+      const p=Math.min(dt/(value*slow),1);
+      const length=final?value/rows[5].value:p;
+      const g=ctx.createLinearGradient(110,0,943,0);
+      g.addColorStop(0,from);g.addColorStop(1,to);
+      const x=final?164:111,w=final?827:818;
+      rect(x,y-9,w,18,9,'#334557');
+      rect(x,y-9,w*length,18,9,g);
+      if(!final) {
+        for(let a=0;a<3;a++)for(let b=0;b<5;b++)if((a+b)%2===0)rect(968+a*10,y-25+b*10,10,10,0,'#9badbf');
+      }
+      const at=final?111:x+w*p;
+      ctx.drawImage(logos[key],at-32,y-32,64,64);
+      if(!final&&p===1)label(ranks[i],689,y-46,32,700,'#74edbf','right');
+      if(final)label(i===0?'Fastest':fmt(value/rows[0].value,1)+'×',689,y-46,30,650,i===0?gold:sub,'right');
+    });
+    const foot=final?'Time per '+(full?'round':'task')+'   ·   Lower is better':dt>=last?'1,600 correct answers per browser':'Race replay   ·   '+fmt(slow,0)+'× slower than measured';
+    label(foot,540,1240,41,680,final?fg:gold,'center');
+  }
+  return {canvas,frame,duration:Math.ceil(last+5900),filename:'DashDOM-'+task+'-'+metric+'-v2.1.1'};
+}
+
+// One AVC track with a constant frame rate, no audio and no frame reordering.
+function muxRaceMP4(chunks,avcc,width,height,fps){
+  const cat=(...parts)=>{
+    const b=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));
+    let offset=0;
+    for(const p of parts){b.set(p,offset);offset+=p.length}
+    return b;
+  };
+  const s=t=>[...t].map(c=>c.charCodeAt(0)),z=n=>new Uint8Array(n);
+  const u=x=>[x>>>8&255,x&255],v=x=>[x>>>24,x>>>16&255,...u(x)];
+  const box=(t,...p)=>{const a=cat(...p);return cat(v(8+a.length),s(t),a)};
+  const full=(t,...p)=>box(t,z(4),...p);
+  const matrix=cat(v(65536),z(12),v(65536),z(12),v(1073741824)),n=chunks.length,scale=fps*1000,dt=1000;
+  const times=cat(z(8),v(scale),v(n*dt)),keys=chunks.flatMap((c,i)=>c.key?[i+1]:[]);
+  const ft=box('ftyp',s('isom'),v(512),s('isomiso2avc1mp41'));
+  const mv=full('mvhd',times,v(65536),u(256),z(10),matrix,z(24),v(2));
+  const tk=box('tkhd',v(7),z(8),v(1),z(4),v(n*dt),z(16),matrix,v(width*65536),v(height*65536));
+  const md=full('mdhd',times,u(0x55c4),z(2));
+  const hd=full('hdlr',z(4),s('vide'),z(12),s('VideoHandler'),z(1));
+  const vm=box('vmhd',v(1),z(8)),di=box('dinf',full('dref',v(1),box('url ',v(1))));
+  const av=box('avc1',z(6),u(1),z(16),u(width),u(height),v(0x480000),v(0x480000),z(4),u(1),z(32),u(24),u(65535),box('avcC',avcc));
+  const sd=full('stsd',v(1),av),ts=full('stts',v(1),v(n),v(dt)),ss=full('stss',v(keys.length),...keys.map(v));
+  const sc=full('stsc',v(1),v(1),v(n),v(1)),sz=full('stsz',z(4),v(n),...chunks.map(c=>v(c.data.length)));
+  const mo=offset=>box('moov',mv,box('trak',tk,box('mdia',md,hd,box('minf',vm,di,box('stbl',sd,ts,ss,sc,sz,full('stco',v(1),v(offset)))))));
+  const m=mo(ft.length+mo(0).length+8),len=8+chunks.reduce((a,c)=>a+c.data.length,0);
+  if(!n||!chunks[0].key||!avcc.length||len>4294967295)throw Error('Invalid AVC input');
+  return new Blob([ft,m,cat(v(len),s('mdat')),...chunks.map(c=>c.data)],{type:'video/mp4'});
+}
+
+// Prefer a deterministic MP4 export. Fall back to real-time recording on browsers
+// without an AVC encoder. No screen capture permission or network access is needed.
+const movieDialog=$('movie'), progress=$('progress'), preview=$('preview'), save=$('save');
+let movieURL='';
+function exporting(){
+  if(!movieDialog.open)throw new Error('Export cancelled');
+}
+async function encodeFilm(film){
+  const {width,height}=film.canvas, fps=30, count=Math.ceil(film.duration*fps/1000);
+  const config={codec:'avc1.420028',width,height,bitrate:5300000,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
+  if(!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(config)).supported)throw Error('AVC unavailable');
+  const chunks=[];
+  let avcc, failure;
+  const encoder=new VideoEncoder({
+    output(chunk,meta){
+      if(meta?.decoderConfig?.description)avcc=new Uint8Array(meta.decoderConfig.description);
+      const data=new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      chunks.push({key:chunk.type==='key',data,time:chunk.timestamp});
+    },
+    error:e=>{failure=e}
+  });
+  try{
+    encoder.configure(config);
+    for(let i=0;i<count;i++){
+      exporting();
+      if(failure)throw failure;
+      film.frame(1000*i/fps);
+      const f=new VideoFrame(film.canvas,{timestamp:Math.round(1000000*i/fps),duration:Math.round(1000000/fps)});
+      try{encoder.encode(f,{keyFrame:i%60===0})}finally{f.close()}
+      if(i%8===7){
+        progress.textContent='Preparing video… '+Math.round(100*(i+1)/count)+'%';
+        do{await new Promise(resolve=>setTimeout(resolve,10))}while(encoder.encodeQueueSize>10&&movieDialog.open&&!failure);
+      }
+    }
+    await encoder.flush();
+    if(!avcc||count!==chunks.length||chunks.some((x,i)=>i&&x.time<=chunks[i-1].time))throw Error('Incomplete frames');
+    return muxRaceMP4(chunks,avcc,width,height,fps);
+  }finally{if(encoder.state!=='closed')encoder.close()}
+}
+async function recordFilm(film){
+  exporting();
+  const mimeType=['video/mp4;codecs=avc1.420028','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mimeType)throw Error('Unsupported recording format');
+  const stream=film.canvas.captureStream(30);
+  try{
+    const rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:5300000});
+    const parts=[];
+    return await new Promise((resolve,reject)=>{
+      let timer;
+      rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+      rec.onerror=()=>{clearInterval(timer);reject(Error('Recording failed'))};
+      rec.onstop=()=>{clearInterval(timer);resolve(new Blob(parts,{type:mimeType.split(';')[0]}))};
+      const t0=performance.now();
+      film.frame(0);
+      rec.start();
+      timer=setInterval(()=>{
+        const t=performance.now()-t0;
+        if(!movieDialog.open||document.hidden||t>=film.duration){
+          clearInterval(timer);
+          if(t<film.duration)reject(Error('Keep the tab open during recording'));
+          if(rec.state!=='inactive')rec.stop();
+          return;
+        }
+        film.frame(t);
+        progress.textContent='Keep this tab visible · '+Math.ceil((film.duration-t)/1000)+' seconds left';
+      },1000/30);
+    });
+  }finally{stream.getTracks().forEach(t=>t.stop())}
+}
+movieDialog.addEventListener('close',()=>{
+  preview.pause();preview.removeAttribute('src');preview.load();
+  if(movieURL)URL.revokeObjectURL(movieURL);
+  movieURL='';save.removeAttribute('href');
+});
+$('export').addEventListener('click',async()=>{
+  if(mode==='accuracy')return;
+  pauseRace();
+  $('export').disabled=true;
+  preview.hidden=save.hidden=true;
+  progress.textContent='Preparing video in your browser…';
+  movieDialog.showModal();
+  try{
+    const film=await raceFilm();
+    exporting();
+    let blob;
+    try{blob=await encodeFilm(film)}catch{blob=await recordFilm(film)}
+    exporting();
+    if(!blob.size)throw Error('Empty recording');
+    const ext=blob.type.includes('mp4')?'mp4':'webm';
+    movieURL=URL.createObjectURL(blob);
+    save.href=preview.src=movieURL;
+    save.download=film.filename+'.'+ext;
+    save.textContent='Download '+ext.toUpperCase();
+    progress.textContent='1080 × 1350 · '+(film.duration/1000).toFixed(1)+' seconds · '+Math.ceil(blob.size/1024)+' KB';
+    preview.hidden=save.hidden=false;
+  }catch{
+    progress.textContent='Could not save the race. Try a current desktop browser and keep this tab visible until the video is ready.';
+  }finally{$('export').disabled=false}
 });
 draw();
 </script>
