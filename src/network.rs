@@ -234,7 +234,8 @@ pub(crate) struct Network {
     crawl: Option<Arc<crate::crawl::Access>>,
     /// Per-page diagnostics enabled only for opt-in, read-only crawls.
     pub(crate) script_issues: Option<Arc<std::sync::Mutex<crate::crawl::ScriptIssues>>>,
-    pub(crate) pending_rejections: Option<Arc<std::sync::atomic::AtomicUsize>>,
+    /// Unhandled rejections and isolated callback failures outside the recovery budget.
+    pub(crate) comparison_exceptions: Option<Arc<std::sync::atomic::AtomicUsize>>,
     clients: Arc<OriginClients>,
     pub(crate) cookie_jar: Arc<Cookies>,
     pub language: String,
@@ -306,7 +307,7 @@ impl Network {
             content: ContentPolicy::default(),
             crawl: None,
             script_issues: None,
-            pending_rejections: None,
+            comparison_exceptions: None,
             clients: Arc::default(),
             cookie_jar: Arc::default(),
             language: "en".to_owned(),

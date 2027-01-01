@@ -549,15 +549,15 @@ impl PageLoop {
         vm.set_interrupt_handler(Some(Box::new(move || {
             stop.is_cancelled() || Instant::now() >= clock.get()
         })));
-        if let Some(pending) = self.network.pending_rejections.clone() {
+        if let Some(extra) = self.network.comparison_exceptions.clone() {
             // QuickJS pairs each reported rejection with at most one later
             // handled notification. Never retain a promise or inspect its reason.
             vm.set_host_promise_rejection_tracker(Some(Box::new(move |_, _, _, handled| {
                 use std::sync::atomic::Ordering::Relaxed;
                 if handled {
-                    pending.fetch_sub(1, Relaxed);
+                    extra.fetch_sub(1, Relaxed);
                 } else {
-                    pending.fetch_add(1, Relaxed);
+                    extra.fetch_add(1, Relaxed);
                 }
             })));
         }
@@ -1002,6 +1002,16 @@ impl PageLoop {
         } else {
             None
         };
+        // Some browser APIs isolate callback failures so later callbacks can run.
+        // Record only the count for comparisons, never the thrown value.
+        if let Some(extra) = self.network.comparison_exceptions.clone() {
+            host.set(
+                "recordCallbackFailure",
+                Function::new(ctx.clone(), move || {
+                    extra.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                })?,
+            )?;
+        }
         host.set(
             "now",
             Function::new(ctx.clone(), move || elapsed_ms(time_origin))?,
