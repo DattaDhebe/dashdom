@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser benchmarks · DashDOM v2.1.1</title>
+<meta name="description" content="Replay six browsers on 20 local automation tasks. Compare median time, the 95th percentile and correct results across 80 Windows 11 rounds.">
+<style>
+*{box-sizing:border-box}
+:root{
+  color-scheme:dark;
+  --base:#090f17;--panel:#111b27;--surface:#182432;--well:#0a121d;--track:#233240;
+  --ink:#f6f8fc;--sub:#adbdcd;--line:#293848;--orange:#ffac69;--button:#ff984a;
+  --star:rgba(255,148,60,.082);--shine:rgba(37,104,142,.15);--muted:#8fa5bb;
+  --green:#53dbad;--shadow:0 22px 70px #02050a44;
+  font:100%/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased
+}
+:root.light{
+  color-scheme:light;--base:#f3f6fa;--panel:white;--surface:#e7eef5;--well:#edf2f6;
+  --track:#e4eaf1;--ink:#101b2e;--sub:#465a70;--line:#d8e1ea;--orange:#a14407;
+  --shine:rgba(127,187,228,.14);--muted:#53677f;--green:#007a51;--shadow:0 16px 50px #17355d0d
+}
+html{background:var(--base);color:var(--ink)}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 68% -14%,var(--shine),transparent 63%)}
+.shell{width:min(70rem,92%);margin:auto}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--orange)}
+button,select,input{font:inherit;color:inherit}
+button,a.btn,.brand,.pill,.scope,.facts span,.tools,.go,.name,.tip,.actions,.lead,.brand-row,.metric,.value,.finish,.dialog-top{display:flex;align-items:center}
+button,a.btn,select,.brand{text-decoration:none;cursor:pointer}
+button,a.btn{background:transparent;border:1px solid transparent;justify-content:center;gap:.5rem;line-height:1.2;min-height:2.75rem;border-radius:.7rem;padding:.55rem .85rem;font-size:.93rem;font-weight:600;white-space:nowrap}
+button:hover,a.btn:hover{background:var(--surface);color:var(--ink)}
+button:active,a.btn:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #49afff;outline-offset:3px}
+[hidden]{display:none!important}
+.icon{flex:none;width:1.18rem;height:1.18rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mark{display:block;flex:none;width:2.15rem;height:2.15rem}
+.sprite{position:absolute;overflow:hidden;pointer-events:none;inset:0}
+header{border-bottom:1px solid var(--line)}
+.brand-row,.tools,.lead,.dialog-top{justify-content:space-between;gap:1rem}
+.brand-row{min-height:4.75rem}
+.brand{gap:.55rem;font-weight:760;font-size:1.43rem;letter-spacing:-.055em}
+.brand:hover{color:var(--ink)}
+.brand .mark{width:2.85rem;height:2.45rem;transform:rotate(-9deg)}
+.version{font-size:.8rem;letter-spacing:0;font-weight:600;color:var(--sub);border:1px solid var(--line);border-radius:.48rem;padding:.1rem .45rem;margin-left:.2rem}
+.actions{gap:.4rem;color:var(--sub)}
+.actions .github,.secondary{border-color:var(--line);color:var(--ink)}
+#theme,.square{padding:.5rem;width:2.75rem}
+.lead{margin:clamp(1.8rem,4.8vh,3.4rem) 0 1.7rem}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2.1rem,4.1vw,3rem);font-weight:730;letter-spacing:-.055em;line-height:1.07}
+.facts{display:flex;flex-wrap:wrap;gap:.48rem 1.32rem;font-weight:500;margin-top:.9rem;color:var(--sub);font-size:.95rem}
+.facts span{gap:.45rem}
+.facts .icon{width:1rem;height:1rem;stroke-width:1.85}
+.go{gap:.6rem}
+.primary,.primary:hover{color:#251608;background:var(--button);padding:.8rem 1.35rem;border-radius:.82rem;font-size:1rem;font-weight:700;min-height:3.06rem;box-shadow:0 4px 22px #f9791618,inset 0 1px #ffffff45}
+.primary:hover{background:#ffad69}
+.panel{border-radius:1.35rem;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);overflow:hidden;--gutter:clamp(1rem,2.65vw,2rem)}
+.tools{padding:1.26rem var(--gutter);border-bottom:1px solid var(--line)}
+.metric{border-radius:.8rem;background:var(--well);padding:4px;gap:3px}
+.metric button{min-height:2.45rem;padding:.55rem 1.25rem;border-radius:.56rem;font-size:.96rem;color:var(--sub)}
+.metric button:hover{color:var(--ink)}
+.metric [aria-pressed="true"]{background:#304253;color:#fff;box-shadow:0 1px 4px #0002}
+.light .metric [aria-pressed="true"]{background:white;color:var(--ink)}
+.scope{position:relative}
+.scope select{appearance:none;background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:.6rem 2.5rem .6rem 1rem;min-height:2.8rem;font-size:.942rem;font-weight:550;min-width:14rem}
+.scope .icon{position:absolute;right:.9rem;pointer-events:none;color:var(--sub)}
+.scope select:hover{border-color:var(--muted)}
+.confirm{color:var(--green);display:flex;align-items:center;gap:.5rem;font-size:.93rem;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(13rem,1fr) minmax(7.3rem,2.35fr) 7.25rem 6.8rem;align-items:center;gap:1.2rem;padding:0 var(--gutter)}
+.colheads{font-size:.875rem;font-weight:550;color:var(--sub);min-height:3.15rem}
+.colheads :nth-last-child(-n+2),.ratio{text-align:right}
+.row{position:relative;min-height:clamp(3.96rem,7.35vh,4.9rem);font-variant-numeric:tabular-nums}
+.row+.row:not(.best){border-top:1px solid color-mix(in srgb,var(--line) 58%,transparent)}
+.row.best{background:linear-gradient(90deg,var(--star),transparent 95%);box-shadow:inset 4px 0 0 var(--button)}
+.name{font-weight:620;gap:.9rem;line-height:1.18;letter-spacing:-.022em}
+.name .mark{filter:drop-shadow(0 2px 4px #0002)}
+.best .name,.best .value{color:var(--orange)}
+.name .label{font-size:1.045rem;line-height:1.18}
+.track{position:relative;height:.875rem;border-radius:8px;background:var(--track)}
+.bar{position:absolute;inset:0 auto 0 0;width:var(--len);border-radius:inherit;background:linear-gradient(90deg,var(--start),var(--end));box-shadow:inset 0 1px 0 #ffffff26;transition:width .48s cubic-bezier(.16,.73,.23,1)}
+.value{font-size:1.16rem;font-weight:670;gap:.28em;letter-spacing:-.02em;justify-content:flex-end;white-space:nowrap}
+.value small{font-size:.9rem;color:var(--sub);font-weight:480;letter-spacing:0}
+.ratio{font-size:1rem;font-weight:560;color:var(--sub)}
+.badge{color:var(--orange);font-size:.88rem;font-weight:660}
+.tip{padding:1rem var(--gutter);gap:.66rem;align-items:flex-start;color:var(--sub);background:color-mix(in srgb,var(--well) 55%,var(--panel));border-top:1px solid var(--line);font-size:.94rem}
+.tip svg{margin-top:.14rem}
+.tip strong{color:var(--ink);font-weight:620}
+footer{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;color:var(--sub);padding:1.32rem .1rem 2.4rem;font-size:.92rem}
+footer a{white-space:nowrap}
+.board[data-mode="accuracy"] .bar{background:linear-gradient(90deg,#17b688,#61d9af)}
+.board[data-mode="accuracy"] .ratio{color:var(--green)}
+.board[data-mode="accuracy"] .value{font-size:1.02rem}
+.runner,.line{display:none}
+.race .track{height:.55rem;margin-inline:1.15rem 1.7rem;border-radius:5px}
+.race .bar{width:calc(100% * var(--pos,0));transition:none}
+.race .line{display:block;position:absolute;top:50%;transform:translateY(-50%);right:-1.65rem;width:1rem;height:2.5rem;opacity:.65;background:conic-gradient(var(--muted) 0 25%,transparent 0 50%,var(--muted) 0 75%,transparent 0) 0 0/1rem 1rem}
+.race .runner{display:grid;place-items:center;position:absolute;width:2.15rem;height:2.15rem;left:calc(100% * var(--pos,0));top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 6px #0005)}
+.race .runner .mark{width:100%;height:100%}
+.race .name .mark{display:none}
+.race .grid{grid-template-columns:minmax(10.6rem,1fr) minmax(7rem,2.55fr) 7.25rem 6.8rem}
+.race .row:not(.arrived) .value,.race .row:not(.arrived) .ratio{opacity:.52}
+.finish{color:var(--green);justify-content:flex-end;gap:.3rem}
+dialog{padding:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:1.25rem;width:min(39rem,93vw);max-height:85dvh;box-shadow:var(--shadow)}
+dialog::backdrop{background:#020813b8;backdrop-filter:blur(5px)}
+dialog .dialog-top{padding:1rem 1.4rem;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0}
+dialog h2{font-size:1.38rem;letter-spacing:-.03em}
+dialog h3{font-size:1.06rem;margin:1.1rem 0 .45rem}
+dialog p{color:var(--sub);margin-bottom:1rem}
+.body{padding:1.2rem 1.5rem}
+.body a{color:var(--orange);display:inline-block;margin:0 1.15rem .75rem 0;font-size:.94rem}
+table{border-collapse:collapse;width:100%;font-size:.93rem;text-align:right;font-variant-numeric:tabular-nums}
+tr{border-bottom:1px solid var(--line)}
+td,th{padding:.48rem .15rem}
+td:first-child,th:first-child{text-align:left}
+caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
+#url{width:100%;padding:.75rem;background:var(--well);border:1px solid var(--line);border-radius:.6rem;font-size:1rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-height:800px) and (min-width:801px){
+  .brand-row{min-height:4rem}.lead{margin:1.3rem 0 1.2rem}.facts{margin-top:.66rem}h1{font-size:2.25rem}
+  .tools{padding-block:.78rem}.row{min-height:clamp(3.3rem,7.85vh,3.8rem)}.colheads{min-height:2.5rem}
+  .tip{padding-block:.76rem}footer{padding-top:1rem}.mark{height:1.92rem;width:1.92rem}
+}
+@media(max-width:960px){
+  .shell{width:94%}.grid,.race .grid{gap:.8rem;grid-template-columns:12.7rem 1fr 6.4rem 6rem}
+  .race .grid{grid-template-columns:10.2rem 1fr 6.4rem 6rem}
+  .name .label{font-size:1rem}.name{gap:.65rem}.mark{width:2rem;height:2rem}
+  .actions{gap:.15rem}.actions button{padding-inline:.66rem}
+  .metric button{padding-inline:1rem}
+}
+@media(max-width:800px){
+  .shell{width:92%}.actions .caption{display:none}.actions button,.actions .github{width:2.6rem;padding-inline:.5rem}
+  .brand-row{min-height:4rem;gap:.35rem}.brand{font-size:1.25rem;gap:.34rem}.brand .mark{width:2.38rem}
+  .lead{margin:1.4rem 0 1.2rem;flex-wrap:wrap;gap:1.1rem}
+  .facts{font-size:.885rem;gap:.4rem .92rem;margin-top:.75rem}
+  .tools{gap:.75rem;flex-wrap:wrap;padding-block:.95rem}.metric{flex:auto}.metric button{flex:1;padding-inline:.65rem;font-size:.93rem}
+  .scope{flex:auto}.scope select{width:100%;min-width:0}
+  .grid,.race .grid{grid-template-columns:minmax(0,1fr) auto minmax(4.35rem,auto);grid-template-areas:"label val rel" "track track track";column-gap:.8rem;row-gap:.63rem}
+  .colheads{display:flex;justify-content:space-between;min-height:2.5rem}
+  .colheads span:first-child,.colheads #statLabel{display:none}
+  .name{grid-area:label}.value{grid-area:val;font-size:1.045rem}
+  .ratio{grid-area:rel;font-size:.92rem}
+  .name .label{font-size:1rem}.row{padding-block:1rem}
+  .track{grid-area:track;height:.68rem}.race .row{padding-bottom:1.4rem;row-gap:1.4rem}
+  .mark{width:1.78rem;height:1.78rem}.race .runner{width:1.7rem;height:1.7rem}
+  .race .line{height:2rem}
+  footer{flex-wrap:wrap;font-size:.9rem}
+}
+@media(max-width:575px){
+  .version{display:none}.actions .github{border:0}.actions button,.actions .github,#theme{width:2.4rem}
+  .panel{--gutter:.95rem;border-radius:1.05rem}
+  .lead{gap:.95rem}h1{font-size:clamp(1.65rem,7.5vw,2.1rem)}
+  .facts{gap:.36rem .8rem}.facts span{gap:.32rem}.facts span:last-child{display:none}
+  .go{width:100%}.primary{flex:1;min-height:2.85rem;padding-block:.64rem}
+  .tools{display:grid;grid-template-columns:minmax(0,1fr);gap:.66rem}
+  .metric button{font-size:.9rem;min-height:2.4rem;padding-inline:.45rem}
+  .grid{column-gap:.65rem}.name{gap:.56rem}.name .label{font-size:.97rem}
+  .name .mark{width:1.62rem;height:1.62rem}
+  .value{font-size:1rem;gap:.15rem}.value small{font-size:.81rem}
+  .row{padding-block:.92rem}.ratio,.badge{font-size:.86rem}
+  .colheads{font-size:.82rem;gap:.36rem}
+  .board[data-mode="accuracy"] .value{font-size:.9rem}
+  .tip{font-size:.89rem}.body{padding:1rem}.body table{font-size:.83rem}
+}
+@media(max-width:430px){
+  .grid,.race .grid{grid-template-columns:minmax(0,1fr) auto 3.45rem;column-gap:.45rem}
+  .long-name{display:none}.short-name{display:inline!important}.name .label{font-size:.91rem}
+  .value,.board[data-mode="accuracy"] .value{font-size:.92rem}
+  .ratio,.badge{font-size:.79rem}.facts{font-size:.82rem}
+  .facts .icon{width:.9rem;height:.9rem}.mark{width:1.5rem;height:1.5rem}
+  .finish .icon{display:none}
+}
+@media(max-width:370px){
+  .brand{font-size:1.13rem}.brand .mark{width:1.9rem}.actions{gap:0}
+  .actions button,.actions .github,#theme{width:2.18rem}.panel{--gutter:.75rem}
+  .facts{gap:.35rem .63rem}.facts .icon{display:none}.metric button{font-size:.875rem}
+  .name{gap:.38rem}.name .mark{width:1.35rem;height:1.35rem}
+  .name .label{font-size:.85rem}.value,.board[data-mode="accuracy"] .value{font-size:.85rem}
+}
+.short-name{display:none}
+@media(prefers-reduced-motion:reduce){.bar{transition:none}button:active,a.btn:active{transform:none}}
+@media(forced-colors:active){.bar{background:CanvasText}.metric [aria-pressed=true]{outline:2px solid Highlight}}
+</style>
+</head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+<!-- Browser Logos (alrra/browser-logos) and the DashDOM swift. See the credits in Methodology. -->
+<symbol id="logo-dashdom" viewBox="0 0 44 28">
+  
+  
+  <path fill="#f27b30" d="M0 1l25 3 9 6 10 0-14 5-20 13 8-13L0 20l15-9Z"/>
+  <path fill="#b94716" d="M0 1l29 11-11 3Z"/>
+  <path fill="#ffb55e" d="M10 28l19-16 5-2Z"/>
+</symbol>
+<symbol id="logo-webkit" fill="#fff" viewBox="0 0 5940 5940"><linearGradient id="webkit-b" x1="50%" x2="50%" y1="0%" y2="100%"><stop offset="0%" stop-color="#34aadc"/><stop offset="100%" stop-color="#007aff"/></linearGradient><path id="webkit-a" d="M2354 4728L738 3458a611 611 0 01-253-480c0-180 90-352 253-480l1616-1272a1003 1003 0 01616-199c233 0 450 72 616 200l1616 1270a611 611 0 01253 480c0 182-90 353-253 480L3586 4727a996 996 0 01-616 201c-233 0-450-70-616-200z"/><path id="webkit-c" d="M2354 3928L738 2658a611 611 0 01-253-480c0-180 90-352 253-480L2354 426a1003 1003 0 01616-199c233 0 450 72 616 200l1616 1270a611 611 0 01253 480c0 182-90 353-253 480L3586 3927a996 996 0 01-616 201c-233 0-450-70-616-200z"/><path fill="#ff9d00" d="M5200 3280a590 590 0 010 973L3590 5517a1060 1060 0 01-1240 0L740 4255a590 590 0 011-974l1610-1264c342-266 898-266 1240 0l1609 1263z"/><use fill="#fc0" href="#webkit-a"/><use fill="url(#webkit-b)" href="#webkit-c"/><path d="M2976 3395c825 0 1494-547 1494-1222 0-673-670-1223-1494-1223-826 0-1496 550-1496 1223 0 675 670 1222 1495 1222zm0 126c-910 0-1650-603-1650-1348 0-744 740-1347 1650-1347s1648 604 1648 1347c0 745-738 1348-1648 1348z"/><path fill="#8cc8f6" d="M3086 2692c82-10 163-34 237-70l470 194-246-370a430 430 0 000-546l246-370-443 183-13 195a330 330 0 01-12 538 514 514 0 01-160 85l-80 160zm-220-1036c-137 18-240 70-240 70l-470-194 246 370a431 431 0 000 545l-246 370 454-187 10-183a330 330 0 013-546c45-40 146-82 160-85l80-160z"/><path fill-rule="evenodd" d="M2750 2133l-63 1110 507-1030 72-1107-516 1027zm-7 897l406-824-356-65-50 890z"/></symbol>
+<symbol id="logo-chrome" viewBox="-5 -5 138 138"><defs><path id="chrome-ab" fill="#fff" d="M64 96a32 32 0 1 0 0-64 32 32 0 0 0 0 64Z"/><path id="chrome-aa" fill="#fff" d="M0 0h128v128H0z"/></defs><g id="chrome-a" clip-path="url(#chrome-b)"><g clip-path="url(#chrome-c)"><use href="#chrome-ab"/><path fill="url(#chrome-d)" d="M48 91.7A31.84 31.84 0 0 1 36.3 80L8.57 32A64.01 64.01 0 0 0 64 128l27.72-48.01A32 32 0 0 1 48 91.7Z"/><path fill="url(#chrome-e)" d="M96 64a31.84 31.84 0 0 1-4.3 15.99L64 128a64.02 64.02 0 0 0 55.43-96H64a32 32 0 0 1 32 32Z"/><path fill="url(#chrome-f)" d="M64 89.33a25.33 25.33 0 1 0 0-50.66 25.33 25.33 0 0 0 0 50.66Z"/><path fill="url(#chrome-g)" d="M48 36.3A31.84 31.84 0 0 1 64 32h55.42A64.01 64.01 0 0 0 32 8.58 64.01 64.01 0 0 0 8.56 32l27.72 48A32 32 0 0 1 48 36.3Z"/></g><path fill="#3c4043" d="M72 58.4c0-2.24 0-3.36.44-4.22a4 4 0 0 1 1.74-1.74c.86-.44 1.98-.44 4.22-.44h43.2c2.24 0 3.36 0 4.22.44a4 4 0 0 1 1.74 1.74c.44.86.44 1.98.44 4.22v47.2c0 2.24 0 3.36-.44 4.22a4 4 0 0 1-1.74 1.74c-.86.44-1.98.44-4.22.44H78.4c-2.24 0-3.36 0-4.22-.44a4 4 0 0 1-1.74-1.74c-.44-.86-.44-1.98-.44-4.22V58.4Z"/><path fill="#fff" d="M96.61 104V66.4H84V60h32v6.4h-12.55V104h-6.84Z"/><defs><linearGradient id="chrome-d" x1="7.13" x2="3.57" y1="128" y2="32.13" gradientUnits="userSpaceOnUse"><stop stop-color="#1e8e3e"/><stop offset="1" stop-color="#34a853"/></linearGradient><linearGradient id="chrome-e" x1="96" x2="88.11" y1="128" y2="32.65" gradientUnits="userSpaceOnUse"><stop stop-color="#fbbc04"/><stop offset="1" stop-color="#fcc934"/></linearGradient><linearGradient id="chrome-f" x1="64" x2="64" y1="1.64" y2="126.36" gradientUnits="userSpaceOnUse"><stop stop-color="#4285f4"/><stop offset="1" stop-color="#1a73e8"/></linearGradient><linearGradient id="chrome-g" x1="64" x2="75.42" y1="0" y2="78.33" gradientUnits="userSpaceOnUse"><stop stop-color="#ea4335"/><stop offset="1" stop-color="#d93025"/></linearGradient><clipPath id="chrome-b"><use href="#chrome-aa"/></clipPath><clipPath id="chrome-c"><use href="#chrome-aa"/></clipPath></defs></g></symbol>
+<symbol id="logo-brave" viewBox="0 0 2770 2770"><linearGradient id="brave-a" y1="51%" y2="51%"><stop offset=".4" stop-color="#f50"/><stop offset=".6" stop-color="#ff2000"/></linearGradient><linearGradient id="brave-b" x1="2%" y1="51%" y2="51%"><stop offset="0" stop-color="#ff452a"/><stop offset="1" stop-color="#ff2000"/></linearGradient><path fill="url(#brave-a)" d="M2395 723l60-147-170-176c-92-92-288-38-288-38l-222-252H992L769 363s-196-53-288 37L311 575l60 147-75 218 250 953c52 204 87 283 234 387l457 310c44 27 98 74 147 74s103-47 147-74l457-310c147-104 182-183 234-387l250-953z"/><path fill="#fff" d="M1935 524s287 347 287 420c0 75-36 94-72 133l-215 230c-20 20-63 54-38 113 25 60 60 134 20 210-40 77-110 128-155 120a820 820 0 01-190-90c-38-25-160-126-160-165s126-110 150-124c23-16 130-78 132-102s2-30-30-90-88-140-80-192c10-52 100-80 167-105l207-78c16-8 12-15-36-20-48-4-183-22-244-5s-163 43-173 57c-8 14-16 14-7 62l58 315c4 40 12 67-30 77-44 10-117 27-142 27s-99-17-142-27-35-37-30-77c4-40 48-268 57-315 10-48 1-48-7-62-10-14-113-40-174-57-60-17-196 1-244 6-48 4-52 10-36 20l207 77c66 25 158 53 167 105 10 53-47 132-80 192s-32 66-30 90 110 86 132 102c24 15 150 85 150 124s-119 140-159 165a820 820 0 01-190 90c-45 8-115-43-156-120-40-76-4-150 20-210 25-60-17-92-38-113l-215-230c-35-37-71-57-71-131s287-420 287-420l273 44c32 0 103-27 168-50 65-20 110-22 110-22s44 0 110 22 136 50 168 50c33 0 275-47 275-47zm-215 1328c18 10 7 32-10 44l-254 198c-20 20-52 50-73 50s-52-30-73-50a13200 13200 0 00-255-198c-16-12-27-33-10-44l150-80a870 870 0 01188-73c15 0 110 34 187 73l150 80z"/><path fill="url(#brave-b)" d="M1999 363l-224-253H992L769 363s-196-53-288 37c0 0 260-23 350 123l276 47c32 0 103-27 168-50 65-20 110-22 110-22s44 0 110 22 136 50 168 50c33 0 275-47 275-47 90-146 350-123 350-123-92-92-288-38-288-38"/></symbol>
+<symbol id="logo-edge" viewBox="0 0 27600 27600"><linearGradient id="edge-a" gradientUnits="userSpaceOnUse"/><linearGradient id="edge-b" x1="6870" x2="24704" y1="18705" y2="18705" href="#edge-a"><stop offset="0" stop-color="#0c59a4"/><stop offset="1" stop-color="#114a8b"/></linearGradient><linearGradient id="edge-c" x1="16272" x2="5133" y1="10968" y2="23102" href="#edge-a"><stop offset="0" stop-color="#1b9de2"/><stop offset=".16" stop-color="#1595df"/><stop offset=".67" stop-color="#0680d7"/><stop offset="1" stop-color="#0078d4"/></linearGradient><radialGradient id="edge-d" cx="16720" cy="18747" r="9538" href="#edge-a"><stop offset=".72" stop-opacity="0"/><stop offset=".95" stop-opacity=".53"/><stop offset="1"/></radialGradient><radialGradient id="edge-e" cx="7130" cy="19866" r="14324" gradientTransform="matrix(.14843 -.98892 .79688 .1196 -8759 25542)" href="#edge-a"><stop offset=".76" stop-opacity="0"/><stop offset=".95" stop-opacity=".5"/><stop offset="1"/></radialGradient><radialGradient id="edge-f" cx="2523" cy="4680" r="20243" gradientTransform="matrix(-.03715 .99931 -2.12836 -.07913 13579 3530)" href="#edge-a"><stop offset="0" stop-color="#35c1f1"/><stop offset=".11" stop-color="#34c1ed"/><stop offset=".23" stop-color="#2fc2df"/><stop offset=".31" stop-color="#2bc3d2"/><stop offset=".67" stop-color="#36c752"/></radialGradient><radialGradient id="edge-g" cx="24247" cy="7758" r="9734" gradientTransform="matrix(.28109 .95968 -.78353 .22949 24510 -16292)" href="#edge-a"><stop offset="0" stop-color="#66eb6e"/><stop offset="1" stop-color="#66eb6e" stop-opacity="0"/></radialGradient><path id="edge-h" d="M24105 20053a9345 9345 0 01-1053 472 10202 10202 0 01-3590 646c-4732 0-8855-3255-8855-7432 0-1175 680-2193 1643-2729-4280 180-5380 4640-5380 7253 0 7387 6810 8137 8276 8137 791 0 1984-230 2704-456l130-44a12834 12834 0 006660-5282c220-350-168-757-535-565z"/><path id="edge-i" d="M11571 25141a7913 7913 0 01-2273-2137 8145 8145 0 01-1514-4740 8093 8093 0 013093-6395 8082 8082 0 011373-859c312-148 846-414 1554-404a3236 3236 0 012569 1297 3184 3184 0 01636 1866c0-21 2446-7960-8005-7960-4390 0-8004 4166-8004 7820 0 2319 538 4170 1212 5604a12833 12833 0 007684 6757 12795 12795 0 003908 610c1414 0 2774-233 4045-656a7575 7575 0 01-6278-803z"/><path id="edge-j" d="M16231 15886c-80 105-330 250-330 566 0 260 170 512 472 723 1438 1003 4149 868 4156 868a5954 5954 0 003027-839 6147 6147 0 001133-850 6180 6180 0 001910-4437c26-2242-796-3732-1133-4392-2120-4141-6694-6525-11668-6525-7011 0-12703 5635-12798 12620 47-3654 3679-6605 7996-6605 350 0 2346 34 4200 1007 1634 858 2490 1894 3086 2921 618 1067 728 2415 728 2952s-271 1333-780 1990z"/><use fill="url(#edge-b)" href="#edge-h"/><use fill="url(#edge-d)" opacity=".35" href="#edge-h"/><use fill="url(#edge-c)" href="#edge-i"/><use fill="url(#edge-e)" opacity=".4" href="#edge-i"/><use fill="url(#edge-f)" href="#edge-j"/><use fill="url(#edge-g)" href="#edge-j"/></symbol>
+<symbol id="logo-firefox" viewBox="0 0 51500 51500"><radialGradient id="firefox-b" cx="87.4%" cy="-12.9%" r="128%" gradientTransform="matrix(.8 0 0 1 .18 .13)"><stop offset=".13" stop-color="#ffbd4f"/><stop offset=".28" stop-color="#ff980e"/><stop offset=".47" stop-color="#ff3750"/><stop offset=".78" stop-color="#eb0878"/><stop offset=".86" stop-color="#e50080"/></radialGradient><radialGradient id="firefox-d" cx="49%" cy="40%" r="128%" gradientTransform="matrix(.82 0 0 1 .09 0)"><stop offset=".3" stop-color="#960e18"/><stop offset=".35" stop-color="#b11927" stop-opacity=".74"/><stop offset=".43" stop-color="#db293d" stop-opacity=".34"/><stop offset=".5" stop-color="#f5334b" stop-opacity=".1"/><stop offset=".53" stop-color="#ff3750" stop-opacity="0"/></radialGradient><radialGradient id="firefox-e" cx="48%" cy="-12%" r="140%"><stop offset=".13" stop-color="#fff44f"/><stop offset=".53" stop-color="#ff980e"/></radialGradient><radialGradient id="firefox-f" cx="22.76%" cy="110.11%" r="100%"><stop offset=".35" stop-color="#3a8ee6"/><stop offset=".67" stop-color="#9059ff"/><stop offset="1" stop-color="#c139e6"/></radialGradient><radialGradient id="firefox-h" cx="52%" cy="33%" r="59%" gradientTransform="scale(.9 1)"><stop offset=".21" stop-color="#9059ff" stop-opacity="0"/><stop offset=".97" stop-color="#6e008b" stop-opacity=".6"/></radialGradient><radialGradient id="firefox-i" cx="210%" cy="-100%" r="290%"><stop offset=".1" stop-color="#ffe226"/><stop offset=".79" stop-color="#ff7139"/></radialGradient><radialGradient id="firefox-j" cx="84%" cy="-41%" r="180%"><stop offset=".11" stop-color="#fff44f"/><stop offset=".46" stop-color="#ff980e"/><stop offset=".72" stop-color="#ff3647"/><stop offset=".9" stop-color="#e31587"/></radialGradient><radialGradient id="firefox-k" cx="16.1%" cy="-18.6%" r="348.8%" gradientTransform="matrix(.10453 .46743 -.99452 .04913 -.05 -.26)"><stop offset="0" stop-color="#fff44f"/><stop offset=".3" stop-color="#ff980e"/><stop offset=".57" stop-color="#ff3647"/><stop offset=".74" stop-color="#e31587"/></radialGradient><radialGradient id="firefox-l" cx="18.9%" cy="-42.5%" r="238.4%"><stop offset=".14" stop-color="#fff44f"/><stop offset=".48" stop-color="#ff980e"/><stop offset=".66" stop-color="#ff3647"/><stop offset=".9" stop-color="#e31587"/></radialGradient><radialGradient id="firefox-m" cx="159.3%" cy="-44.72%" r="313.1%"><stop offset=".09" stop-color="#fff44f"/><stop offset=".63" stop-color="#ff980e"/></radialGradient><linearGradient id="firefox-a" x1="87.25%" x2="9.4%" y1="15.5%" y2="93.1%"><stop offset=".05" stop-color="#fff44f"/><stop offset=".37" stop-color="#ff980e"/><stop offset=".53" stop-color="#ff3647"/><stop offset=".7" stop-color="#e31587"/></linearGradient><linearGradient id="firefox-n" x1="80%" x2="18%" y1="14%" y2="84%"><stop offset=".17" stop-color="#fff44f" stop-opacity=".8"/><stop offset=".6" stop-color="#fff44f" stop-opacity="0"/></linearGradient><path id="firefox-c" d="M47870 16735c-1044-2512-3160-5224-4820-6082 1352 2650 2134 5310 2433 7294 0-6 2 5 4 22l4 26c2268 6147 1032 12398-748 16218-2754 5910-9420 11967-19857 11670-11276-318-21210-8683-23064-19643-338-1728 0-2605 170-4008-207 1080-286 1394-390 3315l-2 123c0 13270 10760 24030 24032 24030 11887 0 21756-8630 23690-19963l110-927c477-4120-53-8453-1560-12075z"/><path id="firefox-g" d="M25677 21050c-40 598-2150 2660-2890 2660-6834 0-7943 4133-7943 4133 303 3480 2726 6348 5660 7865 134 70 270 130 405 193a13277 13277 0 00706 289 10674 10674 0 003127 603c11978 562 14300-14320 5655-18640 2213-385 4510 505 5794 1407-2100-3672-6025-6150-10530-6150-285 0-564 24-844 43a12025 12025 0 00-6614 2549c366 310 780 724 1650 1583 1630 1606 5813 3270 5822 3465z"/><path fill="url(#firefox-a)" d="M47870 16735c-1044-2512-3160-5224-4820-6082 1352 2650 2134 5310 2433 7294l5 40c-2718-6773-7325-9505-11088-15452l-566-920a7372 7372 0 01-265-497 4370 4370 0 01-359-950 63 63 0 00-55-65 82 82 0 00-45 0l-12 7-17 10 10-14c-6037 3536-8085 10076-8274 13350a12025 12025 0 00-6614 2548 7136 7136 0 00-622-470 11134 11134 0 01-68-5873c-2468 1124-4390 2900-5785 4470h-10c-953-1206-886-5187-832-6018-10-52-710 363-802 425a17507 17507 0 00-2349 2012 21048 21048 0 00-2244 2692l-1 3v-3a20284 20284 0 00-3225 7280l-32 160a39700 39700 0 00-237 1500l-5 52a22907 22907 0 00-390 3316l-1 120c0 13270 10760 24030 24032 24030 11887 0 21756-8630 23690-19963l110-927c477-4120-53-8453-1560-12075zM20170 35545c113 53 220 112 334 164l16 10a12620 12620 0 01-350-174zm5506-14493zm19813-3060l-3-23 4 26z"/><use fill="url(#firefox-b)" href="#firefox-c"/><use fill="url(#firefox-d)" href="#firefox-c"/><path fill="url(#firefox-e)" d="M36192 19560l150 110a13070 13070 0 00-2231-2911C26640 9290 32150 563 33080 120l10-13c-6037 3535-8085 10076-8273 13348 280-20 560-43 844-43 4505 0 8430 2477 10530 6150z"/><use fill="url(#firefox-f)" href="#firefox-g"/><use fill="url(#firefox-h)" href="#firefox-g"/><path fill="url(#firefox-i)" d="M17083 15204a24404 24404 0 01498 330 11134 11134 0 01-67-5874c-2470 1125-4390 2900-5785 4470 115-3 3600-66 5354 1074z"/><path fill="url(#firefox-j)" d="M1822 26240c1855 10960 11788 19325 23063 19644 10437 296 17104-5762 19858-11670 1780-3820 3016-10070 748-16218v-2l-4-24c-2-17-4-28-4-22l5 40c853 5566-1980 10958-6405 14604l-13 30c-8625 7023-16878 4237-18550 3097a14410 14410 0 01-350-174c-5028-2403-7105-6984-6660-10913-4245 0-5693-3580-5693-3580s3812-2718 8836-355c4653 2190 9023 355 9023 354-10-195-4192-1860-5822-3465-872-860-1285-1272-1652-1583a7136 7136 0 00-622-470 28293 28293 0 00-498-330c-1753-1140-5240-1076-5355-1073h-10c-953-1207-886-5188-832-6020-10-50-710 363-802 426a17507 17507 0 00-2349 2012 21048 21048 0 00-2244 2692l-1 3v-3a20284 20284 0 00-3225 7280c-10 52-865 3784-444 5720z"/><path fill="url(#firefox-k)" d="M34110 16760a13070 13070 0 012231 2910l360 296c5450 5020 2594 12120 2380 12626 4426-3646 7258-9038 6405-14604-2716-6774-7323-9506-11086-15453l-566-920a7372 7372 0 01-265-497 4370 4370 0 01-359-950 63 63 0 00-55-65 82 82 0 00-45 0l-12 7-17 10c-930 443-6440 9170 1030 16640z"/><path fill="url(#firefox-l)" d="M36702 19965a4743 4743 0 00-360-295l-150-110c-1283-900-3580-1792-5794-1407 8644 4322 6323 19203-5655 18640a10674 10674 0 01-3127-603 13451 13451 0 01-706-289 9064 9064 0 01-405-193l16 10c1670 1140 9924 3925 18550-3097l13-30c213-506 3068-7606-2380-12626z"/><path fill="url(#firefox-m)" d="M14844 27844s1110-4133 7943-4133c740 0 2850-2062 2890-2660s-4370 1836-9023-354c-5024-2363-8836 354-8836 354s1448 3580 5693 3580c-445 3930 1632 8510 6660 10913 113 53 218 112 334 164-2935-1517-5358-4384-5660-7865z"/><path fill="url(#firefox-n)" d="M47870 16735c-1044-2512-3160-5224-4820-6082 1352 2650 2134 5310 2433 7294l5 40c-2718-6773-7325-9505-11088-15452l-566-920a7372 7372 0 01-265-497 4370 4370 0 01-359-950 63 63 0 00-55-65 82 82 0 00-45 0l-12 7-17 10 10-14c-6037 3536-8085 10076-8274 13350 280-20 560-43 845-43 4505 0 8430 2477 10530 6148-1284-900-3580-1792-5795-1407 8644 4322 6323 19203-5655 18640a10674 10674 0 01-3127-603 13451 13451 0 01-706-289 9064 9064 0 01-405-193l17 10a14410 14410 0 01-350-174c112 53 218 112 333 164-2935-1517-5358-4384-5660-7865 0 0 1108-4133 7942-4133 740 0 2850-2062 2890-2660-10-195-4190-1860-5822-3465-870-860-1285-1272-1650-1583a7136 7136 0 00-623-470 11134 11134 0 01-67-5873c-2470 1124-4390 2900-5785 4470h-10c-953-1207-886-5187-832-6020-10-50-710 363-802 426a17507 17507 0 00-2349 2012 21048 21048 0 00-2243 2692l-1 3v-3a20284 20284 0 00-3225 7280l-32 160a39787 39787 0 00-277 1515c-2 18 2-17 0 0a27956 27956 0 00-355 3353l-3 122c0 13270 10760 24030 24032 24030 11887 0 21756-8630 23690-19963l110-927c477-4120-53-8453-1560-12075zm-2384 1234l4 26v-2l-4-24z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.8a1 1 0 0 1 1.55-.84l12 7.2a1 1 0 0 1 0 1.68l-12 7.2A1 1 0 0 1 6 19.2z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zm7 0h3v14h-3z" fill="currentColor"/></symbol>
+<symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 5v6h6M3.25 11a9 9 0 1 1 1.9 6"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2a9 9 0 1 0 10.8 10.8Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 1.5v2m0 17v2M1.5 12h2m17 0h2M4.6 4.6 6 6m12 12 1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m9.8 14.2 4.4-4.4M8.5 16.8l-1 .9A4 4 0 0 1 1.9 12l4-4a4 4 0 0 1 5.7 0m3.9-.8 1-1A4 4 0 1 1 22 12l-4 4a4 4 0 0 1-5.7 0"/></symbol>
+<symbol id="i-git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.16c-3.24.7-3.93-1.37-3.93-1.37-.53-1.36-1.3-1.71-1.3-1.71-1.06-.73.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.79 2.73 1.27 3.4.97.11-.76.41-1.27.74-1.56-2.59-.29-5.31-1.29-5.31-5.77 0-1.28.45-2.32 1.2-3.14-.12-.3-.52-1.49.11-3.1 0 0 .98-.32 3.21 1.19a11 11 0 0 1 5.83 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.61.24 2.8.12 3.1.75.82 1.2 1.86 1.2 3.14 0 4.49-2.73 5.47-5.33 5.76.42.36.8 1.08.8 2.17v3.18c0 .31.21.67.8.55A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+<symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zm-10 10 10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9.5 2h5m-2.5 4V2m6.1 6.4L20 6.5M12 14l2.8-3.6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-bars" viewBox="0 0 24 24"><path d="M3 4v16h18M8 8h8M8 12h12M8 16h5"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></symbol>
+<symbol id="i-tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4c5-6 10 5 16-1v11c-6 6-11-5-16 1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="shell brand-row">
+    <a href="https://github.com/DattaDhebe/dashdom" class="brand" aria-label="DashDOM v2.1.1 on GitHub"><svg class="mark" aria-hidden="true"><use href="#logo-dashdom"/></svg>DashDOM <span class="version">v2.1.1</span></a>
+    <nav class="actions" aria-label="Benchmark tools">
+      <button id="method" title="How we tested" aria-label="How we tested" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="caption">How we tested</span></button>
+      <button id="share" title="Copy link to this view" aria-label="Copy link to this view"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span class="caption">Copy link</span></button>
+      <button id="theme" aria-label="Use light theme" title="Use light theme"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <a class="github btn" href="https://github.com/DattaDhebe/dashdom" aria-label="View DashDOM on GitHub" title="View DashDOM on GitHub"><svg class="icon" aria-hidden="true"><use href="#i-git"/></svg><span class="caption">GitHub</span></a>
+    </nav>
+  </div>
+</header>
+<main class="shell">
+  <section class="lead" aria-label="Test conditions">
+    <div>
+      <h1>Browser benchmarks</h1>
+      <div class="facts">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>Windows 11</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-stack"/></svg>20 local tasks</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>80 rounds</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-timer"/></svg>Startup excluded</span>
+      </div>
+    </div>
+    <div class="go" id="playback">
+      <button id="reset" class="secondary" hidden><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg>Chart</button>
+      <button id="play" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play race</button>
+    </div>
+  </section>
+  <section class="panel" aria-label="Six-browser comparison">
+    <div class="tools">
+      <div class="metric" role="group" aria-label="Compare results by">
+        <button data-metric="median" aria-pressed="true" title="Middle time">Median</button>
+        <button data-metric="p95" aria-pressed="false" title="95th percentile">P95</button>
+        <button data-metric="accuracy" aria-pressed="false" title="Correct answers out of all attempts">Accuracy</button>
+      </div>
+      <label id="scopeBox" class="scope">
+        <span class="sr">Automation task</span>
+        <select id="scope">
+          <option value="block">Full round · 20 tasks</option>
+          <optgroup label="Single task">
+            <option value="documents">Documents</option>
+            <option value="extraction">Text extraction</option>
+            <option value="dynamic">Dynamic JavaScript</option>
+            <option value="forms">Forms</option>
+            <option value="navigation">Navigation</option>
+          </optgroup>
+        </select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+      </label>
+      <span class="confirm" id="score" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>All six passed every task</span>
+    </div>
+    <div class="board" id="board">
+      <div class="grid colheads" aria-hidden="true">
+        <span>Browser</span><span id="trackLabel">Time per round · Lower is better</span><span id="statLabel">Median</span><span id="ratioLabel">vs DashDOM</span>
+      </div>
+      <div id="rows" role="list" aria-label="Results by browser">
+      <div class="row grid" id="row-dashdom" role="listitem" style="--start:#ff842f;--end:#ffb05f">
+        <div class="name" title="DashDOM 2.1.1"><svg class="mark" aria-hidden="true"><use href="#logo-dashdom"/></svg><span class="label">DashDOM</span></div>
+        <div class="track" aria-hidden="true"><div class="bar"></div><div class="line"></div><div class="runner"><svg class="mark" aria-hidden="true"><use href="#logo-dashdom"/></svg></div></div>
+        <div class="value"></div><div class="ratio"></div>
+      </div>
+      <div class="row grid" id="row-webkit" role="listitem" style="--start:#268cf0;--end:#68c8ff">
+        <div class="name" title="WebKit 27.2"><svg class="mark" aria-hidden="true"><use href="#logo-webkit"/></svg><span class="label">WebKit</span></div>
+        <div class="track" aria-hidden="true"><div class="bar"></div><div class="line"></div><div class="runner"><svg class="mark" aria-hidden="true"><use href="#logo-webkit"/></svg></div></div>
+        <div class="value"></div><div class="ratio"></div>
+      </div>
+      <div class="row grid" id="row-chrome" role="listitem" style="--start:#26af76;--end:#58d78f">
+        <div class="name" title="Chrome for Testing 159.0.8154.112"><svg class="mark" aria-hidden="true"><use href="#logo-chrome"/></svg><span class="label"><span class="long-name">Chrome for Testing</span><span class="short-name">Chrome</span></span></div>
+        <div class="track" aria-hidden="true"><div class="bar"></div><div class="line"></div><div class="runner"><svg class="mark" aria-hidden="true"><use href="#logo-chrome"/></svg></div></div>
+        <div class="value"></div><div class="ratio"></div>
+      </div>
+      <div class="row grid" id="row-brave" role="listitem" style="--start:#ed513c;--end:#ff8960">
+        <div class="name" title="Brave 159.0.8154.113"><svg class="mark" aria-hidden="true"><use href="#logo-brave"/></svg><span class="label">Brave</span></div>
+        <div class="track" aria-hidden="true"><div class="bar"></div><div class="line"></div><div class="runner"><svg class="mark" aria-hidden="true"><use href="#logo-brave"/></svg></div></div>
+        <div class="value"></div><div class="ratio"></div>
+      </div>
+      <div class="row grid" id="row-edge" role="listitem" style="--start:#009cd7;--end:#38ded6">
+        <div class="name" title="Microsoft Edge 159.0.4402.78"><svg class="mark" aria-hidden="true"><use href="#logo-edge"/></svg><span class="label"><span class="long-name">Microsoft Edge</span><span class="short-name">Edge</span></span></div>
+        <div class="track" aria-hidden="true"><div class="bar"></div><div class="line"></div><div class="runner"><svg class="mark" aria-hidden="true"><use href="#logo-edge"/></svg></div></div>
+        <div class="value"></div><div class="ratio"></div>
+      </div>
+      <div class="row grid" id="row-firefox" role="listitem" style="--start:#8758ff;--end:#c48aff">
+        <div class="name" title="Firefox 162.0.1"><svg class="mark" aria-hidden="true"><use href="#logo-firefox"/></svg><span class="label">Firefox</span></div>
+        <div class="track" aria-hidden="true"><div class="bar"></div><div class="line"></div><div class="runner"><svg class="mark" aria-hidden="true"><use href="#logo-firefox"/></svg></div></div>
+        <div class="value"></div><div class="ratio"></div>
+      </div>
+      </div>
+    </div>
+    <div class="tip"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p id="note" aria-live="polite"></p></div>
+  </section>
+  <footer>
+    <span>DashDOM used MCP. The other browsers used Playwright. All sessions were already open.</span>
+    <a href="https://github.com/DattaDhebe/dashdom/blob/6ef43cc2bbcc6009dd8981cf274626289a6532ae/docs/results/release-windows/v2.1.1/timing/report.json">View test data</a>
+  </footer>
+  <span id="status" class="sr" role="status"></span>
+</main>
+<dialog id="details" aria-labelledby="methodTitle">
+  <div class="dialog-top"><h2 id="methodTitle">How we tested</h2><button aria-label="Close" class="square" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="body">
+    <p>DashDOM v2.1.1 and five desktop browsers each ran 80 rounds on the same Windows 11 machine. Each round covered 20 local tasks. Every browser returned 1,600 correct answers.</p>
+    <h3>What the clock measures</h3>
+    <p>Timing runs from navigation until the client receives the answer. A round adds up all 20 task times. Each single-task category covers four tasks per round, giving 320 measurements per browser.</p>
+    <p>The median is the middle time. P95 is the time by which 95% of measurements finished. Each ratio divides that browser’s time by DashDOM’s time before rounding.</p>
+    <h3>Different browser workloads</h3>
+    <p>DashDOM uses MCP without drawing pages. Playwright controls Chrome for Testing, Microsoft Edge, Brave, Firefox and WebKit. Desktop browsers may also perform rendering work. Firefox and WebKit use Playwright builds.</p>
+    <p>The test excludes startup, live websites and model inference. Machine load varied. The local server logged four connection resets. All 80 measured rounds are included.</p>
+    <h3>Trial results</h3>
+    <table>
+      <caption>Median milliseconds per round, 40 rounds per trial</caption>
+      <thead><tr><th scope="col">Browser</th><th scope="col">Trial 1</th><th scope="col">Trial 2</th><th scope="col">All 80</th></tr></thead>
+      <tbody>
+          <tr><th scope="row">DashDOM</th><td>69.8</td><td>67.6</td><td>68.9</td></tr>
+          <tr><th scope="row">WebKit</th><td>461.3</td><td>450.0</td><td>457.0</td></tr>
+          <tr><th scope="row">Chrome for Testing</th><td>581.6</td><td>571.2</td><td>577.1</td></tr>
+          <tr><th scope="row">Brave</th><td>711.2</td><td>695.0</td><td>702.4</td></tr>
+          <tr><th scope="row">Microsoft Edge</th><td>754.7</td><td>746.6</td><td>749.5</td></tr>
+          <tr><th scope="row">Firefox</th><td>852.6</td><td>836.5</td><td>844.8</td></tr>
+      </tbody>
+    </table>
+    <h3>Sources</h3>
+    <a href="https://github.com/DattaDhebe/dashdom/blob/6ef43cc2bbcc6009dd8981cf274626289a6532ae/docs/results/release-windows/v2.1.1/timing/report.json">Timing report</a>
+    <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/results/v2.1.1/README.md#windows-zip-comparison">Test setup</a>
+    <a href="./browsers.html?build=v2.1.1">Other builds</a>
+    <p>Browser icons from <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/BENCHMARKS.md#browser-logos">Browser Logos</a>identify the software tested. The marks belong to their respective owners.</p>
+  </div>
+</dialog>
+<dialog id="manual" aria-labelledby="manualTitle">
+  <div class="dialog-top"><h2 id="manualTitle">Link to this view</h2><button class="square" aria-label="Close" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="body"><input id="url" type="text" readonly aria-label="Share URL"></div>
+</dialog>
+<noscript>Enable JavaScript for the interactive chart. The complete results are in the <a href="https://github.com/DattaDhebe/dashdom/blob/6ef43cc2bbcc6009dd8981cf274626289a6532ae/docs/results/release-windows/v2.1.1/timing/report.json">timing report</a>.</noscript>
+<script>
+// Fixed v2.1.1 Windows report. Values are in milliseconds, except correct answer counts.
+const results = {
+  "dashdom": {
+    "correct": 1600,
+    "task": {
+      "median_ms": 1.96145,
+      "p95_ms": 9.6674
+    },
+    "block": {
+      "median_ms": 68.9429,
+      "p95_ms": 82.4343
+    },
+    "groups": {
+      "documents": {
+        "median_ms": 0.7955,
+        "p95_ms": 1.7108
+      },
+      "extraction": {
+        "median_ms": 1.37135,
+        "p95_ms": 2.4346
+      },
+      "dynamic": {
+        "median_ms": 3.17015,
+        "p95_ms": 16.9936
+      },
+      "forms": {
+        "median_ms": 7.9946,
+        "p95_ms": 9.9411
+      },
+      "navigation": {
+        "median_ms": 1.5756,
+        "p95_ms": 2.5523
+      }
+    }
+  },
+  "chrome": {
+    "correct": 1600,
+    "task": {
+      "median_ms": 20.7584,
+      "p95_ms": 54.1598
+    },
+    "block": {
+      "median_ms": 577.0538,
+      "p95_ms": 668.5669
+    },
+    "groups": {
+      "documents": {
+        "median_ms": 18.913,
+        "p95_ms": 22.4339
+      },
+      "extraction": {
+        "median_ms": 18.746,
+        "p95_ms": 21.9508
+      },
+      "dynamic": {
+        "median_ms": 18.4059,
+        "p95_ms": 21.859
+      },
+      "forms": {
+        "median_ms": 47.27355,
+        "p95_ms": 56.0761
+      },
+      "navigation": {
+        "median_ms": 38.99125,
+        "p95_ms": 60.0919
+      }
+    }
+  },
+  "edge": {
+    "correct": 1600,
+    "task": {
+      "median_ms": 28.8232,
+      "p95_ms": 70.4922
+    },
+    "block": {
+      "median_ms": 749.5045,
+      "p95_ms": 849.1559
+    },
+    "groups": {
+      "documents": {
+        "median_ms": 26.00035,
+        "p95_ms": 32.3461
+      },
+      "extraction": {
+        "median_ms": 25.46045,
+        "p95_ms": 31.9654
+      },
+      "dynamic": {
+        "median_ms": 24.9882,
+        "p95_ms": 30.6074
+      },
+      "forms": {
+        "median_ms": 51.4327,
+        "p95_ms": 62.1048
+      },
+      "navigation": {
+        "median_ms": 54.7434,
+        "p95_ms": 87.3183
+      }
+    }
+  },
+  "brave": {
+    "correct": 1600,
+    "task": {
+      "median_ms": 26.5495,
+      "p95_ms": 64.2247
+    },
+    "block": {
+      "median_ms": 702.3871,
+      "p95_ms": 787.1726
+    },
+    "groups": {
+      "documents": {
+        "median_ms": 23.5582,
+        "p95_ms": 28.2408
+      },
+      "extraction": {
+        "median_ms": 23.4413,
+        "p95_ms": 28.6463
+      },
+      "dynamic": {
+        "median_ms": 23.79265,
+        "p95_ms": 28.6385
+      },
+      "forms": {
+        "median_ms": 50.81315,
+        "p95_ms": 60.4977
+      },
+      "navigation": {
+        "median_ms": 50.27495,
+        "p95_ms": 77.5714
+      }
+    }
+  },
+  "firefox": {
+    "correct": 1600,
+    "task": {
+      "median_ms": 33.6373,
+      "p95_ms": 76.8484
+    },
+    "block": {
+      "median_ms": 844.8468,
+      "p95_ms": 1017.3841
+    },
+    "groups": {
+      "documents": {
+        "median_ms": 28.8524,
+        "p95_ms": 41.6743
+      },
+      "extraction": {
+        "median_ms": 28.1664,
+        "p95_ms": 38.8709
+      },
+      "dynamic": {
+        "median_ms": 26.9991,
+        "p95_ms": 37.3014
+      },
+      "forms": {
+        "median_ms": 63.8069,
+        "p95_ms": 78.8772
+      },
+      "navigation": {
+        "median_ms": 59.8574,
+        "p95_ms": 92.6241
+      }
+    }
+  },
+  "webkit": {
+    "correct": 1600,
+    "task": {
+      "median_ms": 16.6191,
+      "p95_ms": 53.1912
+    },
+    "block": {
+      "median_ms": 457.02835,
+      "p95_ms": 553.7449
+    },
+    "groups": {
+      "documents": {
+        "median_ms": 11.85555,
+        "p95_ms": 17.2313
+      },
+      "extraction": {
+        "median_ms": 13.8154,
+        "p95_ms": 20.3037
+      },
+      "dynamic": {
+        "median_ms": 13.8525,
+        "p95_ms": 21.3966
+      },
+      "forms": {
+        "median_ms": 47.2736,
+        "p95_ms": 63.3839
+      },
+      "navigation": {
+        "median_ms": 24.4572,
+        "p95_ms": 39.8434
+      }
+    }
+  }
+};
+const names = {"dashdom":"DashDOM","webkit":"WebKit","chrome":"Chrome for Testing","brave":"Brave","edge":"Microsoft Edge","firefox":"Firefox"};
+
+const $ = id => document.getElementById(id);
+const buttons = [...document.querySelectorAll('[data-metric]')];
+const params = new URLSearchParams(location.search);
+const icon = name => '<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"/></svg>';
+const fmt = (v,digits) => v.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+let mode = buttons.some(b=>b.dataset.metric === params.get('metric')) ? params.get('metric') : 'median';
+if ([...$('scope').options].some(o=>o.value===params.get('task'))) $('scope').value=params.get('task');
+const board = $('board');
+let lanes, factor, frameId=0, start=0, elapsed=0, phase='chart';
+const ranks=['1st','2nd','3rd','4th','5th','6th'];
+const barLabels = {
+  block:'round', documents:'document task', extraction:'extraction task',
+  dynamic:'JavaScript task', forms:'form task', navigation:'navigation task'
+};
+function viewURL(){
+  const u=new URL(location.href);
+  u.search=''; u.hash='';
+  if(mode!=='median')u.searchParams.set('metric',mode);
+  if(mode!=='accuracy' && $('scope').value!=='block')u.searchParams.set('task',$('scope').value);
+  return u.href;
+}
+function updateURL(){
+  if (location.protocol==='https:' || location.protocol==='http:') history.replaceState(null,'',viewURL());
+}
+function draw(){
+  cancelAnimationFrame(frameId);
+  elapsed=0; phase='chart'; board.classList.remove('race');
+  board.dataset.mode=mode;
+  const acc=mode==='accuracy', scope=$('scope').value, full=scope==='block';
+  const timing = r=> (full?r.block:r.groups[scope])[mode+'_ms'];
+  const base=acc?1:timing(results.dashdom);
+  const digits=full?1:2;
+  const measure=mode==='median'?'Median':'P95';
+  const desc=barLabels[scope];
+  $('scopeBox').hidden=acc;
+  $('score').hidden=!acc;
+  $('playback').hidden=acc;
+  $('reset').hidden=true;
+  $('play').innerHTML=icon('play')+'Play race';
+  $('trackLabel').textContent=acc?'Correct answers':'Time per '+(full?'round':'task')+' · Lower is better';
+  $('statLabel').textContent=acc?'Correct':measure;
+  $('ratioLabel').textContent=acc?'Accuracy':'vs DashDOM';
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.metric===mode)));
+  lanes=Object.entries(results).map(([key,r])=>({
+    key, value:acc?r.correct:timing(r), el:$('row-'+key)
+  })).sort((a,b)=>acc?b.value-a.value:a.value-b.value);
+  const longest=acc?1600:lanes[lanes.length-1].value;
+  factor=Math.max(1,Math.round(5400/longest));
+  const frag=document.createDocumentFragment();
+  lanes.forEach((lane,i)=>{
+    const {el,value,key}=lane;
+    const first=i===0&&!acc;
+    el.classList.toggle('best',first);
+    el.classList.remove('arrived');
+    el.style.setProperty('--len',(100*value/longest)+'%');
+    el.style.setProperty('--pos','0');
+    el.querySelector('.value').innerHTML=acc?fmt(value,0)+'<small>/ 1,600</small>':fmt(value,digits)+'<small>ms</small>';
+    lane.ratio=el.querySelector('.ratio');
+    lane.ratio.innerHTML=acc?fmt(value/16,0)+'%':first?'<span class="badge">Fastest</span>':fmt(value/base,1)+'×';
+    lane.aria=names[key]+', '+(acc?fmt(value,0)+' correct out of 1,600':measure+' '+fmt(value,digits)+' milliseconds, '+(first?'fastest':fmt(value/base,1)+' times the DashDOM time'));
+    el.setAttribute('aria-label',lane.aria);
+    frag.append(el);
+  });
+  $('rows').append(frag);
+  const time='<strong>'+fmt(base,digits)+' ms</strong>';
+  if(acc) $('note').innerHTML='Each browser returned <strong>1,600 correct answers</strong> across 80 rounds of 20 local tasks.';
+  else if(mode==='p95') $('note').innerHTML='DashDOM finished 95% of '+(full?'rounds':'tasks in this category')+' in '+time+' or less. P95 shows how long slower runs took.';
+  else $('note').innerHTML='DashDOM took '+time+' per '+desc+' at the median. Chrome for Testing took <strong>'+fmt(timing(results.chrome)/base,1)+'×</strong> as long.';
+}
+function animate(now){
+  if(phase!=='running')return;
+  elapsed=Math.max(0,now-start);
+  let count=0;
+  lanes.forEach(({el,value,ratio,aria},index)=>{
+    const v=Math.min(1,elapsed/(value*factor));
+    el.style.setProperty('--pos',String(v));
+    if(v===1){
+      count++;
+      if(!el.classList.contains('arrived')){
+        el.classList.add('arrived');
+        ratio.innerHTML='<span class="finish">'+icon('tick')+ranks[index]+'</span>';
+        el.setAttribute('aria-label',aria+', finished '+ranks[index]);
+      }
+    }
+  });
+  if(count===lanes.length){
+    phase='finished';$('play').innerHTML=icon('replay')+'Replay';
+    $('note').innerHTML='<strong>'+names[lanes[0].key]+' finished first.</strong> The replay stretched every measured time by '+fmt(factor,0)+'×. Select Chart to compare times.';
+  } else frameId=requestAnimationFrame(animate);
+}
+function pauseRace(){
+  if(phase!=='running')return;
+  cancelAnimationFrame(frameId);phase='paused';
+  $('play').innerHTML=icon('play')+'Resume';
+}
+function play(){
+  if(mode==='accuracy')return;
+  if(phase==='running'){pauseRace();return}
+  if(phase!=='paused'){
+    elapsed=0;
+    board.classList.add('race');
+    $('reset').hidden=false;
+    $('trackLabel').textContent='Replay · '+fmt(factor,0)+'× slower';
+    $('ratioLabel').textContent='Finish';
+    lanes.forEach(({el,ratio,aria})=>{
+      el.classList.remove('arrived');
+      el.style.setProperty('--pos','0');
+      el.setAttribute('aria-label',aria);
+      ratio.textContent='—';
+    });
+    $('note').textContent='The icons travel the same distance. Playback stretches each recorded time by '+fmt(factor,0)+'×.';
+  }
+  phase='running';$('play').innerHTML=icon('pause')+'Pause';
+  start=performance.now()-elapsed;
+  frameId=requestAnimationFrame(animate);
+}
+buttons.forEach(b=>b.addEventListener('click',()=>{
+  mode=b.dataset.metric; draw(); updateURL();
+}));
+$('scope').addEventListener('change',()=>{draw();updateURL()});
+$('play').addEventListener('click',play);
+$('reset').addEventListener('click',()=>{draw();$('play').focus()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseRace()});
+$('method').addEventListener('click',()=>{pauseRace();$('details').showModal()});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+function theme(light){
+  document.documentElement.classList.toggle('light',light);
+  $('theme').innerHTML=icon(light?'moon':'sun');
+  $('theme').title=light?'Use dark theme':'Use light theme';
+  $('theme').setAttribute('aria-label',$('theme').title);
+}
+$('theme').addEventListener('click',()=>{
+  const light=!document.documentElement.classList.contains('light');
+  theme(light);
+  try{localStorage.setItem('dashdom-race-theme',light?'light':'dark')}catch{}
+});
+try{theme(localStorage.getItem('dashdom-race-theme')==='light')}catch{}
+let restore;
+$('share').addEventListener('click',async()=>{
+  const link=viewURL();
+  try{
+    await navigator.clipboard.writeText(link);
+    $('share').innerHTML=icon('tick')+'<span class="caption">Copied</span>';
+    $('status').textContent='Link copied';
+    clearTimeout(restore);
+    restore=setTimeout(()=>{
+      $('share').innerHTML=icon('link')+'<span class="caption">Copy link</span>';
+      $('status').textContent='';
+    },2200);
+  }catch{
+    pauseRace();$('url').value=link;$('manual').showModal();$('url').select();
+  }
+});
+draw();
+</script>
+</body>
+</html>
