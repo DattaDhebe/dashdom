@@ -44,7 +44,7 @@ class LocalAPI(unittest.TestCase):
 
     def test_fixtures_are_distinct_and_dynamic(self):
         groups = {"web-api": ("mutation", "response"), "components": ("component",),
-                  "definition": ("definition",), "declarative": ("declarative",),
+                  "definition": ("definition",), "declarative": ("declarative",), "slots": ("slot",),
                   "data": ("storage", "encoding", "stream"), "history": ("history",),
                   "indexed": ("indexed",), "locale": ("locale",)}
         self.assertEqual(set(web_api.SUITES), set(groups))
@@ -57,7 +57,7 @@ class LocalAPI(unittest.TestCase):
         self.assertEqual(len({html for _, html in plan}), len(plan))
         for group in (group for names in groups.values() for group in names):
             self.assertEqual(sum(row["group"] == group for row, _ in plan),
-                             {"locale": 10, "definition": 4, "declarative": 12}.get(group, 8))
+                             {"locale": 10, "definition": 4, "declarative": 12, "slot": 16}.get(group, 8))
         for row, html in plan:
             self.assertIsInstance(json.loads(row["contains"]), list)
             self.assertLess(len(row["contains"]), 1000)
@@ -84,6 +84,29 @@ class LocalAPI(unittest.TestCase):
                 control = case["id"] in {"declarative-inner-html", "declarative-invalid-host"}
                 passed = stage == "after" or control
                 self.assertEqual(case["engines"]["dashdom"], "pass" if passed else "content_mismatch")
+
+    def test_saved_slot_notifications(self):
+        directory = Path(__file__).resolve().parents[2] / "docs/results/slot-events"
+        before, after = (json.loads((directory / f"{stage}.json").read_bytes())
+                         for stage in ("before", "after"))
+        delta = web_api.compare(before, after, "slots")
+        self.assertEqual((delta["selected"], delta["before"], delta["after"]), (16, 0, 16))
+        self.assertEqual(delta["lost"], [])
+        retained = json.loads((directory / "declarative.json").read_bytes())
+        self.assertEqual(retained["dashdom_sha256"], after["dashdom_sha256"])
+        self.assertEqual(retained["suite_sha256"], web_api.suite_hash(list(web_api.SUITES["declarative"]())))
+        self.assertEqual(retained["summary"]["results"]["dashdom"], {"pass": 12})
+        lit = json.loads((directory / "lit-current.json").read_bytes())
+        prior = json.loads((directory.parent / "declarative-shadow/lit-after.json").read_bytes())
+        for key in ("page_sha256", "runtime_sha256", "archives_sha256", "checks"):
+            self.assertEqual(lit[key], prior[key])
+        self.assertTrue(lit["passed"])
+        self.assertEqual(lit["binary_sha256"]["dashdom"], after["dashdom_sha256"])
+        for case in before["cases"]:
+            self.assertEqual(case["engines"]["dashdom"], "content_mismatch")
+        for report in (before, after):
+            for browser in ("chrome", "edge", "firefox"):
+                self.assertEqual(report["summary"]["results"][browser], {"pass": 16})
 
     def test_saved_history_and_database_observations(self):
         directory = Path(__file__).resolve().parents[2] / "docs/results/web-api"

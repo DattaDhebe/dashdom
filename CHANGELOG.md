@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Web components receive `slotchange` when scripts edit assigned
+  children or visible fallback content. Events follow mutation
+  observers and stay inside the shadow tree. The [16 browser
+  checks](docs/results/slot-events/) cover batching, listener edits,
+  moves and reassignment in open and closed roots.
+
 - The initial document parser recognizes open and closed declarative
   shadow roots. A custom element can update its server-rendered content
   in place or reclaim a matching root with `attachShadow` once. The

@@ -1369,7 +1369,16 @@ listeners. Each tree reports its own `activeElement`.
 
 Document selectors, MCP references, snapshots and text extraction stay
 in the light DOM. Page scripts can expose results there for automation.
-Manual assignment, `slotchange`, delegated focus and cloning or serializing
+In development builds, changing a slot's assigned children queues a
+bubbling, non-composed `slotchange` event. A direct edit to fallback
+elements or text nodes also queues an event while the slot is empty.
+Repeated changes to a slot share one delivery after mutation observers.
+An edit during a listener queues another delivery. Components can use
+`addEventListener` or `onslotchange` on the slot or its shadow root.
+The [comparison](results/slot-events/) covers edits by page scripts.
+It does not measure notifications during the initial parse.
+
+Manual assignment, delegated focus and cloning or serializing
 shadow roots remain unsupported. See the [shadow tree tests](../tests/mcp_stdio/shadow.rs).
 
 ### Declarative Shadow DOM

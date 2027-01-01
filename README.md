@@ -520,6 +520,11 @@ Chrome, Edge and Firefox passed all 12 in both runs.
 
 [![Declarative Shadow DOM tests. Ten new passes and two retained passes.](docs/results/declarative-shadow/cases.svg)](docs/results/declarative-shadow/)
 
+The next development build also tells components when the content
+assigned to a slot changes. It passed **[16/16 notification
+checks](docs/results/slot-events/)**, up from 0/16. Chrome, Edge and
+Firefox passed all 16. These checks run on local pages.
+
 [Compare the builds](docs/results/declarative-shadow/) ·
 [Try the Lit workflow](docs/results/declarative-shadow/#reproduce) ·
 [Check supported features](docs/SPEC.md#declarative-shadow-dom)

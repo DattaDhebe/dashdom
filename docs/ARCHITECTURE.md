@@ -791,6 +791,18 @@ so page references and listeners survive. It tracks failed upgrades and
 captures connection changes around native edits. Pages without definitions
 skip the reaction scans.
 
+### Slot notifications
+
+For edits that may affect a slot, [Rust](../src/document/slots.rs)
+compares node IDs on the affected shadow trees before and after the
+edit. Moving a child can affect two roots. The host returns changed
+slot IDs only when the edit succeeds. [The page runtime](../src/web.js)
+keeps the first occurrence of each ID in an ordered set and schedules
+a microtask shared with mutation observers. It takes both queues before
+running callbacks, delivers observer records and then dispatches
+`slotchange`. A listener's edits enter a fresh queue. The event bubbles
+to the shadow root and stops there. See the [browser checks](results/slot-events/).
+
 ### Page environment and link resolution
 
 The development build keeps media and style reads inside the page runtime.

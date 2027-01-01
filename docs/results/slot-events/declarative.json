@@ -1,0 +1,95 @@
+{
+  "format": "dashdom-local-declarative-v1",
+  "started_utc": "2027-01-01T13:51:33.258017+00:00",
+  "suite_sha256": "2f71317e74d3a4890d06385c8d06dc989533ff95bfcc0fd334865fe2df7a7607",
+  "dashdom_sha256": "e30865f703f6acd0bf602c81b7d15d43cb59e2885c5847fcd07e177b2bbbfedd",
+  "versions": {
+    "dashdom": "dashdom 2.1.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 12,
+    "results": {
+      "dashdom": {
+        "pass": 12
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": null,
+    "verified_by_all_four": null
+  },
+  "cases": [
+    {
+      "id": "declarative-booking",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-scope",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-slots",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-nested",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-closed",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-reuse",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-first-valid",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-inner-html",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-invalid-host",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-connectivity",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-hydration",
+      "engines": {
+        "dashdom": "pass"
+      }
+    },
+    {
+      "id": "declarative-upgrade",
+      "engines": {
+        "dashdom": "pass"
+      }
+    }
+  ]
+}

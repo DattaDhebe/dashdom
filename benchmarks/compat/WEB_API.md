@@ -9,6 +9,7 @@ python -B benchmarks/compat/test_web_api.py
 python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite declarative --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite slots --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
@@ -39,6 +40,12 @@ upgrades and the first matching call to `attachShadow`. The harness
 checks the same bytes with and without JavaScript. A separate
 [Lit workflow](../../docs/results/declarative-shadow/) uses the MCP
 client to click a slotted button and read the component's answer.
+
+Use `--suite slots` for [16 slot notification cases](slot_cases.py).
+The pages record which nodes changed, when listeners ran relative to
+observers and promises, and how far notifications bubbled. The
+[before and after reports](../../docs/results/slot-events/) use the
+same case order and expected output in each browser.
 
 Use `--suite definition` for [four separate checks](definition_cases.py)
 of promise ordering when a class is registered. The checks cover a

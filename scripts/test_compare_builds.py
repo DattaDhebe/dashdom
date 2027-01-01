@@ -56,6 +56,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("scheduled-callbacks", "paired", "before", "after"),
             ("service-navigation", "paired", "before", "after"),
             ("declarative-shadow", "paired", "lit-before", "lit-after"),
+            ("slot-events", "paired", "before", "after"),
             ("framework-clients", "paired", "angular-before", "angular-after"),
             ("framework-clients", "paired", "lit-before", "lit-after"),
             ("blob-reads", "paired", "before", "after"),
@@ -75,19 +76,38 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
                 self.assertEqual(report, json.loads((folder / f"{name}.json").read_bytes()))
                 for side, result in (("baseline", before), ("candidate", after)):
                     recorded = json.loads((folder / f"{result}.json").read_bytes())
-                    hashes = recorded["binaries" if study == "worker-blobs" else "binary_sha256"]
-                    self.assertEqual(hashes["dashdom"], report["run"]["builds"][side]["sha256"])
+                    if study == "slot-events":
+                        digest = recorded["dashdom_sha256"]
+                    else:
+                        digest = recorded["binaries" if study == "worker-blobs" else "binary_sha256"]["dashdom"]
+                    self.assertEqual(digest, report["run"]["builds"][side]["sha256"])
                     timing = report["results"][side]
                     self.assertEqual((timing["rounds"], timing["private_samples"]), (80, 1600))
 
     def test_two_orders_of_the_same_500_tab_workload(self):
+        self.check_scale_orders("selection-reads/on-demand", "deferred")
+
+    def test_slot_events_keep_the_failed_run_and_both_repeat_orders(self):
+        starts = self.check_scale_orders("slot-events", "new")
+        folder = builds.ROOT / "docs/results/slot-events"
+        initial = json.loads((folder / "first-500.json").read_bytes())
+        self.assertLess(initial["started_utc"], starts[0])
+        self.assertEqual((initial["status"], initial["reason"], initial["phase"]),
+                         ("failed", "MemoryError", "open"))
+        self.assertEqual((initial["sessions"], initial["checks"]["open"]), (500, 500))
+        self.assertEqual(initial["rss_limit_mib"], 1024)
+        self.assertGreater(initial["sampled_worker_rss_bytes"]["open"], 1024 * 2**20)
+        self.assertTrue(initial["clean_exit"])
+        self.assertEqual(initial["workers_reaped"], 20)
+
+    def check_scale_orders(self, study, candidate):
         sys.path.insert(0, str(builds.ROOT / "benchmarks/compat"))
         import scale
 
-        folder = builds.ROOT / "docs/results/selection-reads/on-demand"
+        folder = builds.ROOT / "docs/results" / study
         reports = json.loads((folder / "paired.json").read_bytes())["run"]["builds"]
         starts = []
-        for order, kinds in (("first", ("previous", "deferred")), ("second", ("deferred", "previous"))):
+        for order, kinds in (("first", ("previous", candidate)), ("second", (candidate, "previous"))):
             for kind in kinds:
                 with self.subTest(order=order, kind=kind):
                     side = "baseline" if kind == "previous" else "candidate"
@@ -100,6 +120,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
                     starts.append(trial["started_utc"])
         self.assertEqual(len(starts), 4)
         self.assertEqual(starts, sorted(set(starts)))
+        return starts
 
     def test_page_startup_experiments_replay_against_the_original_builds(self):
         folder = builds.ROOT / "docs/results/page-startup"

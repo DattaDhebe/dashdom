@@ -189,6 +189,9 @@ jobs:
           python -B benchmarks/compat/web_api.py --suite locale --compare docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
           python -B benchmarks/compat/web_api.py --suite definition --compare docs/results/web-api/definition-before.json docs/results/web-api/definition-after.json
           python -B benchmarks/compat/web_api.py --suite declarative --compare docs/results/declarative-shadow/before.json docs/results/declarative-shadow/after.json
+          python -B benchmarks/compat/web_api.py --suite slots --compare docs/results/slot-events/before.json docs/results/slot-events/after.json
+          python -B integrations/cdp/matrix/results.py docs/results/slot-events/playwright.json --require-target
+          python -B benchmarks/compat/scale.py --sha256 e30865f703f6acd0bf602c81b7d15d43cb59e2885c5847fcd07e177b2bbbfedd --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/slot-events/new-first.json
           python -B scripts/check_lit.py --declarative --verify docs/results/declarative-shadow/lit-before.json docs/results/declarative-shadow/lit-after.json
           python -B integrations/cdp/matrix/results.py docs/results/declarative-shadow/playwright.json --require-target
           python -B benchmarks/compat/scale.py --sha256 ff7ee9ba3d191da9d76bc0bcdc19c1387a56e9be8cdf1f2d57c6c7b865d819a4 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/declarative-shadow/script-500.json
@@ -276,6 +279,7 @@ jobs:
           python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite definition --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite declarative --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --suite slots --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom

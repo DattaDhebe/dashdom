@@ -1,0 +1,525 @@
+{
+  "start": "2027-01-01T13:47:00+00:00",
+  "sha256": "e30865f703f6acd0bf602c81b7d15d43cb59e2885c5847fcd07e177b2bbbfedd",
+  "protocol": "2025-06-18",
+  "observations": [
+    {
+      "case": "example",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1422
+    },
+    {
+      "case": "timetable",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1318
+    },
+    {
+      "case": "iana",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1912
+    },
+    {
+      "case": "locale",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1504
+    },
+    {
+      "case": "quotes",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1781
+    },
+    {
+      "case": "install",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2362
+    },
+    {
+      "case": "routes",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1169
+    },
+    {
+      "case": "agent",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2622
+    },
+    {
+      "case": "quotes",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "install",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 71
+    },
+    {
+      "case": "routes",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 36
+    },
+    {
+      "case": "agent",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 81
+    },
+    {
+      "case": "example",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 14
+    },
+    {
+      "case": "timetable",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 5
+    },
+    {
+      "case": "iana",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "locale",
+      "mode": "css",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 20
+    },
+    {
+      "case": "agent",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 81
+    },
+    {
+      "case": "example",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 14
+    },
+    {
+      "case": "timetable",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 5
+    },
+    {
+      "case": "iana",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "locale",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 20
+    },
+    {
+      "case": "quotes",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "install",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 71
+    },
+    {
+      "case": "routes",
+      "mode": "css",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 36
+    },
+    {
+      "case": "locale",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1511
+    },
+    {
+      "case": "quotes",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1786
+    },
+    {
+      "case": "install",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2378
+    },
+    {
+      "case": "routes",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1178
+    },
+    {
+      "case": "agent",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2638
+    },
+    {
+      "case": "example",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1423
+    },
+    {
+      "case": "timetable",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1325
+    },
+    {
+      "case": "iana",
+      "mode": "md",
+      "repetition": 2,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1928
+    },
+    {
+      "case": "routes",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1178
+    },
+    {
+      "case": "agent",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2638
+    },
+    {
+      "case": "example",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1423
+    },
+    {
+      "case": "timetable",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1325
+    },
+    {
+      "case": "iana",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1928
+    },
+    {
+      "case": "locale",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1511
+    },
+    {
+      "case": "quotes",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1786
+    },
+    {
+      "case": "install",
+      "mode": "md",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2378
+    },
+    {
+      "case": "iana",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "locale",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 20
+    },
+    {
+      "case": "quotes",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "install",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 71
+    },
+    {
+      "case": "routes",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 36
+    },
+    {
+      "case": "agent",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 81
+    },
+    {
+      "case": "example",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 14
+    },
+    {
+      "case": "timetable",
+      "mode": "css",
+      "repetition": 3,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 5
+    },
+    {
+      "case": "install",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 71
+    },
+    {
+      "case": "routes",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 36
+    },
+    {
+      "case": "agent",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 81
+    },
+    {
+      "case": "example",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 14
+    },
+    {
+      "case": "timetable",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 5
+    },
+    {
+      "case": "iana",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "locale",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 20
+    },
+    {
+      "case": "quotes",
+      "mode": "css",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 2,
+      "text_bytes": 15
+    },
+    {
+      "case": "timetable",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1325
+    },
+    {
+      "case": "iana",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1928
+    },
+    {
+      "case": "locale",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1511
+    },
+    {
+      "case": "quotes",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1786
+    },
+    {
+      "case": "install",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2378
+    },
+    {
+      "case": "routes",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1178
+    },
+    {
+      "case": "agent",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 2638
+    },
+    {
+      "case": "example",
+      "mode": "md",
+      "repetition": 4,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1423
+    }
+  ],
+  "definitions_sha256": "bf76c19e9b0034c5a39c4b915b232ee9457fb7727c6b0ec1a7cf7b13d686c852",
+  "schedule_sha256": "ae8a8b9c2eb3cafeffd858aac0709d6c918f0d5ffa8c38893fb73184cc9cd375",
+  "expected_bundle": "https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/dashdom-2.1.1.mcpb",
+  "version": "2.1.1",
+  "closed": true,
+  "end": "2027-01-01T13:47:49+00:00"
+}

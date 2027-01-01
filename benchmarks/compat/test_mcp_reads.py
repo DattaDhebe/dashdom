@@ -95,6 +95,12 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         for filename in ("legacy.json", "script-500.json"):
             self.assertEqual(json.loads((shadows / filename).read_bytes())["executable_sha256"], parsed)
         self.assertEqual(json.loads((shadows / "playwright.json").read_bytes())["binary_sha256"], parsed)
+        events = reads.RESULTS.parent / "slot-events"
+        slots = json.loads((events / "after.json").read_bytes())["dashdom_sha256"]
+        self.assertEqual(json.loads((events / "before.json").read_bytes())["dashdom_sha256"], parsed)
+        for filename in ("legacy.json", "first-500.json", "new-first.json", "new-second.json"):
+            self.assertEqual(json.loads((events / filename).read_bytes())["executable_sha256"], slots)
+        self.assertEqual(json.loads((events / "playwright.json").read_bytes())["binary_sha256"], slots)
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -117,6 +123,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (pools / "mcp.json", "2.1.1", indexed),
             (service / "mcp.json", "2.1.1", current),
             (shadows / "mcp.json", "2.1.1", parsed),
+            (events / "mcp.json", "2.1.1", slots),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

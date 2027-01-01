@@ -1,0 +1,179 @@
+{
+  "format": "dashdom-local-slots-v1",
+  "started_utc": "2027-01-01T13:42:12.066376+00:00",
+  "suite_sha256": "37ec5c992d913efbdcb4f2577da5d1ae53d89b01cc83286ff341d967a85df289",
+  "dashdom_sha256": "ff7ee9ba3d191da9d76bc0bcdc19c1387a56e9be8cdf1f2d57c6c7b865d819a4",
+  "versions": {
+    "dashdom": "dashdom 2.1.1",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 16,
+    "results": {
+      "dashdom": {
+        "content_mismatch": 16
+      },
+      "chrome": {
+        "pass": 16
+      },
+      "edge": {
+        "pass": 16
+      },
+      "firefox": {
+        "pass": 16
+      }
+    },
+    "all_passed": false,
+    "verified_by_all": 0,
+    "verified_by_all_four": 0
+  },
+  "cases": [
+    {
+      "id": "slot-bulk",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-wrapper",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-reverse",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-server",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-board",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-transfer",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-reorder",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-fallback",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-rename",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-coalesce",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-takeover",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-insert",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-filter",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-observer",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-closed",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "slot-follow-up",
+      "engines": {
+        "dashdom": "content_mismatch",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

@@ -4,6 +4,15 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 3461e04](docs/results/slot-events/) passed 16/16 local slot
+notification cases, up from 0/16. Chrome, Edge and Firefox passed all 16
+in both runs. DashDOM retained all 12 declarative checks, the Lit click,
+64/64 public MCP reads, 987/987 URL cases and 116/117 Playwright checks
+in both clients. The 500-tab trial exceeded 1,024 MiB on the first run
+and passed two repeats. One timing schedule showed a possible slowdown.
+[All five memory runs and paired timings](docs/results/slot-events/#timing-and-memory)
+remain available. No local case contributes to the public site score.
+
 [Build c5110e6](docs/results/declarative-shadow/) passed 12/12 declarative
 Shadow DOM checks, up from 2/12. Chrome, Edge and Firefox passed all 12
 in both runs. A separate Lit 3.3.3 page updated a seat count through a

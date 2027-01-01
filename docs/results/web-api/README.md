@@ -108,7 +108,8 @@ The two Windows GNU debug binaries identify the engine sources
 
 The [declarative Shadow DOM comparison](../declarative-shadow/) adds 12
 separate checks of server-provided markup and a Lit click workflow.
-It preserves the historical results below.
+The [slot notification comparison](../slot-events/) adds 16 checks
+of changes after setup. Both studies preserve the historical results below.
 
 The [eight lifecycle cases](components.json) ran on the Windows GNU debug
 build from `f5cd8a4` and the same reference browsers. DashDOM and Firefox
