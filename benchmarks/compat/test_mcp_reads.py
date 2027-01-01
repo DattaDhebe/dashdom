@@ -35,6 +35,8 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         jquery = reads.RESULTS.parent / "jquery"
         parser = json.loads((jquery / "candidate.json").read_bytes())["binary_sha256"]["dashdom"]
         callback = json.loads((jquery / "ready-after.json").read_bytes())["binary_sha256"]["dashdom"]
+        scheduled = reads.RESULTS.parent / "scheduled-callbacks"
+        timers = json.loads((scheduled / "after.json").read_bytes())["binary_sha256"]["dashdom"]
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -42,6 +44,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (startup / "mcp.json", "2.1.1", optimized["sha256"]),
             (jquery / "mcp.json", "2.1.1", parser),
             (jquery / "ready-mcp.json", "2.1.1", callback),
+            (scheduled / "mcp.json", "2.1.1", timers),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

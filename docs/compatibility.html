@@ -73,15 +73,8 @@ summary {font-weight:650; cursor:pointer}
 details p {max-width:78ch}
 #count,footer {color:var(--quiet)}
 [hidden] {display:none!important}
-@media(min-width:591px) {
-  .runs {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .runs a:where(:first-child:nth-last-child(odd)) {grid-column:1/-1}
-}
-@media(min-width:1060px) {
-  .runs {grid-template-columns:repeat(12,minmax(0,1fr))}
-  .runs a {grid-column:span 4}
-  .runs a:nth-last-child(-n+4) {grid-column:span 3}
-}
+@media(min-width:591px) {.runs {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1060px) {.runs {grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px) {
   form {grid-template-columns:1fr 1fr; gap:.8rem}
   nav a:first-of-type {margin-left:0}
@@ -105,6 +98,7 @@ details p {max-width:78ch}
   <div class="line"><h1>Scripted page reads</h1><div class="score" id="score"></div></div>
   <p>Can an agent find the expected text with JavaScript enabled? Each read uses the original HTML from the same response as a control.</p>
   <div class="runs" role="group" aria-label="Recorded run">
+    <a href="?run=6b82827" id="6b82827">Development · 6b82827</a>
     <a href="?run=00e2b0d" id="00e2b0d">Development · 00e2b0d</a>
     <a href="?run=bbfa588" id="bbfa588">Development · bbfa588</a>
     <a href="?run=256471c" id="256471c">Development · 256471c</a>
@@ -121,7 +115,7 @@ details p {max-width:78ch}
 <aside>
   <p id="note">Loading the recorded run…</p>
   <a id="run" hidden>CI run</a>
-  <a id="raw" href="results/web-reads/00e2b0d.json">Download JSON</a>
+  <a id="raw" href="results/web-reads/6b82827.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
 <section id="explore" hidden aria-labelledby="title">
@@ -155,6 +149,7 @@ details p {max-width:78ch}
 "use strict";
 const get = id => document.getElementById(id);
 const runs = {
+  "6b82827": ["6b82827bc0b579592fddc7a38a91697c7d395d68", "53091236495", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "00e2b0d": ["00e2b0de6367e5009040c595ac028ca43925d926", "53086527881", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "bbfa588": ["bbfa5881ae2c3f6584de22ce5434df531acbf03b", "53027280276", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
   "256471c": ["256471ca8286b02925fb50db7a232bc8cae17845", "53018902031", "recover", "dashdom 2.1.1", {"wider":true,"development":true}],
@@ -164,6 +159,7 @@ const runs = {
   "baseline": ["c450ad232779936090b2c61779db9346daaaf85e", "52580287620", "strict", "dashdom 1.0.0"]
 };
 const integrity = {
+  "6b82827": "sha256-090y1IWqNhfeb7A+RlgXHWQ7Pj3QDXTWoSGCI4zePDA=",
   "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",
   "bbfa588": "sha256-HRmLFDrx33ohSzN9DW4IIwIqGaE1zL7PtPikOtZYdkg=",
   "256471c": "sha256-mwdhHLJGeQWQhPzdKwfIfKKlFLv9wv0ixtJSoR4rjRk=",

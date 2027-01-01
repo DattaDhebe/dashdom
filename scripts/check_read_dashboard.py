@@ -2,6 +2,7 @@
 
 import argparse
 from base64 import b64encode
+from collections import Counter
 from datetime import datetime
 from functools import partial
 from hashlib import sha256
@@ -42,6 +43,8 @@ RUNS = {
                    wider=True, development=True),
     "00e2b0d": Run("recover", "00e2b0de6367e5009040c595ac028ca43925d926", "53086527881", "dashdom 2.1.1",
                    wider=True, development=True),
+    "6b82827": Run("recover", "6b82827bc0b579592fddc7a38a91697c7d395d68", "53091236495", "dashdom 2.1.1",
+                   wider=True, development=True),
 }
 LATEST = next(reversed(RUNS))
 ISSUES = {"exceptions", "blocked_sources", "failed_sources"}
@@ -55,6 +58,7 @@ INTEGRITY = {
     "256471c": "sha256-mwdhHLJGeQWQhPzdKwfIfKKlFLv9wv0ixtJSoR4rjRk=",
     "bbfa588": "sha256-HRmLFDrx33ohSzN9DW4IIwIqGaE1zL7PtPikOtZYdkg=",
     "00e2b0d": "sha256-UbySsKU01UwkPJyd55zh/gu7QGtn4Zn9KfmsMjI/kiI=",
+    "6b82827": "sha256-090y1IWqNhfeb7A+RlgXHWQ7Pj3QDXTWoSGCI4zePDA=",
 }
 
 
@@ -166,8 +170,13 @@ def check_ui(reports, chromium):
                     for width in (1280, 1060, 1059, 760, 591, 590, 390, 320):
                         page.set_viewport_size({"width": width, "height": 900})
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-                        assert page.locator(".runs a").evaluate_all(
-                            "links => links.every(a => a.scrollWidth <= a.clientWidth && a.offsetHeight >= 44)")
+                        links = page.locator(".runs a").evaluate_all(
+                            "links => links.map(a => [a.offsetTop, a.scrollWidth <= a.clientWidth && a.offsetHeight >= 44])")
+                        assert all(fits for _, fits in links)
+                        columns = 4 if width >= 1060 else 2 if width >= 591 else 1
+                        rows = Counter(top for top, _ in links)
+                        assert list(rows.values()) == [min(columns, len(RUNS) - start)
+                                                       for start in range(0, len(RUNS), columns)]
                     page.select_option("#group", "web")
                     assert page.locator("#sites tr").count() == 10
                     page.fill("#search", "unknown.invalid")

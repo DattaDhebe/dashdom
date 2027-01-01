@@ -4,6 +4,22 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 6b82827](docs/results/scheduled-callbacks/) supports intervals
+and animation frame callbacks. Vue 3.5.13 now reaches the result
+after a transition in both strict and recovery modes. The build passed
+64/64 MCP reads, 987/987 URL cases and the v1.0.0 client replay.
+Both Playwright clients passed 116/117 operations. All
+[six platform jobs and packaging](https://github.com/DattaDhebe/dashdom/actions/runs/53091236524)
+passed. The [paired comparison](docs/results/scheduled-callbacks/#timing-and-private-memory)
+showed no clear speed change. Peak sampled private memory rose from
+9.26 to 9.43 MiB.
+
+The [eighth public run](docs/results/web-reads/#development-build-6b82827)
+recorded 18 clean matches, 46 partial matches and 36 other outcomes.
+All 64 matched phrases were in the original HTML. GNU returned a clean
+match. Ubuntu and Hindi Wikipedia timed out after partial matches in
+the previous run.
+
 [Build 00e2b0d](docs/results/jquery/#independent-ready-handlers) recovered
 the text from a second ready handler when the first threw an error.
 Both jQuery versions produced one recorded exception. Strict mode

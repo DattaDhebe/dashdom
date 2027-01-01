@@ -18,11 +18,14 @@ REPORT = COST / "report.json"
 
 
 class PublishedWindowsComparisonTests(unittest.TestCase):
-    def test_jquery_cost_uses_both_browser_builds_from_the_scripted_checks(self):
-        folder = builds.ROOT / "docs/results/jquery"
-        for name, before, after in (("paired", "baseline", "candidate"),
-                                    ("ready-paired", "ready-before", "ready-after")):
-            with self.subTest(comparison=name):
+    def test_scripted_checks_use_the_same_binaries_as_the_timing_trials(self):
+        for study, name, before, after in (
+            ("jquery", "paired", "baseline", "candidate"),
+            ("jquery", "ready-paired", "ready-before", "ready-after"),
+            ("scheduled-callbacks", "paired", "before", "after"),
+        ):
+            folder = builds.ROOT / "docs/results" / study
+            with self.subTest(study=study, comparison=name):
                 report = builds.replay(folder / f"{name}.jsonl.gz")
                 self.assertEqual(report, json.loads((folder / f"{name}.json").read_bytes()))
                 for side, result in (("baseline", before), ("candidate", after)):

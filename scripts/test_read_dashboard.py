@@ -38,6 +38,9 @@ class ReadReports(unittest.TestCase):
                 flags = {key: True for key in ("wider", "development") if getattr(run, key)}
                 record = [run.commit, run.run_id, run.policy, run.version]
                 self.assertEqual(studies[name], record + ([flags] if flags else []))
+                if run.development:
+                    self.assertEqual(name, run.commit[:7])
+                    self.assertIn(f'id="{name}">Development · {name}</a>', html)
                 dashboard.validate(self.folder / f"{name}.json", run.policy)
 
     def test_historical_reports_still_validate(self):
@@ -156,6 +159,28 @@ class ReadReports(unittest.TestCase):
         self.report = previous
         with self.assertRaisesRegex(ValueError, "expected build and CI run"):
             self.verify_copy("00e2b0d")
+
+    def test_6b82827_counts_timeouts_and_keeps_original_html_matches_separate(self):
+        previous = dashboard.validate(self.folder / "00e2b0d.json", "recover")
+        report = dashboard.validate(self.folder / "6b82827.json", "recover")
+        self.assertEqual(report["binary_sha256"], "de9b6bc582bfa4e836fae6e161c24b13a44c5f5942826d74b167150b13684e17")
+        self.assertEqual(report["plan_sha256"], previous["plan_sha256"])
+        summary = report["summary"]
+        self.assertEqual((summary["planned"], summary["pages_with_control"]), (100, 84))
+        self.assertEqual((summary["matched"], summary["partial_matches"]), (18, 46))
+        self.assertEqual((summary["already_in_html"], summary["partial_already_in_html"]), (18, 46))
+        self.assertEqual(summary["outcomes"]["timeout"], 9)
+        changes = [(a["id"], a["result"], b["result"])
+                   for a, b in zip(previous["cases"], report["cases"], strict=True)
+                   if a["result"] != b["result"]]
+        self.assertEqual(changes, [
+            ("www.gnu.org", "access_error", "matched"),
+            ("ubuntu.com", "partial_match", "timeout"),
+            ("hi.wikipedia.org", "partial_match", "timeout"),
+        ])
+        self.report = previous
+        with self.assertRaisesRegex(ValueError, "expected build and CI run"):
+            self.verify_copy("6b82827")
 
     def test_script_failure_phase_requires_a_recorded_html_control(self):
         report = dashboard.validate(self.folder / "bbfa588.json", "recover")

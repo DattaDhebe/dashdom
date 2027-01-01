@@ -1,0 +1,87 @@
+{
+  "mode": "vue_transition_loopback",
+  "public_corpus_credit": 0,
+  "idle_ms": 80,
+  "page_sha256": {
+    "control": "e3992968ea932a5a9ddfb57f9eab6a45cd9eb99a44d60b573cf0431b42daedcb",
+    "transition": "80e64273b504778f20c9b625d771d9c558ac66eabe331dfcd6e38afa1d3b0f74"
+  },
+  "archives_sha256": {
+    "3.5.13": "d28cf28245139a84ab37fa3aee023be0857d235ad5887af5d856ccbe57a0e1df"
+  },
+  "runtime_sha256": "c30803c46b41d8bbd0ff02e4a790a06a5e3d7a39f72df3cf380389926044cbd4",
+  "binary_sha256": {
+    "dashdom": "25c1206afa2c35294e14cf5cce7c56561c2e841d2bad5180994aa7f1106d63b5",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
+  },
+  "versions": {
+    "dashdom": "dashdom 2.1.1",
+    "vue": "3.5.13",
+    "chrome": "159.0.8154.112"
+  },
+  "checks": {
+    "dashdom": {
+      "control": {
+        "strict": {
+          "control": true,
+          "result": "exact",
+          "requests": 3,
+          "passed": true
+        },
+        "recover": {
+          "control": true,
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 3,
+          "passed": true
+        }
+      },
+      "transition": {
+        "strict": {
+          "control": true,
+          "result": "exact",
+          "requests": 3,
+          "passed": true
+        },
+        "recover": {
+          "control": true,
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 3,
+          "passed": true
+        }
+      }
+    },
+    "chrome": {
+      "control": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 2,
+          "passed": true
+        }
+      },
+      "transition": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 2,
+          "passed": true
+        }
+      }
+    }
+  },
+  "passed": true
+}

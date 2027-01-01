@@ -2,6 +2,41 @@
 
 [Interactive results](../../compatibility.html) · [Test definition](../../../benchmarks/compat/#public-reads-with-javascript) · [100 sites](../../../benchmarks/compat/sites.csv)
 
+## Development build 6b82827
+
+The [eighth Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53091236495)
+tested [6b82827](https://github.com/DattaDhebe/dashdom/commit/6b82827bc0b579592fddc7a38a91697c7d395d68)
+on 1 January 2027 UTC. The [recording](6b82827.json) preserves all
+100 first attempts. The plan, script recovery policy and request
+limits were unchanged. [Explore the results](https://dattadhebe.github.io/dashdom/compatibility.html?run=6b82827).
+
+![Of 100 sites, 18 matched cleanly, 46 matched after a script issue and 36 missed or were unavailable.](../../../assets/public-reads-6b82827.svg)
+
+DashDOM captured 84 original HTML responses. Of the 80 containing the
+requested phrase, 18 matched cleanly, 46 matched despite script issues
+and 16 did not yield a match. All 64 matches were already in the
+original HTML. Each row below follows the same sites from the seventh
+run to the eighth.
+
+| Result on 00e2b0d | Now clean | Now partial | Now missed or unavailable | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 17 | 0 | 0 | 17 |
+| Partial | 0 | 46 | 2 | 48 |
+| Missed or unavailable | 1 | 0 | 34 | 35 |
+| **Total** | **18** | **46** | **36** | **100** |
+
+GNU moved from an access error to a clean match on a page with zero
+script candidates. Two partial matches became timeouts. Ubuntu had
+no HTML control in the new run. Hindi Wikipedia did initialize and
+made six subrequests, including one denial. The earlier run recorded
+four subrequests with no denials.
+
+Both runs recorded eight JavaScript failures, six during initialization
+and two afterward. The scripts and network responses can change between
+runs. These observations cannot isolate the effect of the timer changes.
+The [fixed Vue transition](../scheduled-callbacks/) exercises a case
+where the expected text was absent until the callbacks finished.
+
 ## Development build 00e2b0d
 
 The [seventh Linux run](https://github.com/DattaDhebe/dashdom/actions/runs/53086527881)

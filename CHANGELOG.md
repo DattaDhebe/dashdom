@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+- Add `setInterval`, `clearInterval`, `requestAnimationFrame` and
+  `cancelAnimationFrame` to page scripts. Frame callbacks share a
+  monotonic clock with `performance.now()`. Canceling timers frees
+  pending slots immediately. The [Vue transition test](docs/results/scheduled-callbacks/)
+  now reaches the expected text in both strict and recovery modes.
 - A crawl with `--javascript --recover-scripts` can now finish after
-  eligible timer and idle callback exceptions. The [jQuery ready test](docs/results/jquery/#independent-ready-handlers)
+  eligible timer, frame and idle callback exceptions. The [jQuery ready test](docs/results/jquery/#independent-ready-handlers)
   recovered both answers with one exception each. Strict reads still stop.
 - The [compatibility dashboard](https://dattadhebe.github.io/dashdom/compatibility.html)
   shows when a reported JavaScript failure occurred if the run recorded

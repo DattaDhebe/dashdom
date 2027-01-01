@@ -211,7 +211,7 @@ Each download specifies the reviewed report's SHA-256 for browsers
 that enforce fetch integrity. The offline check verifies the same bytes.
 The [offline verifier](../scripts/check_read_dashboard.py) checks each
 run ID, source revision, script policy and ordered task list, then
-recomputes the counts. The [site comparison](results/web-reads/#development-build-00e2b0d)
+recomputes the counts. The [site comparison](results/web-reads/#development-build-6b82827)
 uses the same hosts in consecutive recovery runs. Opening the dashboard
 contacts none of the tested sites. The headline excludes partial matches.
 

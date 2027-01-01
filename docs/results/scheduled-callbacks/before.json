@@ -1,0 +1,322 @@
+{
+  "mode": "scheduled_callbacks_loopback",
+  "public_corpus_credit": 0,
+  "idle_ms": 80,
+  "page_sha256": {
+    "interval": "2f77766c5183b267e8fb00e18da8a197a5e769f2e9f2272e049e5be72f914e59",
+    "frames": "46d9a5d5bfe60edbc8991c436476f9952a85b2b11eab70bbe743cdadaddab546",
+    "timetable": "bd0f8e4146e10904590d9a6928649eb46b7a1b5894ed16524f4a59e51df33c43",
+    "throwing": "b4e9e981d38e29fb0b5217bb57af2600b53812f74c82645bd2345a060c874083"
+  },
+  "binary_sha256": {
+    "dashdom": "5e72ec36480f7dd50a4de9a7c7139688f00f7616ec6c539d641226c13fd80be6",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521",
+    "edge": "1a7fa2bbad9290770f9dd025122066455ebb41bc960ae8951168d0db9082de33",
+    "firefox": "f89b4b0107ccfaa83d9b43ba1c5a5f2611a92b2f698d7f10bcd3a5fae9299c56",
+    "webkit": "3d7dfaaf2dfbfd6279246acc44471155a6511df81adfa29ec2560897a161f5f9"
+  },
+  "versions": {
+    "dashdom": "dashdom 2.1.1",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1",
+    "webkit": "27.2"
+  },
+  "checks": {
+    "dashdom": {
+      "interval": {
+        "strict": {
+          "control": true,
+          "result": "missing_interval",
+          "requests": 2,
+          "passed": false
+        },
+        "recover": {
+          "control": true,
+          "exceptions": 0,
+          "result": "missing_interval",
+          "requests": 2,
+          "passed": false
+        }
+      },
+      "frames": {
+        "strict": {
+          "control": true,
+          "result": "missing_frames",
+          "requests": 2,
+          "passed": false
+        },
+        "recover": {
+          "control": true,
+          "exceptions": 0,
+          "result": "missing_frames",
+          "requests": 2,
+          "passed": false
+        }
+      },
+      "timetable": {
+        "strict": {
+          "control": true,
+          "result": "missing_interval",
+          "requests": 2,
+          "passed": false
+        },
+        "recover": {
+          "control": true,
+          "exceptions": 0,
+          "result": "missing_interval",
+          "requests": 2,
+          "passed": false
+        }
+      },
+      "throwing": {
+        "strict": {
+          "control": true,
+          "result": "missing_interval",
+          "requests": 2,
+          "passed": false
+        },
+        "recover": {
+          "control": true,
+          "exceptions": 0,
+          "result": "missing_interval",
+          "requests": 2,
+          "passed": false
+        }
+      }
+    },
+    "chrome": {
+      "interval": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "frames": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "timetable": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "throwing": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 1,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      }
+    },
+    "edge": {
+      "interval": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "frames": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "timetable": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "throwing": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 1,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      }
+    },
+    "firefox": {
+      "interval": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "frames": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "timetable": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "throwing": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 1,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      }
+    },
+    "webkit": {
+      "interval": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "frames": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "timetable": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 0,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      },
+      "throwing": {
+        "static": {
+          "exceptions": 0,
+          "result": "absent",
+          "requests": 1,
+          "passed": true
+        },
+        "scripted": {
+          "exceptions": 1,
+          "result": "exact",
+          "requests": 1,
+          "passed": true
+        }
+      }
+    }
+  },
+  "passed": false
+}

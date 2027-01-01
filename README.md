@@ -408,14 +408,24 @@ the download page changed. After the update, the same binary passed
 new bundle version as the only change to the expected answers.
 Only DashDOM ran again. The [document API build](docs/results/document-256471c/mcp.json),
 [startup optimization](docs/results/page-startup/),
-[HTML parser build](docs/results/jquery/mcp.json) and
-[callback fix](docs/results/jquery/ready-mcp.json) each retained all 64 passes.
+[HTML parser build](docs/results/jquery/mcp.json),
+[callback fix](docs/results/jquery/ready-mcp.json) and
+[interval and frame build](docs/results/scheduled-callbacks/mcp.json)
+each retained all 64 passes.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Reading content after a Vue transition
+
+The development build supports repeating timers and animation frame
+callbacks without drawing the page. In a [Vue 3.5.13 test](docs/results/scheduled-callbacks/),
+the previous build timed out. DashDOM and Chrome now both read
+**G24 on platform 3** after Vue finished the transition. The answer
+was absent with JavaScript off.
 
 ### Parsing HTML with jQuery
 
@@ -433,21 +443,21 @@ were partial. The default strict mode stopped on the error.
 
 ### Public reads with JavaScript
 
-The [development build 00e2b0d](docs/results/web-reads/#development-build-00e2b0d)
-found **17 clean matches, 48 partial matches and 35 misses or unavailable
-pages** across 100 sites. All 65 matched phrases were present in the
+The [development build 6b82827](docs/results/web-reads/#development-build-6b82827)
+found **18 clean matches, 46 partial matches and 36 misses or unavailable
+pages** across 100 sites. All 64 matched phrases were present in the
 original HTML. The broader website compatibility target remains unverified.
 
-[![Each mark represents a site. Of 100 reads, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](assets/public-reads-00e2b0d.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=00e2b0d)
+[![Each mark represents a site. Of 100 reads, 18 matched cleanly, 46 matched after a script issue and 36 missed or were unavailable.](assets/public-reads-6b82827.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=6b82827)
 
-[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=00e2b0d) ·
-[Compare with bbfa588](docs/results/web-reads/#development-build-00e2b0d) ·
-[Download the results](docs/results/web-reads/00e2b0d.json)
+[Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=6b82827) ·
+[Compare with 00e2b0d](docs/results/web-reads/#development-build-6b82827) ·
+[Download the results](docs/results/web-reads/6b82827.json)
 
-JavaScript failures after initialization fell from seven to two.
-Go, NIST, WHO, the International Committee of the Red Cross and Hindi
-Wikipedia moved to partial matches. Each run used fresh responses.
-The [Rust Book](docs/results/document-256471c/) and [jQuery](docs/results/jquery/)
+GNU moved from an access error to a clean match. Ubuntu and Hindi
+Wikipedia moved from partial matches to timeouts. Each run used fresh
+responses. The [Vue](docs/results/scheduled-callbacks/),
+[Rust Book](docs/results/document-256471c/) and [jQuery](docs/results/jquery/)
 tests use fixed files to isolate changes in how DashDOM runs JavaScript.
 
 The [300-task study](benchmarks/compat/ROSTER.md) adds two questions.
