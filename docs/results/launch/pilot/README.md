@@ -230,7 +230,10 @@ controls. That container check cannot substitute for rehearsal isolation.
 The Linux guest used for the local comparison has **no external route**.
 The live pilot still needs task reviews, networked isolation and a verified
 Lightpanda adapter for the same public network, static-control and quiet-window
-rules. The [offline adapter](../pilot-control/) classified eight local
+rules. The [three-engine rehearsal](../pilot-control/#measuring-the-worker-separately)
+validated separate processes, control and script hashes, a denied request,
+script failures and metric boundaries on loopback. The [offline adapter](../pilot-control/)
+classified eight local
 controls correctly, including two failures the MCP console did not expose.
 It requires loopback-only isolation and cannot broker public visits.
 Until then, the scorer cannot establish live correctness or performance.

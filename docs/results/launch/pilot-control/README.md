@@ -126,6 +126,63 @@ python3 -B benchmarks/compat/pilot_examples.py --counter --sources sources --hos
 python3 -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot-control/counter.jsonl
 ```
 
+## Measuring the worker separately
+
+On 1 January 2027 UTC the [isolated Linux guest](../protocol-three/)
+ran DashDOM v2.1.1, Lightpanda 1.0.11 and Chromium 156.0.8078.79 on
+four fixed local pages. The [first recording](workers.jsonl) classified
+11 of 12 decisions as expected. DashDOM correctly refused the throwing
+page, but the client kept only a generic failure. The [second recording](workers-diagnostics.jsonl)
+kept the structured script-error flag before forwarding the MCP reply.
+All 12 decisions then matched the expectations. Only three were positive
+reads. These checks have zero public-study credit.
+
+| What happened | Expected decision | DashDOM | Lightpanda | Chromium |
+| --- | --- | --- | --- | --- |
+| An external script changed Loading to G24 | Requires scripts | Pass | Pass | Pass |
+| G24 was already in the original HTML | Exclude | Initial match | Initial match | Initial match |
+| The page wrote G24 and made a denied request | Exclude | Request mismatch | Request mismatch | Request mismatch |
+| The page wrote G24 and threw | Exclude | Script error | Script error | Script error |
+
+Each recording has 24 phases. The control runs first in a separate
+process. DashDOM disables scripting. Lightpanda and Chromium parse the
+same document bytes inertly. For the positive case, replay requires
+the exact HTML and JavaScript hashes in order, and a control that reads
+Loading. The loopback server records requests including denials. The
+diagnostic checks include Lightpanda's error signal and Chromium's
+exception event. The files omit raw logs and error messages.
+
+For the scripted read, a new process starts with an 80-second deadline.
+Cold wall time includes startup and the read. The sampler checks the
+process tree every 5 ms and stops before shutdown. The harness records
+startup time and handshake bytes separately, then counts only the
+commands and reply bytes for the task. Chromium uses CDP and has no MCP
+call count. The worker must exit cleanly. Successful reads need a 300 ms
+quiet interval. These controls include deliberate failures and only one
+positive case per browser, so the [history table](../../../history.html#evidence)
+withholds speed comparisons.
+
+Replay both runs on any development host with Python 3.11 or newer.
+
+```sh
+python -B benchmarks/compat/test_pilot_worker.py -v
+python -B benchmarks/compat/pilot_worker.py --check docs/results/launch/pilot-control/workers.jsonl
+python -B benchmarks/compat/pilot_worker.py --check docs/results/launch/pilot-control/workers-diagnostics.jsonl
+```
+
+For a fresh recording use the unprivileged Linux x64 guest with only
+loopback, the three pinned executable paths and a new output path.
+
+```sh
+python3 -B benchmarks/compat/pilot_worker.py --host "$HOST_DESCRIPTION" --dashdom "$DASHDOM" --lightpanda "$LIGHTPANDA" --chromium "$CHROME" --out workers-new.jsonl
+```
+
+The [worker](../../../../benchmarks/compat/pilot_worker.py) checks the
+same observation, input and metric fields as the public pilot. It
+accepts no URLs, credentials, study tickets or external page sources.
+A disconnected fixture cannot enforce public-site permissions, DNS,
+robots rules, redirect handling or pacing for an authorized collector.
+
 ## Replay offline
 
 ```sh
