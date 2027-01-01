@@ -18,6 +18,37 @@ REPORT = COST / "report.json"
 
 
 class PublishedWindowsComparisonTests(unittest.TestCase):
+    def test_runtime_pool_comparisons_match_both_ten_tab_workloads(self):
+        from render_runtime import BASE, FOLDER, INDEXED
+
+        for trial in ("paired", "repeat"):
+            report = builds.replay(FOLDER / f"{trial}.jsonl.gz")
+            self.assertEqual(report, json.loads((FOLDER / f"{trial}.json").read_bytes()))
+            identities = report["run"]["builds"]
+            self.assertEqual(identities["baseline"]["sha256"], BASE)
+            self.assertEqual(identities["candidate"]["sha256"], INDEXED)
+
+        tabs = json.loads((FOLDER / "sessions.json").read_bytes())
+        self.assertEqual(tabs["executable_sha256"], INDEXED)
+        self.assertEqual(tabs["sessions_per_worker"], [25] * 4)
+        self.assertEqual(tabs["peak_pending_initial_requests"], 100)
+        self.assertEqual(tabs["rounds_passed"], 10)
+        self.assertEqual(tabs["samples_passed"], 1000)
+        self.assertEqual(tabs["samples_failed"] + tabs["samples_incomplete"], 0)
+        self.assertEqual(tabs["requests"], 3000)
+        self.assertEqual(tabs["checks"], dict.fromkeys(
+            ("open", "interact", "revisit", "close", "reopen", "release"), 1000))
+        self.assertEqual(tabs["status"], "passed")
+        self.assertIs(tabs["clean_exit"], True)
+        self.assertLessEqual(tabs["sampled_worker_rss_bytes"]["peak"], 512 * 2**20)
+        react = json.loads((FOLDER / "react.json").read_bytes())
+        self.assertEqual(react["binary_sha256"], INDEXED)
+        previous = json.loads((FOLDER.parent / "message-channels/react-after.json").read_bytes())
+        self.assertEqual(previous["binary_sha256"], BASE)
+        for field in ("packages", "page_sha256", "checks"):
+            self.assertEqual(react[field], previous[field])
+        self.assertIs(react["passed"], True)
+
     def test_scripted_checks_use_the_same_binaries_as_the_timing_trials(self):
         for study, name, before, after in (
             ("jquery", "paired", "baseline", "candidate"),

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Navigation now starts at most two Tokio workers by default and MCP
+  starts at most eight. Explicit worker settings and crawl scheduling
+  retain their existing behavior. Setup skips runtime startup. The DOM
+  reserves space for element handles before indexing the page.
+  [Ten-tab comparisons](docs/results/runtime-pools/) measured lower
+  private memory at open. Timing differences were inconclusive.
+
 - The Cargo source archive includes the browser's JavaScript modules
   and the Rust static reader example. Linux CI builds the archive
   offline to catch missing runtime files.

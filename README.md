@@ -71,6 +71,16 @@ Neither trial establishes continuous operation for a day or a week.
 
 ### Opening ten JavaScript sessions together
 
+[Development build 607fbc0](docs/results/runtime-pools/) used less private
+memory than 0cdcfcc when ten tabs opened together. Median paired savings
+were **0.28 and 0.42 MiB** on standard pages and **1.00 and 0.79 MiB**
+on pages with 1,000 extra pairs of HTML elements. Each row below covers
+30 pairs of fresh Windows processes. All four timing intervals cross zero.
+
+[![Ten concurrent tabs on Windows. Private memory fell across four trials. Open times were inconclusive.](docs/results/runtime-pools/opens.svg)](docs/results/runtime-pools/)
+
+#### Earlier packaged releases
+
 The median time to the tenth verified reply was **16.8 ms** in
 v2.0.2 and **16.6 ms** in v2.1.0. Timing starts when the server
 releases all ten local responses. Across 30 pairs of fresh processes the

@@ -4,6 +4,12 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 607fbc0](docs/results/runtime-pools/) passed 7,200 session checks
+in four paired ten-tab trials. The new dense workload requires the page
+script to count 1,000 div/span pairs before installing its click handler.
+Median paired private memory savings at the tenth open ranged from
+0.28 to 1.00 MiB per process. Each timing interval included zero.
+
 [Build 0cdcfcc](docs/results/message-channels/) passed five message
 channel cases, up from one. React scheduled tasks through a page-local
 port during both mounting and hydration. The build also passed 64/64

@@ -21,6 +21,21 @@ successful compilation of the built-in browser APIs. Each tab runs its
 own copy in a separate JavaScript runtime. The [upgrade guide](MIGRATION.md#upgrade-to-202)
 explains how the crawler waits for its first snapshot.
 
+## Runtime worker defaults (source build)
+
+| Command | Default Tokio worker count |
+| --- | --- |
+| `dashdom navigate` | Available parallelism, capped at 2 |
+| `dashdom mcp` and `dashdom mcp --access reader` | Available parallelism, capped at 8 |
+| `dashdom crawl` | Tokio default, with a separate `--concurrency` request limit |
+| `dashdom setup`, help and version output | No runtime |
+
+Set `TOKIO_WORKER_THREADS` to a positive integer in the process
+environment to override the worker count. This setting controls the
+asynchronous runtime. It leaves session limits, page script threads,
+network rules and JavaScript deadlines unchanged. See the
+[concurrent startup measurements](results/runtime-pools/).
+
 ## Native reader
 
 DashDOM v1.7.0 adds `dashdom mcp --access reader`. This

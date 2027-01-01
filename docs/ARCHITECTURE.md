@@ -6,6 +6,27 @@ pipeline. The CLI, Rust library and MCP server share the same browser engine.
 
 ![Request paths through the DashDOM engine and separate browser workers](../assets/architecture.svg)
 
+## Runtime workers in source builds
+
+The CLI parses arguments and handles setup before starting Tokio.
+For navigation the runtime starts up to two I/O workers. Both MCP
+profiles start up to eight. Each pool respects the parallelism available
+to the process. A host may select its own count with
+`TOKIO_WORKER_THREADS`. The crawler uses Tokio's normal worker selection
+and keeps its separate request concurrency limit. A Rust application
+embedding the browser supplies its own runtime.
+
+These limits apply to the I/O pool. Scripted pages keep independent
+JavaScript threads, and the full MCP server still accepts up to 32
+sessions. The [ten-tab study](results/runtime-pools/) measures private
+memory across the whole process after ten verified replies.
+
+During HTML parsing the engine builds one node arena. It counts the
+elements before allocating the two tables that map handles to nodes and
+back. Controls keep their original numbering. Text and comment nodes
+receive handles only when accessed. Documents without template fragments
+skip the traversal that separates inert template contents from live nodes.
+
 ## Optional static read coordinator
 
 An application can embed the [Rust reader](RUST.md) or submit named

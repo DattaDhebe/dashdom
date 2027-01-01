@@ -219,6 +219,11 @@ jobs:
         if: matrix.os != 'macos-15-intel'
       - run: cargo test --locked --doc
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: Replay ten-tab memory and timing comparisons and verify the chart
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python -B scripts/render_runtime.py --check
+          python -B benchmarks/compat/scale.py --sha256 8abd7aa09ac1558f3cc4a215d1ec7192b1fede207492b826786a47e67cb79dcf --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/runtime-pools/script-500.json
       - name: Build the Cargo source archive including embedded JavaScript
         if: matrix.os == 'ubuntu-24.04'
         run: cargo package --locked --offline
