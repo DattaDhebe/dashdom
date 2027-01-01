@@ -145,6 +145,9 @@ jobs:
           python -B scripts/check_range_edits.py --all-browsers --verify docs/results/selection-reads/edits.json
           python -B benchmarks/compat/scale.py --sha256 5e1c5a168fdfd6df2684987d3727c0ac28f0ac49e08c6927b219731d94462871 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/selection-reads/script-500.json
           python -B integrations/cdp/matrix/results.py docs/results/selection-reads/playwright.json --require-target
+          python -B scripts/check_selection_reads.py --all-browsers --verify docs/results/selection-reads/before.json docs/results/selection-reads/on-demand/after.json
+          python -B scripts/check_range_edits.py --all-browsers --verify docs/results/selection-reads/on-demand/edits.json
+          python -B integrations/cdp/matrix/results.py docs/results/selection-reads/on-demand/playwright.json --require-target
           python -B scripts/check_media_fallback.py --all-browsers --verify docs/results/media-fallback/before.json docs/results/media-fallback/after.json
           python -B benchmarks/compat/scale.py --sha256 3b2709d5ae4037687d582e1d0c534f1476c6de3aa79ff9fd03611db0ce408c1c --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/media-fallback/script-500.json
           python -B integrations/cdp/matrix/results.py docs/results/media-fallback/playwright.json --require-target

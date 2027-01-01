@@ -31,6 +31,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("media-fallback", "paired", "before", "after"),
             ("media-fallback", "repeat", "before", "after"),
             ("selection-reads", "paired", "before", "after"),
+            ("selection-reads/on-demand", "paired", "../after", "after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):
@@ -41,6 +42,27 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
                     self.assertEqual(recorded["binary_sha256"]["dashdom"], report["run"]["builds"][side]["sha256"])
                     timing = report["results"][side]
                     self.assertEqual((timing["rounds"], timing["private_samples"]), (80, 1600))
+
+    def test_two_orders_of_the_same_500_tab_workload(self):
+        sys.path.insert(0, str(builds.ROOT / "benchmarks/compat"))
+        import scale
+
+        folder = builds.ROOT / "docs/results/selection-reads/on-demand"
+        reports = json.loads((folder / "paired.json").read_bytes())["run"]["builds"]
+        starts = []
+        for order, kinds in (("first", ("previous", "deferred")), ("second", ("deferred", "previous"))):
+            for kind in kinds:
+                with self.subTest(order=order, kind=kind):
+                    side = "baseline" if kind == "previous" else "candidate"
+                    digest = reports[side]["sha256"]
+                    path = folder / f"{kind}-{order}.json"
+                    args = scale.options(["--sha256", digest, "--javascript", "--sessions", "500",
+                                          "--max-rss-mib", "1024", "--check", str(path)])
+                    trial = json.loads(path.read_bytes())
+                    scale.verify(trial, scale.plan(args))
+                    starts.append(trial["started_utc"])
+        self.assertEqual(len(starts), 4)
+        self.assertEqual(starts, sorted(set(starts)))
 
     def test_page_startup_experiments_replay_against_the_original_builds(self):
         folder = builds.ROOT / "docs/results/page-startup"

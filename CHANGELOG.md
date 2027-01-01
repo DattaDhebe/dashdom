@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Pages now load the range module on first use. [Four 500-tab trials](docs/results/selection-reads/on-demand/)
+  recorded lower working memory at initial open in both comparisons.
+  Peak memory varied. First use preserves promise callback order.
 - Page scripts can select text across elements, edit a live range and
   parse HTML at the insertion point. [Selections](docs/SPEC.md#dom-ranges-and-selections)
   track character edits and node moves independently in each document.

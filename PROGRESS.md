@@ -4,6 +4,13 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 0a3d0ef](docs/results/selection-reads/on-demand/) loads the range
+module on first use. A QuickJS test measured 38,759 heap bytes for
+the module before it created any ranges. The new build used less memory
+at initial open in both 500-tab comparisons. Peak samples rose in one
+comparison and fell in the other. The build passed all four selection
+workflows, all 560 range checks and [64/64 public reads](docs/results/selection-reads/on-demand/mcp.json).
+
 [Build ac3d891](docs/results/selection-reads/) passed all four local
 selection tasks, up from one on a43c3b1. Chrome, Edge, Firefox and
 WebKit agreed with DashDOM on the position of 16 live ranges after

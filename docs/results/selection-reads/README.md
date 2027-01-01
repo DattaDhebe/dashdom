@@ -100,6 +100,9 @@ the test limit. Each build ran that workload once. A combined working
 set across 20 processes measures something different from the private
 memory of one process.
 
+The [follow-up comparison](on-demand/) measures how loading the range
+module on first use affects these costs and repeats all four workflows.
+
 ## Reproduce
 
 To replay the reports offline, use Python 3.11 or later.

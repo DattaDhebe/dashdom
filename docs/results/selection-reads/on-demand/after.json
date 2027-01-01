@@ -1,0 +1,180 @@
+{
+  "mode": "selection_reads_loopback",
+  "public_corpus_credit": 0,
+  "source_sha256": {
+    "install": "a93430fde04786ad17c0aa20a031f08a68ffcc6fbad0a633e4456d149641cbf5",
+    "agents": "b3f11726a405fb2b2194f07dbb78be6db7f49e751236b57078dac87bd3bcd028"
+  },
+  "page_sha256": {
+    "text": "17d82da97c5ff9bcc3a7f171f09c09126e75710e463268b8baecc8857670bfee",
+    "partial": "62b783b092276d816823a55695fdf90376245a0fbb48836689435e085ae47ed9",
+    "install": "d723553824f8acc0dbe1c68a248343462de6c88c853fa4b0db70db3dff134c21",
+    "agents": "11db0d0acc77ea283fb36d089fb30b722bed301730d3d2158a5fd83f22fc65ba"
+  },
+  "expected_sha256": "b24927f9c861210b1837c9939a10ed5e16f135e0a2bb091927d7dd1d185f2e10",
+  "binary_sha256": {
+    "dashdom": "5a573bda7e32f7b9a5511ab9311e8e9002314e922b254633a0a5393d81f5c6d4",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
+  },
+  "checks": {
+    "dashdom": {
+      "text": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "partial": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "install": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "agents": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "2.1.1",
+        "requests": 2
+      }
+    },
+    "chrome": {
+      "text": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "partial": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "install": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "agents": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.8154.112",
+        "requests": 2
+      }
+    },
+    "edge": {
+      "text": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "partial": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "install": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "agents": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.4402.78",
+        "requests": 2
+      }
+    },
+    "firefox": {
+      "text": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "partial": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "install": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "agents": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "162.0.1",
+        "requests": 2
+      }
+    },
+    "webkit": {
+      "text": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "partial": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "install": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "27.2",
+        "requests": 2
+      },
+      "agents": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "27.2",
+        "requests": 2
+      }
+    }
+  },
+  "passed_tasks": {
+    "dashdom": 4,
+    "chrome": 4,
+    "edge": 4,
+    "firefox": 4,
+    "webkit": 4
+  },
+  "tasks": 4,
+  "passed": true
+}

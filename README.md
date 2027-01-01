@@ -421,7 +421,7 @@ the download page changed. After the update, the same binary passed
 new bundle version as the only change to the expected answers.
 Only DashDOM ran again. On 1 January 2027, the
 [v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
-and [development build `ac3d891`](docs/results/selection-reads/mcp.json)
+and [development build `0a3d0ef`](docs/results/selection-reads/on-demand/mcp.json)
 each passed **64/64** on that schedule with the updated link.
 
 [Compare scores by URL](https://dattadhebe.github.io/dashdom/results/mcp-reads/#by-url) ·
@@ -440,7 +440,12 @@ Development build `ac3d891` passed **4/4** local workflows, up from
 **1/4**. Across 35 edits, all **560** range positions matched Chrome,
 Edge, Firefox and WebKit. These checks add no public-site credit.
 
+Build `0a3d0ef` kept those results and loads the range API on first
+use. Memory at initial open fell in both 500-tab comparisons. Peak
+memory varied across runs.
+
 [Compare the five browsers](docs/results/selection-reads/) ·
+[Check memory at 500 tabs](docs/results/selection-reads/on-demand/) ·
 [Use ranges and selections](docs/SPEC.md#dom-ranges-and-selections)
 
 ### Reading a transcript when playback is unavailable
