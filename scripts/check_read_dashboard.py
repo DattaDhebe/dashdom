@@ -163,7 +163,7 @@ def check_ui(reports, chromium):
                     assert page.locator("#run").get_attribute("href") == (
                         "https://github.com/DattaDhebe/dashdom/actions/runs/" + report["github_run_id"])
                     assert page.locator("#raw").evaluate("a => a.href") == origin + f"results/web-reads/{name}.json"
-                    for width in (1280, 1060, 760, 591, 390, 320):
+                    for width in (1280, 1060, 1059, 760, 591, 590, 390, 320):
                         page.set_viewport_size({"width": width, "height": 900})
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                         assert page.locator(".runs a").evaluate_all(

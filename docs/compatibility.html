@@ -73,9 +73,9 @@ summary {font-weight:650; cursor:pointer}
 details p {max-width:78ch}
 #count,footer {color:var(--quiet)}
 [hidden] {display:none!important}
-@media(min-width:591px) and (max-width:1059px) {
+@media(min-width:591px) {
   .runs {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .runs a:first-child:nth-last-child(odd) {grid-column:1/-1}
+  .runs a:where(:first-child:nth-last-child(odd)) {grid-column:1/-1}
 }
 @media(min-width:1060px) {
   .runs {grid-template-columns:repeat(12,minmax(0,1fr))}
