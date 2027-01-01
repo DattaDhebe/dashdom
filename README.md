@@ -30,6 +30,8 @@ dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike
 ```
 
 Add `--no-js` and the result stays at `Loading timetable…`. [Compare both CLI and agent replies](docs/results/launch/train/windows-x64.json).
+[See why the result once disappeared](docs/TRAIN_RESULT.md) · [Windows walkthrough](docs/WINDOWS_TRAIN.md)
+
 Choose a graphical browser for screenshots, layout, canvas or interactions that depend on pixel positions.
 
 [Connect an agent](#connect-your-agent) · [Compatibility](#website-compatibility) · [Benchmarks](#benchmarks) · [Install guide](docs/INSTALL.md) · [Source](src/) · [Interactive demo](https://dattadhebe.github.io/dashdom/)
@@ -64,13 +66,25 @@ dashdom navigate https://dattadhebe.github.io/dashdom/reading.html --no-js --ext
 Read each `href` from `elements`. Omit `--no-js` for links added by scripts.
 [CLI and MCP reference](docs/SPEC.md) · [Crawl guide](docs/CRAWLING.md) · [Python and Node](integrations/clients/)
 
+### Does this page need JavaScript?
+
+The [optional workflow](integrations/dashdom/README.md) compares one approved
+page with its original HTML. Run from this checkout with v2.1.1 on PATH.
+
+```sh
+python -B integrations/dashdom/needs_javascript.py --approved-example train
+```
+
+The result is `observed_only_after_scripts`. For a positive static control,
+use `--approved-example install`. Treat a blocked or failed read as inconclusive.
+
 ## Website compatibility
 
 | Question | What was measured |
 | --- | --- |
 | Does the agent get the expected text? | [v2.1.1 passed 64/64](docs/results/v2.1.1/) on eight URLs, two read modes and four rounds. Five URLs are DashDOM documentation. |
 | Does that generalize to other sites? | The separate [100-page audit](docs/results/web-reads/) reports successful, partial and failed reads. It does not establish 90% compatibility. |
-| Can I use Playwright? | [116/117 operations](docs/results/release-windows/v2.1.1/playwright.json) passed in Python and Node on Windows. The bridge withholds protected attributes. [Supported operations](integrations/cdp/PLAYWRIGHT.md) |
+| Can I use Playwright? | [116/117 operations](docs/results/release-windows/v2.1.1/playwright.json) passed in Python and Node on Windows. The bridge withholds protected attributes. [Supported operations](integrations/cdp/PLAYWRIGHT.md) · [20 separate development checks](docs/results/launch/playwright/) |
 
 ## Stable CLI and MCP
 
@@ -133,6 +147,8 @@ python -B scripts/compare_windows_releases.py --readme README.md
 [Build and test](docs/DEVELOPMENT.md) · [Release checks and worked examples](docs/PROJECT_NOTES.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contribute and support
+
+[Contribution guide](CONTRIBUTING.md) · [Starter cases](docs/STARTER_ISSUES.md) · [Use the extraction action](examples/action-consumer/)
 
 [Report a small reproducible example](https://github.com/DattaDhebe/dashdom/issues/new)
 with fictional data. [Sponsor](https://github.com/sponsors/DattaDhebe) · [Brave Rewards](https://github.com/DattaDhebe#brave-rewards)

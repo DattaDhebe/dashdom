@@ -339,6 +339,10 @@ pub(crate) struct Access {
 }
 
 impl Access {
+    pub(crate) fn compares_static(&self) -> bool {
+        self.extract.as_ref().is_some_and(|e| e.compare_static)
+    }
+
     fn allows_path(&self, url: &Url) -> bool {
         if paths::allows(self.path_prefix.as_deref(), url) {
             return true;
@@ -525,6 +529,7 @@ async fn visit(
     let html = read_bounded_body(response, true).await?;
     drop(permit);
     if let Some(js) = &access.scripts {
+        let mut excluded = false;
         if let Some(extraction) = access.extract.as_ref().filter(|e| e.compare_static) {
             // Drop the control tree before constructing the script runtime.
             // Both reads use one response, one set of headers and one request.
@@ -537,6 +542,7 @@ async fn visit(
                 script_candidates,
                 initialized: false,
             });
+            excluded = blocked;
             if blocked && access.button.is_some() {
                 return Err(invalid("script excluded by document policy"));
             }
@@ -546,6 +552,9 @@ async fn visit(
             .recover_scripts
             .then(|| Arc::new(std::sync::Mutex::new(ScriptIssues::default())));
         page_network.script_issues = issues.clone();
+        if excluded {
+            crate::script::SourceIssue::Blocked.record(&page_network);
+        }
         let loaded = Browser::from_crawl(
             page_network,
             crate::network::ResponseBody {

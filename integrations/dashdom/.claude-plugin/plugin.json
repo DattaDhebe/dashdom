@@ -1,7 +1,7 @@
 {
   "name": "dashdom",
   "version": "2.1.1",
-  "description": "Browse pages, fill forms and extract text with a local DashDOM installation.",
+  "description": "Check whether a page needs JavaScript, extract text and work with controls using local DashDOM.",
   "author": {
     "name": "Datta Dhebe",
     "url": "https://github.com/DattaDhebe"

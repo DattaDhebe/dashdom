@@ -406,6 +406,24 @@ impl Network {
         if let Some(event) = &mut event {
             event.finish(response.as_ref().ok().map(|reply| reply.status));
         }
+        // A comparison must not treat a caught fetch/XHR failure as proof
+        // that the result is static or absent. This is only diagnostic for
+        // opt-in comparisons with script recovery, never a retry.
+        if self.script_issues.is_some() && self.crawl.as_ref().is_some_and(|a| a.compares_static())
+        {
+            use crate::script::SourceIssue;
+            match &response {
+                Err(error) => {
+                    SourceIssue::classify(error)
+                        .unwrap_or(SourceIssue::Failed)
+                        .record(self);
+                }
+                Ok(reply) if reply.status >= 400 => {
+                    SourceIssue::Failed.record(self);
+                }
+                _ => {}
+            }
+        }
         response.map(|reply| (reply, info))
     }
 

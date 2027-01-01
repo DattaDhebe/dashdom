@@ -252,7 +252,10 @@ jobs:
         if: matrix.os != 'macos-15-intel'
       - name: Check both train replies and the recorded v2.1.1 homepage
         if: matrix.os == 'ubuntu-24.04'
-        run: python -B scripts/check_home.py --dashdom target/release/dashdom
+        run: |
+          python -B scripts/check_home.py --dashdom target/release/dashdom
+          python -B scripts/check_contributing.py
+          python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom --development
       - name: Verify scripted navigation and theme selection in the installed Rust Book
         if: matrix.os == 'ubuntu-24.04'
         run: |
