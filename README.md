@@ -406,19 +406,28 @@ the original answers, including the desktop bundle link shown before
 the download page changed. After the update, the same binary passed
 [all 64 checks again](docs/results/mcp-reads/v2.1.1-updated.json) with the
 new bundle version as the only change to the expected answers.
-Only DashDOM ran again. The [document API build](docs/results/document-256471c/mcp.json),
-[startup optimization](docs/results/page-startup/),
-[HTML parser build](docs/results/jquery/mcp.json),
-[callback fix](docs/results/jquery/ready-mcp.json),
-[interval and frame build](docs/results/scheduled-callbacks/mcp.json) and
-[Angular and Lit build](docs/results/framework-clients/mcp.json)
-each retained all 64 passes.
+Only DashDOM ran again. On 1 January 2027, development build
+[`077ed44`](docs/results/blob-reads/mcp.json) also passed **64/64**
+with that same schedule and updated bundle link.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Reading a timetable from binary data
+
+Development build `077ed44` reads **京都 Express / 16:25 / 7** from
+both a text feed and a 20-byte binary feed. It also previews a ticket
+created in memory. The previous build passed only the text check.
+Chrome, Edge, Firefox and WebKit passed all three local checks.
+
+[![A binary timetable has a marker, flags, time, platform, UTF-8 title and checksum. DashDOM preserves all 20 bytes.](assets/timetable-bytes.svg)](docs/results/blob-reads/)
+
+[See the browser results](docs/results/blob-reads/#browser-comparison) ·
+[Repeat the tests](docs/results/blob-reads/#reproduce) ·
+[Blob and object URL limits](docs/SPEC.md#blobs-and-object-urls)
 
 ### Loading data with Angular and updating a Lit template
 
@@ -472,7 +481,8 @@ original HTML. The broader website compatibility target remains unverified.
 
 GNU moved from an access error to a clean match. Ubuntu and Hindi
 Wikipedia moved from partial matches to timeouts. Each run used fresh
-responses. The [Angular and Lit](docs/results/framework-clients/),
+responses. The [binary timetable](docs/results/blob-reads/),
+[Angular and Lit](docs/results/framework-clients/),
 [Vue](docs/results/scheduled-callbacks/),
 [Rust Book](docs/results/document-256471c/) and [jQuery](docs/results/jquery/)
 tests use fixed files to isolate changes in how DashDOM runs JavaScript.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Preserve original bytes for Fetch and XMLHttpRequest reads, including
+  embedded zeros and invalid UTF-8. Fetch responses support `bytes()`,
+  `arrayBuffer()` and `blob()`. Scripts can use `for await` on readable
+  streams and opt out of cancellation on early exit.
+- Add [Blob and document-local object URLs](docs/SPEC.md#blobs-and-object-urls)
+  with slicing, revocation and single-range GETs. The
+  [binary timetable and ticket preview](docs/results/blob-reads/) now
+  pass alongside the text control.
+
 - Page scripts can inspect a limited set of response headers through
   Fetch and XMLHttpRequest. Both [Angular HTTP backends](docs/results/framework-clients/)
   now return the expected timetable after a lazy import.

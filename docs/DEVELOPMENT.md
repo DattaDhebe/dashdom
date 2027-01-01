@@ -172,6 +172,7 @@ python -B scripts/check_frameworks.py target/release/dashdom target/framework-la
 python -B scripts/check_spa_builds.py target/release/dashdom --build
 python -B scripts/check_angular_http.py target/release/dashdom
 python -B scripts/check_lit.py target/release/dashdom target/framework-lab
+python -B scripts/check_blob_reads.py target/release/dashdom
 ```
 
 The [React and Vue check](../scripts/check_frameworks.py) tests mount,
@@ -181,6 +182,12 @@ test a client-side update and history change. All four apps check event
 order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
+
+The [binary read checks](results/blob-reads/) use a local server and
+require no npm packages. They compare the same timetable in text and
+binary form and verify a ticket preview after a click. Add
+`--chrome PATH --all-browsers` to include Chrome, Edge, Playwright
+Firefox and WebKit. Use `--output PATH` for a new report.
 
 The [Angular HTTP and Lit checks](results/framework-clients/) run
 separately. The Angular check reuses the installed SPA compiler to

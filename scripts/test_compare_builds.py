@@ -25,6 +25,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("scheduled-callbacks", "paired", "before", "after"),
             ("framework-clients", "paired", "angular-before", "angular-after"),
             ("framework-clients", "paired", "lit-before", "lit-after"),
+            ("blob-reads", "paired", "before", "after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):

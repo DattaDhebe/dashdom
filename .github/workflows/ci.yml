@@ -136,6 +136,10 @@ jobs:
           python -B scripts/test_angular_http.py
           python -B scripts/test_check_lit.py
           python -B scripts/test_blob_reads.py
+          python -B scripts/check_blob_reads.py --all-browsers --verify docs/results/blob-reads/before.json docs/results/blob-reads/after.json
+          python -B scripts/render_timetable_bytes.py --check
+          python -B benchmarks/compat/scale.py --sha256 0c94ef0a1d73bff100cb3437d9d53d22db8a6c7bc136deb75ffdb57fa55088b8 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/blob-reads/script-500.json
+          python -B integrations/cdp/matrix/results.py docs/results/blob-reads/playwright.json --require-target
           python -B scripts/test_framework_references.py
           python -B scripts/check_framework_references.py --verify docs/results/framework-clients/references.json
           python -B scripts/check_angular_http.py --verify docs/results/framework-clients/angular-before.json docs/results/framework-clients/angular-after.json

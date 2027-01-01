@@ -4,6 +4,17 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 077ed44](docs/results/blob-reads/) passed all three local
+timetable and ticket checks, up from one on a054d0f. Chrome, Edge,
+Firefox and WebKit also passed all three. DashDOM now preserves binary
+response bytes, supports document-local Blob URLs and can iterate
+readable streams asynchronously. It retained **64/64 public MCP reads**,
+987/987 URL cases and 116/117 operations in each Playwright client.
+The [500-tab run](docs/results/blob-reads/script-500.json) passed with
+910.3 MiB at the highest combined working set sample. The
+[paired timings](docs/results/blob-reads/#timing-and-private-memory)
+showed no clear speed change. The local checks add no public-site credit.
+
 [Build a054d0f](docs/results/framework-clients/) passed all five local
 Angular and Lit workflows, up from one on 6b82827. Chrome 159 passed
 all five, as did [Edge, Firefox and WebKit](docs/results/framework-clients/#browser-comparison).
