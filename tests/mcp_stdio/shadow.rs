@@ -357,3 +357,161 @@ async fn retargets_focus_and_click_and_drops_focus_on_disconnection() {
     )
     .await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn slotchange_coalesces_edits_and_bubbles_only_inside_the_shadow_tree() {
+    super::mutation_observers::check(
+        r#"
+        const shadow = root.attachShadow({mode:"open"}), log = [];
+        shadow.innerHTML = "<div><slot></slot></div>";
+        const slot = shadow.querySelector("slot");
+        queueMicrotask(() => {
+            document.addEventListener("slotchange", () => log.push("document"), true);
+            root.addEventListener("slotchange", () => log.push("host"));
+            slot.addEventListener("slotchange", event => {
+                log.push("slot", event instanceof Event, event.target === slot,
+                    event.currentTarget === slot, event.bubbles, event.composed, event.cancelable,
+                    slot.assignedNodes().map(node => node.textContent));
+            });
+            shadow.addEventListener("slotchange", event => {
+                const path = event.composedPath();
+                log.push("shadow", event.target === slot, event.currentTarget === shadow,
+                    path.length === 3 && path[0] === slot && path[2] === shadow);
+            });
+            root.append("new");
+            right.remove();
+            root.prepend("first");
+            log.push("sync");
+            queueMicrotask(() => done(log));
+        });
+        "#,
+        json!([
+            "sync",
+            "slot",
+            true,
+            true,
+            true,
+            true,
+            false,
+            false,
+            ["first", "start", "new"],
+            "shadow",
+            true,
+            true,
+            true
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn slotchange_follows_observers_and_reentrant_changes_wait_for_a_new_microtask() {
+    super::mutation_observers::check(
+        r#"
+        const shadow = root.attachShadow({mode:"open"}), log = [];
+        shadow.innerHTML = "<slot></slot>";
+        const slot = shadow.firstChild;
+        queueMicrotask(() => {
+            const observer = new MutationObserver(rows => log.push("observer", rows.length));
+            observer.observe(root, {childList:true});
+            let deliveries = 0;
+            slot.addEventListener("slotchange", () => {
+                log.push("change", slot.assignedNodes().length);
+                if (++deliveries === 1) right.remove();
+            });
+            root.append("third");
+            log.push("sync");
+            queueMicrotask(() => {
+                log.push("marker");
+                queueMicrotask(() => done(log));
+            });
+        });
+        "#,
+        json!(["sync", "observer", 1, "change", 3, "marker", "observer", 1, "change", 2]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn slotchange_reaches_both_slots_when_a_child_moves_into_a_closed_tree() {
+    super::mutation_observers::check(
+        r#"
+        const other = document.createElement("section"), log = [];
+        document.body.append(other);
+        left.slot = "title";
+        const open = root.attachShadow({mode:"open"}), closed = other.attachShadow({mode:"closed"});
+        open.innerHTML = closed.innerHTML = '<slot name="title"></slot>';
+        const source = open.firstChild, destination = closed.firstChild;
+        queueMicrotask(() => {
+            source.addEventListener("slotchange", () => log.push("source", source.assignedNodes().length));
+            closed.addEventListener("slotchange", event => log.push("destination",
+                event.target === destination, destination.assignedElements()[0] === left));
+            other.addEventListener("slotchange", () => log.push("host"));
+            log.push(left.assignedSlot === source);
+            other.appendChild(left);
+            log.push(left.parentNode === other, left.assignedSlot === null);
+            queueMicrotask(() => done(log));
+        });
+        "#,
+        json!([true, true, true, "source", 0, "destination", true, true]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn slotchange_tracks_assignment_names_and_ignores_unrelated_edits() {
+    super::mutation_observers::check(
+        r#"
+        left.slot = "title";
+        const shadow = root.attachShadow({mode:"open"}), log = [];
+        shadow.innerHTML = '<slot name="title">Fallback</slot><slot name="unused"></slot>';
+        const slot = shadow.firstChild;
+        queueMicrotask(() => {
+            shadow.addEventListener("slotchange", event =>
+                log.push(event.target === slot, event.target.assignedElements().length));
+            left.firstChild.data = "changed";
+            left.append(document.createElement("span"));
+            left.setAttribute("data-note", "unrelated");
+            left.slot = "title";
+            root.append(document.createComment("not assignable"));
+            right.remove();
+            slot.append("hidden fallback");
+            queueMicrotask(() => {
+                log.push("rename");
+                slot.name = "heading";
+                queueMicrotask(() => {
+                    log.push("assign");
+                    left.slot = "heading";
+                    queueMicrotask(() => done(log));
+                });
+            });
+        });
+        "#,
+        json!(["rename", true, 0, "assign", true, 1]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn slotchange_ignores_failed_edits_and_continues_after_a_listener_exception() {
+    super::mutation_observers::check(
+        r#"
+        const shadow = root.attachShadow({mode:"open"}), log = [];
+        shadow.innerHTML = "<slot></slot>";
+        const slot = shadow.firstChild;
+        queueMicrotask(() => {
+            slot.addEventListener("slotchange", () => { throw new Error("listener failed"); });
+            slot.addEventListener("slotchange", () => log.push("second"));
+            shadow.onslotchange = () => log.push("root");
+            log.push(failure(() => root.append(left, root)) !== "none");
+            queueMicrotask(() => {
+                log.push(slot.assignedNodes().length);
+                left.remove();
+                queueMicrotask(() => done(log));
+            });
+        });
+        "#,
+        json!([true, 2, "second", "root"]),
+    )
+    .await;
+}

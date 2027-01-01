@@ -954,7 +954,18 @@ impl PageLoop {
                             .unwrap()
                             .access(&scope, &op, index, key, value)
                     }
-                    _ => state.dom.lock().unwrap().call(&op, index, &key, &value),
+                    _ => {
+                        let mut dom = state.dom.lock().unwrap();
+                        let edit = dom.slot_edit(&op, index, &key, &value);
+                        let result = dom.call(&op, index, &key, &value);
+                        if let (Some(edit), Ok(value)) = (edit, &result) {
+                            let slots = edit.signals(&dom);
+                            if !slots.is_empty() {
+                                return json!({"result":value,"slots":slots}).to_string();
+                            }
+                        }
+                        result
+                    }
                 };
                 host_reply(result)
             },

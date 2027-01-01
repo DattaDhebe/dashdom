@@ -2,7 +2,7 @@
 // to this closure. Host calls carry data, never interpolated source code.
 (host, locationJSON, language, javascript, observing, recordConsole, recordException) => {
     "use strict";
-    const parse = JSON.parse, stringify = JSON.stringify;
+    const parse = JSON.parse, stringify = JSON.stringify, hasOwn = Object.hasOwn;
     // Keep host refusals and quota errors fatal when they propagate through
     // a module's top-level await. A page can still catch its own rejection.
     const refusals = recordException && new WeakSet();
@@ -35,6 +35,11 @@
         if (adjust) adjust();
         if (op === "frameWrite" && reply.result?.[2]) frameRecords(reply.result[2]);
         if (commit) commit();
+        if (hasOwn(reply, "slots")) {
+            pendingSlots ??= new Set();
+            for (const id of reply.slots) pendingSlots.add(id);
+            queueDelivery();
+        }
         if (frames) frames();
         if (react) react();
         return reply.result;
@@ -144,17 +149,18 @@
         "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput",
         "oncancel", "onclose", "onbeforetoggle", "ontoggle"];
     const listeners = new WeakMap();
-    // Only the browser's own startup events can recover a listener. Never
+    // Keep listener recovery local to browser-generated notifications. Never
     // inspect a page-defined error name, message or stack in this path.
-    let readinessEvent = null;
+    let readinessEvent = null, slotEvent = null;
     const prototypeOf = Object.getPrototypeOf;
-    const ordinaryError = recordException && Set.prototype.has.bind(new Set([Error.prototype, TypeError.prototype,
+    const ordinaryError = Set.prototype.has.bind(new Set([Error.prototype, TypeError.prototype,
         ReferenceError.prototype, SyntaxError.prototype, RangeError.prototype,
         URIError.prototype, EvalError.prototype]));
     function listenerFailed(event, error) {
         // A timer may dispatch a synthetic event. Its listener's exception
         // must not become a recoverable timer error as it bubbles out.
         if (inScheduledCallback && error && typeof error === "object") refusal(error);
+        if (event === slotEvent && error && ordinaryError(prototypeOf(error)) && !isRefusal?.(error)) return;
         if (event !== readinessEvent || !recordException || !error ||
             !ordinaryError(prototypeOf(error)) || !recordException(error)) throw error;
     }
@@ -806,8 +812,18 @@
         }
         return records;
     }
+    let pendingSlots = null;
+    function queueDelivery() {
+        if (deliveryQueued) return;
+        deliveryQueued = true;
+        queueMicrotask(deliverMutations);
+    }
     function deliverMutations() {
         deliveryQueued = false;
+        // Snapshot both queues before callbacks. A callback's edits must
+        // schedule their own notification even if they touch the same slot.
+        const slots = pendingSlots;
+        pendingSlots = null;
         const batch = [...pendingObservers];
         pendingObservers.clear();
         for (const state of batch) {
@@ -817,6 +833,12 @@
                 try { state.callback.call(state.observer, records, state.observer); }
                 catch (error) { if (error?.name === "InternalError") throw error; }
             }
+        }
+        if (slots) for (const id of slots) {
+            const slot = node(id);
+            slotEvent = new Event("slotchange", {bubbles:true});
+            try { EventTarget.prototype.dispatchEvent.call(slot, slotEvent); }
+            finally { slotEvent = null; }
         }
     }
     class MutationObserver {
@@ -908,10 +930,7 @@
             queuedRecords = count;
             queuedNodes = refs;
             queuedText = text;
-            if (additions.length && !deliveryQueued) {
-                deliveryQueued = true;
-                queueMicrotask(deliverMutations);
-            }
+            if (additions.length) queueDelivery();
         };
     }
     function mutationChildren(parent) { return invoke("mutationChildren", parent[nodeId]).map(node); }
@@ -1889,6 +1908,8 @@
     // Libraries detect native events with e.g. "onclick" in element.
     for (const name of handlerNames)
         Object.defineProperty(Element.prototype, name, {value:undefined, writable:true, configurable:true});
+    for (const proto of [Element.prototype, ShadowRoot.prototype])
+        Object.defineProperty(proto, "onslotchange", {value:null, writable:true, configurable:true});
     // String entries only. Preserve duplicate fields and their document order.
     const validationMessages = new WeakMap(), validityStates = new WeakMap(), validityFields = new WeakMap();
     const editedByUser = new WeakSet();

@@ -9,6 +9,7 @@ mod overview;
 pub(crate) use history::{location_fields, History};
 mod select;
 mod semantics;
+mod slots;
 mod structure;
 mod styles;
 mod table;

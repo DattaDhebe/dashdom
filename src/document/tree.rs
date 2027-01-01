@@ -42,6 +42,14 @@ impl HostFragments {
         Some((root, self.hosts.get(&root)?.parsed_mode?))
     }
 
+    pub(super) fn root_for(&self, host: NodeId) -> Option<NodeId> {
+        self.contents.get(&host).copied()
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.contents.is_empty()
+    }
+
     pub(super) fn roots(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.hosts.keys().copied()
     }
@@ -89,6 +97,20 @@ fn shadow_host(el: ElementRef<'_>) -> bool {
                     | "font-face-name"
                     | "missing-glyph"
             )))
+}
+
+pub(super) fn child_indices(op: &str, key: &str, value: &str) -> Result<Vec<usize>, String> {
+    if op != "editChildren" {
+        return Ok(vec![key.parse().map_err(|_| "invalid child")?]);
+    }
+    if value.len() > 65536 || !matches!(key, "append" | "prepend" | "replace") {
+        return Err("invalid child list".into());
+    }
+    let indices: Vec<usize> = serde_json::from_str(value).map_err(|_| "invalid child list")?;
+    if indices.len() > 4096 {
+        return Err("too many children".into());
+    }
+    Ok(indices)
 }
 
 impl Dom {
@@ -536,20 +558,8 @@ impl Dom {
         if !target.value().is_element() && !target.value().is_fragment() {
             return Err("invalid hierarchy".into());
         }
-        let (action, indices): (&str, Vec<usize>) = if op == "editChildren" {
-            if value.len() > 65536 || !matches!(key, "append" | "prepend" | "replace") {
-                return Err("invalid child list".into());
-            }
-            (
-                key,
-                serde_json::from_str(value).map_err(|_| "invalid child list")?,
-            )
-        } else {
-            (op, vec![key.parse().map_err(|_| "invalid child")?])
-        };
-        if indices.len() > 4096 {
-            return Err("too many children".into());
-        }
+        let action = if op == "editChildren" { key } else { op };
+        let indices = child_indices(op, key, value)?;
         let sibling = if matches!(action, "before" | "replaceChild") {
             let index = value.parse::<usize>().map_err(|_| "invalid sibling")?;
             let sibling = *self.nodes.get(index).ok_or("invalid sibling")?;
