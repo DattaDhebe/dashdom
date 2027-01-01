@@ -94,6 +94,8 @@ python -B benchmarks/compat/test_launch_pilot.py -v
 python -B benchmarks/compat/test_pilot_journal.py -v
 python -B benchmarks/compat/test_lightpanda_control.py -v
 python -B benchmarks/compat/test_pilot_lp_source.py -v
+python -B benchmarks/compat/test_pilot_examples.py -v
+python -B benchmarks/compat/test_preflight_scripted.py -v
 python -B benchmarks/compat/pilot_lp_source.py --check docs/results/launch/pilot-control/selenium.jsonl
 python -B benchmarks/compat/launch_pilot.py --practice
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot
