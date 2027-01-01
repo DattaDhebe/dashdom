@@ -44,6 +44,19 @@ select {font:inherit; color:inherit; background:var(--ink); border:1px solid var
   .track {order:1; flex-basis:100%}
 }
 .note {font-size:.94rem; color:var(--muted); margin-top:.8rem}
+table {width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums}
+caption {text-align:left; padding:1rem 0 .3rem; color:var(--muted)}
+th,td {padding:.52rem .65rem; border-bottom:1px solid var(--rule); text-align:right}
+th:first-child {text-align:left; padding-left:0}
+tbody th {font-weight:500}
+thead th:not(:first-child),td {white-space:nowrap}
+td {width:17%; color:var(--accent)}
+.miss {background:#ffe2c0; color:#76300b; font-weight:700}
+tfoot {font-weight:700}
+@media (max-width:32rem) {
+  table {font-size:.83rem}
+  th,td {padding:.48rem .22rem}
+}
 details {border-bottom:1px solid var(--rule)}
 summary {padding:.95rem 0; cursor:pointer}
 summary strong {color:var(--accent)}
@@ -64,7 +77,7 @@ footer {margin-top:2rem; border-top:1px solid var(--rule)}
   <p>The v2.1.1 Windows release passed all 64 reads, up from 52 in v2.1.0. Two pages accounted for every change.
   The other six returned the expected answers in both builds.</p>
   <div class="labels"><label for="mode">Successful reads</label>
-    <select id="mode">
+    <select id="mode" aria-controls="scores reads">
       <option value="all">All checks</option>
       <option value="md">Markdown phrases</option>
       <option value="css">First CSS match</option>
@@ -80,6 +93,36 @@ footer {margin-top:2rem; border-top:1px solid var(--rule)}
 <p class="note">Eight URLs × two checks × four rounds. Five URLs belong to DashDOM’s own
 documentation, including two language variants. This sample measures accuracy on 16 specific
 checks. It cannot establish overall web compatibility or browser speed.</p>
+<h2 id="by-url">DashDOM results by URL</h2>
+<p>On 1 January 2027, the <a href="v2.1.1-2027-01-01.json">Windows v2.1.1 release</a> and
+<a href="../blob-reads/mcp.json">development build 077ed44</a> passed the same 64 checks.
+The earlier v2.1.0 run missed eight reads on the author list and four on the train search.</p>
+<table id="reads">
+  <caption>Successful reads · <a href="#mode" id="selection">All checks</a></caption>
+  <thead><tr><th scope="col">Page</th><th scope="col">v2.1.0</th><th scope="col">v2.1.1</th><th scope="col">077ed44</th></tr></thead>
+  <tbody>
+    <tr data-case="quotes"><th scope="row"><a href="https://quotes.toscrape.com/js/">JavaScript author list</a></th>
+      <td data-md="0" data-css="0" class="miss">0/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="routes"><th scope="row"><a href="https://dattadhebe.github.io/dashdom/routes.html?features=bike&amp;features=step-free">Filtered train search</a></th>
+      <td data-md="0" data-css="4" class="miss">4/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="example"><th scope="row"><a href="https://example.com/">Example Domain</a></th>
+      <td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="timetable"><th scope="row"><a href="https://dattadhebe.github.io/dashdom/reading.html">Timetable</a></th>
+      <td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="iana"><th scope="row"><a href="https://www.iana.org/help/example-domains">IANA example domains</a></th>
+      <td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="locale"><th scope="row"><a href="https://dattadhebe.github.io/dashdom/reading.html?lang=es">Transfer guide in Spanish</a></th>
+      <td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="install"><th scope="row"><a href="https://dattadhebe.github.io/dashdom/install.html?method=pip&amp;lang=es">Installation tip in Spanish</a></th>
+      <td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+    <tr data-case="agent"><th scope="row"><a href="https://dattadhebe.github.io/dashdom/agents.html?agent=desktop">Desktop agent download</a></th>
+      <td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td><td data-md="4" data-css="4">8/8</td></tr>
+  </tbody>
+  <tfoot><tr><th scope="row">Total</th><td data-md="24" data-css="28" class="miss">52/64</td><td data-md="32" data-css="32">64/64</td><td data-md="32" data-css="32">64/64</td></tr></tfoot>
+</table>
+<p class="note">Each round checks a Markdown answer and the first CSS match. The January runs
+used the v2.1.1 desktop link. The original runs in the chart used the v2.1.0 link.
+The other expected answers, the URLs and the four-round schedule stayed the same.</p>
 <h2>What changed</h2>
 <details open>
   <summary><strong>JavaScript author list</strong><span>0/8 → 8/8</span></summary>
@@ -105,7 +148,7 @@ checks. It cannot establish overall web compatibility or browser speed.</p>
   the <a href="../../agents.html?agent=desktop">desktop agent download</a>.</p>
 </details>
 <h2>How the checks worked</h2>
-<p>At 12:43 UTC we ran the v2.1.0 Windows binary and Lightpanda Cloud in alternating
+<p>On 31 December 2026 at 12:43 UTC we ran the v2.1.0 Windows binary and Lightpanda Cloud in alternating
 order. At 13:02 UTC we repeated the same schedule with the DashDOM development binary alone.
 At 16:08 UTC the <a href="https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1">published v2.1.1 ZIP</a>
 matched all 64 original expectations. Each run used MCP 2025-06-18 with four rounds and no retries.
@@ -137,12 +180,20 @@ The earlier CSV covers v2.1.0, development and Lightpanda. Blank sizes indicate 
 const mode = document.getElementById("mode");
 function updateScores() {
   const total = mode.value === "all" ? 64 : 32;
+  const passes = item => mode.value === "all"
+    ? Number(item.dataset.md) + Number(item.dataset.css)
+    : Number(item.dataset[mode.value]);
   for (const row of document.querySelectorAll("#scores .row")) {
-    const count = mode.value === "all"
-      ? Number(row.dataset.md) + Number(row.dataset.css)
-      : Number(row.dataset[mode.value]);
+    const count = passes(row);
     row.querySelector("strong").textContent = count + "/" + total;
     row.querySelector("i").style.width = (count * 100 / total) + "%";
+  }
+  document.getElementById("selection").textContent = mode.options[mode.selectedIndex].textContent;
+  for (const cell of document.querySelectorAll("#reads td")) {
+    const size = cell.closest("tfoot") ? total : total / 8;
+    const count = passes(cell);
+    cell.textContent = count + "/" + size;
+    cell.classList.toggle("miss", count < size);
   }
 }
 mode.addEventListener("change", updateScores);

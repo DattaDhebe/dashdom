@@ -406,11 +406,12 @@ the original answers, including the desktop bundle link shown before
 the download page changed. After the update, the same binary passed
 [all 64 checks again](docs/results/mcp-reads/v2.1.1-updated.json) with the
 new bundle version as the only change to the expected answers.
-Only DashDOM ran again. On 1 January 2027, development build
-[`077ed44`](docs/results/blob-reads/mcp.json) also passed **64/64**
-with that same schedule and updated bundle link.
+Only DashDOM ran again. On 1 January 2027, the
+[v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
+and [development build `077ed44`](docs/results/blob-reads/mcp.json)
+each passed **64/64** on that schedule with the updated link.
 
-[Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
+[Compare scores by URL](https://dattadhebe.github.io/dashdom/results/mcp-reads/#by-url) ·
 [v2.1.1 outcomes](docs/results/mcp-reads/v2.1.1.json) ·
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·

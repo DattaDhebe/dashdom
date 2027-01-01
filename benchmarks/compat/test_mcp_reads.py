@@ -1,11 +1,13 @@
 """Offline checks for the public MCP accuracy rerun."""
 from collections import Counter
+import csv
 import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mcp_reads as reads
@@ -44,6 +46,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
+            (reads.RESULTS / "v2.1.1-2027-01-01.json", "2.1.1", native),
             (development / "mcp.json", "2.1.1", candidate["sha256"]),
             (startup / "mcp.json", "2.1.1", optimized["sha256"]),
             (jquery / "mcp.json", "2.1.1", parser),
@@ -75,6 +78,40 @@ class Checks(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(row["text_bytes"], len(cases[key]["expected_text"].encode()))
                     passed[mode] += 1
                 self.assertEqual(passed, {"md": 32, "css": 32})
+
+    def test_by_url_table_matches_the_three_runs_in_both_modes(self):
+        root = reads.RESULTS
+        with (root / "observations.csv").open(encoding="utf-8", newline="") as source:
+            original = [row for row in csv.DictReader(source) if row["v210_result"] == "pass"]
+        counts = [Counter((row["case"], row["mode"]) for row in original)]
+        for path in (root / "v2.1.1-2027-01-01.json", root.parent / "blob-reads/mcp.json"):
+            report = json.loads(path.read_bytes())
+            self.assertTrue(report["start"].startswith("2027-01-01T"))
+            counts.append(Counter((row["case"], row["mode"]) for row in report["observations"]
+                                  if row["result"] == "pass"))
+
+        page = (root / "index.html").read_text(encoding="utf-8")
+        start = page.index('<table id="reads">')
+        table = ElementTree.fromstring(page[start:page.index("</table>", start) + len("</table>")])
+        self.assertEqual([cell.text for cell in table.findall("thead/tr/th")],
+                         ["Page", "v2.1.0", "v2.1.1", "077ed44"])
+        rows = table.findall("tbody/tr")
+        self.assertCountEqual([row.attrib["data-case"] for row in rows], self.cases.keys())
+        for row in [*rows, table.find("tfoot/tr")]:
+            key = row.get("data-case")
+            if key:
+                link = row.find("th/a")
+                self.assertEqual((link.get("href"), link.text),
+                                 (self.cases[key]["url"], self.cases[key]["title"]))
+            for cell, stats in zip(row.findall("td"), counts, strict=True):
+                total = 0
+                for mode in ("md", "css"):
+                    passed = sum(stats[case, mode] for case in ([key] if key else self.cases))
+                    self.assertEqual(cell.get("data-" + mode), str(passed))
+                    total += passed
+                planned = 8 if key else 64
+                self.assertEqual(cell.text, f"{total}/{planned}")
+                self.assertEqual(cell.get("class") == "miss", total < planned)
 
     def test_matchers_reject_partial_answers(self):
         case = self.cases["quotes"]
