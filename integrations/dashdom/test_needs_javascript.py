@@ -24,6 +24,7 @@ from compat import mcp_reads
 
 BINARY = "dashdom"
 DEVELOPMENT = False
+COUNTER_SOURCE = None
 TRAIN, INSTALL = page.EXAMPLES["train"], page.EXAMPLES["install"]
 CUSTOM = ("https://example.com/sample?private=CANARY", "#result", "answer")
 PREVIEW = (b"<article>Intro</article>"
@@ -180,6 +181,21 @@ class Workflow(unittest.TestCase):
         self.assertIn("Row 7", views[1])
         self.assertNotIn(CUSTOM[2], views[1])
 
+    def test_counter_uses_element_ids_in_a_microtask(self):
+        documents = [b'<button id="buttonTarget"><span id="spanTarget"></span></button>'
+                     b'<script>queueMicrotask(() => { if (buttonTarget.contains(spanTarget)) '
+                     b'spanTarget.textContent = 0 })</script>']
+        if COUNTER_SOURCE:
+            source = COUNTER_SOURCE.read_bytes()
+            self.assertEqual(sha256(source).hexdigest(),
+                             "cd1b6b2b4cac21bf36b8e9d490ade5bfe4527e215fb8395fdf222d8ba7ad80e5")
+            documents.append(source)
+        for document in documents:
+            with self.subTest(sha256=sha256(document).hexdigest()):
+                self.verify((CUSTOM[0], "body #spanTarget:not(title)", "0"), document,
+                            "observed_only_after_scripts" if DEVELOPMENT else "absent_in_both",
+                            "javascript" if DEVELOPMENT else None)
+
     def test_absent(self):
         self.verify(CUSTOM, b"<p id=result>unrelated answer</p>", "absent_in_both", None)
 
@@ -315,6 +331,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dashdom", default="dashdom")
     parser.add_argument("--development", action="store_true")
+    parser.add_argument("--counter-source", type=Path, help="Also check the pinned offline counter HTML")
     args = parser.parse_args()
-    BINARY, DEVELOPMENT = args.dashdom, args.development
+    BINARY, DEVELOPMENT, COUNTER_SOURCE = args.dashdom, args.development, args.counter_source
     unittest.main(argv=[sys.argv[0]], verbosity=2)

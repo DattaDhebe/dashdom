@@ -931,6 +931,7 @@ impl PageLoop {
         let scope = origin.clone();
         let cookies = self.network.cookie_jar.clone();
         let observation = self.network.observing().then(|| self.network.clone());
+        let scripted = self.javascript;
         let host = Function::new(
             ctx.clone(),
             move |op: String, index: i32, key: String, value: String| {
@@ -972,11 +973,19 @@ impl PageLoop {
                     _ => {
                         let mut dom = state.dom.lock().unwrap();
                         let edit = dom.slot_edit(&op, index, &key, &value);
+                        let names = scripted && dom.edits_window_ids(&op, index, &key, &value);
                         let result = dom.call(&op, index, &key, &value);
-                        if let (Some(edit), Ok(value)) = (edit, &result) {
-                            let slots = edit.signals(&dom);
-                            if !slots.is_empty() {
-                                return json!({"result":value,"slots":slots}).to_string();
+                        if let Ok(value) = &result {
+                            let slots = edit.map(|edit| edit.signals(&dom)).unwrap_or_default();
+                            if names || !slots.is_empty() {
+                                let mut reply = json!({"result":value});
+                                if names {
+                                    reply["windowIds"] = json!(dom.window_ids());
+                                }
+                                if !slots.is_empty() {
+                                    reply["slots"] = json!(slots);
+                                }
+                                return reply.to_string();
                             }
                         }
                         result
@@ -1020,8 +1029,12 @@ impl PageLoop {
         staged.install(ctx, &host, self.network.clone(), url.clone())?;
         let install = browser_installer(ctx, &host, &self.token)?;
         let location = crate::document::location_fields(url);
-        if self.javascript && self.state.dom.lock().unwrap().has_inline_frames {
-            host.set("parserFrames", true)?;
+        if self.javascript {
+            let dom = self.state.dom.lock().unwrap();
+            host.set("windowIds", json!(dom.window_ids()).to_string())?;
+            if dom.has_inline_frames {
+                host.set("parserFrames", true)?;
+            }
         }
         install.call((
             host,

@@ -1151,6 +1151,24 @@ SVG parser modes throw `NotSupportedError`. Unknown MIME types throw
 `TypeError`. Full document editing and independent browsing contexts
 are outside this API.
 
+### Element IDs on the window
+
+In development builds a script can read a unique HTML element ID in the
+main document as `window.counter` or, when the ID is a valid identifier,
+as `counter`. For example, a page with `<output id="counter"></output>`
+can assign `counter.textContent = 0` in a microtask. Ordinary browser
+globals and script declarations take precedence. Assigning a value on
+the window shadows the element. Deleting that value exposes it again
+if the ID is still unique.
+
+The lookup follows DOM edits and ignores detached nodes, templates'
+contents, shadow trees and foreign elements. Duplicate IDs do not
+produce collections. Access by `name` and named frame lookup are outside
+this implementation. If the document exceeds 4,096 distinct HTML IDs or
+256 KiB of distinct ID text, this lookup is disabled until the document
+fits again. Use `document.getElementById` for explicit selection and
+for v2.1.1. See the [offline counter case](results/launch/pilot-control/#counter-source-separate-first-attempts).
+
 ### DOM ranges and selections
 
 A page can select text after an edit or offer a manual copy action when
