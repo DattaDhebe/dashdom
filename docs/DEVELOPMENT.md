@@ -162,14 +162,16 @@ All four browsers agreed. The broader 90% goal remains open.
 
 ## Framework fixtures
 
-For React and Vue, download the official archives into an ignored folder.
+For React, Vue and Lit, download the official archives into an ignored folder.
 The checker verifies pinned hashes and reads only the requested bundles.
 
 ```sh
 mkdir -p target/framework-lab
-npm pack --ignore-scripts --pack-destination target/framework-lab react@18.3.1 react-dom@18.3.1 vue@3.5.13
+npm pack --ignore-scripts --pack-destination target/framework-lab react@18.3.1 react-dom@18.3.1 vue@3.5.13 lit-html@3.3.3
 python -B scripts/check_frameworks.py target/release/dashdom target/framework-lab
 python -B scripts/check_spa_builds.py target/release/dashdom --build
+python -B scripts/check_angular_http.py target/release/dashdom
+python -B scripts/check_lit.py target/release/dashdom target/framework-lab
 ```
 
 The [React and Vue check](../scripts/check_frameworks.py) tests mount,
@@ -179,6 +181,14 @@ test a client-side update and history change. All four apps check event
 order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
+
+The [Angular HTTP and Lit checks](results/framework-clients/) run
+separately. The Angular check reuses the installed SPA compiler to
+compare plain fetch and both `HttpClient` backends. The Lit check
+loads the production ES module and verifies a button update in place.
+Both accept `--chrome PATH` for a local reference run and `--output PATH`
+for a new JSON report. Run `python -B scripts/render_framework_clients.py --check`
+to verify the README against the recorded comparisons.
 
 ## Measure the engine
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Page scripts can inspect a limited set of response headers through
+  Fetch and XMLHttpRequest. Both [Angular HTTP backends](docs/results/framework-clients/)
+  now return the expected timetable after a lazy import.
+- Added `TreeWalker`, `NodeFilter`, `CSS.escape()`, `hasAttributes()` and
+  `getAttributeNames()`. [Lit HTML 3.3.3](docs/results/framework-clients/#lit-html-333)
+  can render and update a template on click.
+- Added [HTML dialogs](docs/SPEC.md#html-dialogs) with focus restoration,
+  cancelable close requests and `method="dialog"` form submission. Agent
+  actions respect the top modal even with a saved control reference.
+  Closed dialogs no longer contribute snapshot text or controls.
 - Add `setInterval`, `clearInterval`, `requestAnimationFrame` and
   `cancelAnimationFrame` to page scripts. Frame callbacks share a
   monotonic clock with `performance.now()`. Canceling timers frees

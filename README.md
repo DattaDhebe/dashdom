@@ -409,8 +409,9 @@ new bundle version as the only change to the expected answers.
 Only DashDOM ran again. The [document API build](docs/results/document-256471c/mcp.json),
 [startup optimization](docs/results/page-startup/),
 [HTML parser build](docs/results/jquery/mcp.json),
-[callback fix](docs/results/jquery/ready-mcp.json) and
-[interval and frame build](docs/results/scheduled-callbacks/mcp.json)
+[callback fix](docs/results/jquery/ready-mcp.json),
+[interval and frame build](docs/results/scheduled-callbacks/mcp.json) and
+[Angular and Lit build](docs/results/framework-clients/mcp.json)
 each retained all 64 passes.
 
 [Explore the checks](https://dattadhebe.github.io/dashdom/results/mcp-reads/) ·
@@ -418,6 +419,18 @@ each retained all 64 passes.
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Loading data with Angular and updating a Lit template
+
+In development build `a054d0f`, DashDOM now reads **Platform 4 at 11:34**
+after two clicks in an Angular app. It also updates the seat count in a
+Lit template without replacing the button. With JavaScript off, the
+Lit page only says **Wait**.
+
+[![Five local workflows. DashDOM improved from one pass to five. Chrome 159 passed all five.](assets/framework-clients.svg)](docs/results/framework-clients/)
+
+[See the before and after results](docs/results/framework-clients/) ·
+[Repeat the tests](docs/results/framework-clients/#reproduce)
 
 ### Reading content after a Vue transition
 
@@ -456,7 +469,8 @@ original HTML. The broader website compatibility target remains unverified.
 
 GNU moved from an access error to a clean match. Ubuntu and Hindi
 Wikipedia moved from partial matches to timeouts. Each run used fresh
-responses. The [Vue](docs/results/scheduled-callbacks/),
+responses. The [Angular and Lit](docs/results/framework-clients/),
+[Vue](docs/results/scheduled-callbacks/),
 [Rust Book](docs/results/document-256471c/) and [jQuery](docs/results/jquery/)
 tests use fixed files to isolate changes in how DashDOM runs JavaScript.
 

@@ -23,6 +23,8 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("jquery", "paired", "baseline", "candidate"),
             ("jquery", "ready-paired", "ready-before", "ready-after"),
             ("scheduled-callbacks", "paired", "before", "after"),
+            ("framework-clients", "paired", "angular-before", "angular-after"),
+            ("framework-clients", "paired", "lit-before", "lit-after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):

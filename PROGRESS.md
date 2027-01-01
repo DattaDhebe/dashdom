@@ -4,6 +4,19 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build a054d0f](docs/results/framework-clients/) passed all five local
+Angular and Lit workflows, up from one on 6b82827. Chrome 159 passed
+all five. The new build also supports [modal dialogs](docs/SPEC.md#html-dialogs).
+It retained 64/64 MCP reads, 987/987 URL cases, the v1.0.0 client
+contract and 116/117 operations in both Playwright clients.
+The [platform and packaging checks](https://github.com/DattaDhebe/dashdom/actions/runs/53097294018)
+cover this source revision. The local workflows add no public-site credit.
+The [500-tab check](docs/results/framework-clients/script-500.json)
+passed with 905.2 MiB of combined working sets at the highest sample.
+In the [timing comparison](docs/results/framework-clients/#timing-and-private-memory),
+one schedule was slower and the other was inconclusive. Peak sampled
+private memory rose from 9.36 to 9.72 MiB.
+
 [Build 6b82827](docs/results/scheduled-callbacks/) supports intervals
 and animation frame callbacks. Vue 3.5.13 now reaches the result
 after a transition in both strict and recovery modes. The build passed

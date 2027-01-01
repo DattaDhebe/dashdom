@@ -135,6 +135,11 @@ jobs:
           python -B scripts/test_callback_reports.py
           python -B scripts/test_angular_http.py
           python -B scripts/test_check_lit.py
+          python -B scripts/check_angular_http.py --verify docs/results/framework-clients/angular-before.json docs/results/framework-clients/angular-after.json
+          python -B scripts/check_lit.py --verify docs/results/framework-clients/lit-before.json docs/results/framework-clients/lit-after.json
+          python -B scripts/render_framework_clients.py --check
+          python -B benchmarks/compat/scale.py --sha256 44cc0b8ebac33a8f8af62e1248502999e87ae85b6e93ebbab1ff9fb5c1013d2b --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/framework-clients/script-500.json
+          python -B integrations/cdp/matrix/results.py docs/results/framework-clients/playwright.json --require-target
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/test_event_stream.py
           python -B benchmarks/compat/test_dedicated_worker.py

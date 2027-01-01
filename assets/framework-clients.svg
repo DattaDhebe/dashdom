@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 412" role="img" aria-labelledby="title desc">
+<title id="title">Local framework workflows passed</title>
+<desc id="desc">DashDOM passed 1/5 before and 5/5 after. Chrome 159 passed 5/5.
+Checks indicate a pass and crosses indicate a failure. The Angular tests read a timetable.
+The Lit tests render text and update a seat count. New passes include HttpClient · XHR, HttpClient · Fetch, Render text, Add seat on click.</desc>
+<style>
+:root{--paper:#faf6eb;--ink:#0b343a;--muted:#436265;--rule:#c2d1cb;--accent:#067164;
+       --focus:#d9eee3;--mark:#fffdf5;--miss:#a53e15;--route:#799f98;--signal:#db661b}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#092f35;--ink:#fff6e2;--muted:#c1d9d4;--rule:#355a5d;--accent:#81ead3;
+         --focus:#13484a;--mark:#083239;--miss:#ffaf65;--route:#70a59e;--signal:#ffb86b}
+}
+text{font:30px Arial,"Liberation Sans",sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+.heading{font-weight:700;font-size:36px}
+.label{font-weight:700;font-size:28px;fill:var(--muted)}
+.score{font-size:48px;font-weight:700;text-anchor:middle}
+.accent{fill:var(--accent)}
+@media screen and (prefers-reduced-motion:no-preference){
+  .signal{animation:advance 6s ease-in-out infinite}
+  @keyframes advance{
+    0%,35%,100%{opacity:0}
+    4%,24%{opacity:1}
+    0%,4%{transform:translateX(0)}
+    24%,100%{transform:translateX(87px)}
+  }
+}
+</style>
+<defs>
+  <g id="pass">
+    <circle r="18" fill="var(--accent)"/>
+    <path d="M-8 0l5 5 11-11" fill="none" stroke="var(--mark)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path id="fail" d="M-9-9L9 9M9-9L-9 9" stroke="var(--miss)" stroke-linecap="round" stroke-width="5.5"/>
+</defs>
+<rect width="860" height="412" rx="24" fill="var(--paper)"/>
+<rect x="515" y="12" width="120" height="388" rx="18" fill="var(--focus)"/>
+<path d="M26 114H834M26 288H834" stroke="var(--rule)" stroke-width="2"/>
+<image x="26" y="14" width="48" height="48" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCAyOCI+CiAgPHRpdGxlPkRhc2hET008L3RpdGxlPgogIDxkZXNjPkFuIG9yYW5nZSBwYXBlciBzd2lmdCBpbiBmbGlnaHQuPC9kZXNjPgogIDxwYXRoIGZpbGw9IiNmMjdiMzAiIGQ9Ik0wIDFsMjUgMyA5IDYgMTAgMC0xNCA1LTIwIDEzIDgtMTNMMCAyMGwxNS05WiIvPgogIDxwYXRoIGZpbGw9IiNiOTQ3MTYiIGQ9Ik0wIDFsMjkgMTEtMTEgM1oiLz4KICA8cGF0aCBmaWxsPSIjZmZiNTVlIiBkPSJNMTAgMjhsMTktMTYgNS0yWiIvPgo8L3N2Zz4K"/>
+<text class="label" x="84" y="49">DashDOM</text>
+<text class="heading" x="26" y="94">Local workflows</text>
+<text class="label" x="435" y="49" text-anchor="middle">Before</text>
+<text class="label accent" x="575" y="49" text-anchor="middle">After</text>
+<image x="646" y="22" width="32" height="32" href="data:image/png;base64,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"/>
+<text class="label" x="686" y="49" style="font-size:26px">Chrome 159</text>
+<text class="score" x="435" y="98">1/5</text>
+<text class="score accent" x="575" y="98">5/5</text>
+<text class="score" x="742" y="98">5/5</text>
+<text class="label" x="26" y="210">Angular</text>
+<text class="label" x="26" y="353">Lit</text>
+<path d="M156 146q-10 0-10 10v90q0 10 10 10M156 318q-10 0-10 10v34q0 10 10 10" fill="none" stroke="var(--route)" stroke-width="3"/>
+<g transform="translate(0 146)">
+  <text x="171" y="10">Direct fetch</text>
+  <use href="#pass" x="435"/>
+  <use href="#pass" x="575"/>
+  <use href="#pass" x="742"/>
+</g>
+<g transform="translate(0 201)">
+  <text x="171" y="10">HttpClient · XHR</text>
+  <g transform="translate(462 0)" aria-hidden="true">
+    <path d="M0 0H85M78-7L85 0 78 7" stroke="var(--route)" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle class="signal" style="animation-delay:475ms" opacity="0" r="6" fill="var(--signal)"/>
+  </g>
+  <use href="#fail" x="435"/>
+  <use href="#pass" x="575"/>
+  <use href="#pass" x="742"/>
+</g>
+<g transform="translate(0 256)">
+  <text x="171" y="10">HttpClient · Fetch</text>
+  <g transform="translate(462 0)" aria-hidden="true">
+    <path d="M0 0H85M78-7L85 0 78 7" stroke="var(--route)" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle class="signal" style="animation-delay:950ms" opacity="0" r="6" fill="var(--signal)"/>
+  </g>
+  <use href="#fail" x="435"/>
+  <use href="#pass" x="575"/>
+  <use href="#pass" x="742"/>
+</g>
+<g transform="translate(0 318)">
+  <text x="171" y="10">Render text</text>
+  <g transform="translate(462 0)" aria-hidden="true">
+    <path d="M0 0H85M78-7L85 0 78 7" stroke="var(--route)" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle class="signal" style="animation-delay:1425ms" opacity="0" r="6" fill="var(--signal)"/>
+  </g>
+  <use href="#fail" x="435"/>
+  <use href="#pass" x="575"/>
+  <use href="#pass" x="742"/>
+</g>
+<g transform="translate(0 372)">
+  <text x="171" y="10">Add seat on click</text>
+  <g transform="translate(462 0)" aria-hidden="true">
+    <path d="M0 0H85M78-7L85 0 78 7" stroke="var(--route)" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle class="signal" style="animation-delay:1900ms" opacity="0" r="6" fill="var(--signal)"/>
+  </g>
+  <use href="#fail" x="435"/>
+  <use href="#pass" x="575"/>
+  <use href="#pass" x="742"/>
+</g>
+</svg>

@@ -40,6 +40,20 @@ Back and Forward must now restore G24 and B51. The components use native
 history and runtime state. DashDOM also checks that every keyed button
 keeps its original element reference through reordering.
 
+## Angular HTTP clients
+
+The separate [Angular HTTP app](angular-http/) asks the same two
+questions with a new timetable. After the second click, the app imports
+the lookup function and requests a JSON departure. All three versions
+must display **Platform 4 at 11:34**. The plain fetch control reads
+the JSON directly. Angular's XHR and Fetch backends also check the
+status and content type before displaying it.
+
+After building the fixtures below, run
+`python -B scripts/check_angular_http.py target/release/dashdom`.
+The [stored results](../../docs/results/framework-clients/) include
+request counts, fixture hashes and a Chrome control.
+
 ## How the event checks work
 
 All four fixtures use the same [page script](../../scripts/spa_events.py).
