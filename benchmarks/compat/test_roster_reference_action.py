@@ -1,4 +1,5 @@
 """Offline reference-worker and broker tests. No website evidence."""
+from email.message import Message
 import io
 import json
 from pathlib import Path
@@ -16,6 +17,41 @@ ROW = dict(id="fixture.invalid", url="https://fixture.invalid/times", language="
            documents=1, subrequests=0)
 DOCUMENT = {"headers": {"content-type": "text/html"}, "body": ""}
 RESOURCE = dict(url="https://fixture.invalid/app.js", method="GET", resource="script")
+
+
+class InlineScripts(unittest.TestCase):
+    def setUp(self):
+        factory = self.enterContext(patch.object(ref, "HTTPSConnection"))
+        self.response = factory.return_value.getresponse.return_value
+        self.response.status = 200
+        self.response.read.return_value = b"void 0"
+
+    def get(self, *dispositions, script=True, mime="text/javascript; charset=utf-8", encodings=()):
+        headers = self.response.headers = Message()
+        headers["Content-Type"] = mime
+        for value in dispositions:
+            headers["Content-Disposition"] = value
+        for value in encodings:
+            headers["Content-Encoding"] = value
+        return ref.request(ROW["id"], "192.0.2.1", "/app.js", "en", script=script)
+
+    def test_preserve_inline_script_disposition(self):
+        for value in ("inline", "inline; filename=app-1.2.min.js", 'INLINE; filename="app.js"'):
+            data = self.get(value, mime="application/javascript", encodings=["identity"])
+            self.assertEqual(data["headers"]["content-disposition"], value)
+
+    def test_reject_downloads_ambiguity_and_non_scripts_before_body(self):
+        for value in ("attachment", "attachment; filename=app.js", "inline, attachment",
+                      "inline; filename=app.js; filename=x", "inline; filename=../app.js",
+                      'inline; filename="app.js', "inline; filename*=app.js", "", "inline\n"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.get(value)
+        with self.assertRaises(ValueError):
+            self.get("inline", "inline")
+        for change in (dict(script=False), dict(mime="text/html"), dict(encodings=["identity", "gzip"])):
+            with self.assertRaises(ValueError):
+                self.get("inline", **change)
+        self.response.read.assert_not_called()
 
 
 class Broker(unittest.TestCase):
@@ -45,6 +81,13 @@ class Broker(unittest.TestCase):
         with self.assertRaises(ValueError):
             transport.resource(RESOURCE)
         self.assertEqual(self.read.call_count, 2)
+
+    def test_only_script_routes_can_admit_an_inline_filename(self):
+        transport = ref.Transport(dict(ROW, subrequests=3))
+        self.read.assert_called_once_with(ROW["url"])
+        for kind in ("script", "fetch", "xhr"):
+            transport.resource(dict(RESOURCE, resource=kind))
+            self.read.assert_called_with(RESOURCE["url"], script=kind == "script")
 
     def test_worker_cannot_report_success_before_seal_or_reopen_transport(self):
         record = dict(result="observed", documents=1, subrequests=0, http=200, clicks=1)

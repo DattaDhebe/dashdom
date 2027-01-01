@@ -5,6 +5,7 @@ from http.client import HTTPSConnection
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -19,7 +20,16 @@ import roster as r
 from run import Reference
 
 
-def request(host, address, path, language):
+# Static script servers can supply a filename even for inline responses.
+# Admit a single conservative ASCII basename, never a path or a second
+# parameter. The browser must still see the original disposition.
+INLINE_SCRIPT = re.compile(
+    r'inline(?:[ \t]*;[ \t]*filename[ \t]*=[ \t]*(?P<quote>"?)[a-z0-9][a-z0-9._-]{0,127}(?P=quote))?',
+    re.ASCII | re.IGNORECASE,
+)
+
+
+def request(host, address, path, language, *, script=False):
     # Like collect.get, pin a previously validated address and never follow
     # redirects. Also preserve enforcement headers when fulfilling a route.
     connection = HTTPSConnection(host, timeout=10)
@@ -30,12 +40,11 @@ def request(host, address, path, language):
         })
         response = connection.getresponse()
         headers = response.headers
-        r.require(response.status == 200 and headers.get("Content-Encoding", "identity").lower() == "identity"
-                  and not headers.get("Content-Disposition"), "Unsupported response")
-        body = response.read(collect.HTML_LIMIT + 1)
-        r.require(len(body) <= collect.HTML_LIMIT, "Oversize response")
+        encodings = headers.get_all("Content-Encoding", [])
+        r.require(response.status == 200 and (not encodings or
+                  (len(encodings) == 1 and encodings[0].lower() == "identity")), "Unsupported response")
         safe = {}
-        for name in ("content-type", "content-security-policy", "x-content-type-options",
+        for name in ("content-type", "content-disposition", "content-security-policy", "x-content-type-options",
                      "permissions-policy", "cross-origin-embedder-policy", "cross-origin-opener-policy",
                      "cross-origin-resource-policy", "referrer-policy"):
             values = headers.get_all(name, [])
@@ -43,6 +52,14 @@ def request(host, address, path, language):
             if values:
                 safe[name] = values[0]
         r.require("content-type" in safe, "Missing response type")
+        if "content-disposition" in safe:
+            mime = safe["content-type"].partition(";")[0].strip().lower()
+            r.require(script and mime in ("text/javascript", "application/javascript",
+                                          "text/ecmascript", "application/ecmascript")
+                      and INLINE_SCRIPT.fullmatch(safe["content-disposition"].strip(" \t")),
+                      "Unsupported disposition")
+        body = response.read(collect.HTML_LIMIT + 1)
+        r.require(len(body) <= collect.HTML_LIMIT, "Oversize response")
         return {"headers": safe, "body": base64.b64encode(body).decode("ascii")}
     finally:
         connection.close()
@@ -76,7 +93,7 @@ class Transport:
         mime = self.html["headers"]["content-type"].partition(";")[0].strip().lower()
         r.require(mime == "text/html", "Expected HTML")
 
-    def read(self, url):
+    def read(self, url, *, script=False):
         r.require(isinstance(url, str) and url.isascii() and 0 < len(url) <= 4096
                   and url.startswith("https://" + self.host + "/")
                   and not any(ord(ch) <= 32 or ch in "\\#\x7f" for ch in url),
@@ -86,7 +103,7 @@ class Transport:
         path = url[len("https://" + self.host):]
         delay = collect.robots_delay(self.rules, path)
         time.sleep(delay)
-        return request(self.host, self.address, path, self.language)
+        return request(self.host, self.address, path, self.language, script=script)
 
     def resource(self, item):
         r.fields(item, ["url", "method", "resource"])
@@ -94,7 +111,7 @@ class Transport:
                   and item["resource"] in ("script", "fetch", "xhr")
                   and self.count < self.limit, "Disallowed resource or budget")
         self.count += 1
-        return self.read(item["url"])
+        return self.read(item["url"], script=item["resource"] == "script")
 
     def seal(self):
         r.require(self.action and not self.sealed and self.count == self.limit,
