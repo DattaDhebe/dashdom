@@ -55,6 +55,23 @@ in the last 40 rounds.
 
 ### Memory use with 500 JavaScript tabs
 
+[Development build 5240077](docs/results/mixed-tabs/) loads 21 groups
+of JavaScript APIs on first use. In two runs with 500 active tabs,
+peak memory fell by **90 to 121 MiB** compared with 6da3b85. Each tab
+used IndexedDB, cancelled a WebSocket and formatted a UTC date.
+
+The heavier test also used Blob URLs, fetch, streams, ranges and
+structured cloning. Both 450-tab runs finished. At 500 tabs one run
+finished at **997.93 MiB** and the other stopped at **1,038.06 MiB**,
+above the 1,024 MiB limit.
+
+[![Windows x64 memory across three 500-tab workloads. The new build finished five of six trials.](docs/results/mixed-tabs/peaks.svg)](docs/results/mixed-tabs/)
+
+The measurements sum worker working sets at phase boundaries. Shared
+pages can count more than once, and short spikes can go undetected.
+
+#### Earlier trials
+
 [Development build 6da3b85](docs/results/active-tabs/) completed **4,500
 MCP calls** in each of two 500-tab trials. Every tab used IndexedDB,
 cancelled a WebSocket and formatted a UTC date. The earlier build exceeded
@@ -63,11 +80,6 @@ APIs on first use left **15.26 to 16.91 MiB** below the limit on these
 pages, which skipped those APIs.
 
 [![500 active tabs on Windows. Peak samples fell from 1,054 and 1,054 MiB to 1,007 and 1,009 MiB.](docs/results/active-tabs/budget.svg)](docs/results/active-tabs/)
-
-The measurements sum worker working sets at phase boundaries. Shared
-pages can count more than once, and short spikes can go undetected.
-
-#### Earlier trials
 
 [Development build ec47cb7](docs/results/on-demand-apis/) loads IndexedDB,
 WebSocket and date formatting when a page first uses them. On pages that
@@ -89,6 +101,11 @@ recorded 38,900 successful session lifecycles before a host restart.
 Neither trial establishes continuous operation for a day or a week.
 
 ### Opening ten JavaScript sessions together
+
+[Build 5240077](docs/results/mixed-tabs/#ten-tabs-in-a-fresh-process)
+saved **1.81 to 2.39 MiB** in median paired private memory at the
+tenth open compared with 6da3b85. Opening times varied. The first
+large-page trial took 2.16 ms longer and the repeat was inconclusive.
 
 [Build 6da3b85](docs/results/active-tabs/#ten-tabs-in-a-fresh-process)
 saved **0.87 to 1.46 MiB** of private memory at the tenth open compared

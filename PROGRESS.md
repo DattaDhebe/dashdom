@@ -4,6 +4,19 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 5240077](docs/results/mixed-tabs/) loads 21 API groups on demand.
+The four basic and active trials finished with 500 tabs. The heavier
+mixed test completed twice at 450 tabs and once at 500. The second
+500-tab sample exceeded the 1,024 MiB limit by 14.06 MiB at revisit.
+Median time for 20 tasks fell from 71.35 to 69.01 ms in this Windows
+comparison. The highest private memory sample fell from 8.53 to 8.14 MiB.
+Both measurements remain above the roadmap targets.
+
+The build passed 692 Rust tests, 48 local browser checks, 987 URL cases
+and the v1.0 client contract. Chrome and Edge disagreed on one component
+fixture. Both Playwright clients passed 116/117. A Windows timeout at
+IANA left the public-read schedule unscored.
+
 [Build 6da3b85](docs/results/active-tabs/) completed both 500-tab trials
 with IndexedDB, WebSocket cancellation and date formatting on every page.
 Peak samples were 1,007.09 and 1,008.74 MiB. The previous build stopped
@@ -11,7 +24,8 @@ above 1,024 MiB in both launch orders. The new build passed 47 local
 browser comparisons and 987 URL cases. Both Playwright clients passed
 116/117 operations. A timeout interrupted the Windows public reads.
 The runner now records the completed checks and the interruption without
-assigning a score. The earlier 64/64 result remains specific to its build.
+assigning a score. The [Linux job](https://github.com/DattaDhebe/dashdom/actions/runs/53157491248/job/164615902261)
+completed 64/64 reads on a separate network.
 
 [Build ec47cb7](docs/results/on-demand-apis/) defers IndexedDB, WebSocket
 and date formatting until first use. Peak working set samples in the

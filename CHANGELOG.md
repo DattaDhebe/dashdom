@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Load optional DOM wrappers, style and media APIs, forms, keyboard
+  controls, abort signals and network clients on first use. The
+  [21 groups](docs/ARCHITECTURE.md#javascript-startup) keep independent
+  state per page. Constructor globals now use configurable accessors.
+  Opening ten tabs used less private memory in four paired trials.
+  Some pages took longer to open.
+- Add a [mixed JavaScript test](docs/results/mixed-tabs/) covering Blob
+  URLs, fetch, streams, DOM ranges and structured cloning alongside
+  the active-tab checks. Both 450-tab trials completed. One of the two
+  500-tab trials exceeded 1 GiB at revisit.
+
 - Pages load response, stream, Blob, worker and request bindings on
   first use. Reading `fetch` remains cheap. Eight constructor globals
   now use accessor descriptors. The new [500-tab test](docs/results/active-tabs/)

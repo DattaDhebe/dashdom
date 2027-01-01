@@ -153,17 +153,20 @@ class Checks(unittest.IsolatedAsyncioTestCase):
                     passed[mode] += 1
                 self.assertEqual(passed, {"md": 32, "css": 32})
 
-    def test_interrupted_public_run_matches_the_active_tabs_build(self):
-        folder = reads.RESULTS.parent / "active-tabs"
-        trial = json.loads((folder / "mcp-interrupted.json").read_bytes())
-        self.assertEqual(trial["sha256"], json.loads((folder / "active-new-first.json").read_bytes())["executable_sha256"])
-        self.assertEqual(trial["definitions_sha256"], reads.source_digest("cases.json"))
-        self.assertEqual(trial["schedule_sha256"], reads.source_digest("observations.csv"))
-        self.assertEqual(trial["interrupted"], dict(case="iana", mode="md", repetition=1, reason="TimeoutError"))
-        self.assertIs(trial["closed"], False)
-        self.assertEqual([(r["case"], r["mode"], r["repetition"]) for r in trial["observations"]],
-                         self.schedule[:2])
-        self.assertTrue(all(r["result"] == "pass" for r in trial["observations"]))
+    def test_interrupted_public_runs_match_their_binaries_and_remain_unscored(self):
+        for study in ("active-tabs", "mixed-tabs"):
+            with self.subTest(study=study):
+                folder = reads.RESULTS.parent / study
+                digest = json.loads((folder / "active-new-first.json").read_bytes())["executable_sha256"]
+                trial = json.loads((folder / "mcp-interrupted.json").read_bytes())
+                self.assertEqual(trial["sha256"], digest)
+                self.assertEqual(trial["definitions_sha256"], reads.source_digest("cases.json"))
+                self.assertEqual(trial["schedule_sha256"], reads.source_digest("observations.csv"))
+                self.assertEqual(trial["interrupted"], dict(case="iana", mode="md", repetition=1, reason="TimeoutError"))
+                self.assertIs(trial["closed"], False)
+                self.assertEqual([(r["case"], r["mode"], r["repetition"]) for r in trial["observations"]],
+                                 self.schedule[:2])
+                self.assertTrue(all(r["result"] == "pass" for r in trial["observations"]))
 
     def test_by_url_table_matches_the_three_runs_in_both_modes(self):
         root = reads.RESULTS

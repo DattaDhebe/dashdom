@@ -132,8 +132,9 @@ out at the timetable. The [recorded run](mcp-interrupted.json) completed
 the example and timetable reads, then timed out waiting for the IANA
 page. A separate HTTPS request for the timetable also timed out. The
 [previous 64/64 result](../on-demand-apis/mcp.json) belongs to the earlier
-build. The opt-in [Linux check](../../../benchmarks/compat/README.md)
-uses a separate package and network.
+build. The [Linux x64 run](https://github.com/DattaDhebe/dashdom/actions/runs/53157491248/job/164615902261)
+completed **64/64** reads with a separate package and network. That
+[check](../../../benchmarks/compat/README.md) covers eight public URLs.
 
 ## Reproduce or replay
 

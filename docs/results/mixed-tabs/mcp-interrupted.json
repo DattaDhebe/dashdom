@@ -1,0 +1,35 @@
+{
+  "start": "2027-01-01T16:17:17+00:00",
+  "sha256": "b5a7aed7d394b1870bae9d2a94f2529af33d7a137e322796d0b56a1916ba906b",
+  "protocol": "2025-06-18",
+  "observations": [
+    {
+      "case": "example",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1422
+    },
+    {
+      "case": "timetable",
+      "mode": "md",
+      "repetition": 1,
+      "result": "pass",
+      "calls": 1,
+      "text_bytes": 1318
+    }
+  ],
+  "definitions_sha256": "bf76c19e9b0034c5a39c4b915b232ee9457fb7727c6b0ec1a7cf7b13d686c852",
+  "schedule_sha256": "ae8a8b9c2eb3cafeffd858aac0709d6c918f0d5ffa8c38893fb73184cc9cd375",
+  "expected_bundle": "https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/dashdom-2.1.1.mcpb",
+  "version": "2.1.1",
+  "interrupted": {
+    "case": "iana",
+    "mode": "md",
+    "repetition": 1,
+    "reason": "TimeoutError"
+  },
+  "closed": false,
+  "end": "2027-01-01T16:17:42+00:00"
+}

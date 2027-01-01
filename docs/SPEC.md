@@ -1516,12 +1516,15 @@ the complete example with different catalogs and both response orders.
 - **JavaScript.** [rquickjs](https://docs.rs/rquickjs/) embeds QuickJS with a
   dedicated thread and fresh runtime per scripted page. The process reuses
   only the bytecode compiled from its own bundled browser API installer.
-  [Source builds](ARCHITECTURE.md#javascript-startup) load ranges, message
-  channels, IndexedDB, WebSocket, date formatting and the request module
-  on first use. `fetch` remains a regular function. Calling it, creating
-  an object URL or reading `Headers`, `Response`, `Blob`, `XMLHttpRequest`,
-  `ReadableStream`, `ReadableStreamDefaultReader`, `Worker` or `EventSource`
-  initializes the request module for that page. Reading a constructor
+  [Source builds](ARCHITECTURE.md#javascript-startup) load 21 browser API
+  groups on first use. These include optional element wrappers, validation,
+  keyboard events, observers, styles, media queries, form submission,
+  cancellation and network clients.
+  `fetch`, `getComputedStyle` and `matchMedia` remain regular functions.
+  Calling `fetch`, creating an object URL or reading `Headers`, `Response`,
+  `Blob`, `ReadableStream` or `ReadableStreamDefaultReader` loads the request
+  module for that page. XHR, Worker and EventSource load together and
+  share the page's private transport and Blob store as needed. Reading a constructor
   returns the same object within a page. The lazy names
   use accessor descriptors, so code inspecting the descriptor's `value`
   directly can see `undefined`. Page replacements and deletions persist

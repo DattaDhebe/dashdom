@@ -952,12 +952,12 @@ pixels. Network idle tracks requests independently of scheduled work.
 Scripted pages each get a new QuickJS runtime. The process caches only
 the bytecode for its own [browser bindings](../src/web.js). A temporary
 compiler runs without page data or host bindings. It compiles the core
-installer and six optional modules under one heap limit and cancellation
+installer and 21 optional modules under one heap limit and cancellation
 deadline. It strips source and debug information. No page supplies bytecode.
 
 QuickJS copies nested functions when loading a module. The page loads
-the core installer immediately. It can then initialize each of these
-groups once, independently of the other five.
+the core installer immediately. Each of the following 21 groups loads
+once per page on demand. Reading a constructor also loads its group.
 
 | Module | First use |
 | --- | --- |
@@ -966,7 +966,22 @@ groups once, independently of the other five.
 | [IndexedDB](../src/script/indexed.js) | Read the factory or a database interface |
 | [WebSocket](../src/script/web_socket.js) | Read `WebSocket` or `CloseEvent` |
 | [Date formatting](../src/script/date_time.js) | Read `Intl.DateTimeFormat` or call a localized `Date` method |
-| [Requests and bodies](../src/script/requests.js) | Call `fetch`, create an object URL or read a request, stream, Blob, Worker or EventSource constructor |
+| [Requests and bodies](../src/script/requests.js) | Call `fetch`, create an object URL, send XHR or open a Blob worker |
+| [XHR, Worker and EventSource](../src/script/clients.js) | Read any of the three constructors |
+| [Cancellation](../src/script/cancellation.js) | Create an abort controller, use a signal or send XHR |
+| [Form data](../src/script/forms.js) | Construct form entries or submit a form |
+| [Keyboard](../src/script/keyboard.js) | Dispatch a key or interact with a control |
+| [Mutation observers](../src/script/observers.js) | Read `MutationObserver` or `MutationRecord` |
+| [Custom elements](../src/script/custom_elements.js) | Read `customElements` or its registry constructor |
+| [Links](../src/script/hyperlinks.js) | Wrap an anchor or image-map area |
+| [Select controls](../src/script/select.js) | Wrap a select or option |
+| [Validation](../src/script/validation.js) | Check a field, sanitize numeric input or validate a submission |
+| [Inline frames](../src/script/inline_frames.js) | Connect a parsed frame or wrap an iframe |
+| [Dialogs](../src/script/dialog.js) | Wrap a dialog |
+| [Tree traversal](../src/script/traversal.js) | Create a tree walker or read `NodeFilter` |
+| [Media elements](../src/script/playback.js) | Wrap an audio or video element |
+| [Styles](../src/script/styles.js) | Read `CSS`, inline style or computed style |
+| [Media queries](../src/script/media.js) | Call `matchMedia` |
 
 The private loaders accept no path or byte buffer. Each returns a
 synchronous factory without draining pending promises. This keeps the
@@ -984,7 +999,14 @@ byte copying and URL map operations before page code runs. Reading
 ordinary values without loading it and use the page's original Blob class
 once it exists. The [500-tab comparison](results/active-tabs/) exercises
 the database, socket and date modules on every page while skipping
-requests. Separate tests cover the request module itself.
+requests. The [mixed workload](results/mixed-tabs/) also exercises
+Blob URLs, fetch, stream readers, ranges and structured cloning.
+
+The core schedules observer delivery and slot changes in one microtask.
+Slot changes alone leave the observer module unloaded. The core checks
+frame readiness without initializing frames on unrelated pages. It also
+keeps the live submission count and pending navigation so click handlers
+that move focus or navigate can interrupt a keyboard action.
 
 When several tabs start together in one process, the first compiles the
 installer while the others wait for the same immutable bytes. A failed

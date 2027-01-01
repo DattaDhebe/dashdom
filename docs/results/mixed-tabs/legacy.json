@@ -1,0 +1,10 @@
+{
+  "schema": "dashdom-legacy-clients-v1",
+  "status": "passed",
+  "baseline": "1.0.0",
+  "baseline_commit": "a135112c697a57ea57decbb577737683bdc0d5ee",
+  "phase": "complete",
+  "executable_sha256": "b5a7aed7d394b1870bae9d2a94f2529af33d7a137e322796d0b56a1916ba906b",
+  "tool_schemas": 22,
+  "client_loopback_requests": 11
+}

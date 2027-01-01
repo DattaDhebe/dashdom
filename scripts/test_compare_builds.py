@@ -59,6 +59,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("slot-events", "paired", "before", "after"),
             ("on-demand-apis", "paired", "dates-before", "dates-after"),
             ("active-tabs", "paired", "blobs-before", "blobs-after"),
+            ("mixed-tabs", "paired", "media-before", "media-after"),
             ("framework-clients", "paired", "angular-before", "angular-after"),
             ("framework-clients", "paired", "lit-before", "lit-after"),
             ("blob-reads", "paired", "before", "after"),
@@ -148,6 +149,67 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
         self.assertEqual(read("legacy")["executable_sha256"], pins["candidate"])
         self.assertEqual(read("legacy")["status"], "passed")
         self.assertEqual(read("playwright")["binary_sha256"], pins["candidate"])
+
+    def test_mixed_tabs_replay_both_controls_and_the_memory_stops(self):
+        from compare_startup import check_saved
+        from render_mixed import FOLDER, HASHES, load_trials
+        import scale
+
+        pins = dict(baseline=HASHES["previous"], candidate=HASHES["new"])
+        for name in ("standard", "standard-repeat", "dense", "dense-repeat"):
+            trial = check_saved(FOLDER / name, pins, dense=name.startswith("dense"))
+            self.assertEqual((trial["run"]["mode"], trial["run"]["pairs"]), ("paired", 30))
+            self.assertEqual(trial["per_build"]["completed_checks"], 1800)
+        for prefix, schema in (("basic", "dashdom-scripted-scale-v1"), ("active", scale.ACTIVE_SCHEMA)):
+            rows = load_trials(prefix)
+            self.assertEqual([(row["schema"], row["status"]) for row in rows], [(schema, "passed")] * 4)
+        self.assertEqual([row["tool_calls"] for row in load_trials("mixed", 450)], [4050] * 4)
+        rows = load_trials("mixed")
+        self.assertEqual([row["schema"] for row in rows], [scale.MIXED_SCHEMA] * 4)
+        self.assertEqual([row["status"] for row in rows], ["failed", "passed", "failed", "failed"])
+        # A preserved failure must still be refused by the normal success verifier.
+        for row in rows:
+            args = scale.options(["--javascript", "--active-apis", "--mixed-apis",
+                                  "--sessions", "500", "--max-rss-mib", "1024",
+                                  "--sha256", row["executable_sha256"], "--check", "unused"])
+            if row["status"] == "failed":
+                with self.assertRaisesRegex(ValueError, "Incomplete run"):
+                    scale.verify(row, scale.plan(args))
+            else:
+                scale.verify(row, scale.plan(args))
+
+    def test_mixed_tabs_preserve_browser_results_for_both_builds(self):
+        from render_mixed import FOLDER, HASHES
+        import check_frame_reads
+        import check_media_fallback
+
+        def read(name):
+            return json.loads((FOLDER / f"{name}.json").read_bytes())
+
+        for stage, digest in (("before", HASHES["previous"]), ("after", HASHES["new"])):
+            for prefix, study, checker in (("frame", "frame-reads", check_frame_reads),
+                                           ("media", "media-fallback", check_media_fallback)):
+                report = read(f"{prefix}-{stage}")
+                checker.verify(read(f"../{study}/before"), report, all_browsers=True)
+                self.assertEqual(report["binary_sha256"]["dashdom"], digest)
+            # Chrome and Edge disagree with Firefox and DashDOM on component-html.
+            # Preserve that exact split as well as the fully agreed cases.
+            for suite, prior in (("components", "web-api/components"),
+                                 ("definition", "web-api/definition-after"),
+                                 ("declarative", "declarative-shadow/after"), ("slots", "slot-events/after")):
+                with self.subTest(stage=stage, suite=suite):
+                    report, expected = read(f"{suite}-{stage}"), read(f"../{prior}")
+                    self.assertEqual(report["dashdom_sha256"], digest)
+                    for key in ("format", "suite_sha256", "public_corpus_credit", "cases", "summary"):
+                        self.assertEqual(report[key], expected[key])
+                    for browser in ("chrome", "edge", "firefox"):
+                        self.assertEqual(report["versions"][browser], expected["versions"][browser])
+        self.assertEqual(read("legacy")["executable_sha256"], HASHES["new"])
+        self.assertEqual(read("legacy")["status"], "passed")
+        matrix = read("playwright")
+        self.assertEqual(matrix["binary_sha256"], HASHES["new"])
+        self.assertEqual(matrix["results"], read("../active-tabs/playwright")["results"])
+        self.assertEqual((matrix["passed_in_both"], matrix["defined"]), (116, 117))
 
     def test_two_orders_of_the_same_500_tab_workload(self):
         self.check_scale_orders("selection-reads/on-demand", "deferred")
