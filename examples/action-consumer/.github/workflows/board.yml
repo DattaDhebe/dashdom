@@ -1,0 +1,38 @@
+name: Check a local departure board
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  board:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Set this repository variable to the reviewed commit that adds action.yml.
+      - name: Require an immutable DashDOM action revision
+        shell: bash
+        env:
+          REVISION: ${{ vars.DASHDOM_ACTION_SHA }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Set DASHDOM_ACTION_SHA to a reviewed 40-digit commit SHA.'; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: DattaDhebe/dashdom
+          ref: ${{ vars.DASHDOM_ACTION_SHA }}
+          path: vendor/dashdom
+          persist-credentials: false
+      - uses: ./vendor/dashdom
+        id: board
+        with:
+          file: board.html
+          selector: '#departure'
+          expected: G24 on platform 3
+      - name: Check the installed executable in a follow-up step
+        env:
+          VERSION: ${{ steps.board.outputs.version }}
+          MATCHES: ${{ steps.board.outputs.matches }}
+        run: |
+          test "$MATCHES" = 1
+          test "$(dashdom --version)" = "dashdom $VERSION"
