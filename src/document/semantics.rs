@@ -117,7 +117,8 @@ pub(super) fn hidden_by_markup(el: ElementRef<'_>) -> bool {
     matches!(
         el.value().name(),
         "template" | "script" | "style" | "noscript" | "head"
-    ) || el.attr("hidden").is_some()
+    ) || super::closed_dialog(el)
+        || el.attr("hidden").is_some()
         || el.attr("inert").is_some()
         || flag(el, "aria-hidden")
         || el
@@ -360,6 +361,7 @@ impl Dom {
 
     pub(super) fn can_focus(&self, el: ElementRef<'_>) -> bool {
         (role_of(el).is_some()
+            || (el.value().name() == "dialog" && el.attr("open").is_some())
             || el.attr("tabindex").is_some()
             || matches!(el.value().name(), "input" | "select"))
             && !el
@@ -401,7 +403,7 @@ impl Dom {
         }
         let mut order = Vec::new();
         for el in self.html.root_element().descendent_elements() {
-            if role_of(el).is_none() {
+            if role_of(el).is_none() || !self.in_modal_scope(el) {
                 continue;
             }
             let i = self.indices[&el.id()];
@@ -449,6 +451,9 @@ impl Dom {
     // ancestor became hidden or disabled. Recheck the live node at dispatch.
     pub(crate) fn check_control_state(&self, index: usize, fill: bool) -> Result<(), String> {
         let el = self.element(index)?;
+        if !self.in_modal_scope(el) {
+            return Err("control is outside the active modal dialog".into());
+        }
         let state = state(el, &mut Budget(SCAN_BUDGET))?.ok_or("control is hidden or inert")?;
         if state.disabled {
             return Err("control is disabled".into());
@@ -486,6 +491,9 @@ impl Dom {
         for el in root.descendent_elements() {
             let Some(kind) = role_of(el) else { continue };
             if role.is_some_and(|r| r != kind) {
+                continue;
+            }
+            if !self.in_modal_scope(el) {
                 continue;
             }
             let Some(state) = state(el, &mut budget)? else {
@@ -565,6 +573,9 @@ impl Dom {
                     .attr("type")
                     .is_some_and(|s| s.eq_ignore_ascii_case("image"));
             if !image && !native && !role.is_some_and(|s| s.eq_ignore_ascii_case("button")) {
+                continue;
+            }
+            if !self.in_modal_scope(el) {
                 continue;
             }
             let Some(state) = state(el, &mut budget)? else {

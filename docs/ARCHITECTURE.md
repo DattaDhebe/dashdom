@@ -648,6 +648,22 @@ tree order, even after a move. The [jQuery check](results/jquery/)
 reorders a list, inserts a parsed card and clicks its button. Code that
 inserts untrusted markup still needs to sanitize it.
 
+### Live traversal and modal dialogs
+
+In the development build, the [TreeWalker implementation](../src/script/traversal.js)
+keeps the cursor and filter in QuickJS. Each step follows live DOM links,
+so edits affect subsequent visits. The [page bindings](../src/web.js)
+read attribute names from the same nodes and expose `CSS.escape()` for
+[building selectors](SPEC.md#walking-the-dom-and-building-selectors).
+
+The [dialog bindings](../src/script/dialog.js) track return values, prior
+focus and pending events. The [Rust document](../src/document.rs) keeps
+a stack of modal node IDs. [Control discovery and actions](../src/document/semantics.rs)
+check the top dialog even when an agent reuses an earlier reference.
+Removing `open` or detaching a modal removes it from the stack. Closed
+dialogs stay in the DOM but drop out of visible text and snapshot controls.
+See the [dialog behavior and limits](SPEC.md#html-dialogs).
+
 ### Response metadata
 
 For a page fetch or XHR the [transport](../src/network.rs) follows

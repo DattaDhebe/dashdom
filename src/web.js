@@ -129,7 +129,8 @@
         }
     }
     const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onreset", "oninvalid", "onformdata", "onfocus", "onblur",
-        "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput"];
+        "onfocusin", "onfocusout", "onkeydown", "onkeypress", "onkeyup", "onbeforeinput",
+        "oncancel", "onclose", "onbeforetoggle", "ontoggle"];
     const listeners = new WeakMap();
     // Only the browser's own startup events can recover a listener. Never
     // inspect a page-defined error name, message or stack in this path.
@@ -418,6 +419,7 @@
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
                 tag === "script" ? HTMLScriptElement :
+                tag === "dialog" ? HTMLDialogElement :
                 tag === "a" ? HTMLAnchorElement : tag === "area" ? HTMLAreaElement :
                 tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
             const wrapper = new Wrapper(index, wrapping);
@@ -1016,6 +1018,8 @@
         get nodeType() { return 1; }
         get namespaceURI() { return foreignNamespaces.get(this) ?? "http://www.w3.org/1999/xhtml"; }
         get attributes() { return invoke("attributes", this[nodeId]).map(([name, value]) => ({name, value})); }
+        hasAttributes() { return invoke("hasAttributes", this[nodeId]); }
+        getAttributeNames() { return invoke("attributeNames", this[nodeId]); }
         get classList() { return new TokenList(this); }
         get dataset() {
             const element = this;
@@ -1756,6 +1760,11 @@
     function submitForm(form, submitter) {
         if (observing) { rejectObservation(); return; }
         if (!onActivePage(form) || constructingForms.has(form)) return;
+        if ((submitter?.formMethod || form.method) === "dialog") {
+            const dialog = form.closest("dialog");
+            if (dialog instanceof HTMLDialogElement) dialog.close(submitter?.value);
+            return;
+        }
         const params = new URLSearchParams();
         const normalize = s => s.replace(/\r\n?|\n/g, "\r\n");
         for (const [key, value] of new FormData(form, submitter))
@@ -2013,6 +2022,7 @@
         get systemId() { return invoke("doctype", this[nodeId])[2]; }
         get textContent() { return null; }
     }
+    const {TreeWalker, NodeFilter, create:createWalker} = makeTraversal(positionHandle, DOMException);
     class Document extends Parent {
         constructor(index, token) {
             if (token !== wrapping) throw new DOMException("XML documents are unsupported", "NotSupportedError");
@@ -2059,6 +2069,10 @@
             return node(invoke("createNS", this[nodeId], name, namespace));
         }
         createDocumentFragment() { return node(invoke("createFragment", this[nodeId])); }
+        createTreeWalker(root, whatToShow = 0xffffffff, filter = null) {
+            if (!documentInfo.has(this)) throw new TypeError("Expected a document");
+            return createWalker(root, whatToShow, filter);
+        }
         createComment(text) { return node(invoke("createComment", this[nodeId], String(text))); }
         createTextNode(text) { return node(invoke("createText", this[nodeId], String(text))); }
         importNode(source, deep = false) {
@@ -2100,6 +2114,33 @@
     }
     const document = new Document(-1, wrapping);
     documentInfo.set(document, {});
+    const HTMLDialogElement = makeDialog({
+        HTMLElement, DOMException, Event, document, onActivePage, enqueue,
+        installToggle: type => { globalThis.ToggleEvent = type; },
+        canFocus: el => invoke("focusable", el[nodeId]),
+        isModal: el => invoke("isModal", el[nodeId]),
+        setModal: (el, active) => invoke("setModal", el[nodeId], active)
+    });
+    const CSS = {
+        get [Symbol.toStringTag]() { return "CSS"; },
+        escape(value) {
+            if (!arguments.length) throw new TypeError("expected identifier");
+            const id = `${value}`;
+            if (id === "-") return "\\-";
+            let out = "";
+            for (let i = 0; i < id.length; ++i) {
+                const ch = id[i], n = id.charCodeAt(i);
+                const digit = n >= 48 && n <= 57;
+                if (!n) out += "\ufffd";
+                else if (n < 32 || n === 127 || (digit && (i === 0 || (i === 1 && id[0] === "-"))))
+                    out += "\\" + n.toString(16) + " ";
+                else if (n >= 128 || ch === "-" || ch === "_" || digit ||
+                        (n >= 65 && n <= 90) || (n >= 97 && n <= 122)) out += ch;
+                else out += "\\" + ch;
+            }
+            return out;
+        }
+    };
     // This headless engine exposes image elements as DOM data only.
     function Image(width, height) {
         const image = document.createElement("img");
@@ -3119,7 +3160,10 @@
         const radio = el.tagName === "INPUT" && type === "radio";
         const checkbox = el.tagName === "INPUT" && type === "checkbox";
         if (down && current()) {
-            if (key === "Tab" || (radio && key.startsWith("Arrow"))) {
+            if (key === "Escape") {
+                const top = node(invoke("topModal"));
+                if (top && top.closedBy !== "none") top.requestClose();
+            } else if (key === "Tab" || (radio && key.startsWith("Arrow"))) {
                 const next = node(invoke("step", el[nodeId], gesture));
                 if (next && next !== el) {
                     next.focus();
@@ -3264,12 +3308,13 @@
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, open:openWindow, opener:null,
-        MutationObserver, MutationRecord, customElements, CustomElementRegistry,
+        MutationObserver, MutationRecord, TreeWalker, NodeFilter, customElements, CustomElementRegistry,
         document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         TextEncoder, TextDecoder,
         Document, HTMLDocument:Document, DOMParser, DOMImplementation, DocumentType,
         DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement,
+        HTMLDialogElement, CSS,
         HTMLAnchorElement, HTMLAreaElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),

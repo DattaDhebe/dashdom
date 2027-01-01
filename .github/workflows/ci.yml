@@ -134,6 +134,7 @@ jobs:
           python -B scripts/test_vue_transition.py
           python -B scripts/test_callback_reports.py
           python -B scripts/test_angular_http.py
+          python -B scripts/test_check_lit.py
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/test_event_stream.py
           python -B benchmarks/compat/test_dedicated_worker.py
@@ -458,7 +459,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: |
-          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13 jquery:3.7.1 jquery:4.0.0; do
+          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13 jquery:3.7.1 jquery:4.0.0 lit-html:3.3.3; do
             name="${spec%:*}"
             file="$name-${spec#*:}.tgz"
             curl --fail --silent --show-error --location --retry 3 \
@@ -469,6 +470,7 @@ jobs:
           python -B scripts/check_jquery_ready.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_scheduled_callbacks.py --dashdom target/release/dashdom
           python -B scripts/check_vue_transition.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_lit.py target/release/dashdom "$RUNNER_TEMP"
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
         run: |

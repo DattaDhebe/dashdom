@@ -13,10 +13,12 @@ include = [
     "/src/**/*.rs",
     "/src/web.js",
     "/src/script/copy_record.js",
+    "/src/script/dialog.js",
     "/src/script/headers.js",
     "/src/script/indexed.js",
     "/src/script/locale.js",
     "/src/script/media.js",
+    "/src/script/traversal.js",
     "/src/script/web_socket.js",
     "/src/script/worker.js",
     "/tests/**/*.rs",
@@ -66,7 +68,7 @@ reqwest = { version = "0.12", default-features = false, features = ["cookies", "
 rquickjs = { version = "0.15", features = ["loader"] }
 ring = "0.17"
 rmcp = { version = "3.17", default-features = false, features = ["macros", "schemars", "server", "transport-io"] }
-scraper = { version = "0.27", features = ["atomic"] }
+scraper = { version = "0.27", features = ["atomic", "deterministic"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

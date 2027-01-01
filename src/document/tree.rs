@@ -263,7 +263,7 @@ impl Dom {
             return Err("invalid content target".into());
         };
         self.charge(text.len())?;
-        self.clear_removed_focus(|_| false, Some(dest));
+        self.clear_removed_state(|_| false, Some(dest));
         let removed_base = self.contains_base(dest);
         self.remember_children(dest);
         let mut parent = self.html.tree.get_mut(dest).unwrap();
@@ -503,7 +503,7 @@ impl Dom {
         expanded.reverse();
         expanded.retain(|child| moved.insert(*child));
         self.charge(expanded.len().saturating_sub(1) * 128)?;
-        self.clear_removed_focus(
+        self.clear_removed_state(
             |node| moved.contains(&node) || (action == "replaceChild" && sibling == Some(node)),
             (action == "replace").then_some(id),
         );

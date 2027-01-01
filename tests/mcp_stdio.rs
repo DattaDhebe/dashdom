@@ -7,6 +7,10 @@ mod content;
 mod cors;
 #[path = "mcp_stdio/custom_elements.rs"]
 mod custom_elements;
+#[path = "mcp_stdio/dialog.rs"]
+mod dialog;
+#[path = "mcp_stdio/dom_traversal.rs"]
+mod dom_traversal;
 #[path = "mcp_stdio/dynamic_scripts.rs"]
 mod dynamic_scripts;
 #[path = "mcp_stdio/encoding.rs"]

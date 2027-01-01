@@ -87,7 +87,10 @@ fn text_content(
                 if ElementRef::wrap(n).is_some_and(exclude) {
                     skip = Some(n.id());
                 } else if let Some(child) = ElementRef::wrap(n) {
-                    if n.id() != el.id() && hidden.is_none() && child.attr("hidden").is_some() {
+                    if n.id() != el.id()
+                        && hidden.is_none()
+                        && (child.attr("hidden").is_some() || crate::document::closed_dialog(child))
+                    {
                         hidden = Some(n.id());
                     }
                 } else if let Some(t) = n.value().as_text() {
@@ -251,7 +254,8 @@ impl Dom {
             }
             let tag = el.value().name();
             let index = self.indices[&el.id()];
-            let disabled = scan_state(el, &mut budget, true)?.is_none_or(|s| s.disabled);
+            let disabled = !self.in_modal_scope(el)
+                || scan_state(el, &mut budget, true)?.is_none_or(|s| s.disabled);
             let visible = scan_state(el, &mut budget, false)?.is_some()
                 && !(tag == "input"
                     && el

@@ -1109,6 +1109,42 @@ siblings updates comparisons immediately. Distinct documents, detached
 roots, template contents and shadow trees compare as disconnected, with
 a stable implementation-specific order between their roots.
 
+### Walking the DOM and building selectors
+
+In the development build, `document.createTreeWalker(root, whatToShow, filter)`
+creates a live [TreeWalker](https://dom.spec.whatwg.org/#interface-treewalker).
+Its `currentNode` starts at `root`. Use `nextNode()`, `previousNode()` or
+the parent, child and sibling methods to move. A [NodeFilter](https://dom.spec.whatwg.org/#interface-nodefilter)
+mask such as `SHOW_TEXT` runs before the optional function or `acceptNode`
+method. `FILTER_SKIP` still visits children. `FILTER_REJECT` prunes the subtree.
+
+Use `element.hasAttributes()` to check for attributes and
+[`getAttributeNames()`](https://dom.spec.whatwg.org/#dom-element-getattributenames)
+to list them in order. For IDs containing punctuation or leading digits,
+use `document.querySelector("#" + CSS.escape(id))` to
+[escape the identifier](https://drafts.csswg.org/cssom/#dom-css-escape).
+
+### HTML dialogs
+
+The development build supports [`HTMLDialogElement`](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element).
+Use `show()` for a nonmodal dialog or `showModal()` on the active page.
+Switching modes while open throws `InvalidStateError`. Wait for
+`dialog[open]` to detect opening. A closed dialog can still match a CSS
+selector, but `dashdom_extract` omits its text and snapshots omit its controls.
+
+Opening fires a cancelable `beforetoggle`. Focus prefers `autofocus`, then
+an eligible control, then the dialog. While a modal is open, agent
+actions stay inside the top modal. Escape requests closure unless
+`closedBy` is `"none"`.
+`requestClose(value)` fires a cancelable `cancel`. `close(value)` skips
+that event and sets `returnValue`. A successful `<form method="dialog">`
+submission closes with the submitter's value without navigating.
+
+Closing restores prior focus when possible for a modal or when focus
+remained inside a nonmodal dialog. Pending transitions share one `toggle`
+event. The `close` event also runs asynchronously. DashDOM does not draw
+a backdrop, dismiss on outside clicks or simulate full browser focus order.
+
 ### Autonomous custom elements
 
 Register a class that extends `HTMLElement` with `customElements.define()`.

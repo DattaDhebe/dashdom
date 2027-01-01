@@ -125,6 +125,7 @@ pub(crate) struct Dom {
     checked: HashMap<usize, bool>,
     selected: HashMap<usize, bool>,
     focused: Option<usize>,
+    modal_dialogs: Vec<NodeId>,
     pub url: Url,
     pub status: u16,
 }
@@ -169,6 +170,7 @@ impl Dom {
             checked: HashMap::new(),
             selected: HashMap::new(),
             focused: None,
+            modal_dialogs: Vec::new(),
             url,
             status,
         };
@@ -251,6 +253,7 @@ impl Dom {
             .ok_or(stale)?;
         let element = self.element(index).map_err(|_| stale)?;
         if !self.in_active_tree(element)
+            || !self.in_modal_scope(element)
             || !(INTERACTIVE.matches(&element)
                 || (focus && self.can_focus(element))
                 || (click
@@ -569,6 +572,13 @@ impl Dom {
             .html
             .root_element()
             .select(&INTERACTIVE)
+            .filter(|el| {
+                self.in_modal_scope(*el)
+                    && !el
+                        .ancestors()
+                        .filter_map(ElementRef::wrap)
+                        .any(closed_dialog)
+            })
             .take(MAX_INTERACTIVE_ELEMENTS)
             .map(|el| {
                 let tag = el.value().name();
@@ -731,6 +741,7 @@ impl Dom {
             "parseURL" | "setURL" => return web_url::operation(op, key, value),
             "resolveURL" => return Ok(json!(self.resolve_url(key)?.as_str())),
             "active" => return Ok(json!(self.active())),
+            "topModal" => return Ok(json!(self.modal_dialogs.last().map(|id| self.indices[id]))),
             "compareDocumentPosition" => {
                 let other = key.parse().map_err(|_| "invalid node handle")?;
                 return Ok(json!(self.document_position(index, other)?));
@@ -973,7 +984,7 @@ impl Dom {
                     return Err("cannot remove document root".into());
                 }
                 self.charge(0)?;
-                self.clear_removed_focus(|node| node == id, None);
+                self.clear_removed_state(|node| node == id, None);
                 let removed_base = self.contains_base(id);
                 let owner = self.auxiliary_owner(id);
                 self.remember_owner(id, owner);
@@ -1030,6 +1041,23 @@ impl Dom {
                 return Ok(json!(self.select_values(index as usize, &values)?));
             }
             "focusable" => return Ok(json!(self.can_focus(el))),
+            "isModal" => return Ok(json!(self.modal_dialogs.contains(&id))),
+            "setModal" => {
+                let show = key == "true";
+                if el.value().name() != "dialog"
+                    || (show && (el.attr("open").is_none() || !self.is_connected(id)))
+                {
+                    return Err("invalid modal dialog".into());
+                }
+                if show != self.modal_dialogs.contains(&id) {
+                    self.charge(0)?;
+                    if show {
+                        self.modal_dialogs.push(id);
+                    } else {
+                        self.modal_dialogs.retain(|dialog| *dialog != id);
+                    }
+                }
+            }
             "selectionChanged" => self.charge(0)?,
             "customValidity" => self.charge(key.len())?,
             "fieldDisabled" => return Ok(json!(self.field_disabled(el)?)),
@@ -1102,32 +1130,63 @@ impl Dom {
             }
             "namespace" => return Ok(json!(el.value().name.ns.as_ref())),
             "attributes" => return Ok(json!(el.value().attrs().collect::<Vec<_>>())),
+            "hasAttributes" => return Ok(json!(!el.value().attrs.is_empty())),
+            "attributeNames" => {
+                let names: Vec<_> = el
+                    .value()
+                    .attrs
+                    .keys()
+                    .map(|name| match &name.prefix {
+                        Some(prefix) => format!("{prefix}:{}", name.local),
+                        None => name.local.to_string(),
+                    })
+                    .collect();
+                return Ok(json!(names));
+            }
             "matches" => return Ok(json!(selector(key)?.matches(&el))),
             "set" | "unset" => {
-                if !valid_name(key) {
+                // Parsed HTML can include framework marker names such as
+                // @click. Removing those does not create a new attribute.
+                if op == "set" && !valid_name(key) {
                     return Err("invalid attribute".into());
                 }
                 // Rebuild the element to invalidate scraper's cached id/classes.
                 let name = el.value().name.clone();
                 let edits_base =
                     key == "href" && name.local.as_ref() == "base" && self.in_active_tree(el);
-                let mut attrs: Vec<_> = el
-                    .value()
-                    .attrs
-                    .iter()
-                    .filter(|(n, _)| n.local.as_ref() != key)
-                    .map(|(n, v)| Attribute {
+                let mut attrs = Vec::with_capacity(el.value().attrs.len());
+                let mut found = false;
+                for (n, v) in &el.value().attrs {
+                    let matches = match &n.prefix {
+                        None => n.local.as_ref() == key,
+                        Some(prefix) => {
+                            key.split_once(':') == Some((prefix.as_ref(), n.local.as_ref()))
+                        }
+                    };
+                    if matches {
+                        found = true;
+                        if op == "unset" {
+                            continue;
+                        }
+                    }
+                    attrs.push(Attribute {
                         name: n.clone(),
-                        value: v.as_ref().into(),
-                    })
-                    .collect();
-                if op == "set" {
+                        value: if matches { value } else { v.as_ref() }.into(),
+                    });
+                }
+                if op == "unset" && !found {
+                    return Ok(Value::Null);
+                }
+                if op == "set" && !found {
                     attrs.push(Attribute {
                         name: QualName::new(None, html5ever::ns!(), LocalName::from(key)),
                         value: value.into(),
                     });
                 }
                 self.charge(key.len() + value.len())?;
+                if op == "unset" && key == "open" {
+                    self.modal_dialogs.retain(|dialog| *dialog != id);
+                }
                 if op == "set"
                     && key == "type"
                     && forms::reflects_value(value)
@@ -1146,15 +1205,34 @@ impl Dom {
         Ok(Value::Null)
     }
 
+    // A modal makes other controls inert without changing their attributes.
+    fn in_modal_scope(&self, el: ElementRef<'_>) -> bool {
+        let Some(&top) = self.modal_dialogs.last() else {
+            return true;
+        };
+        let mut id = el.id();
+        while id != top {
+            let Some(parent) = self
+                .html
+                .tree
+                .get(id)
+                .unwrap()
+                .parent()
+                .map(|n| n.id())
+                .or_else(|| self.shadows.host(id))
+            else {
+                return false;
+            };
+            id = parent;
+        }
+        true
+    }
+
     // Ordinary insertion removes the old subtree before reattaching it.
     // Dropping focus here prevents reconnecting a node from restoring it.
     // Replacing a focused element's children leaves that element in place.
-    fn clear_removed_focus(&mut self, moved: impl Fn(NodeId) -> bool, replacing: Option<NodeId>) {
-        let Some(index) = self.focused else {
-            return;
-        };
-        let mut current = self.nodes[index];
-        loop {
+    fn clear_removed_state(&mut self, moved: impl Fn(NodeId) -> bool, replacing: Option<NodeId>) {
+        let removed = |mut current: NodeId| loop {
             let parent = self
                 .html
                 .tree
@@ -1164,14 +1242,17 @@ impl Dom {
                 .map(|n| n.id());
             // Replacing a host's light children leaves its shadow tree intact.
             if moved(current) || (parent.is_some() && parent == replacing) {
-                self.focused = None;
-                break;
+                return true;
             }
             let Some(next) = parent.or_else(|| self.shadows.host(current)) else {
-                break;
+                return false;
             };
             current = next;
+        };
+        if self.focused.is_some_and(|index| removed(self.nodes[index])) {
+            self.focused = None;
         }
+        self.modal_dialogs.retain(|id| !removed(*id));
     }
 
     fn insert_fragment(
@@ -1250,12 +1331,17 @@ fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || b"-_:.".contains(&c))
 }
 
+fn closed_dialog(el: ElementRef<'_>) -> bool {
+    el.value().name() == "dialog" && el.attr("open").is_none()
+}
+
 fn visible_text(el: ElementRef<'_>, limit: usize) -> String {
     filtered_text(el, limit, |e| {
         matches!(
             e.value().name(),
             "script" | "style" | "template" | "noscript"
-        ) || e.attr("hidden").is_some()
+        ) || closed_dialog(e)
+            || e.attr("hidden").is_some()
     })
 }
 
