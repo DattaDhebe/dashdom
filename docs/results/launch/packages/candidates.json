@@ -1,0 +1,19 @@
+{
+  "version": "2.1.1",
+  "stage": "local review only",
+  "executables": {
+    "darwin-arm64": "0b6b7dc1f6c5dc067130c702414d7177643deafedb96c6dd2f33d0b2572ebae6",
+    "darwin-x64": "66a57a90e3d3b15d3002803d212310a958297a00f9c307cee6ca11921029e9eb",
+    "linux-arm64": "3a1ee53e2ed602ca8b75d47686bcb38a538b8f7907eb3b6cbe2b9f6981f00534",
+    "linux-x64": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8",
+    "win32-x64": "2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739"
+  },
+  "assets": {
+    "dashdom-2.1.1-py3-none-macosx_10_12_x86_64.whl": "37faada37d474d813e73d5a30112c8a96e4c0f7188bd904eefb5828dfc8a0c1a",
+    "dashdom-2.1.1-py3-none-macosx_11_0_arm64.whl": "93c946404a9be5b6c421dd7e8a80ef3bdd097c16bad6520d6b43fb04eddc1d29",
+    "dashdom-2.1.1-py3-none-manylinux_2_35_aarch64.whl": "5b8957586cea34121504d78376592a99411379796baf2e16b3c9666a659f0469",
+    "dashdom-2.1.1-py3-none-manylinux_2_35_x86_64.whl": "0f32224247f549431f4d1a31efd54e6d4093dd6029f6c779fd7ed91e57936c8d",
+    "dashdom-2.1.1-py3-none-win_amd64.whl": "333d4a0e0f65a8fafbaf7980259d3a61581d3e15b2473a045aa41d5515bab94f",
+    "dashdom-2.1.1.tgz": "1f9223008aaa97b013d3b60053319d5dcaa244e8f0f5bd2eebf40678d507550a"
+  }
+}

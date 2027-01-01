@@ -1,0 +1,101 @@
+{
+  "dashdom": {
+    "id": "dashdom@2.1.1",
+    "name": "dashdom",
+    "version": "2.1.1",
+    "size": 23873579,
+    "unpackedSize": 60321554,
+    "shasum": "718b1521bc16194cac61fed1bcbdb5a588c798bb",
+    "integrity": "sha512-+j9WLzjW8dDRRWHVAy6Lkg1ZOsv+smqJ/YO2C0Cl64hoeLDP8d3s3v6ZVvw/NiCGdlZMlfQ0hIJjtDwpa4DeIw==",
+    "filename": "dashdom-2.1.1.tgz",
+    "files": [
+      {
+        "path": "LICENSE",
+        "size": 1078,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 151,
+        "mode": 420
+      },
+      {
+        "path": "bin/dashdom.cjs",
+        "size": 1054,
+        "mode": 493
+      },
+      {
+        "path": "dashdom.d.mts",
+        "size": 16513,
+        "mode": 420
+      },
+      {
+        "path": "dashdom.mjs",
+        "size": 19269,
+        "mode": 420
+      },
+      {
+        "path": "index.mjs",
+        "size": 1001,
+        "mode": 420
+      },
+      {
+        "path": "native/darwin-arm64/dashdom",
+        "size": 11362000,
+        "mode": 493
+      },
+      {
+        "path": "native/darwin-arm64/THIRD-PARTY-NOTICES.txt",
+        "size": 486220,
+        "mode": 420
+      },
+      {
+        "path": "native/darwin-x64/dashdom",
+        "size": 11554176,
+        "mode": 493
+      },
+      {
+        "path": "native/darwin-x64/THIRD-PARTY-NOTICES.txt",
+        "size": 499552,
+        "mode": 420
+      },
+      {
+        "path": "native/linux-arm64/dashdom",
+        "size": 10821464,
+        "mode": 493
+      },
+      {
+        "path": "native/linux-arm64/THIRD-PARTY-NOTICES.txt",
+        "size": 486225,
+        "mode": 420
+      },
+      {
+        "path": "native/linux-x64/dashdom",
+        "size": 11912128,
+        "mode": 493
+      },
+      {
+        "path": "native/linux-x64/THIRD-PARTY-NOTICES.txt",
+        "size": 499557,
+        "mode": 420
+      },
+      {
+        "path": "native/win32-x64/dashdom.exe",
+        "size": 12147712,
+        "mode": 493
+      },
+      {
+        "path": "native/win32-x64/THIRD-PARTY-NOTICES.txt",
+        "size": 512977,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 477,
+        "mode": 420
+      }
+    ],
+    "entryCount": 17,
+    "bundled": []
+  }
+}

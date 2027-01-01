@@ -1,0 +1,118 @@
+# Registry preparation for DashDOM v2.1.1
+
+Local checks on Windows 11 x64, 1 January 2027. The [GitHub release](../../v2.1.1/#packages-and-upgrades)
+is available. **No packages were submitted and no registry ownership was
+verified.** Use the [GitHub install paths](../../../DISTRIBUTION.md).
+
+## Public listings
+
+| Catalog | Read-only check | Observed result |
+| --- | --- | --- |
+| npm | [Public package metadata](https://registry.npmjs.org/dashdom) | HTTP 404 |
+| PyPI | [Project metadata](https://pypi.org/pypi/dashdom/json) | HTTP 404 |
+| crates.io | [Crate metadata](https://crates.io/api/v1/crates/dashdom) | HTTP 404 |
+| WinGet | `winget search --id DattaDhebe.DashDOM --exact --source winget --disable-interactivity` | No matching ID. A separate GitHub directory lookup returned HTTP 403. |
+
+The first three checks were unauthenticated HTTPS GETs. Repeat them before
+release. None of these results reserves a name or proves who can publish.
+Keep registry credentials and uploads outside this verification workflow.
+
+## What passed
+
+* All 30 cached assets and five platform executables matched the
+  [stable release report](../../v2.1.1/packages.json). The [provenance record](../../v2.1.1/provenance.json)
+  identifies the original workflows. This run used local digests.
+* [npm 11.19.1 dry run](npm-dry-run.json) inspected the release tarball
+  with 17 entries. The CLI warned that actual publication requires login.
+  Node 24.22.3 and Python 3.13.11 with uv 0.14.0 upgraded the GitHub
+  packages from 2.1.0 to 2.1.1 in an isolated Windows project. Both
+  installed SDKs passed static and scripted MCP tests. A second clean
+  project ran the [npm instructions](../../../DISTRIBUTION.md#npm),
+  printed `dashdom 2.1.1` and removed the package with `npm uninstall`.
+* Twine 7.0.0 strict checks initially failed on **all five GitHub wheels**
+  for missing description content type. The [preparation script](../../../../scripts/prepare_registry.py)
+  creates separate, unsigned [PyPI candidates](candidates.json) with
+  `Description-Content-Type: text/plain` and recomputed `RECORD` entries.
+  All five passed `twine check --strict`. The Windows candidate passed a
+  fresh SDK install. The other four passed archive validation only.
+  Native bytes, clients, MIT license and notices were checked against
+  the release. Never apply the original wheel attestations to the candidates.
+* WinGet 1.30.320 validated the project's three YAML files. They matched
+  the archived manifests after newline normalization and target the
+  verified x64 ZIP. No Windows package was installed through WinGet.
+* Cargo 1.101.0 on Windows GNU packaged 126 files from the tagged source,
+  built the crate, installed it in a private prefix and passed the v1 CLI
+  and 22-tool MCP contract. The publication dry run needed the public
+  index, then passed in a separate credential-free Cargo home and skipped
+  upload. The dry-run and offline crate hashes both matched
+  `8f0e252fd25cbfafc6c323ebedf992a3d92e947632b3dda20ff9ea452bc4572a`.
+  Cargo warned about the omitted `static_reader`
+  example in v2.1.1. The development manifest already includes it.
+* [Review digests](report.json) separate the GitHub originals, local
+  source crate and registry candidates. Hashes of checkout files can vary
+  with line endings. The reviewed artifacts remain local.
+
+## Repeat locally
+
+Use a complete checkout with the annotated v2.1.1 tag. Download the
+[release files and metadata](../../v2.1.1/#packages-and-upgrades) into
+`target/publish-v211`. To reproduce the upgrade, also place the matching
+2.1.0 and 2.1.1 npm files and host wheels together in `target/launch-registry/upgrade`.
+Use Python 3.11+, Node 20+, npm, Git, Rust, a C compiler and Twine 7.0.0.
+The offline Cargo examples assume dependencies are cached. Use empty
+output directories. From PowerShell at the repository root run
+
+```powershell
+python -B scripts/check_release.py target/publish-v211/downloads target/publish-v211/release.json docs/results/v2.1.1/hosted.json target/publish-v211/registry.json --check docs/results/v2.1.1/packages.json
+python -B scripts/test_prepare_registry.py -v
+$stage = "$PWD\target\launch-registry"
+if ((git rev-parse "v2.1.1^{commit}") -ne "48b2e6520eba4cff2086258fd8ef36a97d53e4e4") { throw "Wrong source" }
+New-Item -ItemType Directory -Path "$stage\tag" | Out-Null
+git archive --format=tar --output="$stage\source.tar" v2.1.1
+tar -xf "$stage\source.tar" -C "$stage\tag"
+$env:CARGO_TARGET_DIR = "$stage\cargo"
+cargo package --locked --offline --manifest-path "$stage\tag\Cargo.toml"
+cargo install --locked --offline --debug --path "$stage\cargo\package\dashdom-2.1.1" --root "$stage\consumer"
+python -B scripts/check_v1_contract.py "$stage\consumer\bin\dashdom.exe"
+cargo publish --dry-run --locked --registry crates-io --manifest-path "$stage\tag\Cargo.toml"
+python -B scripts/prepare_registry.py target/publish-v211/downloads "$stage\cargo\package\dashdom-2.1.1.crate" "$stage\review"
+winget validate --manifest .\docs\winget\DattaDhebe.DashDOM\2.1.1
+npm.cmd publish --dry-run --offline --ignore-scripts --no-audit --cache "$stage\npm-cache" --json ./target/publish-v211/downloads/dashdom-2.1.1.tgz
+python -m twine check --strict "$stage/review/candidates/*.whl"
+python -B scripts/check_installed_sdk.py --published "$stage/upgrade" --record docs/results/v2.1.1/packages.json --previous-record docs/results/v2.1.0/packages.json
+python -B scripts/check_installed_sdk.py --published "$stage/review/candidates" --record "$stage/review/candidates.json"
+```
+
+This machine used `cargo +stable-x86_64-pc-windows-gnu` and the repository's
+local Zig compiler wrappers. Both SDK invocations added
+`--uv target/tooling/uv/uv-0.14.0.data/scripts/uv.exe` for embedded Python.
+An ordinary Python installation uses a temporary virtual environment.
+The checker writes a fresh review directory, verifies each wheel tag,
+SDK, binary, license, notice and RECORD, and checks the crate source and
+lockfile. `SHA256SUMS-review` covers the review contents. The local
+`candidates.json` file is an input for the SDK checker only.
+
+## Maintainer release procedure
+
+1. Verify ownership or the authorized first publisher for each name in
+   the intended registry account. Check the exact version is unpublished.
+   Stop on a conflict. Obtain explicit per-registry release authorization.
+2. Repeat the checks above in a trusted build environment. Verify [GitHub
+   provenance](../../../DEVELOPMENT.md#check-the-published-downloads)
+   for the originals. Record and attest the final candidate digests
+   separately. Confirm clean installs for the intended platform matrix.
+3. **Only after approval**, use the following per-channel instructions.
+   Use an isolated trusted publishing environment with no credentials
+   in command arguments or logs. Never replace existing release files.
+
+| Channel | Authorized operation | Independent post-publication check |
+| --- | --- | --- |
+| [npm](https://docs.npmjs.com/cli/v11/commands/npm-publish/) | From `review/candidates` publish just `dashdom-2.1.1.tgz` with `npm publish --ignore-scripts --access public ./dashdom-2.1.1.tgz`. | Compare `npm view dashdom@2.1.1 dist.integrity` with the dry run, then install `npm install --ignore-scripts dashdom@2.1.1` in an empty project. |
+| [PyPI](https://twine.readthedocs.io/en/stable/) | From `review/candidates` use `python -m twine upload "dashdom-2.1.1-*.whl"` for the five reviewed wheels. | Check all five PyPI SHA-256 entries against `candidates.json`. Install `python -m pip install --only-binary=:all: dashdom==2.1.1` in a new environment per platform. |
+| [crates.io](https://doc.rust-lang.org/cargo/commands/cargo-publish.html) | In the clean tagged source run `cargo publish --locked --dry-run --registry crates-io`. Review its generated crate. Run the same command without `--dry-run` only after approval. | Verify the registry's archive digest and source, then run `cargo install --locked --version =2.1.1 dashdom` with a new install prefix. |
+| [WinGet](https://learn.microsoft.com/en-us/windows/package-manager/package/) | Submit only `review/manifests/d/DattaDhebe/DashDOM/2.1.1/*.yaml` for review in `microsoft/winget-pkgs`. Wait for acceptance and indexing. | Check `winget show --id DattaDhebe.DashDOM --exact --source winget`, verify the ZIP URL and digest, then test an isolated install. |
+
+4. For every consumer check `dashdom --version`, the [scripted extraction](../../../INSTALL.md#run-the-executable)
+   and [both MCP profiles](../installs/). Record the source URL, digest,
+   platform, result and uninstall or upgrade behavior. Update public
+   installation instructions only for verified versions and channels.
