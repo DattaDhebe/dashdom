@@ -24,11 +24,17 @@ SOURCES = {
     "js.cx": ("9e66df8bca0756be5f2620a4e0170ddb1f462e31257638c64c8ea63ba8d8e722",
               "container", "", "Fish trout salmon Tree Huge sequoia oak Flowering apple tree magnolia"),
 }
+# This source was run separately. Do not merge it into the first two-site plan.
+COUNTER = {
+    "bennadel.github.io": ("cd1b6b2b4cac21bf36b8e9d490ade5bfe4527e215fb8395fdf222d8ba7ad80e5",
+                           "spanTarget", "", "0"),
+}
+PLANS = {pilot.r.digest(sources): sources for sources in (SOURCES, COUNTER)}
 SAVED = pilot.RESULTS / "launch/pilot-control/examples.jsonl"
 
 
-def selector(site):
-    return pilot.r.target_selector({"target_id": SOURCES[site][1]})
+def selector(site, sources=SOURCES):
+    return pilot.r.target_selector({"target_id": sources[site][1]})
 
 
 def chromium(worker, url, target, html):
@@ -82,10 +88,22 @@ def observe(engine, binary, body, target):
     return dict(row, clean=closed)
 
 
-def decision(site, engine, row):
-    sha, _, before, after = SOURCES[site]
+def decision(site, engine, row, sources=SOURCES):
+    sha, _, before, after = sources[site]
+    require(isinstance(row, dict), "Invalid observation")
     if "failure" in row:
         return "failed"
+    # A denied request makes the inputs unmatched, but the response and
+    # recorded answers must still be well formed to replay the observation.
+    require(all(isinstance(row.get(key), list) and all(isinstance(v, str) for v in row[key])
+                for key in ("before", "after", "calls")), "Invalid observation fields")
+    pilot.r.pin(row.get("static_sha256"))
+    require(isinstance(row.get("requests"), list), "Invalid request trace")
+    for request in row["requests"]:
+        require(isinstance(request, list) and len(request) == 2
+                and request[0] in ("/control", "/page", "/task.js", "denied")
+                and (request[0] != "denied" or request[1] == digest(b"")), "Invalid request trace")
+        pilot.r.pin(request[1])
     if engine == "lightpanda":
         return panda.classify(row, sha, dict(before=[before], after=[after]))
     requests, commands = (
@@ -102,11 +120,12 @@ def decision(site, engine, row):
     return "scripted" if row["after"] == [after] else "miss"
 
 
-def collect(folder, out, paths, host):
+def collect(folder, out, paths, host, *, counter=False):
     require(sys.platform == "linux" and [i[1] for i in socket.if_nameindex()] == ["lo"],
             "Use a disconnected Linux guest")
-    bodies = {site: (folder / (site + ".html")).read_bytes() for site in SOURCES}
-    require(all(digest(body) == SOURCES[site][0] for site, body in bodies.items()), "Different source")
+    sources = COUNTER if counter else SOURCES
+    bodies = {site: (folder / (site + ".html")).read_bytes() for site in sources}
+    require(all(digest(body) == sources[site][0] for site, body in bodies.items()), "Different source")
     machine = journal.inspect_host(host, paths)
     with out.open("xb") as stream:
         def save(row):
@@ -115,14 +134,14 @@ def collect(folder, out, paths, host):
             os.fsync(stream.fileno())
 
         save(dict(kind="offline-examples", interfaces=["lo"], uid=os.geteuid(), host=machine,
-                  started=pilot.probe.clock(), sources=pilot.r.digest(SOURCES)))
+                  started=pilot.probe.clock(), sources=pilot.r.digest(sources)))
         for site, body in bodies.items():
             for name, binary in paths.items():
                 try:
-                    row = observe(name, binary, body, selector(site))
+                    row = observe(name, binary, body, selector(site, sources))
                 except (LookupError, OSError, RuntimeError, TypeError, ValueError) as exc:
                     row = {"failure": type(exc).__name__}
-                save(dict(site=site, engine=name, observation=row, outcome=decision(site, name, row)))
+                save(dict(site=site, engine=name, observation=row, outcome=decision(site, name, row, sources)))
 
 
 def replay(path):
@@ -130,15 +149,20 @@ def replay(path):
         raw = stream.read(pilot.r.BOUND + 1)
     require(len(raw) <= pilot.r.BOUND, "Oversize evidence")
     header, *rows = [json.loads(line, object_pairs_hook=pilot.r.unique) for line in raw.splitlines()]
+    pilot.r.fields(header, ("kind", "interfaces", "uid", "host", "started", "sources"))
     pilot.timepoint(header["started"])
     pilot.host_digest(header["host"])
     require(header["kind"] == "offline-examples" and header["interfaces"] == ["lo"]
-            and pilot.smoke.integer(header["uid"], 1) and header["sources"] == pilot.r.digest(SOURCES),
+            and pilot.smoke.integer(header["uid"], 1) and isinstance(header["sources"], str)
+            and header["sources"] in PLANS,
             "Wrong source set or environment")
-    plan = [(site, engine) for site in SOURCES for engine in pilot.PINS]
+    sources = PLANS[header["sources"]]
+    plan = [(site, engine) for site in sources for engine in pilot.PINS]
+    for item in rows:
+        pilot.r.fields(item, ("site", "engine", "observation", "outcome"))
     require([(item["site"], item["engine"]) for item in rows] == plan, "Missing or reordered observation")
     for item in rows:
-        require(decision(item["site"], item["engine"], item["observation"]) == item["outcome"],
+        require(decision(item["site"], item["engine"], item["observation"], sources) == item["outcome"],
                 "Decision differs from observation")
     return dict(matched=sum(item["outcome"] == "scripted" for item in rows),
                 total=len(plan), public_corpus_credit=0)
@@ -149,14 +173,17 @@ if __name__ == "__main__":
     mode = cli.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", type=Path)
     mode.add_argument("--out", type=Path)
+    cli.add_argument("--counter", action="store_true", help="Collect only the separate counter example")
     cli.add_argument("--sources", type=Path)
     cli.add_argument("--host")
     for name in pilot.PINS:
         cli.add_argument("--" + name, type=Path)
     args = cli.parse_args()
+    if args.counter and not args.out:
+        cli.error("--counter is for collection only. Replay detects the pinned source set.")
     if args.out:
         if not args.sources or not args.host or not all(getattr(args, name) for name in pilot.PINS):
             cli.error("Supply the sources, host description and all three pinned workers")
         collect(args.sources, args.out, {name: getattr(args, name).resolve(strict=True) for name in pilot.PINS},
-                args.host)
+                args.host, counter=args.counter)
     print(json.dumps(replay(args.check or args.out)))
