@@ -24,6 +24,7 @@ pub(crate) enum Destination {
     Worker,
     Base,
     Handler,
+    InlineStyle,
 }
 
 impl Destination {
@@ -37,6 +38,7 @@ impl Destination {
             Self::Script | Self::Module => &["script-src-elem", "script-src", "default-src"],
             Self::Worker => &["worker-src", "child-src", "script-src", "default-src"],
             Self::Handler => &["script-src-attr", "script-src", "default-src"],
+            Self::InlineStyle => &["style-src-elem", "style-src", "default-src"],
             Self::Connect | Self::WebSocket => &["connect-src", "default-src"],
         }
     }
@@ -197,6 +199,14 @@ impl Policy {
         } else {
             Destination::Script
         };
+        self.allows_inline(kind, nonce)
+    }
+
+    pub(crate) fn inline_style(&self, nonce: Option<&str>) -> bool {
+        self.allows_inline(Destination::InlineStyle, nonce)
+    }
+
+    fn allows_inline(&self, kind: Destination, nonce: Option<&str>) -> bool {
         self.allows(kind, |list| {
             let mut unsafe_inline = false;
             let mut signed = false;
@@ -210,7 +220,7 @@ impl Policy {
                     .any(|p| keyword.starts_with(p))
                 {
                     signed = true;
-                    if !handler
+                    if !matches!(kind, Destination::Handler)
                         && keyword.starts_with("'nonce-")
                         && source.ends_with('\'')
                         && source.len() > 8
@@ -253,6 +263,10 @@ impl Policy {
     }
 
     pub fn request(&self, kind: Destination, document: &Url, target: &Url) -> bool {
+        // An embedded style element never authorizes a resource request.
+        if matches!(kind, Destination::InlineStyle) {
+            return false;
+        }
         if matches!(kind, Destination::WebSocket) {
             return self.web_socket(document, target);
         }
@@ -499,6 +513,49 @@ mod tests {
         assert!(p.request(Destination::Ancestor, &here, &here));
         p.add("frame-ancestors 'none'");
         assert!(!p.request(Destination::Ancestor, &here, &here));
+    }
+
+    #[test]
+    fn embedded_styles_use_element_fallback_without_network_or_script_permissions() {
+        let url = Url::parse("https://example.test/").unwrap();
+        for (rule, allowed) in [
+            ("", true),
+            ("default-src 'none'", false),
+            ("default-src 'unsafe-inline'", true),
+            ("style-src 'self'; default-src 'unsafe-inline'", false),
+            ("style-src 'unsafe-inline'; default-src 'none'", true),
+            ("style-src-elem 'none'; style-src 'unsafe-inline'", false),
+            ("style-src-elem 'unsafe-inline'; style-src 'none'", true),
+            ("style-src-attr 'unsafe-inline'; style-src 'none'", false),
+            ("style-src-elem; style-src-elem 'unsafe-inline'", false),
+            ("style-src 'unsafe-inline' 'sha256-abc'", false),
+            ("sandbox; style-src 'unsafe-inline'", true),
+        ] {
+            let mut p = Policy::default();
+            p.add(rule);
+            assert_eq!(p.inline_style(None), allowed, "{rule}");
+            assert!(!p.request(Destination::InlineStyle, &url, &url));
+        }
+        let mut p = Policy::default();
+        p.add("default-src 'none'; style-src 'unsafe-inline' *");
+        assert!(p.inline_style(None));
+        assert!(!p.inline(None, false));
+        assert!(!p.inline(None, true));
+        assert!(!p.request(Destination::Connect, &url, &url));
+        assert!(!p.request(Destination::Script, &url, &url));
+    }
+
+    #[test]
+    fn embedded_style_nonces_must_match_every_policy() {
+        let mut p = Policy::default();
+        p.add("style-src 'unsafe-inline' 'nonce-AbC', default-src 'nonce-AbC'");
+        assert!(p.inline_style(Some("AbC")));
+        assert!(!p.inline_style(None));
+        assert!(!p.inline_style(Some("abc")));
+        assert!(!p.inline(Some("AbC"), true));
+        p.add("style-src-elem 'nonce-Different'; style-src 'unsafe-inline'");
+        assert!(!p.inline_style(Some("AbC")));
+        assert!(!p.inline_style(Some("Different")));
     }
 
     #[test]

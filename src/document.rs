@@ -10,6 +10,7 @@ pub(crate) use history::{location_fields, History};
 mod select;
 mod semantics;
 mod structure;
+mod styles;
 mod table;
 mod text;
 mod tree;
@@ -122,6 +123,7 @@ pub(crate) struct Dom {
     pub revision: u64,
     budget: usize,
     forms: std::sync::OnceLock<forms::Forms>,
+    root_styles: std::sync::OnceLock<Box<styles::Properties>>,
     // User edits and script property writes leave the HTML default intact.
     dirty_values: HashMap<NodeId, String>,
     checked: HashMap<usize, bool>,
@@ -181,6 +183,7 @@ impl Dom {
             revision: generation.saturating_mul(1_000_000),
             budget: MAX_WRITES,
             forms: Default::default(),
+            root_styles: Default::default(),
             dirty_values: HashMap::new(),
             checked: HashMap::new(),
             selected: HashMap::new(),
@@ -319,6 +322,7 @@ impl Dom {
             }
         }
         self.content = policy;
+        self.root_styles.take();
     }
 
     pub(crate) fn scripts(&self, limit: usize) -> Option<Vec<crate::script::Source>> {
@@ -734,6 +738,7 @@ impl Dom {
             .ok_or("document mutation limit exceeded")?;
         self.revision = self.revision.saturating_add(1);
         self.forms.take();
+        self.root_styles.take();
         Ok(())
     }
 
@@ -741,6 +746,7 @@ impl Dom {
     // never select a different page or read the network/session registry.
     pub fn call(&mut self, op: &str, index: i32, key: &str, value: &str) -> Result<Value, String> {
         match op {
+            "rootStyle" => return Ok(self.root_style(index, key)),
             "historyState" => return Ok(json!(self.history.state())),
             "historyLength" => return Ok(json!(self.history.len())),
             "scrollRestoration" => return self.scroll_restoration(key),

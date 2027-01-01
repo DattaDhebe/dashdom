@@ -53,6 +53,7 @@ path = "src/main.rs"
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
 cookie_store = { version = "0.22", default-features = false }
+cssparser = "0.37"
 ego-tree = "0.11"
 encoding_rs = "0.8"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

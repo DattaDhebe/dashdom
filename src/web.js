@@ -433,7 +433,7 @@
                 info?.[1] === "http://www.w3.org/2000/svg" ? SVGElement :
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
-                tag === "script" ? HTMLScriptElement :
+                tag === "script" ? HTMLScriptElement : tag === "style" ? HTMLStyleElement :
                 tag === "audio" ? HTMLAudioElement : tag === "video" ? HTMLVideoElement :
                 tag === "iframe" ? HTMLIFrameElement :
                 tag === "dialog" ? HTMLDialogElement :
@@ -635,24 +635,37 @@
         [Symbol.iterator]() { return this.tokens().values(); }
     }
     // Inline declarations only. Reading style never fetches a stylesheet.
+    const importantSuffix = /!\s*important$/i;
+    function inlineDeclarations(element) {
+        const entries = new Map();
+        for (const rule of (element.getAttribute("style") || "").split(";")) {
+            const sep = rule.indexOf(":");
+            if (sep <= 0) continue;
+            const name = rule.slice(0, sep).trim(), value = rule.slice(sep + 1).trim();
+            if (!importantSuffix.test(value) && importantSuffix.test(entries.get(name) || "")) continue;
+            entries.set(name, value);
+        }
+        return entries;
+    }
     function inlineStyle(element) {
         const property = name => name.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
-        function declarations() {
-            const entries = new Map();
-            for (const rule of (element.getAttribute("style") || "").split(";")) {
-                const sep = rule.indexOf(":");
-                if (sep > 0) entries.set(rule.slice(0, sep).trim(), rule.slice(sep + 1).trim());
-            }
-            return entries;
-        }
         const api = {
             get cssText() { return element.getAttribute("style") || ""; },
             set cssText(value) { element.setAttribute("style", value); },
-            getPropertyValue(name) { return declarations().get(name) || ""; },
-            setProperty(name, value) {
-                const entries = declarations();
+            getPropertyValue(name) {
+                return (inlineDeclarations(element).get(name) || "").replace(importantSuffix, "").trimEnd();
+            },
+            getPropertyPriority(name) {
+                return importantSuffix.test(inlineDeclarations(element).get(name) || "") ? "important" : "";
+            },
+            setProperty(name, value, priority = "") {
+                const entries = inlineDeclarations(element);
                 if (value === "" || value == null) entries.delete(name);
-                else entries.set(name, String(value));
+                else {
+                    const flag = String(priority ?? "").toLowerCase();
+                    if (flag && flag !== "important") return;
+                    entries.set(name, String(value) + (flag ? " !important" : ""));
+                }
                 this.cssText = [...entries].map(([k,v]) => k + ": " + v + ";").join(" ");
             },
             removeProperty(name) {
@@ -698,12 +711,20 @@
         const inherits = custom || /^(color|visibility|direction|font-size|font-family|font-weight|line-height|text-align|white-space|cursor)$/.test(name);
         if (!onActivePage(element)) return "";
         for (let current = element; current;) {
-            const declaration = inlineStyle(current);
-            let value = declaration.getPropertyValue(name).replace(/\s*!important\s*$/i, "");
+            const inline = inlineDeclarations(current).get(name);
+            let value = (inline || "").replace(importantSuffix, "").trimEnd();
+            if (custom && current.localName === "html") {
+                const rule = invoke("rootStyle", current[nodeId], name);
+                if (rule && (inline === undefined || (rule[1] && !importantSuffix.test(inline)))) value = rule[0];
+            }
+            if (custom && inline !== undefined && !value) return "";
+            if (custom && /^(inherit|initial|unset|revert|revert-layer)$/i.test(value))
+                value = value.toLowerCase().replace(/^revert(-layer)?$/, "unset");
             if (name === "direction" && !value && /^(ltr|rtl)$/i.test(current.dir)) value = current.dir.toLowerCase();
             if (value === "inherit" || (inherits && (!value || value === "unset"))) {
                 const parent = current.parentNode;
-                current = parent instanceof Element ? parent : shadowData.get(parent)?.host;
+                current = findSlot(current, parent, false) ||
+                    (parent instanceof Element ? parent : shadowData.get(parent)?.host);
                 continue;
             }
             if (value && value !== "initial" && value !== "unset") {
@@ -1716,6 +1737,10 @@
         });
         pending.get(id).script = script;
         ++loadingScripts;
+    }
+    class HTMLStyleElement extends HTMLElement {
+        get media() { return this.getAttribute("media") ?? ""; }
+        set media(value) { this.setAttribute("media", value); }
     }
     class HTMLScriptElement extends HTMLElement {
         static [Symbol.hasInstance](node) {
@@ -3747,7 +3772,7 @@
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         TextEncoder, TextDecoder,
         Document, HTMLDocument:Document, DOMParser, DOMImplementation, DocumentType,
-        DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement,
+        DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLStyleElement,
         HTMLDialogElement, HTMLMediaElement, HTMLAudioElement, HTMLVideoElement, Audio, CSS,
         HTMLAnchorElement, HTMLAreaElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),

@@ -198,3 +198,65 @@ async fn lifecycle_waits_for_chunks_then_exposes_idle_content() {
     client.finish();
     server.await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn embedded_root_properties_are_live_inherited_and_document_local() {
+    let log = read_log(
+        r##"<style>html {--size: 1rem} :root {--size: 2rem}</style>
+        <style id="rules">:root {--size: 3rem}</style>
+        <p id="probe">Status</p><div id="host"></div>
+        <script>
+        const html = document.documentElement, rules = document.querySelector("#rules");
+        const probe = document.querySelector("#probe");
+        const retained = getComputedStyle(probe);
+        const size = () => retained.getPropertyValue("--size");
+        const seen = [size(), html.style.getPropertyValue("--size") === ""];
+        rules.textContent = ":root{--size:4rem}";
+        seen.push(size());
+        html.style.setProperty("--size", "5rem");
+        seen.push(size());
+        rules.textContent = ":root{--size:6rem !important}";
+        seen.push(size());
+        html.style.setProperty("--size", "7rem", "IMPORTANT");
+        html.style.setProperty("--size", "invalid", "no");
+        seen.push(size(), html.style.getPropertyPriority("--size"), html.style.getPropertyValue("--size"));
+        html.setAttribute("style","--size:7rem ! important;--size:9rem");
+        seen.push(size());
+        probe.style.setProperty("--size","8rem");
+        seen.push(size());
+        probe.style.setProperty("--size","INITIAL");
+        seen.push(size() === "");
+        probe.setAttribute("style","--size: ;");
+        seen.push(size() === "");
+        probe.style.removeProperty("--size");
+        html.removeAttribute("style");
+        rules.media = "print";
+        if (!(rules instanceof HTMLStyleElement) || rules.getAttribute("media") !== "print") throw Error("media");
+        seen.push(size());
+        rules.removeAttribute("media");
+        seen.push(size());
+        rules.remove();
+        seen.push(size());
+        const root = document.querySelector("#host").attachShadow({mode:"open"});
+        const slot = document.createElement("slot");
+        slot.style.setProperty("--size","9rem");
+        root.appendChild(slot);
+        document.querySelector("#host").appendChild(probe);
+        seen.push(size());
+        slot.remove();
+        document.body.appendChild(probe);
+        root.appendChild(rules);
+        seen.push(size());
+        document.body.appendChild(rules);
+        seen.push(size());
+        probe.remove();
+        seen.push(size() === "");
+        document.querySelector("output").textContent = seen.join(" ");
+        </script>"##,
+    )
+    .await;
+    assert_eq!(
+        log,
+        "3rem true 4rem 5rem 6rem 7rem important 7rem 7rem 8rem true true 2rem 6rem 2rem 9rem 2rem 6rem true"
+    );
+}

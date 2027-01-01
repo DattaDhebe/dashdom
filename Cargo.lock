@@ -281,6 +281,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "cookie_store",
+ "cssparser",
  "ego-tree",
  "encoding_rs",
  "futures-util",
