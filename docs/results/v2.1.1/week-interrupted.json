@@ -1,0 +1,714 @@
+{
+  "schema": "dashdom-soak-v1",
+  "status": "running",
+  "phase": "completed_round",
+  "started_utc": "2027-01-01T03:57:00.411979+00:00",
+  "executable_sha256": "2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739",
+  "system": "Windows",
+  "architecture": "AMD64",
+  "origin": "loopback",
+  "sessions": 100,
+  "sessions_per_worker": [
+    25,
+    25,
+    25,
+    25
+  ],
+  "requested_seconds": 604800,
+  "requested_rounds": null,
+  "interval_ms": 60000,
+  "round_timeout_seconds": 30,
+  "rss_limit_mib": 512,
+  "sampled_worker_rss_bytes": {
+    "samples": 779,
+    "unavailable": 0,
+    "initial": 35377152,
+    "peak": 250834944,
+    "last_open": 249417728,
+    "last_release": 229421056,
+    "release_hours": [
+      {
+        "hour": 1,
+        "count": 60,
+        "minimum": 75886592,
+        "maximum": 231174144,
+        "total": 9863757824
+      },
+      {
+        "hour": 2,
+        "count": 60,
+        "minimum": 175652864,
+        "maximum": 243404800,
+        "total": 13715853312
+      },
+      {
+        "hour": 3,
+        "count": 60,
+        "minimum": 175931392,
+        "maximum": 241831936,
+        "total": 13829447680
+      },
+      {
+        "hour": 4,
+        "count": 60,
+        "minimum": 176037888,
+        "maximum": 241954816,
+        "total": 13927227392
+      },
+      {
+        "hour": 5,
+        "count": 60,
+        "minimum": 202260480,
+        "maximum": 240603136,
+        "total": 13775532032
+      },
+      {
+        "hour": 6,
+        "count": 60,
+        "minimum": 177274880,
+        "maximum": 240775168,
+        "total": 13829808128
+      },
+      {
+        "hour": 7,
+        "count": 29,
+        "minimum": 195137536,
+        "maximum": 241930240,
+        "total": 6757056512
+      }
+    ]
+  },
+  "peak_open_sessions": 100,
+  "rounds_started": 389,
+  "rounds_passed": 389,
+  "last_samples": [
+    {
+      "slot": 0,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 319
+    },
+    {
+      "slot": 1,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 319
+    },
+    {
+      "slot": 2,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 327
+    },
+    {
+      "slot": 3,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 321
+    },
+    {
+      "slot": 4,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 321
+    },
+    {
+      "slot": 5,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 6,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 325
+    },
+    {
+      "slot": 7,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 8,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 325
+    },
+    {
+      "slot": 9,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 10,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 324
+    },
+    {
+      "slot": 11,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 324
+    },
+    {
+      "slot": 12,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 13,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 14,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 15,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 325
+    },
+    {
+      "slot": 16,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 322
+    },
+    {
+      "slot": 17,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 334
+    },
+    {
+      "slot": 18,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 19,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 323
+    },
+    {
+      "slot": 20,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 322
+    },
+    {
+      "slot": 21,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 22,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 324
+    },
+    {
+      "slot": 23,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 322
+    },
+    {
+      "slot": 24,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 25,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 333
+    },
+    {
+      "slot": 26,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 27,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 28,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 328
+    },
+    {
+      "slot": 29,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 30,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 31,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 328
+    },
+    {
+      "slot": 32,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 33,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 34,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 35,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 326
+    },
+    {
+      "slot": 36,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 37,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 333
+    },
+    {
+      "slot": 38,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 324
+    },
+    {
+      "slot": 39,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 325
+    },
+    {
+      "slot": 40,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 41,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 42,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 43,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 44,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 45,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 46,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 47,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 328
+    },
+    {
+      "slot": 48,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 49,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 333
+    },
+    {
+      "slot": 50,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 51,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 52,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 53,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 54,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 55,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 56,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 322
+    },
+    {
+      "slot": 57,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 58,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 59,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 327
+    },
+    {
+      "slot": 60,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 61,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 62,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 63,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 64,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 65,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 66,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 67,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 68,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 69,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 70,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 71,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 327
+    },
+    {
+      "slot": 72,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 73,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 74,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 75,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 76,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 77,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 78,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 79,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 80,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 81,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 82,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 83,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 84,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 85,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 86,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 328
+    },
+    {
+      "slot": 87,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 88,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 331
+    },
+    {
+      "slot": 89,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 90,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 327
+    },
+    {
+      "slot": 91,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 92,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 93,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 332
+    },
+    {
+      "slot": 94,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 330
+    },
+    {
+      "slot": 95,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 324
+    },
+    {
+      "slot": 96,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 329
+    },
+    {
+      "slot": 97,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 333
+    },
+    {
+      "slot": 98,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 325
+    },
+    {
+      "slot": 99,
+      "status": "passed",
+      "phase": "release",
+      "elapsed_ms": 322
+    }
+  ],
+  "checks": {
+    "open": 38900,
+    "interact": 38900,
+    "revisit": 38900,
+    "close": 38900,
+    "reopen": 38900,
+    "release": 38900
+  },
+  "required_version": "2.1.1",
+  "max_wall_start_gap_ms": 60035,
+  "version": "2.1.1",
+  "worker_startup_ms": 3852,
+  "max_start_gap_ms": 60035,
+  "active_ms": 243780,
+  "requests": 116700,
+  "peak_pending_initial_requests": 100,
+  "checkpoint_utc": "2027-01-01T10:25:07.396514+00:00",
+  "elapsed_seconds": 23282.820942,
+  "samples_started": 38900,
+  "samples_passed": 38900,
+  "samples_failed": 0,
+  "samples_incomplete": 0,
+  "session_completion_ms": {
+    "count": 38900,
+    "p50": 548,
+    "p95": 1295,
+    "p99": 2246
+  }
+}

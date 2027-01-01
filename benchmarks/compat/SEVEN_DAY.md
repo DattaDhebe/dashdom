@@ -138,6 +138,8 @@ Clock adjustments can mimic a reboot. Neither that warning nor the age
 of the checkpoint proves a stop. A missing driver and an unfinished
 checkpoint mean the trial lacks final evidence. Preserve that checkpoint,
 record the observation separately and use a new filename for any fresh run.
+The [interrupted v2.1.1 trial](../../docs/results/v2.1.1/week-interrupted.md)
+includes an original checkpoint and the command to verify its status.
 
 ## Limits of the evidence
 
