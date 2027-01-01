@@ -2351,12 +2351,22 @@
     }
     const document = new Document(-1, wrapping);
     documentInfo.set(document, Object.create(null));
+    let makeRanges, loadingRanges = false;
     function rangeBindings() {
-        return rangeAPI ??= makeRanges({
-            document, node, nodes, positionHandle, invoke, parse, enqueue, Event, DOMException, Document,
-            DocumentFragment, DocumentType, CharacterData, Text, Element, HTMLTemplateElement,
-            defineConstants, shadowData
-        });
+        if (rangeAPI) return rangeAPI;
+        if (loadingRanges) throw new TypeError("Recursive range initialization");
+        loadingRanges = true;
+        try {
+            makeRanges ??= host.loadRanges();
+            rangeAPI = makeRanges({
+                document, node, nodes, positionHandle, invoke, parse, enqueue, Event, DOMException, Document,
+                DocumentFragment, DocumentType, CharacterData, Text, Element, HTMLTemplateElement,
+                defineConstants, shadowData
+            });
+            return rangeAPI;
+        } finally {
+            loadingRanges = false;
+        }
     }
     for (const name of ["Range", "StaticRange", "AbstractRange", "Selection"]) {
         Object.defineProperty(globalThis, name, {

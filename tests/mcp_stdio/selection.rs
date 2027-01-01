@@ -1,6 +1,144 @@
 //! Live DOM ranges and the document selection, separate from form control offsets.
-use super::{keyboard::page, mutation_observers::check};
+use super::{keyboard::page, mutation_observers::check, Client};
 use serde_json::json;
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn first_range_access_inside_a_promise_keeps_the_job_queue_and_live_bindings() {
+    let mut client = page(
+        r#"<span>Train G24</span><script>
+        const trace = [], text = document.querySelector("span").firstChild;
+        Promise.resolve().then(() => {
+            trace.push("enter");
+            // Loading the bindings must not run the already queued promise.
+            const ctor = window.Range, selectionType = window.Selection;
+            const range = document.createRange(), selection = getSelection();
+            range.setStart(text, 6);
+            range.setEnd(text, 9);
+            selection.addRange(range);
+            trace.push("return");
+            queueMicrotask(() => trace.push("nested"));
+            setTimeout(() => {
+                text.insertData(0, "🚆");
+                const output = document.getElementById("log");
+                output.textContent = JSON.stringify([
+                    trace, Range === ctor, Selection === selectionType, new Range() instanceof ctor,
+                    range instanceof ctor, range instanceof AbstractRange, selection instanceof selectionType,
+                    selection === document.getSelection(), selection.getRangeAt(0) === range,
+                    range.startOffset, range.endOffset, String(selection)
+                ]);
+                output.setAttribute("data-ready", "");
+            }, 0);
+        });
+        Promise.resolve().then(() => trace.push("queued"));
+        </script>"#,
+    )
+    .await;
+    client.call(
+        "dashdom_wait",
+        json!({"selector":"#log[data-ready]","timeout_ms":3000}),
+    );
+    let result = client.call(
+        "dashdom_extract",
+        json!({"selector":"#log","text_only":true}),
+    );
+    client.finish();
+    assert_eq!(
+        result["texts"][0],
+        json!([
+            ["enter", "return", "queued", "nested"],
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            8,
+            11,
+            "G24"
+        ])
+        .to_string()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn first_range_access_in_a_second_live_tab_uses_its_own_prototype_and_selection() {
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+        net::TcpListener,
+    };
+
+    const PAGE: &str = r#"<!doctype html><button>Read</button><span></span><output></output>
+        <script>
+        const label = document.querySelector("span");
+        label.textContent = location.pathname;
+        document.querySelector("button").onclick = () => {
+            const range = document.createRange(), selection = document.getSelection();
+            const previous = [range.tabName ?? null, selection.rangeCount, String(selection)];
+            Range.prototype.tabName = label.textContent;
+            range.selectNodeContents(label);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            document.querySelector("output").textContent = JSON.stringify([
+                previous, range instanceof Range, range.tabName, String(selection)
+            ]);
+        };
+        </script>"#;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let reply = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n{PAGE}"
+        );
+        for _ in 0..2 {
+            let mut reader = BufReader::new(listener.accept().await.unwrap().0);
+            let mut headers = String::new();
+            while !headers.ends_with("\r\n\r\n") {
+                assert_ne!(reader.read_line(&mut headers).await.unwrap(), 0);
+            }
+            reader
+                .into_inner()
+                .write_all(reply.as_bytes())
+                .await
+                .unwrap();
+        }
+    });
+    let mut client = Client::start(true);
+    for id in ["north", "south"] {
+        client.call(
+            "dashdom_navigate",
+            json!({"session_id":id,"url":format!("{origin}/{id}")}),
+        );
+    }
+    server.await.unwrap();
+    // Both tabs exist before either first reads Range. Revisit each after
+    // its peer has written a different prototype property and selection.
+    for visit in 0..2 {
+        for id in ["north", "south"] {
+            client.call(
+                "dashdom_click",
+                json!({"session_id":id,"target":{"role":"button","name":"Read"}}),
+            );
+            let result = client.call(
+                "dashdom_extract",
+                json!({"session_id":id,"selector":"output","text_only":true}),
+            );
+            let path = format!("/{id}");
+            let previous = if visit == 0 {
+                json!([null, 0, ""])
+            } else {
+                json!([path, 1, path])
+            };
+            assert_eq!(
+                result["texts"][0],
+                json!([previous, true, path, path]).to_string(),
+                "{id} visit {visit}"
+            );
+        }
+    }
+    client.finish();
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn range_clones_partial_branches_and_slices_utf16_without_including_comments() {

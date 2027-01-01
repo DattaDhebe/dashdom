@@ -2033,10 +2033,11 @@ cache DNS answers independently. IP literals need no resolver lookup.
 | Cancellation | MCP request cancellation interrupts waits and outstanding navigation. Closing a session cancels its outstanding operations. Replacing or dropping a page stops the worker and pending jobs |
 
 The bundled browser API installer has a separate one-second startup
-budget. The engine resets the deadline before running page code. The
-script deadline is cooperative. Parsing, native callbacks and allocations
-outside QuickJS have separate bounds. The standard binary has no process-wide
-memory ceiling or built-in OS sandbox. A cancelled call cannot undo network
+budget. The engine resets the deadline before running page code. Loading
+the range module on first use counts against the active turn and page
+heap limits. The script deadline is cooperative. Parsing, native
+callbacks and allocations outside QuickJS have separate bounds.
+The standard binary has no process-wide memory ceiling or built-in OS sandbox. A cancelled call cannot undo network
 requests already sent or earlier page mutations. A failed navigation retains
 the previous document, but requests may have updated cookies or storage.
 

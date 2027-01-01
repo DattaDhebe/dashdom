@@ -973,7 +973,7 @@ impl PageLoop {
             Function::new(ctx.clone(), move || elapsed_ms(time_origin))?,
         )?;
         body::install(ctx, &host, self.network.content.blob_connect())?;
-        let install = browser_installer(ctx, &self.token)?;
+        let install = browser_installer(ctx, &host, &self.token)?;
         let location = crate::document::location_fields(url);
         if self.javascript && self.state.dom.lock().unwrap().has_inline_frames {
             host.set("parserFrames", true)?;
@@ -990,9 +990,19 @@ impl PageLoop {
     }
 }
 
-// Keep the source-bearing module out of every page, including the first
-// one. The short-lived compiler has no host bindings and runs no JS.
-fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
+struct Installer {
+    web: Vec<u8>,
+    ranges: Vec<u8>,
+}
+
+enum Binding {
+    Web,
+    Ranges,
+}
+
+// Compile both bundled modules under the same limits. The short-lived
+// compiler has no host bindings and runs no JS.
+fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
     let compiler = Runtime::new()?;
     compiler.set_memory_limit(HEAP_BYTES);
     compiler.set_max_stack_size(512 * 1024);
@@ -1024,9 +1034,6 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
             "const makeTraversal = ",
             include_str!("script/traversal.js"),
             ";\n",
-            "const makeRanges = ",
-            include_str!("script/ranges.js"),
-            ";\n",
             "const makeDialog = ",
             include_str!("script/dialog.js"),
             ";\n",
@@ -1041,32 +1048,63 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
             ";\nexport default ",
             include_str!("web.js")
         );
-        let module = Module::declare(ctx, "dashdom:web", source)?;
-        module.write(rquickjs::module::WriteOptions {
-            strip_source: true,
-            strip_debug: true,
-            ..Default::default()
+        let compile = |name: &str, source: &str| {
+            Module::declare(ctx.clone(), name, source)?.write(rquickjs::module::WriteOptions {
+                strip_source: true,
+                strip_debug: true,
+                ..Default::default()
+            })
+        };
+        Ok(Installer {
+            web: compile("dashdom:web", source)?,
+            ranges: compile(
+                "dashdom:ranges",
+                concat!("export default ", include_str!("script/ranges.js")),
+            )?,
         })
     })
 }
 
-/// Every page evaluates the same installer bytecode in its own runtime.
-/// Only the bundled functions have native-style source and no debug lines.
+impl Installer {
+    fn load<'js>(
+        &'static self,
+        ctx: Ctx<'js>,
+        binding: Binding,
+    ) -> rquickjs::Result<Function<'js>> {
+        let bytes = match binding {
+            Binding::Web => &self.web,
+            Binding::Ranges => &self.ranges,
+        };
+        // SAFETY: The compiler uses bundled sources and this QuickJS build.
+        // The immutable bytes outlive every page. No page data, files or
+        // network responses can supply a bytecode buffer.
+        let module = unsafe { Module::load(ctx, bytes)? };
+        let (module, ready) = module.eval()?;
+        // Both exports are synchronous. First use can be inside a page
+        // callback, where draining pending jobs would run other code early.
+        ready.result::<()>().ok_or(rquickjs::Error::WouldBlock)??;
+        module.get("default")
+    }
+}
+
 fn browser_installer<'js>(
     ctx: &Ctx<'js>,
+    host: &Function<'js>,
     stop: &CancellationToken,
 ) -> rquickjs::Result<Function<'js>> {
     // Concurrent first pages share one compilation. A failed compiler
     // leaves the cell empty so the next page can retry with its own token.
-    static BYTECODE: OnceCell<Vec<u8>> = OnceCell::new();
-    let bytes = BYTECODE.get_or_try_init(|| compile_installer(stop.clone()))?;
-    // SAFETY: The only writer compiles the bundled source with this very
-    // QuickJS build. The immutable bytes outlive every page. No file,
-    // network or page-controlled data is loaded as bytecode.
-    let module = unsafe { Module::load(ctx.clone(), bytes)? };
-    let (module, ready) = module.eval()?;
-    ready.finish::<()>()?;
-    module.get("default")
+    static BYTECODE: OnceCell<Installer> = OnceCell::new();
+    let installer = BYTECODE.get_or_try_init(|| compile_installer(stop.clone()))?;
+    // QuickJS copies nested functions into each runtime when a module
+    // loads. Keep infrequently used APIs out of the initial module.
+    host.set(
+        "loadRanges",
+        Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
+            installer.load(ctx, Binding::Ranges)
+        })?,
+    )?;
+    installer.load(ctx.clone(), Binding::Web)
 }
 
 struct ModuleJobs<'js> {
@@ -1309,6 +1347,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn deferred_range_bytecode_is_absent_from_the_initial_runtime() {
+        let runtime = Runtime::new().unwrap();
+        runtime.set_memory_limit(HEAP_BYTES);
+        let context = Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let host = Function::new(ctx.clone(), || ()).unwrap();
+            let core = browser_installer(&ctx, &host, &CancellationToken::new()).unwrap();
+            ctx.globals().set("core", core).unwrap();
+            ctx.globals().set("host", host).unwrap();
+        });
+        // Hold the same core module and host throughout. Measure only the
+        // extra module, before its factory creates classes or live ranges.
+        runtime.run_gc();
+        let before = runtime.memory_usage();
+        context.with(|ctx| {
+            let host: Function = ctx.globals().get("host").unwrap();
+            let load: Function = host.get("loadRanges").unwrap();
+            let factory: Function = load.call(()).unwrap();
+            ctx.globals().set("factory", factory).unwrap();
+        });
+        runtime.run_gc();
+        let after = runtime.memory_usage();
+        assert!(after.js_func_count > before.js_func_count);
+        assert!(after.js_func_code_size > before.js_func_code_size);
+        println!(
+            "Range module: {} additional functions, {} code bytes, {} additional QuickJS heap bytes",
+            after.js_func_count - before.js_func_count,
+            after.js_func_code_size - before.js_func_code_size,
+            after.memory_used_size - before.memory_used_size
+        );
+    }
+
+    #[test]
     fn a_failed_callback_cannot_publish_its_readiness_marker() {
         let url = Url::parse("https://example.org/").unwrap();
         let dom = Dom::new(url, 200, "<button>Wait</button>", 1).unwrap();
@@ -1510,6 +1581,8 @@ mod tests {
                 throw new Error("lost page source");
             if (!Function.prototype.toString.call(document.querySelector).includes("[native code]"))
                 throw new Error("unexpected installer source");
+            if (!Function.prototype.toString.call(Range.prototype.setStart).includes("[native code]"))
+                throw new Error("unexpected range source");
             if (Node.prototype.oldTab || globalThis.oldTab || document.body.id)
                 throw new Error("tab state leaked");
             Node.prototype.oldTab = globalThis.oldTab = true;

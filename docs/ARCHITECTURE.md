@@ -826,10 +826,18 @@ pixels. Network idle tracks requests independently of scheduled work.
 
 Scripted pages each get a new QuickJS runtime. The process caches only
 the bytecode for its own [browser bindings](../src/web.js). A temporary
-compiler runs without page data or host bindings. It omits source and
-debug information from that bytecode, then each page loads the same
-installer into a fresh runtime. The compiler has a heap limit and a
-cancellation deadline. No page supplies bytecode.
+compiler runs without page data or host bindings. It compiles the core
+installer and the [range module](../src/script/ranges.js) under one
+heap limit and cancellation deadline, removing source and debug
+information from both. No page supplies bytecode.
+
+QuickJS copies nested functions when loading a module. A page loads
+the core installer first. Reading a range constructor, creating a range
+or requesting a selection loads the second module into that page’s
+runtime. The private loader accepts no path or byte buffer. Both modules
+export functions synchronously. The loader checks completion without
+draining pending promises, so a queued page callback cannot run in
+the middle of the first selection request.
 
 When several tabs start together in one process, the first compiles the
 installer while the others wait for the same immutable bytes. A failed
