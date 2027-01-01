@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from datetime import datetime, timezone
+from functools import partial
 from hashlib import file_digest, sha256
 import json
 import os
@@ -20,12 +21,13 @@ import soak
 STATIC_PHASES = ("open", "snapshot", "revisit", "close", "reopen", "release")
 NAVIGATIONS = ("open", "revisit", "reopen")
 ACTIVE_SCHEMA = "dashdom-active-apis-scale-v1"
+MIXED_SCHEMA = "dashdom-mixed-apis-scale-v1"
 READY_SELECTOR = "output#ready"
 READY_TIMEOUT_MS = 5000
 
 # Install the original lifecycle script only after observing the cancelled
 # socket, UTC date formatting, and the per-session IndexedDB transaction.
-ACTIVE_GUARD = """
+API_GUARD = """
 const w=new WebSocket('/cancelled');
 let closed=false;
 w.onclose=e=>{closed=e instanceof CloseEvent && e.code===1006;};
@@ -40,31 +42,54 @@ request.onupgradeneeded=()=>{
 request.onsuccess=()=>{
   let db=request.result;
   const tx=db.transaction('items'), read=tx.objectStore('items').get(1);
-  tx.oncomplete=()=>{
+  tx.oncomplete=@async()=>{
     db.close();
     if(!closed || clock!=='01/01/1970' || read.result !== ('@phase'==='reopen'?undefined:'@owner')) {
         document.querySelector('output').textContent='unexpected';
         return;
     }
-    @continuation
+    @checks@continuation
     document.querySelector('output').id='ready';
   };
 };
 """
+ACTIVE_GUARD = API_GUARD.replace("@async", "").replace("@checks", "")
+MIXED_CHECKS = """
+const blob = new Blob(['owner=@owner'], {type:'text/plain'});
+const key = URL.createObjectURL(blob);
+const response = await fetch(key);
+URL.revokeObjectURL(key);
+const copy = response.clone(), stream = response.body;
+if (!(response.headers instanceof Headers) || !(stream instanceof ReadableStream) ||
+    response.headers.get('content-type') !== 'text/plain') return;
+const reader=stream.getReader();
+const first=await reader.read(), last=await reader.read();
+if(first.done || !last.done || new TextDecoder().decode(first.value)!=='owner=@owner' ||
+    await copy.text()!=='owner=@owner') return;
+
+const range = document.createRange();
+range.selectNodeContents(document.querySelector("output"));
+const again=structuredClone(blob);
+if(await again.text()!=='owner=@owner' || range.startOffset!==0) return;
+
+"""
+# Preserve the original mixed trial's indentation, including its blank lines.
+MIXED_GUARD = API_GUARD.replace("@async", "async").replace("@checks", MIXED_CHECKS.replace("\n", "\n    "))
 
 
-def active_page(phase, who):
+def active_page(phase, who, *, mixed=False):
     before, script = soak.page(phase, who).split("<script>")
     body, after = script.split("</script>")
-    guard = ACTIVE_GUARD.replace("@phase", phase).replace("@owner", who)
+    template = MIXED_GUARD if mixed else ACTIVE_GUARD
+    guard = template.replace("@phase", phase).replace("@owner", who)
     return before + "<script>" + guard.replace("@continuation", body) + "</script>" + after
 
 
-def fixture_digest(n):
+def fixture_digest(n, *, mixed=False):
     digest = sha256()
     for phase in NAVIGATIONS:
         for slot in range(n):
-            digest.update(active_page(phase, soak.owner(1, slot)).encode())
+            digest.update(active_page(phase, soak.owner(1, slot), mixed=mixed).encode())
     return digest.hexdigest()
 
 
@@ -82,6 +107,8 @@ def options(argv=None):
                         help="use a live script and check each tab's own state with a button click")
     parser.add_argument("--active-apis", action="store_true",
                         help="also require IndexedDB, WebSocket cancellation and Intl with --javascript")
+    parser.add_argument("--mixed-apis", action="store_true",
+                        help="also exercise Blob URLs, Fetch, response streams, Range and structuredClone with --active-apis")
     parser.add_argument("--tabs-per-worker", type=int, default=25)
     parser.add_argument("--max-rss-mib", type=int, default=512)
     parser.add_argument("--timeout-seconds", type=int, default=30)
@@ -91,6 +118,8 @@ def options(argv=None):
     args = parser.parse_args(argv)
     if args.active_apis and not args.javascript:
         parser.error("--active-apis requires --javascript")
+    if args.mixed_apis and not args.active_apis:
+        parser.error("--mixed-apis requires --javascript --active-apis")
     if args.sha256 is not None and (not args.check or not re.fullmatch("[0-9a-f]{64}", args.sha256)):
         parser.error("--sha256 requires --check and a lowercase SHA-256 digest")
     if not (1 <= args.sessions <= 500 and 1 <= args.tabs_per_worker <= 25
@@ -115,7 +144,8 @@ def plan(args):
                   sessions_per_worker=layout, expected_gets=n * 3, expected_tool_calls=n * len(phases(args.javascript)),
                   rss_limit_mib=args.max_rss_mib, timeout_seconds=args.timeout_seconds)
     if args.active_apis:
-        result.update(schema=ACTIVE_SCHEMA, fixture_sha256=fixture_digest(n),
+        result.update(schema=MIXED_SCHEMA if args.mixed_apis else ACTIVE_SCHEMA,
+                      fixture_sha256=fixture_digest(n, mixed=args.mixed_apis),
                       ready_selector=READY_SELECTOR, ready_timeout_ms=READY_TIMEOUT_MS)
         result["expected_tool_calls"] += n * len(NAVIGATIONS)
     return result
@@ -142,7 +172,7 @@ def verify(report, expected):
     require(set(report["checks"]) == set(steps), "Incorrect phases")
     for phase in steps:
         number(report["checks"][phase], n, n)
-    if expected["schema"] == ACTIVE_SCHEMA:
+    if expected["schema"] in (ACTIVE_SCHEMA, MIXED_SCHEMA):
         calls = expected["expected_tool_calls"]
         number(report["tool_calls"], calls, calls)
         require(set(report["ready_waits"]) == set(NAVIGATIONS), "Incorrect readiness phases")
@@ -219,7 +249,8 @@ async def batch(worker, site, phase, checks, javascript, active=None):
 
 
 async def run(args, expected):
-    workers, site, server = [], soak.Site(active_page if args.active_apis else None), None
+    builder = partial(active_page, mixed=args.mixed_apis) if args.active_apis else None
+    workers, site, server = [], soak.Site(builder), None
     site.begin(1, args.sessions)
     steps = phases(args.javascript)
     report = dict(expected, status="failed", phase="startup", checks=dict.fromkeys(steps, 0),

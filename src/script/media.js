@@ -1,17 +1,5 @@
 // A fixed, non-rendering desktop environment. No query reads the host display.
-(Event, EventTarget) => {
-    "use strict";
-    const width = 1280, height = 720;
-    const screen = Object.freeze({width, height, availWidth:width, availHeight:height,
-        colorDepth:24, pixelDepth:24});
-    function dimension(name, value) {
-        Object.defineProperty(globalThis, name, {get:() => value, configurable:true, enumerable:true});
-    }
-    dimension("innerWidth", width);
-    dimension("innerHeight", height);
-    dimension("devicePixelRatio", 1);
-    dimension("screen", screen);
-
+({Event, EventTarget, width, height}, {WeakMap}) => {
     // The first entry is the active value. A recognized but inactive value
     // differs from an unknown feature, including inside a negated condition.
     let choices;
@@ -200,5 +188,5 @@
         if (arguments.length === 0) throw new TypeError("Expected a media query");
         return new MediaQueryList(lists, parse(String(input)));
     }
-    Object.assign(globalThis, {matchMedia, MediaQueryList, MediaQueryListEvent});
+    return {matchMedia, MediaQueryList, MediaQueryListEvent};
 }

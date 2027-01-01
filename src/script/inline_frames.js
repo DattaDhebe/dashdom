@@ -2,11 +2,12 @@
 // No global evaluator, network loader or cookie store is installed on a view.
 ({HTMLElement, TokenList, Event, EventTarget, DOMException, nodeId, node, nodes, invoke, parse,
     wrapDocument, documentInfo, onActivePage, listeners, removeListener, eventState,
-    enqueue, getComputedStyle, dispatchReadiness, handlerNames, discardSelection}) => {
+    enqueue, getComputedStyle, dispatchReadiness, handlers, discardSelection}, {Map, Set, WeakMap, WeakSet}) => {
     const active = new Map(), sandbox = new WeakMap(), firing = new WeakSet();
     const waiting = new Set();
-    const handlers = [...handlerNames, "onload", "onerror", "onreadystatechange", "onDOMContentLoaded"];
-    const attributes = new Set(["src", "srcdoc", "sandbox", "credentialless", "csp"]);
+    function affectsDocument(key) {
+        return key === "src" || key === "srcdoc" || key === "sandbox" || key === "credentialless" || key === "csp";
+    }
     class HTMLIFrameElement extends HTMLElement {
         get contentDocument() { return context(this)?.doc ?? null; }
         get contentWindow() { return context(this)?.view ?? null; }
@@ -110,7 +111,7 @@
     function plan(op, index, key, value, parsed) {
         if (op === "set" || op === "unset") {
             const element = nodes.get(index);
-            if (!attributes.has(key) || !(element instanceof HTMLIFrameElement) ||
+            if (!affectsDocument(key) || !(element instanceof HTMLIFrameElement) ||
                 !onActivePage(element) || (key === "src" && invoke("attr", index, "srcdoc") !== null) ||
                 (op === "unset" && invoke("attr", index, key) === null)) return;
             return () => context(element, true, detach(element, true));

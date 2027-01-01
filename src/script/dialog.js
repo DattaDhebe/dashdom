@@ -1,7 +1,7 @@
 // One state record per wrapper. Native code owns modal membership and
 // action eligibility, including cleanup on removal or adoption.
 ({HTMLElement, DOMException, Event, document, onActivePage, enqueue,
-    canFocus, setModal, isModal, installToggle}) => {
+    canFocus, setModal, isModal}, {WeakMap}) => {
     const dialogs = new WeakMap();
     function state(dialog) {
         const data = dialogs.get(dialog);
@@ -18,7 +18,6 @@
             });
         }
     }
-    installToggle?.(ToggleEvent);
 
     function toggle(dialog, name, oldState, newState, cancelable = false) {
         return dialog.dispatchEvent(new ToggleEvent(name, {oldState, newState, cancelable}));
@@ -90,7 +89,7 @@
             data.closing = false;
         }
     }
-    return class HTMLDialogElement extends HTMLElement {
+    class HTMLDialogElement extends HTMLElement {
         constructor(...args) {
             super(...args);
             dialogs.set(this, {result:"", previous:null, toggle:null, generation:0});
@@ -136,5 +135,6 @@
                 data.requesting = false;
             }
         }
-    };
+    }
+    return {HTMLDialogElement, ToggleEvent};
 }

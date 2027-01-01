@@ -67,6 +67,31 @@ python -B benchmarks/compat/scale.py --dashdom target/release/dashdom --sessions
 python -B benchmarks/compat/scale.py --dashdom target/release/dashdom --sessions 500 --javascript --active-apis --max-rss-mib 1024 --check active.json
 ```
 
+### Combine storage, Fetch, streams, ranges and cloning
+
+Use `--javascript --active-apis --mixed-apis` to run the same lifecycle
+with more work before each readiness signal. After the three checks above,
+the page creates an object URL for a Blob containing the tab's marker.
+It fetches the URL, revokes it and checks the response headers and body
+stream. The stream must yield the marker and reach the end on the next
+read. A cloned response and a structured clone of the Blob must each
+return the same text. The page also selects the output contents with
+a Range and checks its start offset.
+
+The object URL stays in the page. The loopback server still expects
+exactly three GETs per tab, and each tab still needs nine MCP calls.
+The smoke test uses four tabs across two workers. The commands below
+also show how to record and verify a 500-tab run with the same limits
+as the three-API trial. The [Windows comparison](../../docs/results/mixed-tabs/)
+includes both completed and stopped trials at 500 tabs and a separate
+450-tab comparison.
+
+```sh
+python -B benchmarks/compat/test_mixed_scale.py --dashdom target/release/dashdom
+python -B benchmarks/compat/scale.py --dashdom target/release/dashdom --sessions 500 --javascript --active-apis --mixed-apis --max-rss-mib 1024 --run > mixed.json
+python -B benchmarks/compat/scale.py --dashdom target/release/dashdom --sessions 500 --javascript --active-apis --mixed-apis --max-rss-mib 1024 --check mixed.json
+```
+
 ### Limits and verification
 
 Startup and all phases share `--timeout-seconds` (1–30, default 30).
@@ -76,9 +101,10 @@ phase. Shared pages may count repeatedly. Samples exclude the fixture,
 can miss short spikes and cannot enforce an OS memory cap.
 
 The offline checker compares the executable digest, topology, timing,
-overlap and result counts against the supplied plan. The three modes have
-different schemas. The active test also pins the generated pages, selector,
+overlap and result counts against the supplied plan. The four modes have
+different schemas. Both API tests also pin the generated pages, selector,
 wait timeout and counts of calls and successful waits.
-The checker rejects mixed reports. It cannot establish report provenance.
+The checker rejects reports from another mode and incomplete trials.
+It cannot establish report provenance.
 This single-host trial measures simultaneous session state. Sustained
 duration, real sites and distributed scheduling need separate tests.

@@ -18,6 +18,75 @@ async fn read_log(html: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn optional_bindings_respect_page_overrides_and_deletions_on_first_use() {
+    super::mutation_observers::check(
+        r#"
+        const replaced = ["TreeWalker", "HTMLIFrameElement", "HTMLDialogElement",
+            "HTMLAudioElement", "CSS", "MediaQueryList"];
+        const removed = ["NodeFilter", "ToggleEvent", "HTMLVideoElement", "MediaQueryListEvent"];
+        const substitute = function PageType() { throw Error("unexpected constructor"); };
+        for (const name of replaced) window[name] = substitute;
+        for (const name of removed) delete window[name];
+        const walker = document.createTreeWalker(root, 1, el => el === left ? 2 : 1);
+        const frame = document.createElement("iframe"), dialog = document.createElement("dialog");
+        root.append(frame, dialog);
+        let toggle;
+        dialog.addEventListener("beforetoggle", e => { toggle = [e.oldState, e.newState]; });
+        dialog.show();
+        const audio = new Audio(), video = document.createElement("video");
+        const query = matchMedia("screen"), style = getComputedStyle(left);
+        left.style.color = '#123';
+        done([walker.nextNode() === right, frame.contentWindow.document === frame.contentDocument,
+            dialog.open, toggle, audio instanceof HTMLMediaElement, audio instanceof Audio,
+            video instanceof HTMLMediaElement, query.matches, style.color,
+            replaced.every(name => window[name] === substitute),
+            removed.every(name => !(name in window))]);
+        "#,
+        json!([
+            true,
+            true,
+            true,
+            ["closed", "open"],
+            true,
+            true,
+            true,
+            true,
+            "rgb(17, 34, 51)",
+            true,
+            true
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn optional_bindings_keep_identity_and_microtask_order_during_first_access() {
+    super::mutation_observers::check(
+        r#"
+        const order = [];
+        Promise.resolve().then(() => {
+            order.push("enter");
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            const frame = document.createElement("iframe"), dialog = document.createElement("dialog");
+            const audio = new Audio(), video = document.createElement("video");
+            const list = matchMedia("print"), css = CSS;
+            const event = new MediaQueryListEvent("change", {matches:true});
+            const before = new ToggleEvent("beforetoggle", {newState:"open"});
+            order.push("leave");
+            queueMicrotask(() => done([order, walker instanceof TreeWalker,
+                frame instanceof HTMLIFrameElement, dialog instanceof HTMLDialogElement,
+                before instanceof ToggleEvent, audio instanceof HTMLAudioElement,
+                video instanceof HTMLVideoElement, list instanceof MediaQueryList,
+                event instanceof MediaQueryListEvent, css === CSS, css.escape("a b")]));
+        });
+        queueMicrotask(() => order.push("next"));
+        "#,
+        json!([["enter", "leave", "next"], true, true, true, true, true, true, true, true, true, "a\\ b"]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn desktop_media_queries_select_the_expected_navigation_and_theme() {
     let log = read_log(r#"<script>
         const yes = ["", "screen", "not print", "only screen and (min-width:60em)",

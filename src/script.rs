@@ -1012,7 +1012,7 @@ impl PageLoop {
 
 struct Installer {
     web: Vec<u8>,
-    deferred: [(&'static str, Vec<u8>); 6],
+    deferred: Vec<(&'static str, Vec<u8>)>,
 }
 
 // Compile the bundled modules under the same limits. The short-lived
@@ -1033,18 +1033,6 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
             ";\n",
             "const installLocale = ",
             include_str!("script/locale.js"),
-            ";\n",
-            "const installMedia = ",
-            include_str!("script/media.js"),
-            ";\n",
-            "const makeTraversal = ",
-            include_str!("script/traversal.js"),
-            ";\n",
-            "const makeDialog = ",
-            include_str!("script/dialog.js"),
-            ";\n",
-            "const makeInlineFrames = ",
-            include_str!("script/inline_frames.js"),
             ";\nexport default ",
             include_str!("web.js")
         );
@@ -1055,9 +1043,45 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
                 ..Default::default()
             })
         };
+        // The embedded filenames are the only source of optional modules.
+        // The host exposes one zero-argument loader per group, never a path.
+        macro_rules! binding {
+            ($loader:literal, $file:literal) => {
+                (
+                    $loader,
+                    compile(
+                        concat!("dashdom:", $file),
+                        concat!(
+                            "export default ",
+                            include_str!(concat!("script/", $file, ".js"))
+                        ),
+                    )?,
+                )
+            };
+        }
         Ok(Installer {
             web: compile("dashdom:web", source)?,
-            deferred: [
+            deferred: vec![
+                binding!("loadForms", "forms"),
+                binding!("loadCancellation", "cancellation"),
+                binding!("loadKeyboard", "keyboard"),
+                binding!("loadClients", "clients"),
+                binding!("loadObservers", "observers"),
+                binding!("loadCustomElements", "custom_elements"),
+                binding!("loadLinks", "hyperlinks"),
+                binding!("loadSelect", "select"),
+                binding!("loadValidation", "validation"),
+                binding!("loadFrames", "inline_frames"),
+                binding!("loadDialogs", "dialog"),
+                binding!("loadTraversal", "traversal"),
+                binding!("loadPlayback", "playback"),
+                binding!("loadStyles", "styles"),
+                binding!("loadMedia", "media"),
+                binding!("loadRanges", "ranges"),
+                binding!("loadChannels", "channels"),
+                binding!("loadIndexedDB", "indexed"),
+                binding!("loadWebSocket", "web_socket"),
+                binding!("loadDateTime", "date_time"),
                 (
                     "loadRequests",
                     compile(
@@ -1070,41 +1094,6 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
                             ";\nexport default ",
                             include_str!("script/requests.js")
                         ),
-                    )?,
-                ),
-                (
-                    "loadRanges",
-                    compile(
-                        "dashdom:ranges",
-                        concat!("export default ", include_str!("script/ranges.js")),
-                    )?,
-                ),
-                (
-                    "loadChannels",
-                    compile(
-                        "dashdom:channels",
-                        concat!("export default ", include_str!("script/channels.js")),
-                    )?,
-                ),
-                (
-                    "loadIndexedDB",
-                    compile(
-                        "dashdom:indexed",
-                        concat!("export default ", include_str!("script/indexed.js")),
-                    )?,
-                ),
-                (
-                    "loadWebSocket",
-                    compile(
-                        "dashdom:socket",
-                        concat!("export default ", include_str!("script/web_socket.js")),
-                    )?,
-                ),
-                (
-                    "loadDateTime",
-                    compile(
-                        "dashdom:dates",
-                        concat!("export default ", include_str!("script/date_time.js")),
                     )?,
                 ),
             ],
@@ -1401,6 +1390,21 @@ mod tests {
     #[test]
     fn deferred_browser_modules_load_separately() {
         for (loader, name) in [
+            ("loadForms", "Forms"),
+            ("loadCancellation", "Cancellation"),
+            ("loadKeyboard", "Keyboard"),
+            ("loadClients", "Clients"),
+            ("loadObservers", "Observers"),
+            ("loadCustomElements", "CustomElements"),
+            ("loadLinks", "Links"),
+            ("loadSelect", "Select"),
+            ("loadValidation", "Validation"),
+            ("loadFrames", "Frames"),
+            ("loadDialogs", "Dialogs"),
+            ("loadTraversal", "Traversal"),
+            ("loadPlayback", "Playback"),
+            ("loadStyles", "Styles"),
+            ("loadMedia", "Media"),
             ("loadRequests", "Requests"),
             ("loadIndexedDB", "IndexedDB"),
             ("loadWebSocket", "WebSocket"),
@@ -1427,7 +1431,8 @@ mod tests {
             let log: String = ctx.eval(r#"
                 const loads = [];
                 testHost.now = () => 0;
-                for (const key of ["loadIndexedDB", "loadWebSocket", "loadDateTime", "loadChannels", "loadRanges", "loadRequests"]) {
+                for (const key of Object.getOwnPropertyNames(testHost)) {
+                    if (!key.startsWith("load")) continue;
                     const load = testHost[key];
                     testHost[key] = () => { loads.push(key); return load(); };
                 }
@@ -1455,9 +1460,32 @@ mod tests {
                 } finally { Array.prototype[Symbol.iterator] = iterate; }
                 void Response; void fetch; void Headers; void Blob; void XMLHttpRequest;
                 void ReadableStream; void ReadableStreamDefaultReader; void EventSource; void Worker;
+                if (innerWidth !== screen.width || typeof matchMedia !== "function" ||
+                    typeof getComputedStyle !== "function") throw Error("viewport");
+                loads.push("viewport");
+                void HTMLIFrameElement; void HTMLIFrameElement;
+                void HTMLDialogElement; void ToggleEvent;
+                void NodeFilter; void TreeWalker;
+                void Audio; void HTMLMediaElement; void HTMLAudioElement; void HTMLVideoElement;
+                void CSS; void CSS;
+                void MediaQueryList; void MediaQueryListEvent;
+                void MutationRecord; void MutationObserver;
+                void customElements; void CustomElementRegistry;
+                void HTMLAnchorElement; void HTMLAreaElement;
+                void Option; void HTMLSelectElement; void HTMLOptionElement;
+                void ValidityState; void ValidityState;
+                void KeyboardEvent; void KeyboardEvent;
+                void FormData; void SubmitEvent; void FormDataEvent;
+                void AbortSignal; void AbortController;
                 loads.join(",")
             "#).unwrap();
-            assert_eq!(log, "ready,loadIndexedDB,database,loadWebSocket,socket,loadDateTime,date,loadChannels,loadRanges,other,loadRequests");
+            assert_eq!(log, concat!(
+                "ready,loadIndexedDB,database,loadWebSocket,socket,loadDateTime,date,",
+                "loadChannels,loadRanges,other,loadClients,loadRequests,viewport,loadFrames,",
+                "loadDialogs,loadTraversal,loadPlayback,loadStyles,loadMedia,",
+                "loadObservers,loadCustomElements,loadLinks,loadSelect,loadValidation,loadKeyboard,",
+                "loadForms,loadCancellation"
+            ));
         });
     }
 

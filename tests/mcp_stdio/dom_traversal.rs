@@ -224,3 +224,192 @@ async fn traversal_observes_insertions_and_keeps_a_removed_current_node_until_it
     )
     .await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn custom_reactions_observers_and_slots_share_the_same_edit() {
+    check(
+        r#"
+        const log = [], pageType = function PageType() {};
+        window.CustomElementRegistry = pageType;
+        delete window.MutationRecord;
+        const tree = root.attachShadow({mode:"open"});
+        tree.innerHTML = '<slot name="route"></slot>';
+        const slot = tree.firstChild;
+        const item = document.createElement("x-route");
+        item.slot = "route";
+        slot.addEventListener("slotchange", () => log.push(["slot", slot.assignedElements()[0] === item]));
+        queueMicrotask(() => {
+            const registry = customElements;
+            class Route extends HTMLElement {
+                static get observedAttributes() { return ["data-stop"]; }
+                connectedCallback() { log.push("connected"); this.dataset.stop = "Paris"; }
+                attributeChangedCallback(name, old, value) { log.push([name, old, value]); }
+            }
+            registry.define("x-route", Route);
+            registry.upgrade(item);
+            const observer = new MutationObserver(records => {
+                log.push(["observer", ...records.map(r => r.type), records[0].addedNodes[0] === item,
+                    records[1].target === item, records[1].attributeName]);
+            });
+            observer.observe(root, {childList:true, attributes:true, subtree:true});
+            root.append(item);
+            log.push(["sync", item instanceof Route, customElements === registry]);
+            queueMicrotask(() => {
+                observer.disconnect();
+                done([log, CustomElementRegistry === pageType, !("MutationRecord" in window)]);
+            });
+        });
+        "#,
+        json!([
+            ["connected", ["data-stop", null, "Paris"], ["sync", true, true],
+                ["observer","childList","attributes",true,true,"data-stop"], ["slot", true]],
+            true, true
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn first_access_to_dom_bindings_ignores_inherited_descriptor_fields() {
+    check(
+        r#"
+        let validity, anchor, media, filter;
+        try {
+            Object.prototype.value = "from the page";
+            validity = ValidityState;
+            anchor = HTMLAnchorElement;
+            media = HTMLMediaElement;
+            // A data descriptor for a constant must also ignore inherited getters.
+            Object.prototype.get = () => false;
+            filter = NodeFilter;
+        } finally {
+            delete Object.prototype.get;
+            delete Object.prototype.value;
+        }
+        const input = document.createElement("input");
+        input.required = true;
+        const link = document.createElement("a");
+        link.href = "/schedule";
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        done([input.validity instanceof validity, input.validity.valueMissing,
+            link instanceof anchor, link.pathname, audio instanceof media, audio.hasAttribute("controls"),
+            filter.SHOW_ELEMENT, document.createTreeWalker(root, filter.SHOW_ELEMENT).nextNode() === left]);
+        "#,
+        json!([true, true, true, "/schedule", true, true, 1, true]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_clients_keep_private_signals_and_form_types_across_replacements() {
+    check(
+        r#"
+        const pageController = function PageController() { throw Error("page controller"); };
+        window.AbortController = pageController;
+        delete window.FormDataEvent;
+        const response = new Response("body");
+        const data = new FormData();
+        const rejectData = failure(() => new Response(data));
+        const key = URL.createObjectURL(new Blob(["value"]));
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", key);
+        const log = [];
+        xhr.onabort = () => log.push("abort");
+        xhr.onload = () => log.push("unexpected");
+        xhr.send();
+        xhr.abort();
+        URL.revokeObjectURL(key);
+        const signal = AbortSignal.abort("done");
+        root.addEventListener("click", () => log.push("unexpected"), {signal});
+        root.dispatchEvent(new Event("click"));
+        done([log, response.status, rejectData, signal.reason, AbortController === pageController,
+              !("FormDataEvent" in window)]);
+        "#,
+        json!([["abort"], 200, "TypeError", "done", true, true]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn select_validation_and_form_data_use_the_original_dom_classes() {
+    check(
+        r#"
+        const pageType = function PageType() {};
+        window.HTMLSelectElement = pageType;
+        delete window.HTMLOptionElement;
+        window.ValidityState = pageType;
+        delete window.FormDataEvent;
+        root.innerHTML = '<form><select name="route" required><option value="">Choose</option></select></form>';
+        const form = root.firstChild, list = form.firstChild;
+        const options = list.options, validity = list.validity;
+        const log = [validity.valueMissing, form.checkValidity()];
+        const item = new Option("Paris", "PAR");
+        options.add(item);
+        list.selectedIndex = 1;
+        log.push(list.options === options, options.item(1) === item, item.selected,
+            list.validity === validity, validity.valueMissing, form.checkValidity());
+        list.setCustomValidity("Unavailable");
+        log.push(validity.customError, list.validationMessage);
+        list.setCustomValidity("");
+        form.addEventListener("formdata", e => e.formData.append("valid", String(validity.valid)));
+        const data = new FormData(form);
+        done([log, data.get("route"), data.get("valid"), HTMLSelectElement === pageType,
+            !("HTMLOptionElement" in window), ValidityState === pageType, !("FormDataEvent" in window)]);
+        "#,
+        json!([
+            [true, false, true, true, true, true, false, true, true, "Unavailable"],
+            "PAR", "true", true, true, true, true
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hyperlink_component_writes_update_observed_attributes_after_global_overrides() {
+    check(
+        r#"
+        const pageType = function PageLink() {};
+        delete window.HTMLAnchorElement;
+        window.HTMLAreaElement = pageType;
+        root.innerHTML = '<a href="/departures?day=1">Trips</a><area href="/map">';
+        const link = root.firstChild, area = root.lastChild;
+        const style = getComputedStyle(link);
+        const observer = new MutationObserver(() => {});
+        observer.observe(root, {subtree:true, attributeFilter:["href"], attributeOldValue:true});
+        link.pathname = "/next train";
+        area.search = "?stop=PAR";
+        link.style.display = "block";
+        const records = observer.takeRecords();
+        done([link.origin === location.origin, link.pathname, link.search, String(area) === location.origin + "/map?stop=PAR",
+            records.map(r => [r.target.localName, r.oldValue]), style.display,
+            !("HTMLAnchorElement" in window), HTMLAreaElement === pageType]);
+        "#,
+        json!([
+            true, "/next%20train", "?day=1", true,
+            [["a", "/departures?day=1"], ["area", "/map"]], "block", true, true
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn observer_created_after_a_pending_slot_edit_sees_only_later_changes() {
+    check(
+        r#"
+        const tree = root.attachShadow({mode:"open"}), log = [];
+        tree.innerHTML = '<slot name="late"></slot>';
+        const slot = tree.firstChild;
+        slot.addEventListener("slotchange", () => log.push(["slot", slot.assignedNodes().length]));
+        left.slot = "late";
+        queueMicrotask(() => log.push("marker"));
+        const observer = new MutationObserver(rows => log.push(["records", rows.length,
+            rows[0] instanceof MutationRecord, rows[0].target === right, rows[0].oldValue]));
+        observer.observe(root, {attributeFilter:["slot"], attributeOldValue:true, subtree:true});
+        right.slot = "late";
+        queueMicrotask(() => done(log));
+        "#,
+        json!([["records", 1, true, true, null], ["slot", 2], "marker"]),
+    )
+    .await;
+}

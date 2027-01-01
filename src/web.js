@@ -21,11 +21,11 @@
         key = String(key);
         value = String(value);
         const commit = mutationTargets.size && (mutationOps.has(op) || op === "frameWrite" && value !== "close")
-            && planMutation(op, index, key, value);
-        const react = customDefinitions.size && mutationOps.has(op) && planReactions(op, index, key, value);
+            && observers().planMutation(op, index, key, value);
+        const react = customDefinitions.size && mutationOps.has(op) && custom().planReactions(op, index, key, value);
         const parsedFrames = (op === "adjacent" || op === "setHtml") && /<iframe[\s/>]/i.test(op === "adjacent" ? value : key);
         const frames = (frameSeen && mutationOps.has(op) || parsedFrames) &&
-            inlineFrames.plan(op, index, key, value, parsedFrames);
+            inlineFrames().plan(op, index, key, value, parsedFrames);
         const adjust = rangeAPI && (mutationOps.has(op) || op === "frameWrite") &&
             rangeAPI.plan(op, index, key, value, splice);
         if (op === "frameWrite" && mutationTargets.size && (value === "write" || value === "finish"))
@@ -33,7 +33,7 @@
         const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw refusal(new Error(reply.error));
         if (adjust) adjust();
-        if (op === "frameWrite" && reply.result?.[2]) frameRecords(reply.result[2]);
+        if (op === "frameWrite" && reply.result?.[2]) observers.peek()?.frameRecords(reply.result[2]);
         if (commit) commit();
         if (hasOwn(reply, "slots")) {
             pendingSlots ??= new Set();
@@ -94,7 +94,7 @@
         const keys = keysOf(values);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const descriptor = {value:values[key], enumerable:true};
+            const descriptor = {__proto__:null, value:values[key], enumerable:true};
             defineProperty(type, key, descriptor);
             defineProperty(type.prototype, key, descriptor);
         }
@@ -110,43 +110,6 @@
         constructor(type, init = {}) {
             super(type, init);
             this.persisted = !!init.persisted;
-        }
-    }
-    class KeyboardEvent extends Event {
-        constructor(type, init = {}) {
-            super(type, init);
-            this.key = init.key ?? "";
-            this.code = init.code ?? "";
-            this.shiftKey = !!init.shiftKey;
-            this.altKey = !!init.altKey;
-            this.ctrlKey = !!init.ctrlKey;
-            this.metaKey = !!init.metaKey;
-            this.repeat = !!init.repeat;
-            this.isComposing = !!init.isComposing;
-            this.location = Number(init.location) >>> 0;
-            this.keyCode = this.which = init.keyCode ?? 0;
-        }
-        getModifierState(key) {
-            switch (key) {
-                case "Control": return this.ctrlKey;
-                case "Shift": return this.shiftKey;
-                case "Alt": return this.altKey;
-                case "Meta": return this.metaKey;
-                default: return false;
-            }
-        }
-    }
-    class SubmitEvent extends Event {
-        constructor(type, init = {}) {
-            super(type, init);
-            this.submitter = init.submitter ?? null;
-        }
-    }
-    class FormDataEvent extends Event {
-        constructor(type, init = {}) {
-            super(type, init);
-            if (!(init.formData instanceof FormData)) throw new TypeError("expected form data");
-            this.formData = init.formData;
         }
     }
     const handlerNames = ["onclick", "oninput", "onchange", "onsubmit", "onreset", "oninvalid", "onformdata", "onfocus", "onblur",
@@ -334,81 +297,8 @@
         NO_MODIFICATION_ALLOWED_ERR:7, NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11,
         ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23});
 
-    // Cancellation runs before the abort event, independent of application
-    // listeners (including stopImmediatePropagation and synthetic events).
-    const signals = new WeakMap(), controllers = new WeakMap();
     function signalState(signal) {
-        if (signal == null) return null;
-        const state = signals.get(signal);
-        if (!state) throw new TypeError("expected AbortSignal");
-        return state;
-    }
-    function abortSignal(signal, reason) {
-        const source = signals.get(signal);
-        if (source.reason !== undefined) return;
-        if (reason === undefined) reason = new DOMException("The operation was aborted.", "AbortError");
-        const affected = [signal, ...source.dependents];
-        for (const target of affected) {
-            const state = signals.get(target);
-            state.reason = reason;
-            for (const parent of state.sources) parent.dependents.delete(target);
-            state.sources.clear();
-        }
-        for (const target of affected) {
-            const state = signals.get(target);
-            for (const run of state.algorithms) run(reason);
-            state.algorithms.clear();
-            target.dispatchEvent(new Event("abort"));
-        }
-    }
-    class AbortSignal extends EventTarget {
-        constructor(key) {
-            if (key !== signals) throw new TypeError("Illegal constructor");
-            super();
-            signals.set(this, {reason:undefined, algorithms:new Set(), sources:new Set(), dependents:new Set()});
-            this.onabort = null;
-        }
-        get aborted() { return signals.get(this).reason !== undefined; }
-        get reason() { return signals.get(this).reason; }
-        throwIfAborted() {
-            const {reason} = signals.get(this);
-            if (reason !== undefined) throw reason;
-        }
-        static abort(reason) {
-            const signal = new AbortSignal(signals);
-            abortSignal(signal, reason);
-            return signal;
-        }
-        static timeout(milliseconds) {
-            const delay = Math.trunc(+milliseconds);
-            if (!Number.isSafeInteger(delay) || delay < 0) throw new TypeError("invalid timeout");
-            const signal = new AbortSignal(signals);
-            enqueue({delay}, () => abortSignal(signal, new DOMException("The operation timed out.", "TimeoutError")));
-            return signal;
-        }
-        static any(inputs) {
-            const states = [];
-            for (const input of inputs) {
-                const state = signalState(input);
-                if (!state) throw new TypeError("expected AbortSignal");
-                states.push(state);
-            }
-            const aborted = states.find(state => state.reason !== undefined);
-            if (aborted) return AbortSignal.abort(aborted.reason);
-            const signal = new AbortSignal(signals), {sources} = signals.get(signal);
-            for (const state of states) {
-                if (state.sources.size) {
-                    for (const parent of state.sources) sources.add(parent);
-                } else sources.add(state);
-            }
-            for (const parent of sources) parent.dependents.add(signal);
-            return signal;
-        }
-    }
-    class AbortController {
-        constructor() { controllers.set(this, new AbortSignal(signals)); }
-        get signal() { return controllers.get(this); }
-        abort(reason) { abortSignal(controllers.get(this), reason); }
+        return signal == null ? null : cancellation().signalState(signal);
     }
     const nodes = new Map(), selections = new WeakMap(), edited = new WeakMap();
     function textField(el) {
@@ -450,11 +340,12 @@
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
                 tag === "script" ? HTMLScriptElement : tag === "style" ? HTMLStyleElement :
-                tag === "audio" ? HTMLAudioElement : tag === "video" ? HTMLVideoElement :
-                tag === "iframe" ? HTMLIFrameElement :
-                tag === "dialog" ? HTMLDialogElement :
-                tag === "a" ? HTMLAnchorElement : tag === "area" ? HTMLAreaElement :
-                tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
+                tag === "audio" ? playback().HTMLAudioElement : tag === "video" ? playback().HTMLVideoElement :
+                tag === "iframe" ? inlineFrames().HTMLIFrameElement :
+                tag === "dialog" ? dialogs().HTMLDialogElement :
+                tag === "a" ? links().HTMLAnchorElement : tag === "area" ? links().HTMLAreaElement :
+                tag === "select" ? selects().HTMLSelectElement :
+                tag === "option" ? selects().HTMLOptionElement : Element;
             const wrapper = new Wrapper(index, wrapping);
             if (tag === "iframe") frameSeen = true;
             if (tag) localNames.set(wrapper, tag);
@@ -503,7 +394,7 @@
             if (shadowData.has(this)) throw new DOMException("Cannot clone shadow root", "NotSupportedError");
             const clone = node(invoke("clone", childHandle(this), !!deep));
             if (codeUnits.size) copyData(this, clone, deep);
-            if (clone.ownerDocument === document) upgradeTree(clone);
+            if (clone.ownerDocument === document && customDefinitions.size) custom().upgradeTree(clone);
             return clone;
         }
         get nextSibling() { return this === document ? null : node(invoke("nextSibling", this[nodeId])); }
@@ -651,172 +542,12 @@
         }
         [Symbol.iterator]() { return this.tokens().values(); }
     }
-    // Inline declarations only. Reading style never fetches a stylesheet.
-    const importantSuffix = /!\s*important$/i;
-    function inlineDeclarations(element) {
-        const entries = new Map();
-        for (const rule of (element.getAttribute("style") || "").split(";")) {
-            const sep = rule.indexOf(":");
-            if (sep <= 0) continue;
-            const name = rule.slice(0, sep).trim(), value = rule.slice(sep + 1).trim();
-            if (!importantSuffix.test(value) && importantSuffix.test(entries.get(name) || "")) continue;
-            entries.set(name, value);
-        }
-        return entries;
-    }
-    function inlineStyle(element) {
-        const property = name => name.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
-        const api = {
-            get cssText() { return element.getAttribute("style") || ""; },
-            set cssText(value) { element.setAttribute("style", value); },
-            getPropertyValue(name) {
-                return (inlineDeclarations(element).get(name) || "").replace(importantSuffix, "").trimEnd();
-            },
-            getPropertyPriority(name) {
-                return importantSuffix.test(inlineDeclarations(element).get(name) || "") ? "important" : "";
-            },
-            setProperty(name, value, priority = "") {
-                const entries = inlineDeclarations(element);
-                if (value === "" || value == null) entries.delete(name);
-                else {
-                    const flag = String(priority ?? "").toLowerCase();
-                    if (flag && flag !== "important") return;
-                    entries.set(name, String(value) + (flag ? " !important" : ""));
-                }
-                this.cssText = [...entries].map(([k,v]) => k + ": " + v + ";").join(" ");
-            },
-            removeProperty(name) {
-                const old = this.getPropertyValue(name);
-                this.setProperty(name, "");
-                return old;
-            }
-        };
-        return new Proxy(api, {
-            get(obj, key) {
-                if (key in obj || typeof key !== "string") return obj[key];
-                return obj.getPropertyValue(property(key));
-            },
-            set(obj, key, value) {
-                if (key === "cssText") obj.cssText = value;
-                else obj.setProperty(property(key), value);
-                return true;
-            }
-        });
-    }
-    // Resolve the non-geometric subset on demand so a retained style view
-    // follows edits, reparenting and detachment. Never return a writable style.
-    function defaultDisplay(element) {
-        const name = element.localName;
-        if (element.hasAttribute("hidden") || /^(head|script|style|template|title|meta|link)$/.test(name) ||
-            (name === "input" && element.type.toLowerCase() === "hidden")) return "none";
-        if (/^(html|body|main|header|footer|article|section|aside|nav|p|pre|div|form|ul|ol|h[1-6]|figure|blockquote|details)$/.test(name))
-            return "block";
-        if (/^(input|button|select|textarea)$/.test(name)) return "inline-block";
-        return name === "li" ? "list-item" : name === "table" ? "table" : "inline";
-    }
-    function serializeColor(value) {
-        if (value === "transparent") return "rgba(0, 0, 0, 0)";
-        if (value === "black") return "rgb(0, 0, 0)";
-        if (value === "white") return "rgb(255, 255, 255)";
-        if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) return value;
-        const hex = value.length === 4 ? value.slice(1).replace(/./g, "$&$&") : value.slice(1);
-        return "rgb(" + hex.match(/../g).map(v => parseInt(v, 16)).join(", ") + ")";
-    }
-    function resolvedStyle(element, property) {
-        const custom = property.startsWith("--");
-        const name = custom ? property : property.toLowerCase();
-        const inherits = custom || /^(color|visibility|direction|font-size|font-family|font-weight|line-height|text-align|white-space|cursor)$/.test(name);
-        if (!onActivePage(element)) return "";
-        for (let current = element; current;) {
-            const inline = inlineDeclarations(current).get(name);
-            let value = (inline || "").replace(importantSuffix, "").trimEnd();
-            if (custom && current.localName === "html") {
-                const rule = invoke("rootStyle", current[nodeId], name);
-                if (rule && (inline === undefined || (rule[1] && !importantSuffix.test(inline)))) value = rule[0];
-            }
-            if (custom && inline !== undefined && !value) return "";
-            if (custom && /^(inherit|initial|unset|revert|revert-layer)$/i.test(value))
-                value = value.toLowerCase().replace(/^revert(-layer)?$/, "unset");
-            if (name === "direction" && !value && /^(ltr|rtl)$/i.test(current.dir)) value = current.dir.toLowerCase();
-            if (value === "inherit" || (inherits && (!value || value === "unset"))) {
-                const parent = current.parentNode;
-                current = findSlot(current, parent, false) ||
-                    (parent instanceof Element ? parent : shadowData.get(parent)?.host);
-                continue;
-            }
-            if (value && value !== "initial" && value !== "unset") {
-                return name === "color" || name === "background-color" ? serializeColor(value) : value;
-            }
-            if (name === "display" && !value) return defaultDisplay(current);
-            break;
-        }
-        switch (name) {
-            case "display": return "inline";
-            case "color": return "rgb(0, 0, 0)";
-            case "background-color": return "rgba(0, 0, 0, 0)";
-            case "visibility": case "overflow": case "overflow-x": case "overflow-y": return "visible";
-            case "position": return "static";
-            case "direction": return "ltr";
-            case "opacity": return "1";
-            case "font-size": return "16px";
-            case "font-weight": return "400";
-            case "line-height": case "white-space": return "normal";
-            case "pointer-events": case "cursor": case "z-index": return "auto";
-            default: return "";
-        }
-    }
-    function getComputedStyle(element, pseudo) {
-        if (!(element instanceof Element)) throw new TypeError("Expected an element");
-        const readOnly = () => { throw new DOMException("Read-only style", "NoModificationAllowedError"); };
-        const style = {
-            get cssText() { return ""; },
-            getPropertyValue(name) { return pseudo ? "" : resolvedStyle(element, String(name)); },
-            getPropertyPriority() { return ""; },
-            removeProperty:readOnly, setProperty:readOnly
-        };
-        return new Proxy(style, {
-            get(target, key) {
-                if (key in target || typeof key !== "string") return target[key];
-                return target.getPropertyValue(key.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase()));
-            },
-            set:readOnly
-        });
-    }
     function childHandle(child) {
         if (child instanceof Document) throw new DOMException("Invalid child", "HierarchyRequestError");
         return positionHandle(child);
     }
 
-    // Registrations and records belong to this page. Native edits still run
-    // synchronously. The existing job queue delivers only successful edits.
-    const observerStates = new WeakMap(), pendingObservers = new Set();
-    let registrations = 0, childListeners = 0, deliveryQueued = false;
-    let queuedRecords = 0, queuedNodes = 0, queuedText = 0;
-    function mutationList(nodes) {
-        Object.defineProperty(nodes, "item", {value(i) { return this[i >>> 0] ?? null; }});
-        return Object.freeze(nodes);
-    }
-    const emptyNodes = mutationList([]);
-    class MutationRecord {
-        constructor(token, fields) {
-            if (token !== observerStates) throw new TypeError("Illegal constructor");
-            Object.assign(this, {addedNodes:emptyNodes, removedNodes:emptyNodes,
-                previousSibling:null, nextSibling:null, attributeName:null, attributeNamespace:null,
-                oldValue:null}, fields);
-            Object.freeze(this);
-        }
-    }
-    function takeMutationRecords(state) {
-        const records = state.records;
-        state.records = [];
-        queuedRecords -= records.length;
-        for (const record of records) {
-            queuedNodes -= record.addedNodes.length + record.removedNodes.length;
-            queuedText -= record.oldValue?.length ?? 0;
-        }
-        return records;
-    }
-    let pendingSlots = null;
+    let pendingSlots = null, deliveryQueued = false;
     function queueDelivery() {
         if (deliveryQueued) return;
         deliveryQueued = true;
@@ -828,16 +559,7 @@
         // schedule their own notification even if they touch the same slot.
         const slots = pendingSlots;
         pendingSlots = null;
-        const batch = [...pendingObservers];
-        pendingObservers.clear();
-        for (const state of batch) {
-            const records = takeMutationRecords(state);
-            if (records.length) {
-                // An ordinary callback error must not suppress other observers.
-                try { state.callback.call(state.observer, records, state.observer); }
-                catch (error) { if (error?.name === "InternalError") throw error; }
-            }
-        }
+        observers.peek()?.deliver();
         if (slots) for (const id of slots) {
             const slot = node(id);
             slotEvent = new Event("slotchange", {bubbles:true});
@@ -845,224 +567,6 @@
             finally { slotEvent = null; }
         }
     }
-    class MutationObserver {
-        constructor(callback) {
-            if (typeof callback !== "function") throw new TypeError("Expected a callback");
-            observerStates.set(this, {observer:this, callback, records:[]});
-        }
-        observe(target, options = {}) {
-            const state = observerStates.get(this);
-            if (!state) throw new TypeError("Invalid observer");
-            const id = positionHandle(target);
-            const {childList, subtree, attributeOldValue, characterDataOldValue, attributeFilter,
-                attributes = attributeOldValue !== undefined || attributeFilter !== undefined,
-                characterData = characterDataOldValue !== undefined} = options;
-            if (!(childList || attributes || characterData) ||
-                (!attributes && (attributeOldValue || attributeFilter !== undefined)) ||
-                (!characterData && characterDataOldValue)) throw new TypeError("Invalid observation options");
-            let filter = null;
-            if (attributeFilter !== undefined) {
-                if (!attributeFilter || typeof attributeFilter !== "object")
-                    throw new TypeError("Expected an attribute name list");
-                filter = new Set();
-                let count = 0;
-                for (const entry of attributeFilter) {
-                    const name = String(entry);
-                    if (++count > 64 || name.length > 256) throw new RangeError("attribute filter limit exceeded");
-                    filter.add(name);
-                }
-            }
-            const listeners = mutationTargets.get(id) || new Map();
-            if (!listeners.has(state)) {
-                if (registrations >= 128) throw new RangeError("mutation registration limit exceeded");
-                registrations++;
-            }
-            if (listeners.get(state)?.childList) childListeners--;
-            if (childList) childListeners++;
-            listeners.set(state, {childList:!!childList, subtree:!!subtree, attributes:!!attributes,
-                characterData:!!characterData, attributeOldValue:!!attributeOldValue,
-                characterDataOldValue:!!characterDataOldValue, filter});
-            mutationTargets.set(id, listeners);
-        }
-        disconnect() {
-            const state = observerStates.get(this);
-            for (const [id, listeners] of mutationTargets) {
-                if (listeners.get(state)?.childList) childListeners--;
-                if (listeners.delete(state)) registrations--;
-                if (!listeners.size) mutationTargets.delete(id);
-            }
-            pendingObservers.delete(state);
-            takeMutationRecords(state);
-        }
-        takeRecords() { return takeMutationRecords(observerStates.get(this)); }
-    }
-    function interested(target, type, name) {
-        const matches = new Map();
-        if (!target || target === document) return matches;
-        const index = target[nodeId];
-        for (const id of invoke("mutationPath", index)) {
-            const listeners = mutationTargets.get(id);
-            if (!listeners) continue;
-            for (const [state, options] of listeners) {
-                if (!options[type] || (index !== id && !options.subtree)) continue;
-                if (type === "attributes" && options.filter && !options.filter.has(name)) continue;
-                const old = type === "attributes" ? options.attributeOldValue :
-                    type === "characterData" && options.characterDataOldValue;
-                matches.set(state, matches.get(state) || old);
-            }
-        }
-        return matches;
-    }
-    function prepareRecords(changes) {
-        const additions = [];
-        let count = queuedRecords, refs = queuedNodes, text = queuedText;
-        for (const {matches, fields, old} of changes) {
-            for (const [state, wantsOld] of matches) {
-                const oldValue = wantsOld ? old : null;
-                refs += (fields.addedNodes?.length ?? 0) + (fields.removedNodes?.length ?? 0);
-                text += oldValue?.length ?? 0;
-                if (++count > 1024 || refs > 8192 || text > 262144)
-                    throw new RangeError("mutation queue limit exceeded");
-                additions.push([state, new MutationRecord(observerStates, {...fields, oldValue})]);
-            }
-        }
-        return () => {
-            for (const [state, record] of additions) {
-                state.records.push(record);
-                pendingObservers.add(state);
-            }
-            queuedRecords = count;
-            queuedNodes = refs;
-            queuedText = text;
-            if (additions.length) queueDelivery();
-        };
-    }
-    function mutationChildren(parent) { return invoke("mutationChildren", parent[nodeId]).map(node); }
-    function frameRecords(records) {
-        const changes = [];
-        for (const [index, op, data] of records) {
-            const text = op === "text";
-            const child = text ? null : node(data);
-            const target = text ? node([index, 3]) : child.parentNode;
-            const type = text ? "characterData" : "childList";
-            const matches = interested(target, type);
-            if (!matches.size) continue;
-            if (text) changes.push({matches, old:data, fields:{target, type}});
-            else {
-                changes.push({matches, fields:{target, type, addedNodes:mutationList([child]),
-                    removedNodes:emptyNodes, previousSibling:child.previousSibling, nextSibling:null}});
-            }
-        }
-        if (changes.length) prepareRecords(changes)();
-    }
-    function planMutation(op, index, key, value) {
-        let target = nodes.get(index);
-        if (!target) return;
-        if (op === "setFieldValue") {
-            if (!invoke("reflectsValue", index)) return;
-            key = "value";
-            op = "set";
-        }
-        if (op === "set" || op === "unset" || op === "setData") {
-            const type = op === "setData" ? "characterData" : "attributes";
-            const attributeName = type === "attributes" ? key : null;
-            const matches = interested(target, type, attributeName);
-            if (!matches.size) return;
-            if (op === "unset" && !invoke("mutationOld", index, key, "exists")) return;
-            let old = null;
-            if ([...matches.values()].some(Boolean)) {
-                old = invoke("mutationOld", index, attributeName || "");
-                if (op === "setData" && codeUnits.has(target)) old = codeUnits.get(target);
-            }
-            return prepareRecords([{matches, old, fields:{target, type, attributeName}}]);
-        }
-        if (!childListeners) return;
-        const changes = [];
-        let planned = queuedRecords;
-        function change(parent, matches, added, removed, previousSibling = null, nextSibling = null) {
-            if (!matches.size || !(added.length || removed.length)) return;
-            planned += matches.size;
-            if (planned > 1024) throw new RangeError("mutation queue limit exceeded");
-            changes.push({matches, fields:{target:parent, type:"childList", previousSibling, nextSibling,
-                addedNodes:mutationList(added), removedNodes:mutationList(removed)}});
-        }
-        if (op === "remove") {
-            const parent = target.parentNode;
-            if (!parent) return;
-            change(parent, interested(parent, "childList"), [], [target], target.previousSibling, target.nextSibling);
-            return prepareRecords(changes);
-        }
-        if (op === "setText" || op === "setHtml" || op === "adjacent" || op === "frameWrite") {
-            if (op === "setHtml" && target instanceof HTMLTemplateElement) target = target.content;
-            const anchor = target;
-            if (op === "adjacent" && (key === "beforebegin" || key === "afterend")) target = anchor.parentNode;
-            const matches = interested(target, "childList");
-            if (!matches.size) return;
-            const removed = op === "adjacent" ? [] : mutationChildren(target);
-            let prev = null, next = null;
-            if (op === "adjacent") {
-                if (key === "afterbegin") next = target.firstChild;
-                if (key === "beforeend") prev = target.lastChild;
-                if (key === "beforebegin") { prev = anchor.previousSibling; next = anchor; }
-                if (key === "afterend") { prev = anchor; next = anchor.nextSibling; }
-            }
-            return () => {
-                const all = mutationChildren(target);
-                if (op === "frameWrite") {
-                    const before = new Set(removed), after = new Set(all);
-                    change(target, matches, all.filter(n => !before.has(n)), removed.filter(n => !after.has(n)));
-                } else {
-                    change(target, matches, all.slice(prev ? all.indexOf(prev) + 1 : 0,
-                        next ? all.indexOf(next) : all.length), removed, prev, next);
-                }
-                prepareRecords(changes)();
-            };
-        }
-        const action = op === "editChildren" ? key : op;
-        const incoming = (op === "editChildren" ? parse(value) : [Number(key)]).map(id => nodes.get(id));
-        const anchor = action === "before" || action === "replaceChild" ? nodes.get(Number(value)) : null;
-        const matches = interested(target, "childList");
-        if (anchor && incoming[0] === anchor) {
-            const prev = anchor.previousSibling, next = anchor.nextSibling;
-            change(target, matches, [], [anchor], prev, next);
-            change(target, matches, [anchor], [], prev, next);
-            return prepareRecords(changes);
-        }
-        const moved = new Set(), fragments = new Set();
-        for (const child of incoming) {
-            if (child instanceof DocumentFragment) {
-                if (fragments.has(child)) continue;
-                fragments.add(child);
-                const members = mutationChildren(child).filter(member => !moved.has(member));
-                change(child, interested(child, "childList"), [], members);
-                for (const member of members) moved.add(member);
-            } else if (moved.delete(child)) {
-                moved.add(child);
-            } else {
-                const parent = child.parentNode;
-                if (parent && !(action === "replace" && parent === target && incoming.length === 1)) {
-                    let prev = child.previousSibling, next = child.nextSibling;
-                    while (prev && moved.has(prev)) prev = prev.previousSibling;
-                    while (next && moved.has(next)) next = next.nextSibling;
-                    change(parent, interested(parent, "childList"), [], [child], prev, next);
-                }
-                moved.add(child);
-            }
-            if (moved.size > 4096) throw new RangeError("mutation child limit exceeded");
-        }
-        if (matches.size) {
-            const removed = action === "replaceChild" ? [anchor] : action === "replace" ?
-                mutationChildren(target).filter(n => incoming.length === 1 || !moved.has(n)) : [];
-            let prev = action === "append" ? target.lastChild : anchor?.previousSibling;
-            let next = action === "prepend" ? target.firstChild :
-                action === "before" ? anchor : anchor?.nextSibling;
-            while (prev && moved.has(prev)) prev = prev.previousSibling;
-            while (next && moved.has(next)) next = next.nextSibling;
-            change(target, matches, [...moved], removed, prev, next);
-        }
-        return prepareRecords(changes);
-    }
-
     function insertNodes(parent, operation, key, value) {
         try {
             invoke(operation, parent[nodeId], key, value);
@@ -1218,7 +722,7 @@
         set src(value) { this.setAttribute("src", value); }
         get action() { return invoke("action", this[nodeId]); }
         set action(value) { this.setAttribute("action", value); }
-        get style() { return inlineStyle(this); }
+        get style() { return styles().inlineStyle(this); }
         set style(value) { this.setAttribute("style",value); }
         get localName() { return localNames.get(this) ?? invoke("tag", this[nodeId]); }
         get tagName() { return foreignNamespaces.has(this) ? this.localName : this.localName.toUpperCase(); }
@@ -1287,7 +791,7 @@
                 invoke("fieldValue", this[nodeId]) : this.getAttribute("value");
             if (value && this.tagName === "INPUT") {
                 const type = this.type.toLowerCase();
-                if (type === "number" && !Number.isFinite(numeric(value))) return "";
+                if (type === "number" && !Number.isFinite(validation().numeric(value))) return "";
                 if (type === "email" || type === "url") return value.replace(/[\n\r]/g, "").trim();
             }
             if (value != null) return value;
@@ -1319,26 +823,12 @@
             this.dispatchEvent(new Event("select", {bubbles:true}));
         }
         get form() { return node(invoke("form", this[nodeId])); }
-        get willValidate() { return candidate(this); }
-        get validity() {
-            if (!validityStates.has(this)) validityStates.set(this, new ValidityState(validityFields, this));
-            return validityStates.get(this);
-        }
-        get validationMessage() {
-            if (!candidate(this)) return "";
-            if (validationMessages.has(this)) return validationMessages.get(this);
-            const issues = validity(this);
-            return messages[Object.keys(messages).find(key => issues[key])] || "";
-        }
-        setCustomValidity(message) {
-            message = String(message);
-            if ((validationMessages.get(this) || "") === message) return;
-            invoke("customValidity", this[nodeId], message);
-            if (message) validationMessages.set(this, message);
-            else validationMessages.delete(this);
-        }
-        checkValidity() { return validate(this, false); }
-        reportValidity() { return validate(this, true); }
+        get willValidate() { return validation().candidate(this); }
+        get validity() { return validation().state(this); }
+        get validationMessage() { return validation().validationMessage(this); }
+        setCustomValidity(message) { validation().setCustomValidity(this, message); }
+        checkValidity() { return validation().validate(this, false); }
+        reportValidity() { return validation().validate(this, true); }
         get checked() { return invoke("checked", this[nodeId]); }
         set checked(value) { invoke("setChecked", this[nodeId], !!value); }
         click() {
@@ -1411,18 +901,19 @@
             } finally { resetting.delete(this); }
         }
         requestSubmit(submitter = null) {
+            const {checkSubmitter, constructingForms, SubmitEvent, submitForm} = forms();
             checkSubmitter(this, submitter);
             if (submitting.has(this) || constructingForms.has(this) || !onActivePage(this)) return;
             const attempt = ++submissions;
             submitting.add(this);
             try {
-                if (!this.noValidate && !submitter?.formNoValidate && !validate(this, true)) return;
+                if (!this.noValidate && !submitter?.formNoValidate && !validation().validate(this, true)) return;
                 const event = new SubmitEvent("submit", {bubbles:true, cancelable:true, submitter});
                 if (this.dispatchEvent(event) && submissions === attempt) submitForm(this, submitter);
             } finally { submitting.delete(this); }
         }
         // Direct submit bypasses interactive validation and the submit event.
-        submit() { submissions++; submitForm(this, null); }
+        submit() { submissions++; forms().submitForm(this, null); }
         get method() { return formMethod(this.getAttribute("method")); }
         set method(value) { this.setAttribute("method", value); }
         get formMethod() { return this.hasAttribute("formmethod") ? formMethod(this.getAttribute("formmethod")) : ""; }
@@ -1436,186 +927,19 @@
     // A definition belongs to one document. Keep the original wrapper
     // when upgrading so existing listeners, references and shadow roots
     // survive a definition registered after the page was parsed.
-    const constructors = new Map(), customState = new WeakMap(), waiting = new Map();
-    const customName = name => name.length <= 128 &&
-        /^[a-z][a-z0-9_.-]*-[a-z0-9_.-]*$/.test(name) && !reservedNames.has(name);
-    let registering = false;
-    function customError(error) {
-        if (error?.name === "InternalError") throw error;
-        windowEvents.dispatchEvent(new Event("error", {cancelable:true}));
-    }
-    function reaction(element, callback, ...args) {
-        if (!callback) return;
-        try { Reflect.apply(callback, element, args); }
-        catch (error) { customError(error); }
-    }
-    function upgradeElement(element) {
-        if (customState.has(element) || foreignNamespaces.has(element)) return;
-        const definition = customDefinitions.get(localNames.get(element));
-        if (!definition) return;
-        const id = element[nodeId];
-        const initial = definition.observed.size ? invoke("attributes", id)
-            .filter(([name]) => definition.observed.has(name)) : [];
-        const connected = invoke("connected", id);
-        // A failed constructor must never run a second time on the same node.
-        customState.set(element, null);
-        const entry = {element, constructed:false};
-        definition.stack.push(entry);
-        try {
-            const result = Reflect.construct(definition.ctor, []);
-            if (!entry.constructed || result !== element) throw new TypeError("Invalid custom element");
-        } catch (error) {
-            customError(error);
-            return;
-        } finally {
-            definition.stack.pop();
-        }
-        customState.set(element, definition);
-        for (const [name, value] of initial)
-            reaction(element, definition.attributeChangedCallback, name, null, value, null);
-        if (connected) reaction(element, definition.connectedCallback);
-    }
-    function candidates(id, children = false, name = "") {
-        return invoke("customCandidates", id, children ? "children" : "", name).map(node);
-    }
-    function upgradeTree(root, name = "") {
-        if (!customDefinitions.size) return;
-        const id = root === document ? -1 : childHandle(root);
-        for (const element of candidates(id, false, name)) upgradeElement(element);
-    }
-    class CustomElementRegistry {
-        constructor(token) {
-            if (token !== customDefinitions) throw new TypeError("Illegal constructor");
-        }
-        define(name, ctor, options) {
-            name = String(name);
-            if (!customName(name)) throw new DOMException("Invalid custom element name", "SyntaxError");
-            if (typeof ctor !== "function" || !ctor.prototype) throw new TypeError("Expected constructor");
-            if (registering || options?.extends !== undefined || customDefinitions.has(name) ||
-                    constructors.has(ctor))
-                throw new DOMException("Unsupported or duplicate definition", "NotSupportedError");
-            if (customDefinitions.size >= 256) throw new RangeError("custom element definition limit exceeded");
-            const definition = {name, ctor, stack:[], observed:new Set()};
-            registering = true;
-            try {
-                const proto = ctor.prototype;
-                for (const key of ["connectedCallback", "disconnectedCallback", "attributeChangedCallback"]) {
-                    const fn = proto[key];
-                    if (fn !== undefined && typeof fn !== "function") throw new TypeError("Invalid lifecycle callback");
-                    definition[key] = fn;
-                }
-                if (definition.attributeChangedCallback) {
-                    const attributes = ctor.observedAttributes;
-                    if (attributes !== undefined) {
-                        let count = 0;
-                        for (const attribute of attributes) {
-                            const key = String(attribute);
-                            if (++count > 64 || key.length > 128)
-                                throw new RangeError("observed attribute limit exceeded");
-                            definition.observed.add(key);
-                        }
-                    }
-                }
-            } finally { registering = false; }
-            const existing = candidates(-1, false, name);
-            customDefinitions.set(name, definition);
-            constructors.set(ctor, definition);
-            // Queue existing whenDefined handlers before promise jobs created
-            // by upgrade reactions. The reactions themselves run synchronously.
-            if (waiting.has(name)) {
-                waiting.get(name).resolve(ctor);
-                waiting.delete(name);
-            }
-            for (const element of existing) upgradeElement(element);
-        }
-        get(name) { return customDefinitions.get(String(name))?.ctor; }
-        getName(ctor) { return constructors.get(ctor)?.name ?? null; }
-        whenDefined(name) {
-            try { name = String(name); } catch (error) { return Promise.reject(error); }
-            if (!customName(name)) return Promise.reject(new DOMException("Invalid custom element name", "SyntaxError"));
-            if (customDefinitions.has(name)) return Promise.resolve(customDefinitions.get(name).ctor);
-            if (!waiting.has(name)) {
-                if (waiting.size >= 256) return Promise.reject(new RangeError("pending definition limit exceeded"));
-                let resolve;
-                const promise = new Promise(fn => { resolve = fn; });
-                waiting.set(name, {resolve, promise});
-            }
-            return waiting.get(name).promise;
-        }
-        upgrade(root) {
-            if (root !== document) childHandle(root);
-            upgradeTree(root);
-        }
-    }
-    const customElements = new CustomElementRegistry(customDefinitions);
-
-    // Capture only subtrees touched by this operation. Reactions run after
-    // the native edit and observer bookkeeping both succeeded.
-    function planReactions(op, index, key, value) {
-        const target = nodes.get(index);
-        if (!target || op === "setData" || op === "setFieldValue") return;
-        if (op === "set" || op === "unset") {
-            const def = customState.get(target);
-            if (!def?.observed.has(key)) return;
-            const previous = invoke("mutationOld", index, key);
-            if (previous === null && op === "unset") return;
-            return () => reaction(target, def.attributeChangedCallback, key, previous,
-                op === "unset" ? null : value, null);
-        }
-        const removed = new Set(), added = new Set();
-        function collect(id, children, incoming) {
-            for (const element of candidates(id, children)) {
-                if (customState.get(element) && onActivePage(element)) removed.add(element);
-                if (incoming) added.add(element);
-                if (removed.size > 4096 || added.size > 4096)
-                    throw new RangeError("custom element candidate limit exceeded");
-            }
-        }
-        let parsed = null;
-        if (op === "adjacent") {
-            const parent = (key === "beforebegin" || key === "afterend") ? target.parentNode : target;
-            if (!parent || parent === document) return;
-            const old = new Set(candidates(parent[nodeId], true));
-            parsed = () => candidates(parent[nodeId], true).filter(child => !old.has(child));
-        } else if (op === "setHtml" || op === "setText") {
-            if (op === "setHtml" && target instanceof HTMLTemplateElement) return;
-            collect(index, true, false);
-            if (op === "setHtml") parsed = () => candidates(index, true);
-        } else if (op === "remove") {
-            collect(index, false, false);
-        } else {
-            if (op === "replaceChild") collect(Number(value), false, false);
-            if (op === "editChildren" && key === "replace") collect(index, true, false);
-            const incoming = op === "editChildren" ? parse(value) : [Number(key)];
-            for (const id of new Set(incoming)) collect(id, false, true);
-        }
-        return () => {
-            const created = parsed?.();
-            for (const element of removed) reaction(element, customState.get(element).disconnectedCallback);
-            for (const element of added) {
-                if (!onActivePage(element)) continue;
-                const def = customState.get(element);
-                if (def) reaction(element, def.connectedCallback);
-                else upgradeElement(element);
-            }
-            if (created && target.ownerDocument === document)
-                for (const element of created) upgradeElement(element);
-        };
-    }
-
     class HTMLElement extends Element {
         constructor(index, token) {
             if (token === wrapping) {
                 super(index);
                 return;
             }
-            const definition = constructors.get(new.target);
+            const definition = custom.peek()?.constructors.get(new.target);
             if (!definition) throw new TypeError("Illegal constructor");
             const entry = definition.stack.at(-1);
             if (entry?.constructed) throw new TypeError("Element already constructed");
             const element = entry ? entry.element : node(invoke("create", -1, definition.name));
             if (entry) entry.constructed = true;
-            else customState.set(element, definition);
+            else custom().customState.set(element, definition);
             return Object.setPrototypeOf(element, new.target.prototype);
         }
         static [Symbol.hasInstance](node) {
@@ -1623,76 +947,6 @@
             return node instanceof Element && node.namespaceURI === "http://www.w3.org/1999/xhtml";
         }
     }
-    // Audio and video expose a DOM, but playback is always denied. In
-    // particular, play() must reach a page's promise rejection handler
-    // without queuing a resource or pretending that playback succeeded.
-    class HTMLMediaElement extends HTMLElement {
-        #muted = invoke("attr", this[nodeId], "muted") !== null;
-        #start = 0;
-        get paused() { return true; }
-        get ended() { return false; }
-        get seeking() { return false; }
-        get error() { return null; }
-        get currentSrc() { return ""; }
-        get networkState() { return 0; }
-        get readyState() { return 0; }
-        get duration() { return NaN; }
-        get currentTime() { return this.#start; }
-        set currentTime(value) {
-            value = +value;
-            if (!Number.isFinite(value)) throw new TypeError("Expected a finite time");
-            this.#start = value;
-        }
-        get muted() { return this.#muted; }
-        set muted(value) {
-            const changed = this.muted !== !!value;
-            this.#muted = !!value;
-            if (changed) enqueue({delay:0}, () => this.dispatchEvent(new Event("volumechange")));
-        }
-        get preload() {
-            const hint = this.getAttribute("preload")?.toLowerCase();
-            if (hint === "" || hint === "auto") return "auto";
-            return hint === "none" ? "none" : "metadata";
-        }
-        set preload(value) { this.setAttribute("preload", value); }
-        canPlayType(type) {
-            if (!arguments.length) throw new TypeError("Expected a media type");
-            String(type);
-            return "";
-        }
-        play() {
-            return Promise.reject(new DOMException("Media playback is disabled.", "NotAllowedError"));
-        }
-        pause() {}
-        load() {}
-    }
-    defineConstants(HTMLMediaElement, {
-        NETWORK_EMPTY:0, NETWORK_IDLE:1, NETWORK_LOADING:2, NETWORK_NO_SOURCE:3,
-        HAVE_NOTHING:0, HAVE_METADATA:1, HAVE_CURRENT_DATA:2, HAVE_FUTURE_DATA:3, HAVE_ENOUGH_DATA:4
-    });
-    class HTMLAudioElement extends HTMLMediaElement {}
-    class HTMLVideoElement extends HTMLMediaElement {
-        get videoWidth() { return 0; }
-        get videoHeight() { return 0; }
-    }
-    for (const key of ["controls", "autoplay", "loop", "defaultMuted", "playsInline"]) {
-        const type = key === "playsInline" ? HTMLVideoElement : HTMLMediaElement;
-        const name = key === "defaultMuted" ? "muted" : key.toLowerCase();
-        Object.defineProperty(type.prototype, key, {
-            configurable:true, enumerable:true,
-            get() { return this.hasAttribute(name); },
-            set(value) { if (value) this.setAttribute(name, ""); else this.removeAttribute(name); }
-        });
-    }
-    function Audio(src) {
-        if (!new.target) throw new TypeError("Audio requires new");
-        const audio = document.createElement("audio");
-        audio.preload = "auto";
-        if (src !== undefined) audio.src = src;
-        return audio;
-    }
-    Audio.prototype = HTMLAudioElement.prototype;
-
     class HTMLTemplateElement extends HTMLElement {
         static [Symbol.hasInstance](node) {
             return node instanceof HTMLElement && node.localName === "template";
@@ -1802,103 +1056,6 @@
             if (key === "src") detachedScripts.delete(this);
         }
     }
-    class HTMLOptionElement extends HTMLElement {
-        static [Symbol.hasInstance](value) {
-            return value instanceof HTMLElement && value.localName === "option";
-        }
-        get index() {
-            const select = this.closest("select");
-            return select ? Math.max(0, select.options.indexOf(this)) : 0;
-        }
-        get text() { return this.textContent.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, ""); }
-        set text(value) { this.textContent = String(value); }
-        get label() { return this.getAttribute("label") || this.text; }
-        set label(value) { this.setAttribute("label", value); }
-    }
-    function Option(text = "", value, defaultSelected = false, selected = false) {
-        if (!new.target) throw new TypeError("Option requires new");
-        const option = document.createElement("option");
-        if (text !== "") option.text = text;
-        if (value !== undefined) option.value = value;
-        if (defaultSelected) option.defaultSelected = true;
-        if (!!selected !== !!defaultSelected) option.selected = !!selected;
-        return option;
-    }
-    Option.prototype = HTMLOptionElement.prototype;
-    const optionCollections = new WeakMap();
-    function optionNodes(select) {
-        return invoke("options", select[nodeId], "all").map(node);
-    }
-    function optionCollection(select) {
-        // Resolve indices against the live tree. Iterators take one bounded
-        // snapshot instead of doing a host round trip for each option.
-        const methods = {
-            add: (item, before) => select.add(item, before),
-            remove: (index = 0) => select.remove(index),
-            item: index => select.item(index),
-            namedItem: name => select.namedItem(name),
-            get length() { return select.length; },
-            set length(value) { select.length = value; },
-            get selectedIndex() { return select.selectedIndex; },
-            set selectedIndex(value) { select.selectedIndex = value; }
-        };
-        return new Proxy(methods, {
-            get(obj, key) {
-                if (key in obj) return obj[key];
-                const values = optionNodes(select);
-                const value = values[key];
-                return typeof value === "function" ? value.bind(values) : value;
-            }
-        });
-    }
-    function selectFallback(select) {
-        if (select.multiple || Number(select.getAttribute("size")) > 1 || select.selectedIndex >= 0) return;
-        const first = optionNodes(select).find(opt => !opt.disabled && !opt.closest("optgroup[disabled]"));
-        if (first) first.selected = true;
-    }
-    class HTMLSelectElement extends HTMLElement {
-        static [Symbol.hasInstance](value) {
-            return value instanceof HTMLElement && value.localName === "select";
-        }
-        get options() {
-            if (!optionCollections.has(this)) optionCollections.set(this, optionCollection(this));
-            return optionCollections.get(this);
-        }
-        get length() { return optionNodes(this).length; }
-        set length(value) {
-            const length = Number(value) >>> 0;
-            if (length > 4096) throw new RangeError("select option limit exceeded");
-            const options = optionNodes(this);
-            for (let i = options.length - 1; i >= length; --i) options[i].remove();
-            for (let i = options.length; i < length; ++i) this.appendChild(document.createElement("option"));
-            selectFallback(this);
-        }
-        item(index) { return optionNodes(this)[Number(index) >>> 0] ?? null; }
-        namedItem(name) {
-            name = String(name);
-            return name && optionNodes(this).find(opt => opt.id === name || opt.getAttribute("name") === name) || null;
-        }
-        add(item, before = null) {
-            if (!(item instanceof HTMLElement) || !["option", "optgroup"].includes(item.localName))
-                throw new TypeError("expected an option or optgroup");
-            if (before !== null && !(before instanceof Element)) before = this.item(Number(before) | 0);
-            if (before && (before === this || !this.contains(before))) throw new Error("not a child of this select");
-            if (before === item) return;
-            const chosen = item.selected;
-            if (before) before.parentElement.insertBefore(item, before);
-            else this.appendChild(item);
-            if (chosen && !this.multiple) item.selected = true;
-            selectFallback(this);
-        }
-        remove(index) {
-            if (arguments.length === 0) return super.remove();
-            const item = this.item(Number(index) | 0);
-            if (item) {
-                item.remove();
-                selectFallback(this);
-            }
-        }
-    }
     class SVGElement extends Element {
         static [Symbol.hasInstance](node) {
             return node instanceof Element && node.namespaceURI === "http://www.w3.org/2000/svg";
@@ -1914,105 +1071,8 @@
         Object.defineProperty(Element.prototype, name, {value:undefined, writable:true, configurable:true});
     for (const proto of [Element.prototype, ShadowRoot.prototype])
         Object.defineProperty(proto, "onslotchange", {value:null, writable:true, configurable:true});
-    // String entries only. Preserve duplicate fields and their document order.
-    const validationMessages = new WeakMap(), validityStates = new WeakMap(), validityFields = new WeakMap();
     const editedByUser = new WeakSet();
-    const messages = {
-        valueMissing:"Please fill out this field.",
-        typeMismatch:"Please enter a valid value.",
-        patternMismatch:"Please match the requested format.",
-        tooLong:"Please shorten this text.",
-        tooShort:"Please lengthen this text.",
-        rangeUnderflow:"The value is below the minimum.",
-        rangeOverflow:"The value is above the maximum.",
-        stepMismatch:"Please enter a value matching the allowed step.",
-        badInput:"Please enter a number."
-    };
-    function candidate(field) {
-        const tag = field.tagName, type = field.type.toLowerCase();
-        if (tag === "BUTTON" && !isSubmit(field)) return false;
-        if (tag === "INPUT" && ["hidden", "button", "reset", "image"].includes(type)) return false;
-        if ((tag === "INPUT" || tag === "TEXTAREA") && field.readOnly) return false;
-        return ["BUTTON","INPUT","SELECT","TEXTAREA"].includes(tag) &&
-            !invoke("fieldDisabled", field[nodeId]) && !field.closest("datalist");
-    }
-    function numeric(value) {
-        if (!/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(value)) return NaN;
-        const number = Number(value);
-        return Number.isFinite(number) ? number : NaN;
-    }
-    function numericIssues(field, value, issues) {
-        const n = numeric(value), min = numeric(field.min), max = numeric(field.max);
-        issues.rangeUnderflow = n < min;
-        issues.rangeOverflow = n > max;
-        if (field.step.toLowerCase() === "any") return;
-        const initial = numeric(field.getAttribute("value"));
-        const base = Number.isFinite(min) ? min : Number.isFinite(initial) ? initial : 0;
-        const step = numeric(field.step), units = (n - base) / (step > 0 ? step : 1);
-        // Decimal steps such as 0.1 cannot be represented exactly.
-        issues.stepMismatch = Math.abs(units - Math.round(units)) > 1e-8;
-    }
-    const emailAddress = /^[a-z0-9.!#$%&'*+\/=?^_\x60{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
-    function textIssues(field, type, value, issues) {
-        if (editedByUser.has(field)) {
-            const min = field.getAttribute("minlength"), max = field.getAttribute("maxlength");
-            issues.tooShort = /^\d+$/.test(min) && value.length < Number(min);
-            issues.tooLong = /^\d+$/.test(max) && value.length > Number(max);
-        }
-        if (field.tagName !== "INPUT") return;
-        const values = type === "email" && field.multiple ? value.split(",").map(v => v.trim()) : [value];
-        if (type === "email") issues.typeMismatch = values.some(v => !emailAddress.test(v));
-        if (type === "url") issues.typeMismatch = !URL.canParse(value);
-        const pattern = field.getAttribute("pattern");
-        if (pattern == null) return;
-        if (pattern.length > 1024 || value.length > 8192) throw new RangeError("form pattern limit exceeded");
-        let expression;
-        try { expression = new RegExp("^(?:" + pattern + ")$", "u"); }
-        catch { return; } // An invalid pattern imposes no constraint.
-        issues.patternMismatch = values.some(v => !expression.test(v));
-    }
-    function validity(field) {
-        const issues = {customError:validationMessages.has(field)};
-        const tag = field.tagName, type = field.type.toLowerCase();
-        if (tag === "INPUT" && type === "radio") {
-            issues.valueMissing = invoke("radioMissing", field[nodeId]);
-        } else if (tag === "SELECT") {
-            issues.valueMissing = field.required && invoke("selectMissing", field[nodeId]);
-        } else if (tag === "INPUT" && type === "checkbox") {
-            issues.valueMissing = field.required && !field.checked;
-        } else if (tag === "TEXTAREA" || (tag === "INPUT" && !["hidden","button","submit","reset","image","range","color"].includes(type))) {
-            const value = field.value;
-            issues.valueMissing = field.required && value === "" && candidate(field);
-            if (value && tag === "INPUT" && type === "number") numericIssues(field, value, issues);
-            else if (value && textField(field)) textIssues(field, type, value, issues);
-        }
-        issues.valid = !Object.values(issues).some(Boolean);
-        return issues;
-    }
-    class ValidityState {
-        constructor(token, field) {
-            if (token !== validityFields) throw new TypeError("Illegal constructor");
-            validityFields.set(this, field);
-        }
-    }
-    // Keep one live ValidityState per control, including after form edits.
-    for (const key of [...Object.keys(messages), "customError", "valid"])
-        Object.defineProperty(ValidityState.prototype, key, {
-            enumerable:true, get() { return !!validity(validityFields.get(this))[key]; }
-        });
-    function validate(subject, report) {
-        const form = subject.tagName === "FORM";
-        const fields = form ? invoke("fields", subject[nodeId]).map(node) : [subject];
-        let valid = true, focus = null;
-        for (const field of fields) {
-            if ((form && field.form !== subject) || !candidate(field) || validity(field).valid) continue;
-            valid = false;
-            const unhandled = field.dispatchEvent(new Event("invalid", {cancelable:true}));
-            if (report && unhandled && !focus && invoke("focusable", field[nodeId])) focus = field;
-        }
-        if (focus) focus.focus();
-        return valid;
-    }
+    // String entries only. Preserve duplicate fields and their document order.
     class Pairs {
         constructor() { this.pairs = []; }
         append(key, value) { this.pairs.push([String(key), String(value)]); }
@@ -2033,66 +1093,9 @@
         [Symbol.iterator]() { return this.entries(); }
         forEach(fn, that) { for (const [k, v] of this.pairs) fn.call(that, v, k, this); }
     }
-    function checkSubmitter(form, submitter) {
-        if (!(form instanceof HTMLElement) || form.tagName !== "FORM") throw new TypeError("expected a form");
-        if (submitter == null) return;
-        if (!(submitter instanceof HTMLElement) || !isSubmit(submitter)) throw new TypeError("expected a submit button");
-        if (submitter.form !== form) throw new DOMException("Submitter belongs to another form", "NotFoundError");
-    }
     function formMethod(raw) {
         const method = raw?.toLowerCase();
         return method === "post" || method === "dialog" ? method : "get";
-    }
-    function submitForm(form, submitter) {
-        if (observing) { rejectObservation(); return; }
-        if (!onActivePage(form) || constructingForms.has(form)) return;
-        if ((submitter?.formMethod || form.method) === "dialog") {
-            const dialog = form.closest("dialog");
-            if (dialog instanceof HTMLDialogElement) dialog.close(submitter?.value);
-            return;
-        }
-        const params = new URLSearchParams();
-        const normalize = s => s.replace(/\r\n?|\n/g, "\r\n");
-        for (const [key, value] of new FormData(form, submitter))
-            params.append(normalize(key), normalize(value));
-        const method = submitter?.formMethod || form.method;
-        if (!onActivePage(form) || method === "dialog") return;
-        const override = submitter?.getAttribute("formaction") ?? form.getAttribute("action");
-        const action = invoke("resolveURL", -1, override || address.href);
-        const post = method === "post", body = params.toString();
-        const hash = action.includes("#") ? action.slice(action.indexOf("#")) : "";
-        navigation = {url:post ? action : action.split(/[?#]/)[0] + "?" + body + hash,
-                      post, body:post ? body : "", content_type:"application/x-www-form-urlencoded", form:true};
-    }
-    const constructingForms = new WeakSet();
-    class FormData extends Pairs {
-        constructor(form, submitter) {
-            super();
-            if (form === undefined) return;
-            checkSubmitter(form, submitter);
-            if (constructingForms.has(form)) throw new DOMException("Already constructing form data", "InvalidStateError");
-            constructingForms.add(form);
-            try {
-                for (const field of invoke("fields", form[nodeId]).map(node)) {
-                    const type = field.type.toLowerCase();
-                    if (invoke("fieldDisabled", field[nodeId]) || field.closest("datalist")) continue;
-                    if (field.tagName === "INPUT" && type === "image" && field === submitter) {
-                        const prefix = field.name ? field.name + "." : "";
-                        this.append(prefix + "x", "0");
-                        this.append(prefix + "y", "0");
-                        continue;
-                    }
-                    if (!field.name || ["file","reset","button","image"].includes(type)) continue;
-                    if ((field.tagName === "BUTTON" || type === "submit") && field !== submitter) continue;
-                    if ((type === "checkbox" || type === "radio") && !field.checked) continue;
-                    if (field.tagName === "SELECT") {
-                        for (const index of invoke("options", field[nodeId], "enabled"))
-                            this.append(field.name, node(index).value);
-                    } else this.append(field.name, field.value);
-                }
-                form.dispatchEvent(new FormDataEvent("formdata", {bubbles:true, formData:this}));
-            } finally { constructingForms.delete(form); }
-        }
     }
     const urls = new WeakMap(), owners = new WeakMap();
     function urlOperation(op, input, value) {
@@ -2201,39 +1204,6 @@
             }
         });
     }
-    class HTMLAnchorElement extends HTMLElement {}
-    class HTMLAreaElement extends HTMLElement {}
-    // Hyperlinks share the URL parser but have no independent URL state.
-    // Only a successful component write turns a relative href into an absolute one.
-    for (const prototype of [HTMLAnchorElement.prototype, HTMLAreaElement.prototype]) {
-        Object.defineProperties(prototype, {
-            toString: {enumerable:true, configurable:true, writable:true,
-                value() { return invoke("href", this[nodeId]); }},
-            origin: {enumerable:true, configurable:true,
-                get() { return invoke("href", this[nodeId], "fields")?.origin ?? ""; }}
-        });
-        for (const key of urlParts) {
-            Object.defineProperty(prototype, key, {
-                enumerable:true, configurable:true,
-                get() {
-                    const fields = invoke("href", this[nodeId], "fields");
-                    return fields?.[key] ?? (key === "protocol" ? ":" : "");
-                },
-                set(value) {
-                    const text = `${value}`;
-                    const fields = invoke("href", this[nodeId], "fields");
-                    if (!fields) return;
-                    if ((key === "username" || key === "password" || key === "port") &&
-                        (!fields.hostname || fields.protocol === "file:")) return;
-                    // Opaque paths cannot be replaced and have no host.
-                    if ((key === "host" || key === "hostname" || key === "pathname") &&
-                        fields.href[fields.protocol.length] !== "/") return;
-                    const next = urlOperation("setURL", fields.href, stringify([key, text]));
-                    invoke("set", this[nodeId], "href", next.href);
-                }
-            });
-        }
-    }
     for (const prop of ["id", "alt", "name", "type", "className", "lang", "dir", "title", "slot", "min", "max", "step", "pattern"]) {
         const attr = prop === "className" ? "class" : prop;
         Object.defineProperty(Element.prototype, prop, {
@@ -2317,7 +1287,6 @@
         get systemId() { return invoke("doctype", this[nodeId])[2]; }
         get textContent() { return null; }
     }
-    const {TreeWalker, NodeFilter, create:createWalker} = makeTraversal(positionHandle, DOMException);
     class Document extends Parent {
         constructor(index, token) {
             if (token !== wrapping) throw new DOMException("XML documents are unsupported", "NotSupportedError");
@@ -2334,16 +1303,16 @@
         get currentScript() { return this === document ? node(currentScriptId) : null; }
         open() {
             if (this === document && parserBlocking) return this;
-            return inlineFrames.open(this);
+            return inlineFrames().open(this);
         }
-        close() { if (this !== document) inlineFrames.close(this); }
+        close() { if (this !== document) inlineFrames().close(this); }
         write(...parts) {
             if (this === document) writeFragment(parts, false);
-            else inlineFrames.write(this, parts, false);
+            else inlineFrames().write(this, parts, false);
         }
         writeln(...parts) {
             if (this === document) writeFragment(parts, true);
-            else inlineFrames.write(this, parts, true);
+            else inlineFrames().write(this, parts, true);
         }
         get defaultView() { return this === document ? globalThis : documentInfo.get(this).view ?? null; }
         get compatMode() { return this === document ? invoke("compatMode") : documentInfo.get(this).mode; }
@@ -2361,7 +1330,7 @@
         createElement(name) {
             const element = node(invoke("create", this[nodeId], name));
             if (localNames.get(element) === "script") freshScripts.add(element);
-            if (this === document && customDefinitions.size) upgradeElement(element);
+            if (this === document && customDefinitions.size) custom().upgradeElement(element);
             return element;
         }
         createElementNS(namespace, name) {
@@ -2373,7 +1342,7 @@
         createDocumentFragment() { return node(invoke("createFragment", this[nodeId])); }
         createTreeWalker(root, whatToShow = 0xffffffff, filter = null) {
             if (!documentInfo.has(this)) throw new TypeError("Expected a document");
-            return createWalker(root, whatToShow, filter);
+            return traversal().create(root, whatToShow, filter);
         }
         createComment(text) { return makeData(this, "createComment", text); }
         createTextNode(text) { return makeData(this, "createText", text); }
@@ -2383,7 +1352,7 @@
             const copy = node(invoke("clone", childHandle(source), !!deep));
             if (codeUnits.size) copyData(source, copy, deep);
             if (hasAuxiliary) invoke("setOwner", copy[nodeId], this[nodeId]);
-            if (this === document) upgradeTree(copy);
+            if (this === document && customDefinitions.size) custom().upgradeTree(copy);
             return copy;
         }
         adoptNode(source) {
@@ -2441,40 +1410,6 @@
             set(value) { Object.defineProperty(this, name, {configurable:true, writable:true, value}); }
         });
     }
-    const inlineFrames = makeInlineFrames({
-        discardSelection:doc => rangeAPI?.discard(doc),
-        HTMLElement, TokenList, Event, EventTarget, DOMException, nodeId, node, nodes, invoke, parse,
-        wrapDocument, documentInfo, onActivePage, listeners, removeListener, eventState,
-        enqueue, getComputedStyle, dispatchReadiness, handlerNames
-    });
-    const {HTMLIFrameElement} = inlineFrames;
-    const HTMLDialogElement = makeDialog({
-        HTMLElement, DOMException, Event, document, onActivePage, enqueue,
-        installToggle: type => { globalThis.ToggleEvent = type; },
-        canFocus: el => invoke("focusable", el[nodeId]),
-        isModal: el => invoke("isModal", el[nodeId]),
-        setModal: (el, active) => invoke("setModal", el[nodeId], active)
-    });
-    const CSS = {
-        get [Symbol.toStringTag]() { return "CSS"; },
-        escape(value) {
-            if (!arguments.length) throw new TypeError("expected identifier");
-            const id = `${value}`;
-            if (id === "-") return "\\-";
-            let out = "";
-            for (let i = 0; i < id.length; ++i) {
-                const ch = id[i], n = id.charCodeAt(i);
-                const digit = n >= 48 && n <= 57;
-                if (!n) out += "\ufffd";
-                else if (n < 32 || n === 127 || (digit && (i === 0 || (i === 1 && id[0] === "-"))))
-                    out += "\\" + n.toString(16) + " ";
-                else if (n >= 128 || ch === "-" || ch === "_" || digit ||
-                        (n >= 65 && n <= 90) || (n >= 97 && n <= 122)) out += ch;
-                else out += "\\" + ch;
-            }
-            return out;
-        }
-    };
     // This headless engine exposes image elements as DOM data only.
     function Image(width, height) {
         const image = document.createElement("img");
@@ -2962,160 +1897,6 @@
         return (el.tagName === "BUTTON" && !["button", "reset"].includes(type)) ||
             (el.tagName === "INPUT" && (type === "submit" || type === "image"));
     }
-    const blockingTypes = new Set(["", "text", "search", "url", "tel", "email", "password",
-        "date", "month", "week", "time", "datetime-local", "number"]);
-    function implicitSubmit(el) {
-        const form = el.form;
-        if (!form) return;
-        const fields = invoke("fields", form[nodeId]).map(node);
-        // A disabled first submitter blocks the action, including any later button.
-        const first = fields.find(isSubmit);
-        if (first) first.click();
-        else if (fields.filter(f => f.tagName === "INPUT" && blockingTypes.has(f.type.toLowerCase())).length <= 1)
-            form.requestSubmit();
-    }
-    // Selection offsets are UTF-16 units. A single delete at a normal
-    // caret removes a whole code point, including a surrogate pair.
-    function stepCaret(value, at, delta) {
-        let i = Math.max(0, Math.min(value.length, at + delta));
-        if (i > 0 && i < value.length && value.charCodeAt(i) >= 0xdc00 &&
-            value.charCodeAt(i) <= 0xdfff && value.charCodeAt(i-1) >= 0xd800 &&
-            value.charCodeAt(i-1) <= 0xdbff) i += delta;
-        return i;
-    }
-    function editSelection(el, data, inputType, current) {
-        const writable = () => current() && onActivePage(el) && !el.hasAttribute("readonly") &&
-            !invoke("fieldDisabled", el[nodeId]) && textField(el);
-        if (!writable()) return;
-        const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
-        if (!el.dispatchEvent(before) || !writable()) return;
-        const value = el.value;
-        let {start, end} = range(el);
-        if (start === end) {
-            if (inputType === "deleteContentBackward") start = stepCaret(value, start, -1);
-            if (inputType === "deleteContentForward") end = stepCaret(value, end, 1);
-        }
-        let replacement = data ?? "";
-        if (inputType === "insertLineBreak") replacement = "\n";
-        if (el.tagName === "INPUT") replacement = replacement.replace(/[\r\n]/g, "");
-        else replacement = replacement.replace(/\r\n?/g, "\n");
-        const maximum = el.getAttribute("maxlength");
-        if (maximum != null && /^\d+$/.test(maximum)) {
-            const room = Math.max(0, Number(maximum) - value.length + end - start);
-            if (replacement.length > room) {
-                replacement = replacement.slice(0, room);
-                if (/[\uD800-\uDBFF]$/.test(replacement)) replacement = replacement.slice(0,-1);
-            }
-        }
-        if (start === end && replacement === "") return;
-        const next = value.slice(0,start) + replacement + value.slice(end);
-        if (next.length > 65536) throw refusal(Error("field length limit exceeded"));
-        if (!edited.has(el)) edited.set(el, value);
-        el.value = next;
-        editedByUser.add(el);
-        setRange(el, start + replacement.length, start + replacement.length);
-        el.dispatchEvent(Object.assign(new Event("input", {bubbles:true}), {inputType, data}));
-    }
-    const heldShifts = new Set();
-    function interact(el, action, text) {
-        if (action === "dispatch_event") {
-            if (!onActivePage(el) || invoke("fieldDisabled", el[nodeId])) return "control changed before dispatch";
-            el.dispatchEvent(new Event(text, {bubbles:true, cancelable:true, composed:true}));
-            return "";
-        }
-        if (!onActivePage(el) || !invoke("focusable", el[nodeId])) return "control cannot be focused";
-        if (action === "blur") { el.blur(); return ""; }
-        const shift = action === "shift_down" || action === "shift_up";
-        if (action !== "focus" && !shift && !textField(el)) return "expected a text field";
-        el.focus();
-        const origin = submissions;
-        const current = () => document.activeElement === el && !navigation && submissions === origin;
-        if (!current()) return "control lost focus before dispatch";
-        if (action === "focus") return "";
-        if (shift) {
-            const down = action === "shift_down", code = text || "ShiftLeft";
-            const repeat = down && heldShifts.has(code);
-            if (down) heldShifts.add(code);
-            else heldShifts.delete(code);
-            el.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {
-                key:"Shift", code, keyCode:16, location:code === "ShiftRight" ? 2 : 1, repeat,
-                shiftKey:heldShifts.size > 0, bubbles:true, cancelable:true, composed:true
-            }));
-            return "";
-        }
-        if (action === "select_text") { el.select(); return ""; }
-        if (el.hasAttribute("readonly")) return "control is read-only";
-        if (action === "insert_text") {
-            editSelection(el, text, "insertText", current);
-            return "";
-        }
-        const erase = action === "backspace" || action === "delete";
-        const keys = erase ? [action === "backspace" ? "Backspace" : "Delete"] : text;
-        for (const key of keys) {
-            if (!current()) return "control lost focus while typing";
-            const code = erase ? key : /^[a-z]$/i.test(key) ? "Key" + key.toUpperCase() :
-                /^[0-9]$/.test(key) ? "Digit" + key : key === " " ? "Space" : "";
-            const keyCode = erase ? (key === "Backspace" ? 8 : 46) : key.toUpperCase().charCodeAt(0);
-            const fire = (target, type) => target.dispatchEvent(new KeyboardEvent(type, {
-                key, code, shiftKey:heldShifts.size > 0 || /^[A-Z]$/.test(key), bubbles:true, cancelable:true,
-                keyCode:type === "keypress" ? key.charCodeAt(0) : keyCode
-            }));
-            if (fire(el, "keydown") && current() && (erase || fire(el, "keypress")) && current()) {
-                editSelection(el, erase ? null : key, !erase ? "insertText" :
-                    key === "Backspace" ? "deleteContentBackward" : "deleteContentForward", current);
-            }
-            fire(document.activeElement || document, "keyup");
-        }
-        return "";
-    }
-    const keyCodes = {Tab:9, Enter:13, Escape:27, Space:32, ArrowLeft:37, ArrowUp:38, ArrowRight:39, ArrowDown:40};
-    function press(el, gesture) {
-        const shiftKey = gesture === "Shift+Tab";
-        const code = shiftKey ? "Tab" : gesture;
-        const key = code === "Space" ? " " : code;
-        const dispatch = (target, type) => target.dispatchEvent(new KeyboardEvent(type, {
-            key, code, shiftKey, keyCode:keyCodes[code], bubbles:true, cancelable:true
-        }));
-        const start = submissions;
-        const current = () => document.activeElement === el && !navigation && submissions === start;
-        const down = dispatch(el, "keydown");
-        const type = el.type.toLowerCase();
-        const button = el.tagName === "BUTTON" || (el.tagName === "INPUT" && ["button","submit","reset"].includes(type));
-        const radio = el.tagName === "INPUT" && type === "radio";
-        const checkbox = el.tagName === "INPUT" && type === "checkbox";
-        if (down && current()) {
-            if (key === "Escape") {
-                const top = node(invoke("topModal"));
-                if (top && top.closedBy !== "none") top.requestClose();
-            } else if (key === "Tab" || (radio && key.startsWith("Arrow"))) {
-                const next = node(invoke("step", el[nodeId], gesture));
-                if (next && next !== el) {
-                    next.focus();
-                    if (key !== "Tab" && document.activeElement === next && !next.checked) next.click();
-                }
-            } else if (textField(el) && (key === "ArrowLeft" || key === "ArrowRight")) {
-                const {start, end} = range(el);
-                const left = key === "ArrowLeft";
-                const pos = start === end ? stepCaret(el.value, start, left ? -1 : 1) : left ? start : end;
-                setRange(el, pos, pos);
-            } else if ((key === "Enter" || key === " ") && dispatch(el, "keypress") && current()) {
-                const line = key === "Enter";
-                const text = el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && blockingTypes.has(type));
-                if (text && !el.hasAttribute("readonly")) {
-                    const inputType = line ? "insertLineBreak" : "insertText";
-                    const data = line ? null : " ";
-                    if (line && el.tagName === "INPUT") {
-                        const before = Object.assign(new Event("beforeinput", {bubbles:true, cancelable:true}), {inputType, data});
-                        if (el.dispatchEvent(before) && current()) implicitSubmit(el);
-                    } else editSelection(el, data, inputType, current);
-                } else if (line && (button || el.tagName === "A")) el.click();
-                else if (line && (radio || checkbox || text)) implicitSubmit(el);
-            }
-        }
-        const up = dispatch(document.activeElement || document, "keyup");
-        if (down && up && key === " " && current() && (button || checkbox || (radio && !el.checked)))
-            el.click();
-    }
     // The journal lives in the DOM. Keep one stable Location object in JS
     // and replace its backing fields only after a successful history write.
     const sameDocument = url => url.split("#")[0] === address.href.split("#")[0];
@@ -3226,7 +2007,8 @@
     let turn = 0;
     // Capture the same intrinsics at page creation as the eager installers.
     // Each group keeps its private factory and objects for this realm alone.
-    const builtins = {Map, Set, WeakMap, Symbol, define:defineProperty, entries:Object.entries,
+    const builtins = {freeze:Object.freeze, defineMany:Object.defineProperties,
+        Map, Set, WeakMap, WeakSet, Symbol, keysOf, define:defineProperty, entries:Object.entries,
         Bytes:Utf8Bytes, isView:ArrayBuffer.isView, setBytes:Function.prototype.call.bind(Utf8Bytes.prototype.set),
         mapGet:Function.prototype.call.bind(Map.prototype.get), mapSet:Function.prototype.call.bind(Map.prototype.set),
         mapDelete:Function.prototype.call.bind(Map.prototype.delete),
@@ -3254,18 +2036,52 @@
         for (const name of keys) builtins.define(target, name, {
             configurable:true, enumerable,
             get() { return lookup()[name]; },
-            set(value) { builtins.define(this, name, {configurable:true, enumerable, writable:true, value}); }
+            set(value) { builtins.define(this, name, {__proto__:null, configurable:true, enumerable, writable:true, value}); }
         });
     }
     const dispatchEvent = EventTarget.prototype.dispatchEvent;
-    const requests = deferred(host.loadRequests, {
-        host, origin:address.origin, invoke, refusal, observing, rejectObservation, pending, enqueue, cancelTask,
-        tasks:() => tasks, nextId:() => next + 1, resolved, signalState, AbortController, Event, EventTarget,
-        MessageEvent, DOMException, defineConstants, FormData, URLSearchParams, copyRecord, codecOptions,
-        Utf8Bytes, utf8Encode, inputBytes, bufferLength, typedFields
+    const observers = deferred(host.loadObservers, {
+        mutationTargets, invoke, queueDelivery, node, nodes, nodeId, positionHandle, document,
+        codeUnits, DocumentFragment, HTMLTemplateElement
     });
-    expose(globalThis, ["Headers", "Response", "Blob", "XMLHttpRequest", "ReadableStream",
-        "ReadableStreamDefaultReader", "EventSource", "Worker"], requests);
+    expose(globalThis, ["MutationObserver", "MutationRecord"], observers);
+    const custom = deferred(host.loadCustomElements, {
+        customDefinitions, reservedNames, foreignNamespaces, localNames, nodeId, invoke, node, nodes,
+        document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement
+    });
+    expose(globalThis, ["CustomElementRegistry", "customElements"], custom);
+    const selects = deferred(host.loadSelect, {HTMLElement, Element, document, node, invoke, nodeId});
+    expose(globalThis, ["HTMLSelectElement", "HTMLOptionElement", "Option"], selects);
+    const validation = deferred(host.loadValidation, {invoke, node, nodeId, Event, URL, textField, editedByUser, isSubmit});
+    expose(globalThis, ["ValidityState"], validation);
+    const links = deferred(host.loadLinks, {HTMLElement, invoke, nodeId, urlParts, urlOperation});
+    expose(globalThis, ["HTMLAnchorElement", "HTMLAreaElement"], links);
+    const keyboard = deferred(host.loadKeyboard, {
+        Event, invoke, nodeId, node, document, onActivePage, textField, range, setRange, isSubmit,
+        refusal, edited, editedByUser, submissions:() => submissions, navigating:() => !!navigation
+    });
+    expose(globalThis, ["KeyboardEvent"], keyboard);
+    const cancellation = deferred(host.loadCancellation, {Event, EventTarget, DOMException, enqueue});
+    expose(globalThis, ["AbortSignal", "AbortController"], cancellation);
+    const forms = deferred(host.loadForms, {
+        Event, HTMLElement, Pairs, URLSearchParams, DOMException, isSubmit, observing, rejectObservation,
+        onActivePage, invoke, nodeId, node, dialogs:() => dialogs(), href:() => address.href,
+        navigate:request => { navigation = request; }
+    });
+    expose(globalThis, ["FormData", "SubmitEvent", "FormDataEvent"], forms);
+    const requests = deferred(host.loadRequests, {
+        host, origin:address.origin, invoke, refusal, observing, rejectObservation, enqueue, cancelTask, resolved,
+        signalState, DOMException, isFormData:value => !!forms.peek() && value instanceof forms().FormData,
+        URLSearchParams, codecOptions, Utf8Bytes, utf8Encode,
+        inputBytes, bufferLength, typedFields
+    });
+    expose(globalThis, ["Headers", "Response", "Blob", "ReadableStream", "ReadableStreamDefaultReader"], requests);
+    const clients = deferred(host.loadClients, {
+        requests, invoke, observing, rejectObservation, pending, enqueue, cancelTask,
+        tasks:() => tasks, nextId:() => next + 1, cancellation, Event, EventTarget, MessageEvent,
+        DOMException, defineConstants, copyRecord, utf8Encode, typedFields
+    });
+    expose(globalThis, ["XMLHttpRequest", "EventSource", "Worker"], clients);
     const database = deferred(host.loadIndexedDB, {
         invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn, copyRecord, dispatch:dispatchEvent
     });
@@ -3279,27 +2095,71 @@
     });
     expose(globalThis, ["WebSocket", "CloseEvent"], sockets);
     installLocale(invoke, stringify, language, host.loadDateTime, deferred, expose);
-    installMedia(Event, EventTarget);
+    const inlineFrames = deferred(host.loadFrames, {
+        discardSelection:doc => rangeAPI?.discard(doc),
+        HTMLElement, TokenList, Event, EventTarget, DOMException, nodeId, node, nodes, invoke, parse,
+        wrapDocument, documentInfo, onActivePage, listeners, removeListener, eventState,
+        enqueue, getComputedStyle, dispatchReadiness,
+        handlers:[...handlerNames, "onload", "onerror", "onreadystatechange", "onDOMContentLoaded"]
+    });
+    expose(globalThis, ["HTMLIFrameElement"], inlineFrames);
+    const dialogs = deferred(host.loadDialogs, {
+        HTMLElement, DOMException, Event, document, onActivePage, enqueue,
+        canFocus: el => invoke("focusable", el[nodeId]),
+        isModal: el => invoke("isModal", el[nodeId]),
+        setModal: (el, active) => invoke("setModal", el[nodeId], active)
+    });
+    expose(globalThis, ["HTMLDialogElement", "ToggleEvent"], dialogs);
+    const traversal = deferred(host.loadTraversal, {positionHandle, DOMException});
+    expose(globalThis, ["TreeWalker", "NodeFilter"], traversal);
+    const playback = deferred(host.loadPlayback, {
+        HTMLElement, document, invoke, nodeId, enqueue, Event, DOMException, defineConstants
+    });
+    expose(globalThis, ["HTMLMediaElement", "HTMLAudioElement", "HTMLVideoElement", "Audio"], playback);
+    const styles = deferred(host.loadStyles, {
+        Element, DOMException, invoke, nodeId, onActivePage, findSlot, shadowData
+    });
+    expose(globalThis, ["CSS"], styles);
+    function getComputedStyle(element, pseudo) {
+        return styles().getComputedStyle(element, pseudo);
+    }
+    // Reading the viewport or testing whether matchMedia exists does not
+    // need a media query parser. Keep the shared dimensions in the core.
+    const width = 1280, height = 720;
+    const screen = Object.freeze({width, height, availWidth:width, availHeight:height,
+        colorDepth:24, pixelDepth:24});
+    function dimension(name, value) {
+        Object.defineProperty(globalThis, name, {get:() => value, configurable:true, enumerable:true});
+    }
+    dimension("innerWidth", width);
+    dimension("innerHeight", height);
+    dimension("devicePixelRatio", 1);
+    dimension("screen", screen);
+
+    const media = deferred(host.loadMedia, {Event, EventTarget, width, height});
+    expose(globalThis, ["MediaQueryList", "MediaQueryListEvent"], media);
+    function matchMedia(input) {
+        if (!arguments.length) throw new TypeError("Expected a media query");
+        return media().matchMedia(input);
+    }
     // SPA routers may reset the scroll position on Back and Forward.
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
         Object.defineProperty(globalThis, key, {get:() => 0, configurable:true});
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, open:openWindow, opener:null,
-        MutationObserver, MutationRecord, TreeWalker, NodeFilter, customElements, CustomElementRegistry,
         getSelection:() => rangeBindings().selection(document),
-        document, history, Node, Element, CharacterData, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
-        AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
+        document, history, Node, Element, CharacterData, Text, Comment, Event, EventTarget, CustomEvent, Image,
+        DOMException,
         TextEncoder, TextDecoder,
         Document, HTMLDocument:Document, DOMParser, DOMImplementation, DocumentType,
         DocumentFragment, ShadowRoot, HTMLElement, HTMLTemplateElement, HTMLSlotElement, HTMLScriptElement, HTMLStyleElement,
-        HTMLDialogElement, HTMLMediaElement, HTMLAudioElement, HTMLVideoElement, Audio, CSS,
-        HTMLAnchorElement, HTMLAreaElement, HTMLIFrameElement, HTMLSelectElement, HTMLOptionElement, Option, SVGElement, MathMLElement,
+        SVGElement, MathMLElement,
         navigator:Object.freeze({language, languages:Object.freeze([language]), userAgent:"DashDOM"}),
         addEventListener:windowEvents.addEventListener.bind(windowEvents),
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
-        scroll(){}, scrollTo(){}, scrollBy(){}, getComputedStyle,
-        Storage, fetch, FormData, URL, URLSearchParams, MessageEvent,
+        scroll(){}, scrollTo(){}, scrollBy(){}, getComputedStyle, matchMedia,
+        Storage, fetch, URL, URLSearchParams, MessageEvent,
         setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         requestAnimationFrame, cancelAnimationFrame, Performance, performance,
         IdleDeadline, PageTransitionEvent,
@@ -3318,7 +2178,7 @@
             setReadiness("interactive");
             dispatchReadiness(document, new Event("DOMContentLoaded", {bubbles:true}));
         } else if (event.type === "finishLoading") {
-            if (readiness === "interactive" && !loadingScripts && !inlineFrames.loading) {
+            if (readiness === "interactive" && !loadingScripts && !inlineFrames.peek()?.loading) {
                 setReadiness("complete");
                 const load = new Event("load");
                 eventState.get(load).documentLoad = document;
@@ -3336,7 +2196,7 @@
             pending.delete(event.id);
             task?.callback(event, bytes);
         } else if (event.type === "interact") {
-            return interact(node(event.index), event.action, event.text);
+            return keyboard().interact(node(event.index), event.action, event.text);
         } else if (event.type === "fill" || event.type === "select" || event.type === "click" || event.type === "press") {
             const el = node(event.index);
             if (event.type === "click" && event.observeButton) {
@@ -3376,7 +2236,7 @@
                 }
             }
             else if (event.type === "click") el.click();
-            else if (event.type === "press") press(el, event.key);
+            else if (event.type === "press") keyboard().press(el, event.key);
             else {
                 if (el.hasAttribute("readonly") || !onActivePage(el) || invoke("fieldDisabled", el[nodeId]))
                     return "field changed before dispatch";
@@ -3423,6 +2283,6 @@
             return !isRefusal(error) && ordinaryAsyncError(prototypeOf(error)) && recordException(error);
         };
     }
-    if (host.parserFrames) inlineFrames.connect(-1);
+    if (host.parserFrames) inlineFrames().connect(-1);
     return dispatch;
 }

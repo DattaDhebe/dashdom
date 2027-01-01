@@ -1,7 +1,6 @@
 // Traverse live DOM edges one step at a time. Keeping no precomputed tree
 // lets callers reuse a walker for template fragments and edit during a visit.
-(positionHandle, DOMException) => {
-    "use strict";
+({positionHandle, DOMException}, {WeakMap, keysOf, define, Symbol}) => {
     const walkers = new WeakMap();
     const ACCEPT = 1, REJECT = 2, SKIP = 3;
     const NodeFilter = () => { throw new TypeError("Illegal invocation"); };
@@ -12,8 +11,11 @@
         SHOW_PROCESSING_INSTRUCTION:64, SHOW_COMMENT:128, SHOW_DOCUMENT:256,
         SHOW_DOCUMENT_TYPE:512, SHOW_DOCUMENT_FRAGMENT:1024, SHOW_NOTATION:2048
     };
-    for (const [name, value] of Object.entries(constants))
-        Object.defineProperty(NodeFilter, name, {value, enumerable:true});
+    const keys = keysOf(constants);
+    for (let i = 0; i < keys.length; i++) {
+        const name = keys[i];
+        define(NodeFilter, name, {__proto__:null, value:constants[name], enumerable:true});
+    }
 
     function test(state, node) {
         if (state.active) throw new DOMException("Filter is already running", "InvalidStateError");
