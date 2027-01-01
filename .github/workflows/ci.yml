@@ -224,10 +224,12 @@ jobs:
       - name: Check agent installation manifests and the published MCP catalog
         run: python -B scripts/check_integrations.py
       - name: Replay the Windows browser comparison and verify README charts
+        shell: bash
         run: |
           python -B scripts/render_browsers.py --check
           python -B scripts/render_evidence.py --check
       - name: Check compact reply accounting and replay saved MCP conversations
+        shell: bash
         run: |
           python -B scripts/test_measure_replies.py -v
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
