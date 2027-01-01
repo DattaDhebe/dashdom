@@ -46,7 +46,11 @@ conditions.
   await review and approval. Each engine has ten untested entries and no
   scored attempts. The plan date and binary pins identify the proposed
   study. They do not indicate a live run. The [pilot checker](../benchmarks/compat/launch_pilot.py)
-  rejects a score without a corresponding registered attempt.
+  rejects a score without a corresponding registered attempt. Once a
+  [reviewed run](results/launch/pilot/#include-a-reviewed-run-in-the-dashboard)
+  is indexed, the date is the first UTC start for that engine. Expand the
+  row for cold measurements or the reasons timing was withheld. Each run
+  has its own identifier. No historical change is inferred between runs.
 - **Playwright.** The [locked matrix](results/playwright/) checks
   117 operations with both Python and Node.js. The
   [open-root fixture](results/launch/playwright/) adds a separate set

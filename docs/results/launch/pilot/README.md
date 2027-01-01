@@ -217,6 +217,8 @@ python -B benchmarks/compat/launch_pilot.py --summarize ../pilot-run
 python -B benchmarks/compat/launch_pilot.py --check ../pilot-run
 ```
 
+## Collector requirements
+
 The rehearsal runner supports DashDOM, Chrome, Edge and Firefox.
 Use the [host-only preflight](../../../../benchmarks/compat/COLLECT_ROSTER.md#try-one-scripted-task-before-registering-the-study)
 to test a proposed collector without providing a URL. In the
@@ -234,3 +236,28 @@ It requires loopback-only isolation and cannot broker public visits.
 Until then, the scorer cannot establish live correctness or performance.
 Neither a rehearsal nor these planned rows changes the [100-site audit](../../web-reads/)
 or the separate 300-task protocol.
+
+## Include a reviewed run in the dashboard
+
+The [index](runs.json) is empty. Keep the study offline until an independent
+reviewer and an approved collector are available. The original plan and
+[v2 schedule](v2/) stay intact.
+
+After completing an authorized run, validate the export in private.
+
+```sh
+python -B scripts/evidence_dashboard.py --pilot-entry ../pilot-run
+```
+
+The command checks all 30 first attempts and prints only the registration
+digest and the SHA-256 of the exact raw file. It does not copy files.
+The scorer rejects future timestamps and sample counts that cannot fit
+the 5 ms interval. Each engine's date is the UTC day it first ran.
+
+After privacy review and approval for publication, put only `host.json`,
+`registration.json`, `raw.jsonl` and `report.json` under
+`runs/<registration_sha256>/` here. Keep private review notes, rehearsals
+and the journal outside the repository. Append the printed object to
+`runs.json`. Run the [dashboard checks](../../../EVIDENCE.md#add-a-recording).
+Every indexed run is replayed. Missing files, duplicate registrations and
+changed raw bytes stop regeneration.

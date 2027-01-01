@@ -23,6 +23,7 @@ PIN = "6e023a10ada48ecb3e3efdf14dad5b6ddca51742448233a4275bfd57f426673e"
 ORIGINAL = "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa"
 HOST = "Linux x64"
 DATE = "2027-01-01"
+SAMPLE_MS = 5
 PINS = {
     "dashdom": ("DashDOM", "2.1.1", "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8"),
     "lightpanda": ("Lightpanda", "1.0.11", "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120"),
@@ -69,7 +70,7 @@ def drafts(folder):
     folder.mkdir(parents=True, exist_ok=False)
     engines = r.read(RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
     write(folder / "host.json", dict(os=None, cpu=None, logical_cpus=None, host=None, runtime=None,
-                                    engines=engines, concurrency=1, deadline_s=80, sample_ms=5,
+                                    engines=engines, concurrency=1, deadline_s=80, sample_ms=SAMPLE_MS,
                                     startup="fresh", quiet_ms=300))
     for i, row in enumerate(rows, 1):
         task = {k: v for k, v in row.items() if k != "id"}
@@ -115,7 +116,7 @@ def host_digest(host):
     r.require(host["os"].startswith("Linux-") and "x86_64" in host["os"]
               and smoke.integer(host["logical_cpus"], 1) and host["startup"] == "fresh",
               "Expected a Linux x64 host with fresh workers")
-    for key, value in (("concurrency", 1), ("deadline_s", 80), ("sample_ms", 5), ("quiet_ms", 300)):
+    for key, value in (("concurrency", 1), ("deadline_s", 80), ("sample_ms", SAMPLE_MS), ("quiet_ms", 300)):
         r.require(r.number(host[key], value) == value, "Mixed pilot policy")
     expected = r.read(RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
     r.require(host["engines"] == expected and set(expected) == set(PINS)
@@ -156,6 +157,9 @@ def metrics(item, duration):
               and type(sample["clean"]) is bool and smoke.integer(sample["wall_ns"], 1)
               and sample["wall_ns"] <= round(duration * 1e9) + 1000,
               "Invalid counters or wall time outside attempt")
+    # The sampler can read immediately, then waits a full interval between reads.
+    r.require(sample["memory_samples"] <= 1 + sample["wall_ns"] // (SAMPLE_MS * 1_000_000),
+              "Too many memory samples for measured wall time")
     calls = sample["mcp_calls"]
     r.require(calls is None if item["engine"] == "chromium" else smoke.integer(calls),
               "Wrong protocol counters")
@@ -183,7 +187,7 @@ def _inspect(attempts, registration, *, archived, prefix):
     counts = {e: Counter() for e in PINS}
     last = None
     visit = {}
-    day = DATE
+    first_dates = {}
     measured = {e: [] for e in PINS}
     inputs = {}
     misses = []
@@ -194,7 +198,8 @@ def _inspect(attempts, registration, *, archived, prefix):
         r.require(registration["plan_sha256"] == PIN and len(registration["reviews"]) == 10,
                   "Unexpected registration")
         last = timepoint(registration["registered_at"])
-        day = last.date().isoformat()
+        now = datetime.now(timezone.utc)
+        r.require(last <= now, "Registration is in the future")
         for task, check in zip(tasks, registration["reviews"], strict=True):
             r.fields(check, ["task_sha256", "review_sha256", "rehearsal_sha256"])
             r.require(check["task_sha256"] == r.digest(task), "Mismatched review")
@@ -215,10 +220,12 @@ def _inspect(attempts, registration, *, archived, prefix):
         r.fields(item, [*expected, "registration", "start", "finish", "observation", "inputs", "metrics"])
         r.require(item["registration"] == r.digest(registration), "Different registration")
         begin, end = timepoint(item["start"]), timepoint(item["finish"])
+        r.require(end <= now, "Attempt is in the future")
         case = expected["case"]
         r.require(last <= begin <= end and (case not in visit or
                   (begin - visit[case]).total_seconds() >= 60), "Invalid order or pacing")
         visit[case] = last = end
+        first_dates.setdefault(e, begin.date().isoformat())
         outcome = r.outcome("scripted", tasks[case - 1], item["observation"])
         r.require((end - begin).total_seconds() <= 80 or outcome == "timeout", "Deadline exceeded")
         fingerprint, outcome = input_identity(item, outcome)
@@ -240,7 +247,8 @@ def _inspect(attempts, registration, *, archived, prefix):
     for engine, (label, version, _) in PINS.items():
         totals = {k: counts[engine][k] for k in ("correct", "partial", "failed", "unavailable", "untested")}
         rows.append(dict(engine=label, version=version, channel="release" if engine == "dashdom" else "reference",
-                         platform=HOST, date=day, workload="Scripted public pilot", total=10, **totals))
+                         platform=HOST, date=first_dates.get(engine, DATE), workload="Scripted public pilot",
+                         total=10, **totals))
     report = dict(schema="scripted-pilot-v1", plan_sha256=ORIGINAL if archived else PIN, public_corpus_credit=0,
                   status="planned" if registration is None else "first_attempts", rows=rows)
     if registration is not None:

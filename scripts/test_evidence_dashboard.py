@@ -4,6 +4,7 @@ import argparse
 from http.server import BaseHTTPRequestHandler
 import json
 from pathlib import Path
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -103,17 +104,96 @@ class Evidence(unittest.TestCase):
         with patch.object(dashboard, "read", return_value=archived), self.assertRaisesRegex(ValueError, "protocol"):
             list(dashboard.protocol_rows())
 
+    def test_protocol_rejects_ambiguous_status_and_boolean_counters(self):
+        source = dashboard.DATA / "launch/protocol-three"
+        with TemporaryDirectory() as temp, patch.object(dashboard, "DATA", Path(temp)):
+            folder = Path(temp) / "launch/protocol-three"
+            shutil.copytree(source, folder)
+            file = folder / "raw.jsonl"
+            raw = file.read_bytes()
+            file.write_bytes(raw.replace(b'"status":"correct"', b'"status":"failed","status":"correct"', 1))
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                list(dashboard.protocol_rows())
+            file.write_bytes(raw)
+            report = dashboard.read("launch/protocol-three/report.json")
+            report["schedule"]["concurrency"] = True
+            (folder / "report.json").write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "protocol"):
+                list(dashboard.protocol_rows())
+
+    def stage_pilot(self, *, failed=False):
+        from compat import launch_pilot as pilot, test_launch_pilot as fixtures
+
+        original = dashboard.DATA / "launch/pilot/v2"
+        temp = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(dashboard, "DATA", temp))
+        base = temp / "launch/pilot"
+        shutil.copytree(original, base / "v2")
+        marker, samples = fixtures.trial()
+        if failed:
+            samples[1]["observation"] = {"result": "denied"}
+            samples[1]["metrics"] = None
+            samples[-1]["observation"] = {"result": "timeout"}
+            samples[3]["inputs"]["responses"][0] = pilot.r.digest("different")
+            samples[3]["inputs"]["static_sha256"] = samples[3]["inputs"]["responses"][0]
+        folder = base / "runs" / pilot.r.digest(marker)
+        folder.mkdir(parents=True)
+        pilot.write(folder / "registration.json", marker)
+        pilot.write(folder / "host.json", fixtures.fixture_host())
+        (folder / "raw.jsonl").write_bytes(b"".join((json.dumps(row) + "\n").encode() for row in samples))
+        pilot.write(folder / "report.json", pilot.derive(folder))
+        entry, _ = dashboard.pilot_entry(folder)
+        pilot.write(base / "runs.json", [entry])
+        return folder, entry
+
+    def test_registered_downloads_and_all_cold_counters(self):
+        folder, entry = self.stage_pilot()
+        rows = dashboard.comparisons(list(dashboard.pilot_rows()))
+        self.assertEqual(len(rows), 3)
+        for row in rows:
+            self.assertEqual(row["measurements"]["n"], 10)
+            self.assertEqual(row["raw_sha256"], entry["raw_sha256"])
+            self.assertEqual(dashboard.DATA / row["raw"].removeprefix("results/"), folder / "raw.jsonl")
+            html = dashboard.render_row(row)
+            self.assertIn(row["raw"], html)
+            for phrase in ("Cold median", "p95", "reads/s", "reply bytes", "peak tree RSS",
+                           "CDP only" if row["engine"] == "Chromium" else "20 MCP calls"):
+                self.assertIn(phrase, html)
+        panel = dashboard.panel("compatibility", rows)
+        self.assertNotIn("awaiting review", panel)
+        self.assertNotIn("unit test", panel)
+
     def test_registered_pilot_suppresses_unmatched_timings(self):
-        from compat import launch_pilot, test_launch_pilot
-        marker, samples = test_launch_pilot.trial()
-        with patch.object(launch_pilot, "verify", return_value=launch_pilot.classify(samples, marker)):
-            rows = list(dashboard.pilot_rows())
-        self.assertTrue(all(row["measurements"]["n"] == 10 and "Cold median" in row["note"] for row in rows))
-        samples[-1]["observation"] = {"result": "timeout"}
-        with patch.object(launch_pilot, "verify", return_value=launch_pilot.classify(samples, marker)):
-            rows = list(dashboard.pilot_rows())
+        self.stage_pilot(failed=True)
+        rows = dashboard.comparisons(list(dashboard.pilot_rows()))
         self.assertTrue(all("measurements" not in row and "timing withheld" in row["note"] for row in rows))
-        self.assertEqual(rows[-1]["failed"], 1)
+        self.assertEqual((rows[0]["unavailable"], rows[-1]["failed"]), (1, 1))
+        self.assertIn("Case 2 · denied", dashboard.timing(rows[0]))
+        self.assertIn("No misses", dashboard.timing(rows[1]))
+        self.assertIn("Case 10 · timeout", dashboard.timing(rows[2]))
+        for row in rows:
+            self.assertEqual(len(row["timing_withheld"]), 3)
+            self.assertNotIn("reads/s", dashboard.render_row(row))
+            self.assertIn("response bytes differed", dashboard.timing(row))
+
+    def test_index_rejects_overwritten_runs_and_private_files(self):
+        folder, entry = self.stage_pilot()
+        index = folder.parents[1] / "runs.json"
+        with self.assertRaisesRegex(ValueError, "registered"):
+            dashboard.pilot_entry(index.parent / "v2")
+        index.write_text(json.dumps([entry, entry]))
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            list(dashboard.pilot_rows())
+        index.write_text(json.dumps([entry]))
+        note = folder / "private-notes"
+        note.write_text("secret")
+        with self.assertRaisesRegex(ValueError, "four reviewed"):
+            list(dashboard.pilot_rows())
+        note.unlink()
+        file = folder / "raw.jsonl"
+        file.write_bytes(b" " + file.read_bytes())
+        with self.assertRaisesRegex(ValueError, "differs from its index"):
+            list(dashboard.pilot_rows())
 
     def test_missing_or_inconsistent_pilot(self):
         records = [r for r in self.rows if r["study"] == "pilot"]
