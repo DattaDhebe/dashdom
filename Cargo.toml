@@ -21,6 +21,7 @@ include = [
     "/src/script/headers.js",
     "/src/script/indexed.js",
     "/src/script/inline_frames.js",
+    "/src/script/ranges.js",
     "/src/script/locale.js",
     "/src/script/media.js",
     "/src/script/traversal.js",

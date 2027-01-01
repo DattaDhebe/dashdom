@@ -1086,6 +1086,62 @@ SVG parser modes throw `NotSupportedError`. Unknown MIME types throw
 `TypeError`. Full document editing and independent browsing contexts
 are outside this API.
 
+### DOM ranges and selections
+
+A page can select text after an edit or offer a manual copy action when
+the clipboard is unavailable. The following example selects all text
+inside a command, including its nested elements.
+
+```js
+const range = document.createRange()
+range.selectNodeContents(document.querySelector("#command"))
+const selection = document.getSelection()
+selection.removeAllRanges()
+selection.addRange(range)
+const command = selection.toString()
+```
+
+- A [live range](https://dom.spec.whatwg.org/#interface-range) stores two
+  ordered boundaries. Text and comment offsets count UTF-16 code units.
+  Other offsets count child nodes, including text and comments. A range
+  starts collapsed at offset zero in its document. Moving a boundary
+  past the other or into a different tree collapses both at the new point.
+- Use `selectNode`, `selectNodeContents`, the start and end setters,
+  `collapse`, `cloneRange`, `compareBoundaryPoints`, `comparePoint`,
+  `isPointInRange` and `intersectsNode` to choose and compare intervals.
+  A `StaticRange` keeps the original containers and offsets after edits.
+- `cloneContents()` copies the selected branch into a document fragment.
+  `extractContents()` moves fully selected nodes and copies partial
+  ancestors. `deleteContents()`, `insertNode()` and `surroundContents()`
+  edit the tree through the usual mutation limits. A wrapper cannot
+  split a partially selected element.
+- `createContextualFragment(markup)` uses the starting element or a
+  character node's parent as its parsing context. For example, a range
+  in a `tbody` accepts `<tr><td>7</td></tr>`. With no suitable element
+  the context is a body. The parser uses the element name and namespace,
+  without inheriting context attributes or a surrounding form pointer.
+  Scripts in the fragment stay inert.
+- `CharacterData` supports `length`, `substringData`, `appendData`,
+  `insertData`, `deleteData` and `replaceData`. A connected text split
+  moves later endpoints into the tail. An endpoint exactly at the split
+  stays in the original node. Replacing a node's whole data resets its
+  character offsets to zero. When a split falls inside a surrogate pair,
+  the JavaScript nodes preserve both code units. Native serialization
+  represents isolated surrogates with the Unicode replacement character.
+- `window.getSelection()` and `document.getSelection()` share one
+  [selection](https://www.w3.org/TR/selection-api/) for the active document.
+  Each attached inline frame has its own selection. Documents without
+  a browsing context return `null`. Moving or removing a selected
+  subtree returns its endpoints to the former parent.
+- A selection retains the supplied range by reference. Anchor and focus
+  can run backwards. A queued `selectionchange` event on the document
+  coalesces changes made before its delivery. Input and textarea offsets
+  remain separate.
+
+Selection text follows DOM text nodes in tree order without CSS line
+breaks, style filtering or layout. This API exposes no clipboard access,
+pixel geometry, visual caret movement or native editing commands.
+
 ### Media fallback text
 
 A page can offer a transcript when a clip cannot play. DashDOM does

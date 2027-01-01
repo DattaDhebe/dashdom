@@ -264,7 +264,13 @@ impl Dom {
         } else {
             return Err("invalid content target".into());
         };
-        self.charge(text.len())?;
+        let fragment = if op == "setHtml" && !text.is_empty() {
+            let context = self.shadows.host(id).unwrap_or(id);
+            Some(self.prepare_fragment(Some(context), text, true)?)
+        } else {
+            self.charge(text.len())?;
+            None
+        };
         self.clear_removed_state(|_| false, Some(dest));
         let removed_base = self.contains_base(dest);
         self.remember_children(dest);
@@ -275,17 +281,14 @@ impl Dom {
         if removed_base {
             self.refresh_base(None);
         }
-        if !text.is_empty() {
-            if op == "setHtml" {
-                let context = self.shadows.host(id).unwrap_or(id);
-                self.insert_fragment(context, dest, "beforeend", text)?;
-            } else {
-                self.html
-                    .tree
-                    .get_mut(dest)
-                    .unwrap()
-                    .append(Node::Text(Text { text: text.into() }));
-            }
+        if let Some(fragment) = fragment {
+            self.insert_fragment(dest, "beforeend", fragment);
+        } else if !text.is_empty() {
+            self.html
+                .tree
+                .get_mut(dest)
+                .unwrap()
+                .append(Node::Text(Text { text: text.into() }));
         }
         Ok(())
     }
@@ -496,10 +499,18 @@ impl Dom {
                 return Err("too many children".into());
             }
         }
-        if expanded.is_empty() && !matches!(action, "replace" | "replaceChild")
-            || sibling.is_some() && expanded.len() == 1 && Some(expanded[0]) == sibling
-        {
+        if expanded.is_empty() && !matches!(action, "replace" | "replaceChild") {
             return Ok(());
+        }
+        // Re-inserting the anchor itself still removes and inserts it in DOM
+        // terms. Clear transient state and charge the edit, but do not link
+        // a node to itself. The JS side updates ranges and queues both records.
+        if let (Some(anchor), [child]) = (sibling, expanded.as_slice()) {
+            if *child == anchor {
+                self.charge(0)?;
+                self.clear_removed_state(|node| node == anchor, None);
+                return Ok(());
+            }
         }
         let mut moved = HashSet::new();
         expanded.reverse();

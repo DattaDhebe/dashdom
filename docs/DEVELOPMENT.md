@@ -176,6 +176,8 @@ python -B scripts/check_blob_reads.py target/release/dashdom
 python -B scripts/check_date_reads.py target/release/dashdom
 python -B scripts/check_frame_reads.py target/release/dashdom
 python -B scripts/check_media_fallback.py target/release/dashdom
+python -B scripts/check_selection_reads.py target/release/dashdom
+python -B scripts/check_range_edits.py target/release/dashdom
 python -B scripts/check_locale_matrix.py target/release/dashdom
 ```
 
@@ -186,6 +188,16 @@ test a client-side update and history change. All four apps check event
 order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
+
+The [selection checks](../scripts/check_selection_reads.py) cover a
+partial selection across a timetable update and the actual installation
+and agent setup pages. The harness supplies a clipboard that always
+rejects writes, then verifies the selection and page feedback. It never
+executes the commands. See the [DOM range tests](../tests/mcp_stdio/selection.rs)
+for the edit, document isolation and notification cases.
+The [edit matrix](../scripts/check_range_edits.py) checks both endpoints
+and the collapsed flag at 16 positions after each of 35 edits. Its
+expected results come from Chrome, Edge, Firefox and WebKit.
 
 The [media fallback checks](../scripts/check_media_fallback.py) compare
 the text of an announcement with two scripted alternatives. One tests

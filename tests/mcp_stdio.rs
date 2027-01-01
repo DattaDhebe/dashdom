@@ -52,6 +52,8 @@ mod response_headers;
 mod scheduled_callbacks;
 #[path = "mcp_stdio/select.rs"]
 mod select;
+#[path = "mcp_stdio/selection.rs"]
+mod selection;
 #[path = "mcp_stdio/shadow.rs"]
 mod shadow;
 #[path = "mcp_stdio/storage_api.rs"]

@@ -14,10 +14,10 @@
     }
     let address = parse(locationJSON);
     const mutationTargets = new Map(), customDefinitions = new Map();
-    let frameSeen = false;
+    let frameSeen = false, rangeAPI;
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
-    function invoke(op, index = -1, key = "", value = "") {
+    function invoke(op, index = -1, key = "", value = "", splice) {
         key = String(key);
         value = String(value);
         const commit = mutationTargets.size && (mutationOps.has(op) || op === "frameWrite" && value !== "close")
@@ -26,10 +26,13 @@
         const parsedFrames = (op === "adjacent" || op === "setHtml") && /<iframe[\s/>]/i.test(op === "adjacent" ? value : key);
         const frames = (frameSeen && mutationOps.has(op) || parsedFrames) &&
             inlineFrames.plan(op, index, key, value, parsedFrames);
+        const adjust = rangeAPI && (mutationOps.has(op) || op === "frameWrite") &&
+            rangeAPI.plan(op, index, key, value, splice);
         if (op === "frameWrite" && mutationTargets.size && (value === "write" || value === "finish"))
             value += "Observed";
         const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw refusal(new Error(reply.error));
+        if (adjust) adjust();
         if (op === "frameWrite" && reply.result?.[2]) frameRecords(reply.result[2]);
         if (commit) commit();
         if (frames) frames();
@@ -308,13 +311,15 @@
             this.name = String(name);
         }
         get code() {
-            return this.name === "HierarchyRequestError" ? 3 : this.name === "NotFoundError" ? 8 :
+            return this.name === "IndexSizeError" ? 1 : this.name === "WrongDocumentError" ? 4 :
+                this.name === "InvalidNodeTypeError" ? 24 : this.name === "HierarchyRequestError" ? 3 : this.name === "NotFoundError" ? 8 :
                 this.name === "NotSupportedError" ? 9 : this.name === "InvalidStateError" ? 11 : this.name === "AbortError" ? 20 :
                 this.name === "NoModificationAllowedError" ? 7 :
                 this.name === "QuotaExceededError" ? 22 : this.name === "TimeoutError" ? 23 : 0;
         }
     }
-    defineConstants(DOMException, {HIERARCHY_REQUEST_ERR:3, NOT_FOUND_ERR:8,
+    defineConstants(DOMException, {INDEX_SIZE_ERR:1, HIERARCHY_REQUEST_ERR:3, WRONG_DOCUMENT_ERR:4,
+        INVALID_NODE_TYPE_ERR:24, NOT_FOUND_ERR:8,
         NO_MODIFICATION_ALLOWED_ERR:7, NOT_SUPPORTED_ERR:9, INVALID_STATE_ERR:11,
         ABORT_ERR:20, QUOTA_EXCEEDED_ERR:22, TIMEOUT_ERR:23});
 
@@ -479,6 +484,7 @@
             if (this instanceof Document) throw new DOMException("Cannot clone document", "NotSupportedError");
             if (shadowData.has(this)) throw new DOMException("Cannot clone shadow root", "NotSupportedError");
             const clone = node(invoke("clone", childHandle(this), !!deep));
+            if (codeUnits.size) copyData(this, clone, deep);
             if (clone.ownerDocument === document) upgradeTree(clone);
             return clone;
         }
@@ -498,11 +504,73 @@
         DOCUMENT_POSITION_FOLLOWING: 4, DOCUMENT_POSITION_CONTAINS: 8,
         DOCUMENT_POSITION_CONTAINED_BY: 16, DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC: 32
     });
+    // Rust DOM strings contain Unicode scalar values. A split can leave a
+    // high surrogate at the end of one Text and a low one at the start of
+    // its sibling. Preserve the exact JS value only for affected nodes.
+    const codeUnits = new Map();
+    const scalarString = Function.prototype.call.bind(String.prototype.toWellFormed);
+    function makeData(doc, op, source) {
+        const value = String(source), scalar = scalarString(value);
+        const result = node(invoke(op, doc[nodeId], scalar));
+        if (value !== scalar) codeUnits.set(result, value);
+        return result;
+    }
+    function storeData(target, value, splice) {
+        const scalar = scalarString(value);
+        invoke("setData", target[nodeId], scalar, "", splice);
+        if (value !== scalar) codeUnits.set(target, value);
+        else codeUnits.delete(target);
+    }
+    function copyData(original, clone, deep) {
+        const pending = [[original, clone]];
+        while (pending.length) {
+            const [from, to] = pending.pop();
+            if (codeUnits.has(from)) codeUnits.set(to, codeUnits.get(from));
+            if (!deep || from instanceof CharacterData) continue;
+            const a = from instanceof HTMLTemplateElement ? from.content.childNodes : from.childNodes;
+            const b = to instanceof HTMLTemplateElement ? to.content.childNodes : to.childNodes;
+            for (let i = 0; i < a.length; i++) pending.push([a[i], b[i]]);
+        }
+    }
+    function checkOffset(text, index) {
+        if (index > text.length) throw new DOMException("Invalid offset", "IndexSizeError");
+    }
+    function spliceText(target, at, count, replacement, split) {
+        const old = target.data;
+        checkOffset(old, at);
+        count = Math.min(count, old.length - at);
+        const data = old.slice(0, at) + replacement + old.slice(at + count);
+        storeData(target, data, {at, count, size:replacement.length, ...split});
+    }
     class CharacterData extends Node {
+        get length() { return this.data.length; }
+        substringData(offset, count) {
+            if (arguments.length < 2) throw new TypeError("Expected an offset and count");
+            const i = offset >>> 0, n = count >>> 0, data = this.data;
+            checkOffset(data, i);
+            return data.slice(i, i + n);
+        }
+        appendData(data) {
+            if (!arguments.length) throw new TypeError("Expected data");
+            const text = `${data}`;
+            spliceText(this, this.length, 0, text);
+        }
+        insertData(offset, data) {
+            if (arguments.length < 2) throw new TypeError("Expected offset, data");
+            spliceText(this, offset >>> 0, 0, `${data}`);
+        }
+        deleteData(offset, count) {
+            if (arguments.length < 2) throw new TypeError("Expected offset, count");
+            spliceText(this, offset >>> 0, count >>> 0, "");
+        }
+        replaceData(offset, count, data) {
+            if (arguments.length < 3) throw new TypeError("Expected offset, count, data");
+            spliceText(this, offset >>> 0, count >>> 0, `${data}`);
+        }
         get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
         get nextElementSibling() { return node(invoke("nextElementSibling", this[nodeId])); }
-        get data() { return invoke("data", this[nodeId]); }
-        set data(value) { invoke("setData", this[nodeId], value ?? ""); }
+        get data() { return codeUnits.get(this) ?? invoke("data", this[nodeId]); }
+        set data(value) { storeData(this, String(value ?? "")); }
         get textContent() { return this.data; }
         set textContent(value) { this.data = value; }
         get nodeValue() { return this.data; }
@@ -510,11 +578,29 @@
         remove() { invoke("remove", this[nodeId]); }
     }
     class Text extends CharacterData {
+        constructor(data = "", token) {
+            if (token === wrapping) super(data);
+            else return document.createTextNode(data);
+        }
+        splitText(offset) {
+            if (!arguments.length) throw new TypeError("Expected an offset");
+            const at = offset >>> 0, data = this.data;
+            checkOffset(data, at);
+            const tail = this.ownerDocument.createTextNode(data.slice(at)), parent = this.parentNode;
+            if (parent) parent.insertBefore(tail, this.nextSibling);
+            const after = parent?.childNodes.indexOf(tail);
+            spliceText(this, at, data.length - at, "", {tail, parent, after});
+            return tail;
+        }
         get assignedSlot() { return findSlot(this, this.parentNode, true); }
         get nodeType() { return 3; }
         get nodeName() { return "#text"; }
     }
     class Comment extends CharacterData {
+        constructor(data = "", token) {
+            if (token === wrapping) super(data);
+            else return document.createComment(data);
+        }
         get nodeType() { return 8; }
         get nodeName() { return "#comment"; }
     }
@@ -831,8 +917,11 @@
             const matches = interested(target, type, attributeName);
             if (!matches.size) return;
             if (op === "unset" && !invoke("mutationOld", index, key, "exists")) return;
-            const old = [...matches.values()].some(Boolean) ?
-                invoke("mutationOld", index, attributeName || "") : null;
+            let old = null;
+            if ([...matches.values()].some(Boolean)) {
+                old = invoke("mutationOld", index, attributeName || "");
+                if (op === "setData" && codeUnits.has(target)) old = codeUnits.get(target);
+            }
             return prepareRecords([{matches, old, fields:{target, type, attributeName}}]);
         }
         if (!childListeners) return;
@@ -880,8 +969,13 @@
         const action = op === "editChildren" ? key : op;
         const incoming = (op === "editChildren" ? parse(value) : [Number(key)]).map(id => nodes.get(id));
         const anchor = action === "before" || action === "replaceChild" ? nodes.get(Number(value)) : null;
-        if (anchor && incoming[0] === anchor) return;
         const matches = interested(target, "childList");
+        if (anchor && incoming[0] === anchor) {
+            const prev = anchor.previousSibling, next = anchor.nextSibling;
+            change(target, matches, [], [anchor], prev, next);
+            change(target, matches, [anchor], [], prev, next);
+            return prepareRecords(changes);
+        }
         const moved = new Set(), fragments = new Set();
         for (const child of incoming) {
             if (child instanceof DocumentFragment) {
@@ -948,8 +1042,25 @@
         get children() { return invoke("children", this[nodeId]).map(node); }
         get firstElementChild() { return this.children[0] || null; }
         get lastElementChild() { return this.children.at(-1) || null; }
-        get textContent() { return invoke("text", this[nodeId]); }
-        set textContent(value) { invoke("setText", this[nodeId], value ?? ""); }
+        get textContent() {
+            const value = invoke("text", this[nodeId]);
+            if (!codeUnits.size || !value.includes("\uFFFD")) return value;
+            const parts = [], pending = this.childNodes.reverse();
+            while (pending.length) {
+                const n = pending.pop();
+                if (n instanceof Text) parts.push(n.data);
+                else if (n instanceof Element) {
+                    const children = n.childNodes;
+                    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+                }
+            }
+            return parts.join("");
+        }
+        set textContent(value) {
+            const text = String(value ?? ""), scalar = scalarString(text);
+            invoke("setText", this[nodeId], scalar);
+            if (text !== scalar && this.firstChild instanceof Text) codeUnits.set(this.firstChild, text);
+        }
         appendChild(child) { insertNodes(this, "append", childHandle(child)); return child; }
         insertBefore(child, before) {
             if (before == null) return this.appendChild(child);
@@ -2191,17 +2302,20 @@
             if (namespace === "http://www.w3.org/1999/xhtml") return this.createElement(name);
             return node(invoke("createNS", this[nodeId], name, namespace));
         }
+        createRange() { return rangeBindings().create(this); }
+        getSelection() { return rangeBindings().selection(this); }
         createDocumentFragment() { return node(invoke("createFragment", this[nodeId])); }
         createTreeWalker(root, whatToShow = 0xffffffff, filter = null) {
             if (!documentInfo.has(this)) throw new TypeError("Expected a document");
             return createWalker(root, whatToShow, filter);
         }
-        createComment(text) { return node(invoke("createComment", this[nodeId], String(text))); }
-        createTextNode(text) { return node(invoke("createText", this[nodeId], String(text))); }
+        createComment(text) { return makeData(this, "createComment", text); }
+        createTextNode(text) { return makeData(this, "createText", text); }
         importNode(source, deep = false) {
             if (source instanceof Document || shadowData.has(source) || source instanceof DocumentType)
                 throw new DOMException("Unsupported import", "NotSupportedError");
             const copy = node(invoke("clone", childHandle(source), !!deep));
+            if (codeUnits.size) copyData(source, copy, deep);
             if (hasAuxiliary) invoke("setOwner", copy[nodeId], this[nodeId]);
             if (this === document) upgradeTree(copy);
             return copy;
@@ -2237,7 +2351,22 @@
     }
     const document = new Document(-1, wrapping);
     documentInfo.set(document, Object.create(null));
+    function rangeBindings() {
+        return rangeAPI ??= makeRanges({
+            document, node, nodes, positionHandle, invoke, parse, enqueue, Event, DOMException, Document,
+            DocumentFragment, DocumentType, CharacterData, Text, Element, HTMLTemplateElement,
+            defineConstants, shadowData
+        });
+    }
+    for (const name of ["Range", "StaticRange", "AbstractRange", "Selection"]) {
+        Object.defineProperty(globalThis, name, {
+            configurable:true,
+            get() { return rangeBindings()[name]; },
+            set(value) { Object.defineProperty(this, name, {configurable:true, writable:true, value}); }
+        });
+    }
     const inlineFrames = makeInlineFrames({
+        discardSelection:doc => rangeAPI?.discard(doc),
         HTMLElement, TokenList, Event, EventTarget, DOMException, nodeId, node, nodes, invoke, parse,
         wrapDocument, documentInfo, onActivePage, listeners, removeListener, eventState,
         enqueue, getComputedStyle, dispatchReadiness, handlerNames
@@ -3559,7 +3688,8 @@
     Object.assign(globalThis, {
         window:globalThis, self:globalThis, open:openWindow, opener:null,
         MutationObserver, MutationRecord, TreeWalker, NodeFilter, customElements, CustomElementRegistry,
-        document, history, Node, Element, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
+        getSelection:() => rangeBindings().selection(document),
+        document, history, Node, Element, CharacterData, Text, Comment, Event, EventTarget, CustomEvent, KeyboardEvent, Image,
         AbortController, AbortSignal, DOMException, ValidityState, SubmitEvent, FormDataEvent,
         TextEncoder, TextDecoder,
         Document, HTMLDocument:Document, DOMParser, DOMImplementation, DocumentType,

@@ -65,10 +65,40 @@ fn parse_with_options(
     options: html5ever::ParseOpts,
     finish: bool,
 ) -> Result<Html, String> {
+    let sink = HtmlTreeSink::new(Html::new_document());
+    feed(
+        html5ever::parse_document(sink, options),
+        source,
+        chunk,
+        limit,
+        finish,
+    )
+}
+
+pub(super) fn fragment(
+    context: html5ever::QualName,
+    source: &str,
+    limit: usize,
+) -> Result<Html, String> {
+    let parser = html5ever::parse_fragment(
+        HtmlTreeSink::new(Html::new_fragment()),
+        Default::default(),
+        context,
+        Vec::new(),
+        false,
+    );
+    feed(parser, source, INPUT_BYTES, limit, true)
+}
+
+fn feed(
+    mut parser: html5ever::Parser<HtmlTreeSink>,
+    source: &str,
+    chunk: usize,
+    limit: usize,
+    finish: bool,
+) -> Result<Html, String> {
     // html5ever 0.39 checks for a BOM on every feed, including restarts
     // after scripts. Only new feed boundaries could drop an extra U+FEFF.
-    let sink = HtmlTreeSink::new(Html::new_document());
-    let mut parser = html5ever::parse_document(sink, options);
     if source.len() <= chunk
         || parts(source, chunk)
             .skip(1)

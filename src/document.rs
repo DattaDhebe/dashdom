@@ -737,6 +737,7 @@ impl Dom {
             "fragment" | "replaceFragment" => return self.fragment(key, op == "replaceFragment"),
             "baseURI" if index == -1 => return Ok(json!(self.base_url().as_str())),
             "parseHTML" => return self.create_document(key, value == "blank"),
+            "contextFragment" => return self.context_fragment(index, key),
             "documentChildren" => return self.document_children(index),
             "compatMode" => {
                 let quirks = self.html.quirks_mode == html5ever::tree_builder::Quirks;
@@ -923,8 +924,14 @@ impl Dom {
             // The parser's insertion point can precede a text or comment node.
             // Sibling fragments use their parent as the parsing context.
             "adjacent" => {
-                self.charge(value.len())?;
-                self.insert_fragment(id, id, key, value)?;
+                let context = match key {
+                    "beforeend" | "afterbegin" => Some(current),
+                    "beforebegin" | "afterend" => current.parent(),
+                    _ => None,
+                }
+                .ok_or("invalid insertion position")?;
+                let fragment = self.prepare_fragment(Some(context.id()), value, true)?;
+                self.insert_fragment(id, key, fragment);
                 return Ok(Value::Null);
             }
             "firstChild"
@@ -1262,41 +1269,74 @@ impl Dom {
         self.modal_dialogs.retain(|id| !removed(*id));
     }
 
-    fn insert_fragment(
-        &mut self,
-        id: NodeId,
-        destination: NodeId,
-        position: &str,
-        html: &str,
-    ) -> Result<(), String> {
-        use html5ever::tendril::TendrilSink;
+    // Range.createContextualFragment passes the start container. A text or
+    // comment node inherits its parent's parsing context. An HTML html
+    // element or a missing context instead uses a synthetic body.
+    fn context_fragment(&mut self, index: i32, source: &str) -> Result<Value, String> {
+        let id = if index == -1 {
+            self.html.tree.root().id()
+        } else {
+            *self.nodes.get(index as usize).ok_or("unknown node")?
+        };
+        let start = self.html.tree.get(id).unwrap();
+        let context = match start.value() {
+            Node::Element(_) => Some(start),
+            Node::Text(_) | Node::Comment(_) => start.parent(),
+            _ => None,
+        }
+        .and_then(ElementRef::wrap)
+        .filter(|el| el.value().name() != "html" || el.value().name.ns != html5ever::ns!(html))
+        .map(|el| el.id());
+        let owner = self.auxiliary_owner(id);
+        let (root, _) = self.prepare_fragment(context, source, false)?;
+        self.remember_owner(root, owner);
+        Ok(json!(self.node_handle(root)))
+    }
 
+    // Complete all fallible parsing and budget checks before detaching a
+    // single live child. A detached fragment has no effect on the active
+    // document's revision, controls, script queue or base URL.
+    fn prepare_fragment(
+        &mut self,
+        context: Option<NodeId>,
+        source: &str,
+        inserting: bool,
+    ) -> Result<(NodeId, bool), String> {
         // Preserve element parsing contexts such as tables and textareas.
         // Direct children of a DocumentFragment use a body context for
         // sibling markup, but the actual insertion stays in the fragment.
-        let target = self.html.tree.get(id).ok_or("invalid insertion target")?;
-        let context = match position {
-            "beforeend" | "afterbegin" => Some(target),
-            "beforebegin" | "afterend" => target.parent(),
-            _ => return Err("invalid insertion position".into()),
-        }
-        .ok_or("invalid insertion position")?;
-        let name = match context.value() {
-            Node::Element(el) => el.name.clone(),
-            Node::Fragment => QualName::new(None, html5ever::ns!(html), LocalName::from("body")),
+        let name = match context.map(|id| self.html.tree.get(id).unwrap().value()) {
+            Some(Node::Element(el)) => el.name.clone(),
+            Some(Node::Fragment) | None => {
+                QualName::new(None, html5ever::ns!(html), LocalName::from("body"))
+            }
             _ => return Err("invalid insertion position".into()),
         };
-        let fragment = html5ever::parse_fragment(
-            scraper::HtmlTreeSink::new(Html::new_fragment()),
-            Default::default(),
-            name,
-            Vec::new(),
-            false,
-        )
-        .one(html);
-        self.charge(fragment.tree.nodes().count() * 128)?;
-        let mut root = self.html.tree.extend_tree(fragment.tree);
-        let wrapper = root.as_ref().first_child().ok_or("empty fragment")?.id();
+        let overhead = if inserting { 256 } else { 128 };
+        let available = self
+            .budget
+            .checked_sub(source.len() + overhead)
+            .ok_or("document mutation limit exceeded")?;
+        let parsed = incremental::fragment(name, source, available / 128)
+            .map_err(|_| "document mutation limit exceeded")?;
+        if parsed.tree.root().first_child().is_none() {
+            return Err("empty fragment".into());
+        }
+        let cost = parsed.tree.nodes().len() * 128;
+        if inserting {
+            // Keep the existing separate markup and insertion charges.
+            self.charge(source.len())?;
+            self.charge(cost)?;
+        } else {
+            self.budget = available - cost;
+        }
+        let mut root = self.html.tree.extend_tree(parsed.tree);
+        // Reuse the synthetic html wrapper as the fragment so its children
+        // keep their order and no wrapper appears in queries or ancestry.
+        let mut wrapper = root.first_child().unwrap();
+        wrapper.detach();
+        *wrapper.value() = Node::Fragment;
+        let wrapper = wrapper.id();
         let fragment = self.html.tree.get(wrapper).unwrap();
         let mut adds_base = false;
         for node in fragment
@@ -1308,11 +1348,28 @@ impl Dom {
             self.indices.insert(node.id(), self.nodes.len());
             self.nodes.push(node.id());
         }
-        let mut children: Vec<_> = fragment.children().map(|node| node.id()).collect();
+        self.detach_template_contents(wrapper);
+        self.has_base_elements |= adds_base;
+        Ok((wrapper, adds_base))
+    }
+
+    fn insert_fragment(
+        &mut self,
+        destination: NodeId,
+        position: &str,
+        (fragment, adds_base): (NodeId, bool),
+    ) {
+        let mut children: Vec<_> = self
+            .html
+            .tree
+            .get(fragment)
+            .unwrap()
+            .children()
+            .map(|node| node.id())
+            .collect();
         if matches!(position, "afterbegin" | "afterend") {
             children.reverse()
         }
-        self.detach_template_contents(wrapper);
         let mut target = self.html.tree.get_mut(destination).unwrap();
         for child in children {
             match position {
@@ -1323,10 +1380,8 @@ impl Dom {
             };
         }
         if adds_base {
-            self.has_base_elements = true;
             self.refresh_base(None);
         }
-        Ok(())
     }
 }
 
@@ -1548,6 +1603,145 @@ mod tests {
         let row = dom.extract("tfoot > tr", 1).unwrap();
         assert_eq!(row[0].text, "Total 39 EUR");
         assert_eq!(dom.extract("tr > th + td + td", 1).unwrap()[0].text, "EUR");
+    }
+
+    #[test]
+    fn rejected_html_replacement_preserves_children_focus_base_and_budget() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org/").unwrap(),
+            200,
+            "<main><base href='/first/'><button id=old>Keep</button></main>",
+            1,
+        )
+        .unwrap();
+        let main = dom.call("query", -1, "main", "").unwrap().as_i64().unwrap() as i32;
+        let old = dom.call("byId", -1, "old", "").unwrap().as_i64().unwrap() as i32;
+        dom.call("focus", old, "true", "").unwrap();
+        let source = "<base href='/next/'><p>Replacement</p>".repeat(10);
+        // Enough to pay for the markup and two nodes but not the entire tree.
+        dom.budget = source.len() + 512;
+        let before = (
+            dom.revision,
+            dom.budget,
+            dom.html.tree.nodes().len(),
+            dom.nodes.len(),
+        );
+        for (op, key, value) in [
+            ("setHtml", source.as_str(), ""),
+            ("adjacent", "afterbegin", source.as_str()),
+            ("contextFragment", source.as_str(), ""),
+        ] {
+            assert_eq!(
+                dom.call(op, main, key, value).unwrap_err(),
+                "document mutation limit exceeded"
+            );
+            assert_eq!(
+                before,
+                (
+                    dom.revision,
+                    dom.budget,
+                    dom.html.tree.nodes().len(),
+                    dom.nodes.len()
+                )
+            );
+            assert_eq!(dom.call("byId", -1, "old", "").unwrap(), old);
+            assert_eq!(dom.call("active", -1, "", "").unwrap(), old);
+            assert_eq!(dom.base_url().path(), "/first/");
+        }
+    }
+
+    #[test]
+    fn contextual_table_fragments_respect_the_start_container_and_drain_on_insert() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org/").unwrap(),
+            200,
+            "<table><tbody></tbody></table>",
+            1,
+        )
+        .unwrap();
+        let body = dom
+            .call("query", -1, "tbody", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        let rows = dom
+            .call(
+                "contextFragment",
+                body,
+                "<tr><!--here--><td>39</td></tr>",
+                "",
+            )
+            .unwrap();
+        assert_eq!(rows[1], 11);
+        let rows = rows[0].as_i64().unwrap() as i32;
+        let row = dom.call("query", rows, "tr", "").unwrap().as_i64().unwrap() as i32;
+        assert_eq!(dom.call("parent", row, "", "").unwrap(), json!([rows, 11]));
+        let comment = dom.call("firstChild", row, "", "").unwrap()[0]
+            .as_i64()
+            .unwrap() as i32;
+        let cells = dom
+            .call("contextFragment", comment, "<th>EUR</th>", "")
+            .unwrap();
+        dom.call("append", row, &cells[0].to_string(), "").unwrap();
+        assert!(dom.extract("td, th", 10).unwrap().is_empty());
+        dom.call("append", body, &rows.to_string(), "").unwrap();
+        assert_eq!(dom.call("childNodes", rows, "", "").unwrap(), json!([]));
+        assert_eq!(
+            dom.extract("tbody > tr > td + th", 1).unwrap()[0].text,
+            "EUR"
+        );
+    }
+
+    #[test]
+    fn contextual_fragments_keep_inert_scripts_templates_and_the_originating_document() {
+        let mut dom = Dom::new(
+            Url::parse("https://example.org/page").unwrap(),
+            200,
+            "<main>Active</main>",
+            1,
+        )
+        .unwrap();
+        let doc = dom
+            .create_document("<base href='/inner/'><p>Text</p>", false)
+            .unwrap()[0]
+            .as_i64()
+            .unwrap() as i32;
+        let parent = dom.call("query", doc, "p", "").unwrap().as_i64().unwrap() as i32;
+        let text = dom.call("firstChild", parent, "", "").unwrap()[0]
+            .as_i64()
+            .unwrap() as i32;
+        let source = "<base href='/ignored/'><script src='never.js'></script><template><input></template><a href='file'>File</a>";
+        let revision = dom.revision;
+        let budget = dom.budget;
+        let fragment = dom.call("contextFragment", text, source, "").unwrap()[0]
+            .as_i64()
+            .unwrap() as i32;
+        assert_eq!(dom.revision, revision);
+        assert!(dom.budget < budget - source.len());
+        let link = dom
+            .call("query", fragment, "a", "")
+            .unwrap()
+            .as_i64()
+            .unwrap() as i32;
+        assert_eq!(dom.call("owner", fragment, "", "").unwrap(), doc);
+        assert_eq!(dom.call("owner", link, "", "").unwrap(), doc);
+        assert_eq!(
+            dom.call("href", link, "", "").unwrap(),
+            "https://example.org/inner/file"
+        );
+        assert_eq!(dom.call("connected", link, "any", "").unwrap(), false);
+        assert!(dom.call("query", fragment, "input", "").unwrap().is_null());
+        assert!(dom
+            .call("query", -1, "a, base, script, template", "")
+            .unwrap()
+            .is_null());
+        assert_eq!(dom.base_url().path(), "/page");
+        assert!(dom.scripts(1).unwrap().is_empty());
+        let empty = dom.call("contextFragment", -1, "", "").unwrap();
+        assert_eq!(empty[1], 11);
+        let empty = empty[0].as_i64().unwrap() as i32;
+        assert_eq!(dom.call("childNodes", empty, "", "").unwrap(), json!([]));
+        assert!(dom.call("owner", empty, "", "").unwrap().is_null());
     }
 
     #[test]

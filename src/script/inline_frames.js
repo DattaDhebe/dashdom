@@ -2,7 +2,7 @@
 // No global evaluator, network loader or cookie store is installed on a view.
 ({HTMLElement, TokenList, Event, EventTarget, DOMException, nodeId, node, nodes, invoke, parse,
     wrapDocument, documentInfo, onActivePage, listeners, removeListener, eventState,
-    enqueue, getComputedStyle, dispatchReadiness, handlerNames}) => {
+    enqueue, getComputedStyle, dispatchReadiness, handlerNames, discardSelection}) => {
     const active = new Map(), sandbox = new WeakMap(), firing = new WeakSet();
     const waiting = new Set();
     const handlers = [...handlerNames, "onload", "onerror", "onreadystatechange", "onDOMContentLoaded"];
@@ -44,6 +44,7 @@
             document:{get:() => slot.doc}, location:{value:location},
             window:{value:view}, self:{value:view}, parent:{value:globalThis}, top:{value:globalThis},
             frameElement:{get:() => slot.element}, closed:{get:() => !slot.element},
+            getSelection:{value:() => slot.element ? slot.doc.getSelection() : null},
             getComputedStyle:{value:getComputedStyle}
         });
     }
@@ -55,6 +56,7 @@
         waiting.delete(info);
         if (info.stream) invoke("frameWrite", slot.doc[nodeId], "", "close");
         info.stream = info.view = info.slot = slot.element = null;
+        discardSelection(slot.doc);
         info.readiness = "complete";
         if (reuse) return slot;
     }
@@ -121,7 +123,6 @@
                 root = nodes.get(index)?.parentNode?.[nodeId];
             if (root != null) old = new Set(invoke("frameCandidates", root));
         } else if (op !== "remove" && op !== "setText" && op !== "setHtml") {
-            if ((op === "replaceChild" || op === "before") && key === value) return;
             const roots = op === "editChildren" ? parse(value) : [Number(key)];
             for (const id of new Set(roots))
                 for (const child of invoke("frameCandidates", id)) incoming.add(node(child));

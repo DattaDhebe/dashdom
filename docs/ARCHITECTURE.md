@@ -488,6 +488,36 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### Live text selections
+
+The [range bindings](../src/script/ranges.js) initialize on first use.
+A page can hold many independent ranges and one selection per connected
+document. The selection keeps its range alive. Unselected ranges use
+weak references so the mutation tracker can forget discarded objects.
+
+```mermaid
+flowchart TD
+    A[Page edits text or children] --> B[Plan endpoint changes in the old tree]
+    B --> C{Native tree accepts edit?}
+    C -->|No| D[Discard changes]
+    C -->|Yes| E[Adjust live ranges]
+    E --> F[Deliver element reactions]
+    E --> G[Queue selectionchange on the owning document]
+    G --> H[Read updated text]
+```
+
+Updates happen before mutation observers and custom element reactions.
+A move removes the subtree from its old parent before inserting it.
+The original selection stays at the removal point. A text split instead
+transfers later offsets to the newly created sibling. Selection events
+use the ordinary task queue and its existing limits.
+
+[Contextual fragments](SPEC.md#dom-ranges-and-selections) use the native
+HTML parser. Parsing and budget checks finish before a live HTML
+replacement can detach the old children. A detached fragment consumes
+the document's mutation budget without changing the active page's
+revision or starting a network request.
+
 ### Media fallback
 
 The [DOM bindings](../src/web.js) give audio and video elements a

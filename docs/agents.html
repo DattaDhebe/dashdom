@@ -383,7 +383,9 @@ async function copyCommand(prefix) {
     await navigator.clipboard.writeText(value);
     if (command.textContent === value) feedback.textContent = t('Copied to clipboard.','Copiado al portapapeles.');
   } catch {
-    if (command.textContent !== value || !command.getClientRects().length) return;
+    // The user may have switched panels while clipboard access was pending.
+    if (command.textContent !== value || !command.isConnected || command.closest('[hidden]')) return;
+    if (typeof command.getClientRects === 'function' && !command.getClientRects().length) return;
     const range = document.createRange();
     range.selectNodeContents(command);
     getSelection().removeAllRanges();
