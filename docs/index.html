@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <link rel="ai-catalog" type="application/ai-catalog+json" href="https://dattadhebe.github.io/dashdom/.well-known/ai-catalog.json">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="DashDOM. A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering. Try the CSS selector challenge.">
+<meta name="description" content="Read a JavaScript result with one local executable. DashDOM is a free, MIT-licensed Rust and QuickJS browser with a CLI, MCP and native Windows x64 support.">
 <meta name="color-scheme" content="light dark">
-<title>DashDOM · CSS selector challenge</title>
+<title>DashDOM · Read a JavaScript result from your terminal</title>
 <style>
 :root {
   --paper:#f4f8fe; --card:#fff; --ink:#102741; --sub:#455f7a; --edge:#cbdced;
@@ -36,10 +36,34 @@ header{border-bottom:1px solid var(--edge)}
 .brand{gap:.55rem;font-weight:800;letter-spacing:-.04em;font-size:1.3rem;color:var(--ink);margin-right:auto;text-decoration:none}
 .brand svg{width:2rem;flex-shrink:0}
 #language{padding:0 .8rem}
-.summary{color:var(--sub);max-width:64ch;margin-top:1.25rem;line-height:1.5}
+header nav,.explore{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem 1.25rem}
+header nav a,.explore a{padding-block:.55rem}
+header nav a:not(:hover){text-decoration:none}
+.demo{padding-block:clamp(1.5rem,4vw,3rem) 1rem;border-bottom:1px solid var(--edge)}
+.demo h1{font-size:clamp(2rem,4.5vw,2.95rem)}
+.demo p{max-width:83ch}
+.summary{font-size:1.08rem;line-height:1.55}
+.demo .split{margin-block:1.35rem 1rem;gap:1rem}
+.run{min-width:0;background:var(--card);border-radius:1.15rem;border:1px solid var(--edge);overflow:hidden;display:flex;flex-direction:column}
+.run .toolbar{padding:.7rem 1rem}
+.run h2{display:flex;align-items:center;gap:.55rem}
+.run h2:before{content:"";border:3px solid var(--sub);width:.55rem;height:.55rem;border-radius:50%}
+.run.on h2:before{border-color:var(--success);background:var(--success)}
+.copy{padding:0 .8rem;font-size:.9rem}
+.command{display:block;padding:1rem;background:#102741;color:#eff8ff;font-size:.92rem;line-height:1.55;overflow-wrap:anywhere;flex:1;user-select:all}
+.command span{color:#8ae8ff;font-weight:700;white-space:nowrap}
+.command::selection{color:#102741;background:#c9ffed}
+.run [role=status]:not(:empty){padding:.45rem 1rem;font-size:.9rem}
+.run pre{margin:0;padding:1rem;border:0;border-radius:0;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--sub);background:var(--card);font-size:.9rem}
+.run strong{color:var(--ink);font-size:1rem}
+.on{border-color:var(--success)}
+.on pre{background:var(--success-bg)}
+.on strong{color:var(--success)}
+.demo .capture{font-size:.92rem;margin-bottom:.85rem;max-width:none}
+.explore{gap:.1rem 1.4rem}
 .intro{justify-content:space-between;margin:clamp(1.5rem,5vw,3rem) 0 1.75rem}
 .kicker,.label{font-size:.77rem;text-transform:uppercase;font-weight:750;letter-spacing:.1em;color:var(--accent)}
-h1{font-size:clamp(2rem,5.1vw,3.45rem);letter-spacing:-.05em;line-height:1.07;text-wrap:balance;margin:.46rem 0 .7rem}
+h1,.intro h2{font-size:clamp(2rem,5.1vw,3.45rem);letter-spacing:-.05em;line-height:1.07;text-wrap:balance;margin:.46rem 0 .7rem}
 p{color:var(--sub)}
 .intro p{max-width:36rem;font-size:1.06rem}
 .art{width:26%;min-width:11rem;overflow:visible}
@@ -82,6 +106,15 @@ pre{border-radius:.8rem;border:1px solid var(--edge);margin:1rem 0;padding:.65re
 footer{border-top:1px solid var(--edge);padding-bottom:2rem}
 footer a:last-child{margin-left:auto}
 @media(max-width:48rem){
+  header{padding-block:.65rem}
+  header nav{order:1;flex-basis:100%;justify-content:space-between;gap:0 .8rem}
+  header nav a{padding-block:.35rem}
+  .run .toolbar{padding:.35rem .8rem;flex-wrap:wrap}
+  .command{font-size:.875rem;padding:.85rem}
+  .run pre{padding:.75rem}
+  .run h2{font-size:.98rem}
+  .copy{padding:0 .6rem}
+  .demo .summary{font-size:1rem}
   .art{display:none}
   .split{grid-template-columns:minmax(0,1fr)}
   .pane+.pane{border-left:0;border-top:1px solid var(--edge)}
@@ -98,6 +131,8 @@ footer a:last-child{margin-left:auto}
   header{font-size:.84rem;gap:.5rem}
   .line{padding-inline:.35rem}
   #language{padding:0 .5rem}
+  .copy{padding:0 .4rem;font-size:.8rem}
+  .run h2{gap:.35rem;font-size:.9rem}
 }
 @media(prefers-reduced-motion:reduce){.signal,#matches li{animation:none}}
 @media(forced-colors:active){.options [aria-pressed=true],.hit{outline:2px solid Highlight;outline-offset:-3px}}
@@ -112,15 +147,63 @@ footer a:last-child{margin-left:auto}
       <path d="M5 16h10" stroke="#6ef2ff" stroke-width="3" stroke-linecap="round"/>
     </svg>DashDOM
   </a>
-  <a id="install" href="./install.html" data-es="Instalar">Install</a>
+  <nav>
+    <a id="install" href="./install.html" data-es="Instalar">Install</a>
+    <a id="agents" href="./agents.html" data-es="Conectar un agente">Agent setup</a>
+    <a href="./compatibility.html" data-es="Compatibilidad">Compatibility</a>
+    <a href="https://github.com/DattaDhebe/dashdom" data-es="Código fuente">Source</a>
+  </nav>
   <button id="language" lang="es" hidden>Español</button>
 </header>
 <main>
-  <p class="summary" data-es="Un motor de navegador rápido y ligero para automatización, rastreo web y agentes de IA. Ejecuta JavaScript sin renderizado gráfico.">A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.</p>
-  <div class="intro">
+  <section class="demo" aria-labelledby="demo-title">
+    <div class="kicker" data-es="Un ejecutable local · CLI y MCP">One local executable · CLI &amp; MCP</div>
+    <h1 id="demo-title" data-es="Lee el resultado de JavaScript en tu terminal">Read a JavaScript result from your terminal</h1>
+    <p class="summary">
+      <span data-es="¿Cuál es el primer tren con espacio para bicicletas y acceso sin escalones?">Which train leaves first with bike space and step-free access?</span>
+      <span data-es="Ejecuta ambos comandos de DashDOM en">Run both DashDOM commands on</span>
+      <a href="./routes.html?features=bike&amp;features=step-free" data-es="este horario">this timetable</a>
+      <span data-es="y compara lo que recibe tu agente en Markdown.">and compare the Markdown your agent receives.</span>
+    </p>
+    <div class="split">
+      <section class="run" aria-labelledby="mode-off">
+        <div class="toolbar">
+          <h2 id="mode-off" data-es="Sin JavaScript">JavaScript off</h2>
+          <button class="copy" type="button" aria-labelledby="copy-off mode-off" id="copy-off" data-es="Copiar comando" hidden>Copy command</button>
+        </div>
+        <code class="command" id="command-off" dir="ltr">dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&amp;features=step-free" --markdown <span>--no-js</span></code>
+        <p role="status"></p>
+        <pre lang="en">## Results
+
+- <strong>Loading timetable…</strong></pre>
+      </section>
+      <section class="run on" aria-labelledby="mode-on">
+        <div class="toolbar">
+          <h2 id="mode-on" data-es="Con JavaScript">JavaScript on</h2>
+          <button class="copy" type="button" aria-labelledby="copy-on mode-on" id="copy-on" data-es="Copiar comando" hidden>Copy command</button>
+        </div>
+        <code class="command" id="command-on" dir="ltr">dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&amp;features=step-free" --markdown</code>
+        <p role="status"></p>
+        <pre lang="en">## Results
+
+- <strong>G24 · 08:15 → 08:45 · Platform 3</strong></pre>
+      </section>
+    </div>
+    <p class="capture">
+      <span data-es="Extractos reales de la CLI y MCP en inglés">Recorded CLI and MCP excerpts</span> · DashDOM v2.1.1 · Windows x64 ·
+      <time datetime="2027-01-01">2027-01-01</time> UTC ·
+      <a href="./results/launch/train/windows-x64.json" data-es="Ver Markdown y #result (JSON)">View Markdown and #result (JSON)</a>
+    </p>
+    <p data-es="DashDOM es un navegador gratuito con licencia MIT, escrito en Rust con QuickJS. Funciona de forma nativa en Windows x64, Linux y macOS sin renderizado gráfico.">DashDOM is a free, MIT-licensed browser built with Rust and QuickJS. It runs natively on Windows x64, Linux and macOS without graphical rendering.</p>
+    <div class="explore">
+      <a href="#challenge" data-es="Prueba el reto CSS ↓">Try the CSS challenge ↓</a>
+      <a href="./race.html" data-es="Ver la carrera de navegadores →">Watch the benchmark race →</a>
+    </div>
+  </section>
+  <div class="intro" id="challenge" tabindex="-1">
     <div>
       <div class="kicker" data-es="Reto de selectores CSS">CSS selector challenge</div>
-      <h1 data-es="Dos rutas, un selector">Two routes, one selector</h1>
+      <h2 data-es="Dos rutas, un selector">Two routes, one selector</h2>
       <p data-es="Ayuda a un agente a extraer «Night trains» y «Ferry routes» en ese orden, sin incluir el título de la página ni los horarios.">Help an agent extract “Night trains” and “Ferry routes” in that order. Leave out the page title and departure times.</p>
     </div>
     <svg class="art" viewBox="0 0 238 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -175,7 +258,6 @@ footer a:last-child{margin-left:auto}
   <p class="note" data-es="Esta simulación usa el selector CSS de tu navegador sobre un ejemplo local. No se conecta al servidor MCP.">This simulation uses your browser’s CSS selector engine on a built-in example. It makes no MCP calls.</p>
 </main>
 <footer>
-  <a id="agents" href="./agents.html" data-es="Conecta tu agente">Connect an agent</a>
   <a href="./browsers.html" data-es="Comparar navegadores">Compare browsers</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/src/document.rs" data-es="Ver el código en Rust">See the Rust code</a>
   <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md" data-es="Funciones actuales">Current features</a>
@@ -211,6 +293,22 @@ for (const node of sample.children) {
 let spanish = new URLSearchParams(location.search).get('lang') === 'es';
 const t = (en, es) => spanish ? es : en;
 const labels = Array.from(document.querySelectorAll('[data-es]'), node => [node, node.textContent]);
+for (const mode of ['off','on']) {
+  const button = el('copy-' + mode);
+  const command = el('command-' + mode);
+  const status = command.nextElementSibling;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    for (const note of document.querySelectorAll('.run [role=status]')) note.textContent = '';
+    try {
+      await navigator.clipboard.writeText(command.textContent);
+      status.textContent = t('Command copied.', 'Comando copiado.');
+    } catch {
+      window.getSelection().selectAllChildren(command);
+      status.textContent = t('Command selected. Copy it manually.', 'Comando seleccionado. Cópialo manualmente.');
+    }
+  });
+}
 let stage = 1;
 let answer = null;
 
@@ -255,10 +353,11 @@ function render() {
   el('challenges').href = './challenges.html' + t('', '?lang=es');
   el('install').href = './install.html' + t('', '?lang=es');
   el('agents').href = './agents.html' + t('', '?lang=es');
-  document.title = 'DashDOM · ' + t('CSS selector challenge','Reto de selectores CSS');
   el('language').textContent = t('Español','English');
   el('language').lang = t('es','en');
   for (const [node, en] of labels) node.textContent = t(en, node.dataset.es);
+  document.title = 'DashDOM · ' + el('demo-title').textContent;
+  for (const note of document.querySelectorAll('.run [role=status]')) note.textContent = '';
   el('stage').textContent = t('Step ' + stage + ' of 2', 'Paso ' + stage + ' de 2');
   el('question').textContent = stage === 1
     ? t('Which selector gets both route names?', '¿Qué selector extrae los dos nombres de ruta?')
@@ -335,7 +434,9 @@ el('language').addEventListener('click', () => {
   spanish = !spanish;
   render();
   if (location.protocol === 'https:' || location.protocol === 'http:') {
-    history.replaceState(null, '', '?lang=' + document.documentElement.lang);
+    const url = new URL(location.href);
+    url.searchParams.set('lang', document.documentElement.lang);
+    history.replaceState(null, '', url.href);
   }
 });
 render();

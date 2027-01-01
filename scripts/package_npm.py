@@ -124,7 +124,7 @@ def package(dist: Path, version: str) -> Path:
     metadata = {
         "name": "dashdom",
         "version": version,
-        "description": "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.",
+        "description": "Run DashDOM locally from Node to extract a scripted page as JSON or Markdown, or start the browser over stdio MCP.",
         "mcpName": "io.github.DattaDhebe/dashdom",
         "license": "MIT",
         "repository": "github:DattaDhebe/dashdom",

@@ -2,7 +2,7 @@
 name = "dashdom"
 version = "2.1.1"
 edition = "2021"
-description = "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering."
+description = "Run JavaScript with QuickJS in a Rust browser engine and extract the live DOM from the CLI or a local MCP server."
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/DattaDhebe/dashdom"

@@ -128,8 +128,8 @@ clients](playwright.json) each passed 116/117 operations. The
 
 The [Windows public-read attempt](mcp-interrupted.json) timed out at
 IANA after two completed reads and received **no score**. The opt-in
-[Linux job](../../../.github/workflows/ci.yml) tests its own package
-on a different network.
+[Linux job](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886/job/164641519152)
+passed 64/64 checks with its own package on a different network.
 
 ## Reproduce or replay
 

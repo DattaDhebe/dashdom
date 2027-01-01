@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "dashdom"
 dynamic = ["version"]
-description = "A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering."
+description = "Install the native DashDOM executable to read JavaScript pages as Markdown or JSON and connect agents over local MCP."
 readme = "README.md"
 license = "MIT"
 

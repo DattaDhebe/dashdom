@@ -2,6 +2,36 @@
 
 Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
+## Launch verification on `work/launch-evidence`
+
+Starting point [86a9d63](https://github.com/DattaDhebe/dashdom/commit/86a9d63afb7a7bdb8a311c83e1be743de7230d8d),
+[green CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886),
+and stable [v2.1.1](docs/results/v2.1.1/) at `48b2e65`. The local tree
+already contained open-root locator work. Keep the original 117 checks
+separate from its new fixture. The user’s local goal file stays untracked.
+No publishing, deployment or registry changes in this work.
+
+Host on 2027-01-01 was Windows 11 x64 build 26300 with Rust and Cargo
+1.101.0 GNU, Python 3.13.11, Node 24.22.3, npm 11.19.1, Git 2.56.1
+and Playwright 1.66.1. The verified Windows release executable SHA-256
+is `2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739`.
+Use a fresh output directory for every measurement.
+
+| # | Checkpoint and evidence | Next local command |
+| --- | --- | --- |
+| 1 | First run and [release comparison](docs/results/release-windows/) | `python -B scripts/compare_windows_releases.py --readme README.md` |
+| 2 | [Train page](docs/routes.html) and static control | `python -B scripts/check_home.py` |
+| 3 | [Native packages](docs/results/v2.1.1/packages.json) and clean installation | `python -B scripts/test_launch_install.py` |
+| 4 | [Agent skill](integrations/dashdom/) and same-document comparison | `python -B scripts/check_integrations.py` |
+| 5 | Public pilot, separate from [formal registration](benchmarks/compat/ROSTER.md) | `python -B benchmarks/compat/preflight_scripted.py --help` |
+| 6 | Contributor guide and [train regression](docs/results/v2.1.1/) | `git show v2.1.1:CHANGELOG.md` |
+| 7 | [Distribution](docs/DISTRIBUTION.md) and isolated consumer checks | `python -B scripts/test_package_npm.py` |
+| 8 | [Playwright baseline](docs/results/mixed-tabs/playwright.json) and new open-tree cases | `python -B integrations/cdp/test_shadow.py --dashdom target/release/dashdom.exe` |
+| 9 | [Agent examples](integrations/frameworks/) and extension tests | `python -B scripts/check_integrations.py` |
+| 10 | [Compatibility data](docs/compat-summary.md) and offline replay | `python -B scripts/test_benchmark_history.py` |
+| 11 | [Install workflow](.github/workflows/installs.yml) and action consumer | `python -B scripts/test_launch_install.py` |
+| 12 | [Frozen compact-reply trials](docs/results/replies-windows-gnu/) and pilot measurements | `python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu` |
+
 ## Development after v2.1.1
 
 [Build 5240077](docs/results/mixed-tabs/) loads 21 API groups on demand.

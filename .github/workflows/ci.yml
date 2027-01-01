@@ -249,6 +249,9 @@ jobs:
         run: cargo package --locked --offline
       - run: cargo build --locked --release
         if: matrix.os != 'macos-15-intel'
+      - name: Check both train replies and the recorded v2.1.1 homepage
+        if: matrix.os == 'ubuntu-24.04'
+        run: python -B scripts/check_home.py --dashdom target/release/dashdom
       - name: Verify scripted navigation and theme selection in the installed Rust Book
         if: matrix.os == 'ubuntu-24.04'
         run: |
