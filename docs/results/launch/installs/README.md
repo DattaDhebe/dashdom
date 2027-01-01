@@ -12,7 +12,7 @@ archive **and executable** hashes for all five targets, compared with the
 | --- | --- | --- | --- |
 | [Windows 11 10.0.26300 AMD64](windows-x64.json), Python 3.13.11 | `x86_64-pc-windows-msvc.zip` | Passed | Passed in clean temporary projects on the existing host |
 | [Linux 6.12.117+deb13-amd64 x86_64](linux-x64.json), glibc 2.41, Python 3.13.5 | `x86_64-unknown-linux-gnu.tar.gz` | Passed | Passed in a fresh QEMU guest with loopback only |
-| Linux ARM64 | `aarch64-unknown-linux-gnu.tar.gz` | Passed | Untested |
+| [Linux 6.12.117+deb13-arm64 aarch64](linux-arm64.json), glibc 2.41, Python 3.13.5 | `aarch64-unknown-linux-gnu.tar.gz` | Passed | Passed in a [fresh QEMU guest](linux-arm64-guest.json) with emulated Cortex-A72 CPUs and loopback only |
 | macOS Intel | `x86_64-apple-darwin.tar.gz` | Passed | Untested |
 | macOS Apple silicon | `aarch64-apple-darwin.tar.gz` | Passed | Untested |
 
@@ -21,6 +21,31 @@ Windows ARM64 has no v2.1.1 native download. The earlier
 The new [five-runner install workflow](../../../../.github/workflows/installs.yml)
 has not run on GitHub. Its `native-<runner>` artifacts must be checked
 before claiming hosted installs, including a fresh Windows machine.
+
+## Check the evidence
+
+```sh
+python -B scripts/check_install_reports.py
+python -B scripts/test_install_reports.py -v
+```
+
+The default check validates the three recorded environments against the
+v2.1.1 pins, both tool catalogs, CLI and MCP answers, shutdown counts,
+consumer outputs and four expected failures. The ARM64 record also binds
+the report digest and offline guest settings.
+
+For a future hosted run the workflow downloads its five `native-*`
+artifacts into separate folders and checks them together. To repeat that
+check after download, set `RUN_START` to the UTC workflow start in
+`YYYY-MM-DDTHH:MM:SSZ` format. Use an empty output directory.
+
+```sh
+gh run download "$RUN_ID" --repo DattaDhebe/dashdom --pattern 'native-*' --dir native-reports
+python -B scripts/check_install_reports.py --hosted native-reports --since "$RUN_START"
+```
+
+Confirm the run's repository, revision and job conclusions on GitHub.
+Local report validation alone cannot prove their origin.
 
 ## What ran
 
@@ -35,7 +60,7 @@ dashdom --allow-private-network --allow-origin "$ORIGIN" navigate "$ORIGIN/" --n
 dashdom --allow-private-network --allow-origin "$ORIGIN" navigate "$ORIGIN/" --extract="#departure"
 ```
 
-Both targets returned `Loading` and then `G24 on platform 3`. Reader
+All three targets returned `Loading` and then `G24 on platform 3`. Reader
 returned the first value with `dashdom_read`. Browser returned the second
 with `dashdom_navigate` and `dashdom_extract`, then closed the page.
 
@@ -54,7 +79,7 @@ CLI subprocess passed the text assertion. A wrong digest, absent selector,
 wrong text and stalled loopback socket each failed without exporting an
 installation. The timeout test substitutes the stalled socket for the
 normal fixture server and uses a one-second deadline. Six additional
-offline tests passed on both systems. The YAML files were parsed locally.
+offline tests passed on all three systems. The YAML files were parsed locally.
 The GitHub runner, remote action checkout and live workflow remain untested.
 
 ## Repeat the checks
@@ -82,12 +107,20 @@ try { .\dashdom.exe --version } finally { Pop-Location }
 target/tooling/python/python.exe -B scripts/check_launch_install.py --downloads target/publish-v211/downloads --all-archives --output docs/results/launch/installs/windows-x64.json
 ```
 
-For Linux, put the x64 archive, its `.sha256` file and `SHA256SUMS` in
-`downloads/`. The guest ran as an unprivileged user. Use a fresh directory
-for reports.
+For each Linux guest, put its matching native archive, the archive's
+`.sha256` file and `SHA256SUMS` in `downloads/`. Both guests used an
+unprivileged account. Run these commands in a fresh directory per machine.
+The [ARM64 environment record](linux-arm64-guest.json) includes installer and
+package digests, the virtual machine command and six test names. Emulation
+checks whether the ARM64 executable works. It gives no hardware timing.
 
 ```sh
 mkdir results
 python3 -B scripts/test_launch_install.py -v
-python3 -B scripts/check_launch_install.py --downloads downloads --output results/linux-x64.json
+case "$(uname -m)" in
+  x86_64) target=linux-x64 ;;
+  aarch64) target=linux-arm64 ;;
+  *) exit 1 ;;
+esac
+python3 -B scripts/check_launch_install.py --downloads downloads --output "results/$target.json"
 ```

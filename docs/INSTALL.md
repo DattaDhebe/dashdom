@@ -8,8 +8,8 @@ key or a language runtime. It does not draw the page.
 Choose a download for your platform from the
 [v2.1.1 release](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1).
 The [install checks](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/installs/) ran the ZIP on Windows x64
-and the Linux x64 archive in a clean VM. Linux ARM64 and both macOS archives
-passed digest checks only in this run. Windows ARM64 has no native release ZIP.
+and both Linux archives in clean x64 and emulated ARM64 guests. The two
+macOS archives passed digest checks only. Windows ARM64 has no native release ZIP.
 
 ## Verify the download
 

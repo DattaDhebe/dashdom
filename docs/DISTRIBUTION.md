@@ -8,8 +8,8 @@ release before installing. Both Linux executables need
 glibc 2.35 or newer. The Homebrew tap and Scoop bucket live in this repository.
 The CLI runs without Chrome, a model account or an API key.
 For the shortest path use the [native ZIP or tar.gz instructions](INSTALL.md#run-the-executable).
-See the [install evidence](results/launch/installs/) for Windows x64 and
-Linux x64 results and the untested platforms. For CI, the development
+The [install evidence](results/launch/installs/) covers Windows x64, Linux
+x64 and emulated Linux ARM64. Both macOS archives still need execution tests. For CI, the development
 [GitHub Action](../examples/action-consumer/) pins the v2.1.1 binary.
 
 **Package availability, 1 January 2027.** The npm, PyPI and crates.io

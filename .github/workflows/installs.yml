@@ -8,6 +8,8 @@ on:
       - .github/workflows/installs.yml
       - action.yml
       - scripts/*launch_install.py
+      - scripts/*install_reports.py
+      - docs/results/launch/installs/**
       - scripts/check_agent_setup.py
       - scripts/v1_contract.json
       - benchmarks/fixture_http/**
@@ -67,6 +69,26 @@ jobs:
           name: native-${{ matrix.os }}
           path: native.json
           if-no-files-found: error
+
+  verify-native:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: native-reports
+      - name: Check offline report validation and rejection cases
+        run: python -B scripts/test_install_reports.py -v
+      - name: Check all five reports from this workflow run
+        run: python -B scripts/check_install_reports.py --hosted native-reports
 
   docker:
     strategy:
