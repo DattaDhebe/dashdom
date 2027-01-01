@@ -1,0 +1,50 @@
+{
+  "schema": "scripted-pilot-v1",
+  "plan_sha256": "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa",
+  "public_corpus_credit": 0,
+  "status": "planned",
+  "rows": [
+    {
+      "engine": "DashDOM",
+      "version": "2.1.1",
+      "channel": "release",
+      "platform": "Linux x64",
+      "date": "2027-01-01",
+      "workload": "Scripted public pilot",
+      "total": 10,
+      "correct": 0,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 10
+    },
+    {
+      "engine": "Lightpanda",
+      "version": "1.0.11",
+      "channel": "reference",
+      "platform": "Linux x64",
+      "date": "2027-01-01",
+      "workload": "Scripted public pilot",
+      "total": 10,
+      "correct": 0,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 10
+    },
+    {
+      "engine": "Chromium",
+      "version": "156.0.8078.79",
+      "channel": "reference",
+      "platform": "Linux x64",
+      "date": "2027-01-01",
+      "workload": "Scripted public pilot",
+      "total": 10,
+      "correct": 0,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 10
+    }
+  ]
+}
