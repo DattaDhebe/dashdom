@@ -1,6 +1,6 @@
 # DashDOM launch review
 
-**Local review branch, 1 January 2027.** See the [twelve checkpoints and
+**Local review branch, 2 January 2027.** See the [twelve checkpoints and
 next commands](../PROGRESS.md#launch-verification-on-worklaunch-evidence).
 The default branch at `86a9d63` had [passing CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886).
 The first commit here includes the open shadow tree work that was in progress
@@ -91,6 +91,8 @@ python -B scripts/test_prepare_registry.py -v
 python -B benchmarks/compat/test_launch_pilot.py -v
 python -B benchmarks/compat/test_pilot_journal.py -v
 python -B benchmarks/compat/test_lightpanda_control.py -v
+python -B benchmarks/compat/test_pilot_lp_source.py -v
+python -B benchmarks/compat/pilot_lp_source.py --check docs/results/launch/pilot-control/selenium.jsonl
 python -B benchmarks/compat/launch_pilot.py --practice
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot/v2

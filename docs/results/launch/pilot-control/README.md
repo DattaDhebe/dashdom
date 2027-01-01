@@ -35,11 +35,34 @@ have finished all their work. The [ten-task pilot](../pilot/) still needs
 reviewed sites and a network broker that enforces the registered limits
 for every engine. Until then keep the live rows untested.
 
+## Selenium source control
+
+On 1 January 2027 UTC, Lightpanda 1.0.11 MCP also read the [pinned Selenium
+source](https://github.com/SeleniumHQ/selenium/blob/571fe1bdf0eccbfd2100107f70c94f4e44d7d282/common/src/web/simpleTest.html)
+in a separate offline Linux x64 guest run. The target contains an inline
+script. The [driver](../../../../benchmarks/compat/pilot_lp_source.py)
+excludes script text when reading the target, so the static control cannot
+count JavaScript source as the answer.
+
+| `#withDocumentWrite` | Expected text | Observed text |
+| --- | --- | --- |
+| Inert parse | Empty | Empty |
+| After both inline writes | with document.write and with document.write again | with document.write and with document.write again |
+
+The [first attempt](selenium.jsonl) records a single page request and
+the same SHA-256 for the static input and the served HTML. The observation
+window lasted 312 ms, with 313 ms since the final response. These intervals
+check the quiet period only. The [DashDOM and Chrome source check](../pilot/v2/source.json)
+used the same bytes on Windows. The separate hosts preclude a speed comparison.
+This source check earns zero live-site credit.
+
 ## Replay offline
 
 ```sh
 python3 -B benchmarks/compat/lightpanda_control.py --check docs/results/launch/pilot-control/controls.jsonl
 python3 -B benchmarks/compat/test_lightpanda_control.py -v
+python3 -B benchmarks/compat/pilot_lp_source.py --check docs/results/launch/pilot-control/selenium.jsonl
+python3 -B benchmarks/compat/test_pilot_lp_source.py -v
 ```
 
 For a fresh run use the [same Linux x64 guest and pinned executable](../protocol-three/).
@@ -49,4 +72,15 @@ The harness accepts no page URL.
 ```sh
 python3 -B benchmarks/compat/lightpanda_control.py --lightpanda /usr/bin/lightpanda --out controls.jsonl
 python3 -B benchmarks/compat/lightpanda_control.py --check controls.jsonl
+```
+
+For the separate source control, use the unchanged bytes from an existing
+checkout of the linked Selenium revision. The driver checks the digest
+before starting the browser. Replay verifies that the recorded decision
+matches the observations. A recorded miss retains its actual text and
+reports `matched: false`.
+
+```sh
+python3 -B benchmarks/compat/pilot_lp_source.py --lightpanda /usr/bin/lightpanda --source "$SELENIUM/common/src/web/simpleTest.html" --out selenium-new.jsonl
+python3 -B benchmarks/compat/pilot_lp_source.py --check selenium-new.jsonl
 ```

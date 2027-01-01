@@ -56,7 +56,10 @@ text. On the [local source check](v2/source.json), Windows v2.1.1 and
 Chrome 159 both returned one empty value without scripts and the proposed
 answer with scripts. The test used identical source bytes and excluded
 the image. The source file includes a form. No controls were activated.
-This remains an unverified live task.
+[Lightpanda MCP 1.0.11](../pilot-control/selenium.jsonl) also returned
+the expected before and after values in a separate Debian guest with only
+loopback. These separate hosts establish no timing comparison. The live
+task remains unverified.
 
 The [OrangeHRM component](https://github.com/orangehrm/orangehrm/blob/230e9cfbe33c45a81e0186d5077709171cea2c7e/src/client/src/orangehrmAuthenticationPlugin/pages/Login.vue)
 supports the proposed selector in question 3 but uses a translation

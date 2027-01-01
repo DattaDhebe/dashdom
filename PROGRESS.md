@@ -1,6 +1,6 @@
 # DashDOM progress
 
-Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
+Updated 2027-01-02. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Launch verification on `work/launch-evidence`
 
@@ -19,7 +19,7 @@ a release build and the optional dependencies for the named tests.
 | 2 | Verified [both CLI and MCP modes](docs/results/launch/train/windows-x64.json), narrow screens, sharing and video | `python -B scripts/check_home.py --dashdom target/release/dashdom.exe` |
 | 3 | [Windows x64, Linux x64 and emulated ARM64](docs/results/launch/installs/) passed. Hosted checks including both Macs pending | `python -B scripts/check_launch_install.py --output native.json` on each host |
 | 4 | [Read-only comparison](integrations/dashdom/) passed 14 development tests | `python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom.exe --development` |
-| 5 | [Revised public plan](docs/results/launch/pilot/) and [eight local controls](docs/results/launch/pilot-control/). Site reviews, live workers and scoring pending | `python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts` |
+| 5 | [First-attempt journal](docs/results/launch/pilot/#recording-a-first-attempt) verified on Windows and Debian. [Eight controls and a Selenium source replay](docs/results/launch/pilot-control/) passed offline. Ten site reviews, live workers and 30 slots pending | `python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts` |
 | 6 | [Issue form, guides](CONTRIBUTING.md) and [train preview](docs/TRAIN_RESULT.md) verified | `python -B scripts/check_contributing.py --form` |
 | 7 | [Packages](docs/results/launch/packages/) tested locally. Owner confirmation and releases reserved for maintainers | `python -B scripts/test_prepare_registry.py` |
 | 8 | [Bridge ZIP](docs/results/launch/playwright/) passed 20/20 additional checks. `read.all` remains protected, 116/117 | `python -B integrations/cdp/test_shadow.py --replay` |
