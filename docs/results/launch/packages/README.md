@@ -113,6 +113,26 @@ All five platform tags passed `twine check --strict` in a simulated
 also check that staging preserves the wheel bytes. These fixtures test
 packaging only. Native installs still need verification for each release.
 
+## npm archive replay
+
+On 2 January 2027, the [npm builder](../../../../scripts/package_npm.py)
+reproduced **24 cached tarballs byte for byte** on Windows x64 with Python
+3.13.11. The check covered v0.1.0 through v2.1.1 except v1.2.0. The
+[v1.2.0 workflow](https://github.com/DattaDhebe/dashdom/actions/runs/52601347819)
+skipped packaging and release after a failed test. [v1.2.1](../../v1.2.1/)
+was the first 1.2 package. For each published version we checked the five
+native archives and original tarball against the cached `SHA256SUMS`,
+then rebuilt with the tagged license and, from v1.7.0, the tagged SDK.
+The v2.1.1 result also matched the [pinned digest](../../v2.1.1/packages.json).
+
+The builder preserves the descriptions used before and after v0.7.0
+and normalizes the license to LF. Using the current SDK in place of
+the tagged files changed two members in v1.7.0 and v1.8.0. For a replay,
+always use the matching tag. The [offline tests](../../../../scripts/test_package_npm.py)
+compare simulated v2.1.1 and v2.1.2 packages built with the same fixtures.
+Only the version and new description in `package.json` differ. All 17
+file modes and the other 16 files match.
+
 ## Repeat locally
 
 Use a complete checkout with the annotated v2.1.1 tag. Download the
@@ -125,6 +145,7 @@ output directories. From PowerShell at the repository root run
 
 ```powershell
 python -B scripts/check_release.py target/publish-v211/downloads target/publish-v211/release.json docs/results/v2.1.1/hosted.json target/publish-v211/registry.json --check docs/results/v2.1.1/packages.json
+python -B scripts/test_package_npm.py -v
 python -B scripts/test_package_wheel.py -v
 python -B scripts/test_prepare_registry.py -v
 $stage = "$PWD\target\launch-registry"
@@ -153,6 +174,24 @@ The checker writes a fresh review directory, verifies each wheel tag,
 SDK, binary, license, notice and RECORD, and checks the crate source and
 lockfile. `SHA256SUMS-review` covers the review contents. The local
 `candidates.json` file is an input for the SDK checker only.
+
+For a separate v2.1.1 npm rebuild, use the verified downloads and
+`$stage` from above. Keep the original tarball outside the build folder.
+To include the TypeScript check in `test_package_npm.py`, set
+`DASHDOM_TSC` to the local TypeScript 5.9.3 `bin/tsc` path before testing.
+
+```powershell
+$source = "target\publish-v211\downloads"
+$replay = New-Item -ItemType Directory -Path "$stage\npm-replay" -ErrorAction Stop
+Copy-Item "$source\*linux-gnu.tar.gz*", "$source\*apple-darwin.tar.gz*", "$source\*windows-msvc.zip*" -Destination $replay.FullName
+New-Item -ItemType Directory -Path "$replay\scripts" | Out-Null
+Copy-Item scripts\package_npm.py "$replay\scripts"
+git archive --format=tar --output="$replay\inputs.tar" v2.1.1 LICENSE integrations/clients/dashdom.mjs integrations/clients/dashdom.d.mts
+tar -xf "$replay\inputs.tar" -C $replay.FullName
+python -B "$replay\scripts\package_npm.py" $replay.FullName 2.1.1
+$hash = (Get-FileHash "$replay\dashdom-2.1.1.tgz" -Algorithm SHA256).Hash
+if ($hash -ne "1f9223008aaa97b013d3b60053319d5dcaa244e8f0f5bd2eebf40678d507550a") { throw "Unexpected npm archive" }
+```
 
 ## Maintainer release procedure
 
