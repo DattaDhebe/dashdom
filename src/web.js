@@ -16,7 +16,7 @@
     }
     let address = parse(locationJSON);
     const mutationTargets = new Map(), customDefinitions = new Map();
-    let frameSeen = false, rangeAPI, channelAPI;
+    let frameSeen = false, rangeAPI, channelAPI, syncWindowIds;
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "", splice) {
@@ -34,6 +34,7 @@
             value += "Observed";
         const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw refusal(new Error(reply.error));
+        if (hasOwn(reply, "windowIds")) syncWindowIds?.(reply.windowIds);
         if (adjust) adjust();
         if (op === "frameWrite" && reply.result?.[2]) observers.peek()?.frameRecords(reply.result[2]);
         if (commit) commit();
@@ -2177,6 +2178,39 @@
             debug() { recordConsole(4, arguments.length); }
         }
     });
+    // Ordinary inherited accessors preserve lexical bindings, assignments
+    // and ReferenceError on unresolved identifiers in QuickJS. A Proxy in
+    // the global prototype chain would swallow missing-name errors.
+    if (host.windowIds) {
+        const base = prototypeOf(pageWindow), names = Object.create(base);
+        const reserved = new Set(Object.getOwnPropertyNames(pageWindow));
+        const protectedName = Set.prototype.has.bind(reserved);
+        const add = Reflect.defineProperty, remove = Reflect.deleteProperty;
+        let current = {__proto__:null};
+        Object.setPrototypeOf(pageWindow, names);
+        syncWindowIds = pairs => {
+            const next = {__proto__:null};
+            for (let i = 0; i < pairs.length; ++i) {
+                const key = pairs[i][0];
+                if (protectedName(key) || key in base) continue;
+                next[key] = pairs[i][1];
+                if (hasOwn(names, key)) continue;
+                add(names, key, {__proto__:null, configurable:true,
+                    get() { return current[key] === undefined ? undefined : node(current[key]); },
+                    set(value) {
+                        defineProperty(this, key, {__proto__:null, value,
+                            writable:true, enumerable:true, configurable:true});
+                    }
+                });
+            }
+            const keys = keysOf(current);
+            for (let i = 0; i < keys.length; ++i)
+                if (!hasOwn(next, keys[i])) remove(names, keys[i]);
+            current = next;
+        };
+        syncWindowIds(parse(host.windowIds));
+        delete host.windowIds;
+    }
     const dispatch = (message, bytes) => {
         const event = parse(message);
         if (event.type === "ready") {

@@ -18,6 +18,63 @@ async fn read_log(html: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn window_ids_resolve_in_a_microtask_without_replacing_globals() {
+    let text = read_log(
+        r#"<button id="launch"><span id="counter"></span></button>
+        <div id="document"></div><div id="fetch"></div><div id="constructor"></div>
+        <div id="localValue"></div><div id="declared"></div>
+        <script>
+        const localValue = 42;
+        var declared;
+        queueMicrotask(() => {
+            let missing = false;
+            try { absentGlobal; } catch (e) { missing = e instanceof ReferenceError; }
+            const el = document.getElementById("counter");
+            const same = counter === el && launch.firstChild === el && !Object.hasOwn(window, "counter");
+            window.counter = 23;
+            const assigned = counter === 23 && Object.hasOwn(window, "counter");
+            delete window.counter;
+            counter.textContent = 0;
+            const ok = same && assigned && missing && typeof fetch === "function" && constructor === Object &&
+                localValue === 42 && window.localValue.id === "localValue" && declared === undefined;
+            document.querySelector("output").textContent = ok ? el.textContent : "wrong";
+        });
+        </script>"#,
+    )
+    .await;
+    assert_eq!(text, "0");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn window_ids_track_unique_light_tree_elements_through_mutations() {
+    let text = read_log(
+        r#"<div id="root"><span id="startName"></span></div>
+        <template><b id="insideTemplate"></b></template><svg id="foreignSvg"></svg>
+        <script>
+        const values = [];
+        const el = startName;
+        el.id = "renamed";
+        values.push(!("startName" in window), renamed === el);
+        const copy = el.cloneNode();
+        root.append(copy);
+        values.push(!("renamed" in window));
+        copy.remove();
+        values.push(renamed === el);
+        const shadow = root.attachShadow({mode:"closed"});
+        shadow.appendChild(el);
+        values.push(!("renamed" in window), !("insideTemplate" in window), !("foreignSvg" in window));
+        root.innerHTML = '<i id="injected"></i>';
+        values.push(injected === root.firstElementChild);
+        root.textContent = "";
+        values.push(!("injected" in window));
+        document.querySelector("output").textContent = values.map(Number).join("");
+        </script>"#,
+    )
+    .await;
+    assert_eq!(text, "111111111");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn optional_bindings_respect_page_overrides_and_deletions_on_first_use() {
     super::mutation_observers::check(
         r#"

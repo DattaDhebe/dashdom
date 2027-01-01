@@ -367,6 +367,69 @@ impl Dom {
         Ok(DISCONNECTED | IMPLEMENTATION_SPECIFIC | direction)
     }
 
+    // Window named access covers only unambiguous HTML IDs in the main
+    // document. Detached fragments, template contents and shadow trees
+    // are outside this traversal. Never publish a partial list that could
+    // turn a duplicate near the end of a large document into a unique ID.
+    pub(crate) fn window_ids(&self) -> Vec<(&str, usize)> {
+        let mut seen = HashSet::new();
+        let mut duplicates = HashSet::new();
+        let mut ids = Vec::new();
+        let mut bytes = 0;
+        for node in self.html.tree.root().descendants() {
+            let Some(el) = node.value().as_element() else {
+                continue;
+            };
+            let Some(id) = el.attr("id").filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            if el.name.ns != html5ever::ns!(html) {
+                continue;
+            }
+            if !seen.insert(id) {
+                duplicates.insert(id);
+                continue;
+            }
+            bytes += id.len();
+            if ids.len() == 4096 || bytes > 256 * 1024 {
+                return Vec::new();
+            }
+            ids.push((id, self.indices[&node.id()]));
+        }
+        ids.retain(|(id, _)| !duplicates.contains(id));
+        ids
+    }
+
+    // Inspect only potentially moved or removed branches before an edit.
+    // Ordinary text, style and class updates do not rebuild the window.
+    pub(crate) fn edits_window_ids(&self, op: &str, index: i32, key: &str, value: &str) -> bool {
+        let contains = |index: usize, skip: usize| {
+            self.nodes
+                .get(index)
+                .and_then(|id| self.html.tree.get(*id))
+                .is_some_and(|root| {
+                    root.descendants().skip(skip).any(|node| {
+                        node.value()
+                            .as_element()
+                            .is_some_and(|el| el.attr("id").is_some())
+                    })
+                })
+        };
+        match op {
+            "set" | "unset" => key.eq_ignore_ascii_case("id"),
+            "setText" => contains(index as usize, 1),
+            "remove" => contains(index as usize, 0),
+            "setHtml" | "adjacent" => true,
+            "editChildren" | "append" | "prepend" | "before" | "replaceChild" => {
+                (op == "editChildren" && key == "replace" && contains(index as usize, 1))
+                    || (op == "replaceChild" && value.parse().is_ok_and(|id| contains(id, 0)))
+                    || child_indices(op, key, value)
+                        .is_ok_and(|ids| ids.into_iter().any(|id| contains(id, 0)))
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn query_nodes(&self, index: i32, op: &str, key: &str) -> Result<Value, String> {
         let root = if index < 0 {
             self.html.tree.root()
@@ -723,6 +786,29 @@ mod tests {
 
     fn query(dom: &mut Dom, css: &str) -> i32 {
         dom.call("query", -1, css, "").unwrap().as_i64().unwrap() as i32
+    }
+
+    #[test]
+    fn window_ids_never_expose_a_truncated_or_ambiguous_list() {
+        let mut html = String::new();
+        for i in 0..4096 {
+            html.push_str(&format!("<b id='item{i}'></b>"));
+        }
+        let full = page(&html);
+        assert_eq!(full.window_ids().len(), 4096);
+        html.push_str("<b id='item0'></b>");
+        let duplicate = page(&html);
+        assert_eq!(duplicate.window_ids().len(), 4095);
+        assert!(!duplicate
+            .window_ids()
+            .iter()
+            .any(|(key, _)| *key == "item0"));
+        html.push_str("<b id='overflow'></b>");
+        assert!(page(&html).window_ids().is_empty());
+        let long = "a".repeat(256 * 1024);
+        assert!(page(&format!("<i id='x'></i><b id='{long}'></b>"))
+            .window_ids()
+            .is_empty());
     }
 
     #[test]
