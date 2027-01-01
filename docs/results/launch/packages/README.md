@@ -17,6 +17,49 @@ The first three checks were unauthenticated HTTPS GETs. Repeat them before
 release. None of these results reserves a name or proves who can publish.
 Keep registry credentials and uploads outside this verification workflow.
 
+## First publication review
+
+**2 January 2027, 03:17 IST.** A [second check](listings-2027-01-01-utc.json)
+at 21:47 UTC on 1 January returned the expected HTTP 404 response for
+each of the three package names and the [WinGet manifest directory](https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/d/DattaDhebe/DashDOM).
+This time GitHub answered the directory query. Separately, WinGet
+1.30.320 returned no match for the exact ID (exit code `0x8A150014`).
+The registry responses contain no account or owner information.
+
+Replay these [read-only checks](../../../../scripts/check_registry_listings.py)
+offline with Python 3.11 or newer.
+
+```sh
+python -B scripts/test_registry_listings.py -v
+python -B scripts/check_registry_listings.py --check docs/results/launch/packages/listings-2027-01-01-utc.json
+```
+
+For fresh listings, choose an unused output file and run the last command
+on Windows. No registry login is needed to run these checks.
+
+```sh
+python -B scripts/check_registry_listings.py --live listings-new.json
+winget search --id DattaDhebe.DashDOM --exact --source winget --disable-interactivity
+```
+
+The Python checker sends four fixed HTTPS GETs. A listing, unexpected
+response, access refusal, redirect or timeout returns a nonzero exit code
+and requires review. A zero exit code means only that all four endpoints
+returned their known missing-entry responses. A registry can still block
+a name or assign it before release.
+
+| Channel | What the maintainer needs to establish |
+| --- | --- |
+| npm | Confirm the intended account privately with [npm whoami](https://docs.npmjs.com/cli/v11/commands/npm-whoami/) against the public registry. For a new name, [staging](https://docs.npmjs.com/staged-publishing/) creates a public placeholder. Treat staging as publication requiring approval. |
+| PyPI | Confirm the intended account or review a [pending trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the exact repository, release workflow and environment. Pending publishers do not reserve a name. |
+| crates.io | Check the intended account and verified email. [Cargo's first publication guide](https://doc.rust-lang.org/cargo/reference/publishing.html) explains how first publication assigns a name. |
+| WinGet | Confirm the exact ID, installer, manifest and authorized submitter. The [community repository](https://learn.microsoft.com/en-us/windows/package-manager/package/repository) accepts manifests through public pull requests and review. Package discovery requires indexing in the client source. |
+
+Keep account details and approval records private. Stop if a name appears
+in a new lookup until the maintainer has verified the existing listing,
+publish rights and version history. No account changes, staging, uploads
+or submissions were performed.
+
 ## What passed
 
 * All 30 cached assets and five platform executables matched the
