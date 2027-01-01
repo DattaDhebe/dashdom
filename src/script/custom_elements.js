@@ -1,7 +1,8 @@
 // Only defined names participate in upgrades and reactions. The shared
 // map lets ordinary edits skip this module until the first definition.
 ({customDefinitions, reservedNames, foreignNamespaces, localNames, nodeId, invoke, node, nodes,
-    document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement},
+    document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement,
+    recordCallbackFailure},
     {Map, WeakMap, Set, parse}) => {
     const constructors = new Map(), customState = new WeakMap(), waiting = new Map();
     const customName = name => name.length <= 128 &&
@@ -9,6 +10,7 @@
     let registering = false;
     function customError(error) {
         if (error?.name === "InternalError") throw error;
+        recordCallbackFailure?.();
         windowEvents.dispatchEvent(new Event("error", {cancelable:true}));
     }
     function reaction(element, callback, ...args) {

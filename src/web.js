@@ -2042,14 +2042,16 @@
         });
     }
     const dispatchEvent = EventTarget.prototype.dispatchEvent;
+    const recordCallbackFailure = host.recordCallbackFailure;
     const observers = deferred(host.loadObservers, {
         mutationTargets, invoke, queueDelivery, node, nodes, nodeId, positionHandle, document,
-        codeUnits, DocumentFragment, HTMLTemplateElement
+        codeUnits, DocumentFragment, HTMLTemplateElement, recordCallbackFailure
     });
     expose(globalThis, ["MutationObserver", "MutationRecord"], observers);
     const custom = deferred(host.loadCustomElements, {
         customDefinitions, reservedNames, foreignNamespaces, localNames, nodeId, invoke, node, nodes,
-        document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement
+        document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement,
+        recordCallbackFailure
     });
     expose(globalThis, ["CustomElementRegistry", "customElements"], custom);
     const selects = deferred(host.loadSelect, {HTMLElement, Element, document, node, invoke, nodeId});
@@ -2085,7 +2087,8 @@
     });
     expose(globalThis, ["XMLHttpRequest", "EventSource", "Worker"], clients);
     const database = deferred(host.loadIndexedDB, {
-        invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn, copyRecord, dispatch:dispatchEvent
+        invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn, copyRecord, dispatch:dispatchEvent,
+        recordCallbackFailure
     });
     expose(globalThis, ["IDBFactory", "IDBRequest", "IDBOpenDBRequest", "IDBVersionChangeEvent",
         "IDBDatabase", "IDBTransaction", "IDBObjectStore"], database);

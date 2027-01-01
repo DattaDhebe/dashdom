@@ -296,6 +296,46 @@ async fn comparison_counts_only_rejections_still_unhandled_at_the_read() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_counts_isolated_callback_failures_without_interrupting_delivery() {
+    let scripts = r#"<script>
+        const main = document.querySelector("main");
+        const later = Promise.reject("sensitive");
+        new MutationObserver(() => { throw "sensitive"; }).observe(main, {attributes:true});
+        new MutationObserver(() => {
+            later.catch(() => {});
+            main.textContent = "Ready";
+        }).observe(main, {attributes:true});
+        main.id = "changed";
+    </script>"#;
+    for recover in [true, false] {
+        let (report, _) = read(scripts, recover, 8, false).await;
+        let page = &report.pages[0];
+        assert_eq!(page.error, None, "{page:?}");
+        assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+        assert_eq!(
+            page.script_issues.as_ref().map(|i| i.exceptions),
+            recover.then_some(1)
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_callback_failures_do_not_consume_the_recovery_budget() {
+    let scripts = r#"<script>
+        customElements.define("x-test", class extends HTMLElement {
+            connectedCallback() { throw Error("sensitive"); }
+        });
+        for (let i = 0; i < 64; i++) document.body.appendChild(document.createElement("x-test"));
+        throw Error("sensitive");
+    </script><script>document.querySelector("main").textContent = "Ready"</script>"#;
+    let (report, _) = read(scripts, true, 8, false).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn comparison_records_caught_import_failures_without_changing_page_fallbacks() {
     for (source, blocked, failed) in [
         ("http://OTHER_HOST/module.js", 1, 0),

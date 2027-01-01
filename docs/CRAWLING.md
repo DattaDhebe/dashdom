@@ -381,6 +381,11 @@ Excluding one or more initial scripts by document policy adds one blocked
 source. The page's unhandled promise rejections still pending at the
 comparison read contribute to the exception count, up to 64 total.
 A catch registered before the read removes that rejection from the count.
+Exceptions in MutationObserver callbacks, custom element reactions and
+IndexedDB event handlers also count, even if the callback has already
+written the expected text. These isolated exceptions and pending promise
+rejections contribute only to the reported total. They consume none of
+the recovery budget and the comparison retains no thrown values.
 Worker realms remain separate. Any such issue is inconclusive for deciding
 whether the selected result needs JavaScript. v2.1.1 predates this change.
 

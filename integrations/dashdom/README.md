@@ -69,11 +69,14 @@ Approve scripts and the associated reads before running it.
 Reported blocks, missing counters, script issues (even recoverable ones),
 timeouts, a different URL, multiple matches and truncated text are inconclusive.
 The observed DOM can still change after the quiet interval. v2.1.1's
-crawl report does not expose every failed fetch, XHR or dynamic import
-handled by page code. The development build counts rejected fetches and
+crawl report can miss failed fetches, XHR or dynamic imports handled
+by page code, as well as exceptions inside isolated callbacks. The development build counts rejected fetches and
 XHR, denied or failed dynamic imports (including evaluation errors),
 HTTP errors and script exclusions by document policy, plus unhandled page promise
 rejections outstanding at extraction, in [comparison mode](../../docs/CRAWLING.md).
+An observer, custom element or IndexedDB handler can write the answer and
+then throw. The development comparison records the exception and returns
+**inconclusive** even if the selector still finds the expected text.
 If other evidence shows a blocked request or script failure,
 report **inconclusive** even when the text matched. Separate navigations
 can return different HTML. Without proof of equivalent input, report
@@ -128,7 +131,9 @@ answer in the ninth output after the Markdown preview's eight results.
 The selector still finds it. Failure cases include a throwing script,
 blocked sources, a page attempting to submit a form and a simulated
 process timeout. The development check also tests a script that catches
-a failed import while the expected answer remains visible.
+a failed import while the expected answer remains visible. It verifies
+three callback failures with initial or newly written matches and checks
+that ordinary crawls still deliver the answer.
 
 ## Draft evidence for the Awesome Copilot maintainers
 

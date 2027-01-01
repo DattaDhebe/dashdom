@@ -1,5 +1,6 @@
 ({mutationTargets, invoke, queueDelivery, node, nodes, nodeId, positionHandle, document,
-    codeUnits, DocumentFragment, HTMLTemplateElement}, {WeakMap, Set, Map, define, freeze, parse}) => {
+    codeUnits, DocumentFragment, HTMLTemplateElement, recordCallbackFailure},
+    {WeakMap, Set, Map, define, freeze, parse}) => {
     // Registrations and records belong to this page. Native edits still run
     // synchronously. The existing job queue delivers only successful edits.
     const observerStates = new WeakMap(), pendingObservers = new Set();
@@ -37,7 +38,10 @@
             if (records.length) {
                 // An ordinary callback error must not suppress other observers.
                 try { state.callback.call(state.observer, records, state.observer); }
-                catch (error) { if (error?.name === "InternalError") throw error; }
+                catch (error) {
+                    if (error?.name === "InternalError") throw error;
+                    recordCallbackFailure?.();
+                }
             }
         }
     }

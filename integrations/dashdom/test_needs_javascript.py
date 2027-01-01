@@ -255,6 +255,28 @@ class Workflow(unittest.TestCase):
         self.assertEqual(report["pages"][0]["script_issues"],
                          {"exceptions": 0, "failed_sources": 0, "blocked_sources": 0})
 
+    def test_callback_diagnostics_are_opt_in(self):
+        callbacks = (
+            (b"Loading", b"new MutationObserver(fail).observe(document.body,{attributes:true});"
+                         b"document.body.id='changed'"),
+            (b"answer", b"customElements.define('x-probe',class extends HTMLElement {"
+                        b"connectedCallback(){fail()}});document.body.appendChild(document.createElement('x-probe'))"),
+            (b"Loading", b"indexedDB.open('probe',1).onupgradeneeded=fail"),
+        )
+        for initial, callback in callbacks:
+            with self.subTest(callback=callback):
+                url = self.install(b"<p id=result>" + initial + b"</p><script>"
+                                   b"function fail(){document.querySelector('#result').textContent='answer';"
+                                   b"throw Error('CANARY')}" + callback + b"</script>")
+                args = [*self.command, "crawl", url, "--max-pages", "1", "--max-depth", "0",
+                        "--javascript", "--recover-scripts", "--idle-ms", "300", "--extract=#result"]
+                ordinary = json.loads(subprocess.check_output(args, timeout=30))["pages"][0]
+                self.assertEqual(ordinary["texts"], ["answer"])
+                self.assertEqual(ordinary["script_issues"]["exceptions"], 0)
+                if DEVELOPMENT:
+                    result = page.read_crawl(self.command, url, *CUSTOM[1:])
+                    self.assertEqual(result, page.uncertain("blocked_or_failed_script", "same_response"))
+
     def test_ambiguous_or_truncated(self):
         for before in (["value", "value"], ["v" * 1000 + "…"], None):
             result = page.compare(before, ["value"], "value", "same_response")
