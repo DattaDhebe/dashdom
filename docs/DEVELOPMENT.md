@@ -175,6 +175,7 @@ python -B scripts/check_lit.py target/release/dashdom target/framework-lab
 python -B scripts/check_blob_reads.py target/release/dashdom
 python -B scripts/check_date_reads.py target/release/dashdom
 python -B scripts/check_frame_reads.py target/release/dashdom
+python -B scripts/check_media_fallback.py target/release/dashdom
 python -B scripts/check_locale_matrix.py target/release/dashdom
 ```
 
@@ -185,6 +186,13 @@ test a client-side update and history change. All four apps check event
 order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
+
+The [media fallback checks](../scripts/check_media_fallback.py) compare
+the text of an announcement with two scripted alternatives. One tests
+an unsupported audio type. The other handles a rejected video playback
+promise. The fixtures contain no playable media. The
+[request log test](../tests/mcp_stdio/media_policy.rs) also checks that
+a click fetches only the transcript.
 
 The [inline frame checks](../scripts/check_frame_reads.py) load each
 fixture twice on loopback. The first read must see a placeholder with

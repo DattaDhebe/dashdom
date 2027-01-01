@@ -1086,6 +1086,37 @@ SVG parser modes throw `NotSupportedError`. Unknown MIME types throw
 `TypeError`. Full document editing and independent browsing contexts
 are outside this API.
 
+### Media fallback text
+
+A page can offer a transcript when a clip cannot play. DashDOM does
+not load, decode or play audio or video. It exposes `HTMLMediaElement`,
+`HTMLAudioElement`, `HTMLVideoElement` and `new Audio(url)` to scripts.
+The [HTML playback algorithm](https://html.spec.whatwg.org/multipage/media.html#dom-media-play)
+allows a browser to deny playback. DashDOM always does so, including
+after a click and when muted.
+
+```js
+const video = document.querySelector("video")
+video.play().catch(error => {
+  if (error.name === "NotAllowedError" || error.name === "NotSupportedError") {
+    document.querySelector("output").textContent = "Read the transcript"
+  }
+})
+```
+
+- `play()` returns a promise rejected with a `NotAllowedError` DOMException.
+  `canPlayType(type)` returns an empty string for every type.
+- `src` resolves against the document base. `currentSrc` stays empty,
+  `paused` stays true and `duration` stays `NaN`. `readyState` remains
+  `HAVE_NOTHING` and `networkState` remains `NETWORK_EMPTY`.
+- `pause()` and `load()` leave the element idle. A finite `currentTime`
+  assignment stores a pending starting position. Time never advances.
+  Setting `muted` changes the local state and queues `volumechange`
+  when that state changes. No successful playback events fire.
+- Scripts can still request a transcript through the ordinary Fetch
+  API. The usual origin checks and resource limits apply. There is no
+  media decoder, player UI or media timeline.
+
 ### Inline iframe documents
 
 Page scripts can use a connected HTML `iframe` with a missing or empty

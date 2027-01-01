@@ -488,6 +488,25 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### Media fallback
+
+The [DOM bindings](../src/web.js) give audio and video elements a
+[fixed playback policy](SPEC.md#media-fallback-text). Assigning
+`src` only changes the DOM. There is no media loader. A rejected
+`play()` promise lets the page publish its own alternative text.
+
+```mermaid
+flowchart LR
+    A[Page script] --> B{Media request}
+    B -->|canPlayType| C[Empty support string]
+    B -->|play| D[Rejected promise]
+    C --> E[Page fallback]
+    D --> E
+    E -->|Text| F[DOM update]
+    E -->|Fetch transcript| G[Normal fetch policy and limits]
+    G -->|Allowed response| F
+```
+
 ### Inline frame documents
 
 The [page binding](../src/script/inline_frames.js) tracks a frame's

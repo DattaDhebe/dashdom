@@ -36,6 +36,8 @@ mod keyboard;
 mod lifecycle;
 #[path = "mcp_stdio/maps.rs"]
 mod maps;
+#[path = "mcp_stdio/media_policy.rs"]
+mod media_policy;
 #[path = "mcp_stdio/modules.rs"]
 mod modules;
 #[path = "mcp_stdio/multilingual.rs"]

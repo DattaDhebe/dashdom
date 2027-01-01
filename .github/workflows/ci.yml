@@ -138,6 +138,7 @@ jobs:
           python -B scripts/test_blob_reads.py
           python -B scripts/test_date_reads.py
           python -B scripts/test_frame_reads.py
+          python -B scripts/test_media_fallback.py
           python -B scripts/check_frame_reads.py --all-browsers --verify docs/results/frame-reads/before.json docs/results/frame-reads/after.json
           python -B benchmarks/compat/scale.py --sha256 9dcb53ec4df29d03d66da194930314c67b6fab9dc51a2b197092b56869811f56 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/frame-reads/script-500.json
           python -B integrations/cdp/matrix/results.py docs/results/frame-reads/playwright.json --require-target
@@ -496,6 +497,7 @@ jobs:
           python -B scripts/check_blob_reads.py target/release/dashdom
           python -B scripts/check_date_reads.py target/release/dashdom
           python -B scripts/check_frame_reads.py target/release/dashdom
+          python -B scripts/check_media_fallback.py target/release/dashdom
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
         run: |
