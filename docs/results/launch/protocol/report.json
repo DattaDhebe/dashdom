@@ -1,0 +1,81 @@
+{
+  "schedule": {
+    "kind": "schedule",
+    "schema": "loopback-v1",
+    "engines": {
+      "dashdom": {
+        "version": "dashdom 2.1.1",
+        "sha256": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8",
+        "protocol": "MCP 2025-06-18"
+      },
+      "lightpanda": {
+        "version": "1.0.11",
+        "sha256": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
+        "protocol": "MCP 2025-06-18"
+      }
+    },
+    "os": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
+    "cpu": "QEMU Virtual CPU version 2.5+",
+    "logical_cpus": 2,
+    "host": "QEMU WHPX 2 vCPU 3 GiB / 2 GiB cgroup",
+    "runtime": "3.13.5",
+    "started": "2027-01-01T17:26:38.114475+00:00",
+    "concurrency": 1,
+    "sample_ms": 5,
+    "deadline_s": 10,
+    "blocks": 6,
+    "warm": 4
+  },
+  "results": {
+    "dashdom": {
+      "total": 30,
+      "counts": {
+        "correct": 30
+      },
+      "clean_and_sampled": true,
+      "peak_tree_rss_bytes": 16470016,
+      "hello_bytes": 154968,
+      "cold": {
+        "n": 6,
+        "median_ms": 70.90455,
+        "p95_ms": 95.4262,
+        "tasks_per_active_s": 14.31914949979631,
+        "mcp_calls": 12,
+        "response_bytes": 3540
+      },
+      "warm": {
+        "n": 24,
+        "median_ms": 12.31305,
+        "p95_ms": 23.742,
+        "tasks_per_active_s": 70.83089360255369,
+        "mcp_calls": 48,
+        "response_bytes": 14178
+      }
+    },
+    "lightpanda": {
+      "total": 30,
+      "counts": {
+        "correct": 30
+      },
+      "clean_and_sampled": true,
+      "peak_tree_rss_bytes": 25178112,
+      "hello_bytes": 331056,
+      "cold": {
+        "n": 6,
+        "median_ms": 48.640100000000004,
+        "p95_ms": 58.2828,
+        "tasks_per_active_s": 21.737066988568476,
+        "mcp_calls": 6,
+        "response_bytes": 680
+      },
+      "warm": {
+        "n": 24,
+        "median_ms": 16.464399999999998,
+        "p95_ms": 33.1167,
+        "tasks_per_active_s": 51.24603670625494,
+        "mcp_calls": 24,
+        "response_bytes": 2720
+      }
+    }
+  }
+}

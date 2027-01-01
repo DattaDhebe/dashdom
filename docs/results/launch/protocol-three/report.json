@@ -1,0 +1,111 @@
+{
+  "schedule": {
+    "kind": "schedule",
+    "schema": "loopback-v1",
+    "engines": {
+      "dashdom": {
+        "version": "dashdom 2.1.1",
+        "sha256": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8",
+        "protocol": "MCP 2025-06-18"
+      },
+      "lightpanda": {
+        "version": "1.0.11",
+        "sha256": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
+        "protocol": "MCP 2025-06-18"
+      },
+      "chromium": {
+        "version": "Chromium 156.0.8078.79",
+        "sha256": "b1e32173f639e0eee91aae2fef4c370c623e3a26a7c9ba68a20349657ff41933",
+        "protocol": "CDP pipe"
+      }
+    },
+    "os": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
+    "cpu": "QEMU Virtual CPU version 2.5+",
+    "logical_cpus": 2,
+    "host": "QEMU WHPX 2 vCPU 3 GiB / 2 GiB cgroup",
+    "runtime": "3.13.5",
+    "started": "2027-01-01T17:29:09.987989+00:00",
+    "concurrency": 1,
+    "sample_ms": 5,
+    "deadline_s": 10,
+    "blocks": 6,
+    "warm": 4
+  },
+  "results": {
+    "dashdom": {
+      "total": 30,
+      "counts": {
+        "correct": 30
+      },
+      "clean_and_sampled": true,
+      "peak_tree_rss_bytes": 15769600,
+      "hello_bytes": 154968,
+      "cold": {
+        "n": 6,
+        "median_ms": 38.5488,
+        "p95_ms": 56.216,
+        "tasks_per_active_s": 23.983020021824547,
+        "mcp_calls": 12,
+        "response_bytes": 3540
+      },
+      "warm": {
+        "n": 24,
+        "median_ms": 7.78455,
+        "p95_ms": 11.4882,
+        "tasks_per_active_s": 121.80867612747886,
+        "mcp_calls": 48,
+        "response_bytes": 14178
+      }
+    },
+    "lightpanda": {
+      "total": 30,
+      "counts": {
+        "correct": 30
+      },
+      "clean_and_sampled": true,
+      "peak_tree_rss_bytes": 25219072,
+      "hello_bytes": 331056,
+      "cold": {
+        "n": 6,
+        "median_ms": 26.634149999999998,
+        "p95_ms": 36.1047,
+        "tasks_per_active_s": 36.50536568033225,
+        "mcp_calls": 6,
+        "response_bytes": 680
+      },
+      "warm": {
+        "n": 24,
+        "median_ms": 11.181550000000001,
+        "p95_ms": 16.5753,
+        "tasks_per_active_s": 88.40645160815018,
+        "mcp_calls": 24,
+        "response_bytes": 2720
+      }
+    },
+    "chromium": {
+      "total": 30,
+      "counts": {
+        "correct": 30
+      },
+      "clean_and_sampled": true,
+      "peak_tree_rss_bytes": 519667712,
+      "hello_bytes": 5742,
+      "cold": {
+        "n": 6,
+        "median_ms": 436.312,
+        "p95_ms": 572.0108,
+        "tasks_per_active_s": 2.251779243369148,
+        "mcp_calls": null,
+        "response_bytes": 9853
+      },
+      "warm": {
+        "n": 24,
+        "median_ms": 45.78915,
+        "p95_ms": 67.146,
+        "tasks_per_active_s": 20.53057156084697,
+        "mcp_calls": null,
+        "response_bytes": 39443
+      }
+    }
+  }
+}
