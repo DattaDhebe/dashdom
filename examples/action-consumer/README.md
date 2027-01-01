@@ -11,16 +11,18 @@ train object to produce `G24 on platform 3`.
 1. Copy `board.html` and [the workflow](.github/workflows/board.yml)
    into another repository at those same relative paths. Include the
    hidden `.github` directory.
-2. When a reviewed action commit is available on GitHub, set the consumer's
-   `DASHDOM_ACTION_SHA` repository variable to its 40-character commit ID.
+2. Set the consumer's `DASHDOM_ACTION_SHA` repository variable to the
+   tested action revision `c93d8f22d0503db36e7159f77d63fa19e0a1cd90`.
    The v2.1.1 tag predates this action. The workflow checks out that pinned
    implementation under `vendor/dashdom` with read-only permissions.
 3. Run **Check a local departure board** manually. The final step checks
    both outputs and the installed executable. A reviewed action can also
    be used directly as `DattaDhebe/dashdom@FULL_ACTION_COMMIT_SHA`.
 
-The sample uses Linux x64. Windows x64, Linux ARM64 and macOS ARM64 or
-Intel have matching archives. See the [verified environments and offline
+The [hosted consumer](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759703862)
+checked out this exact SHA under `vendor/dashdom` on Linux x64 and ran
+the board from the workspace root. Both outputs and the executable on
+PATH passed. See the [verified environments and offline
 consumer commands](../../docs/results/launch/installs/). This example
 requires a hosted runner with Bash and access to GitHub Releases. The
 action provisions Python 3.13 for the installer.

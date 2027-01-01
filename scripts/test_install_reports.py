@@ -20,6 +20,19 @@ class InstallReports(unittest.TestCase):
     def test_stored_checks_without_network_or_processes(self):
         with patch("socket.socket.connect", side_effect=AssertionError), patch("subprocess.Popen", side_effect=AssertionError):
             reports.check()
+            reports.check_recorded_hosted()
+
+    def test_recorded_run_rejects_changed_reports_and_provenance(self):
+        saved = self.root / "hosted"
+        shutil.copytree(reports.SAVED / "hosted", saved)
+        file = saved / "53204738666/native-macos-15/native.json"
+        file.write_bytes(file.read_bytes() + b" ")
+        with self.assertRaisesRegex(reports.Failure, "recorded job"):
+            reports.check_recorded_hosted(saved)
+        manifest = saved / "manifest.json"
+        manifest.write_bytes(manifest.read_bytes().replace(b"53204738666", b"53204738667"))
+        with self.assertRaisesRegex(reports.Failure, "manifest changed"):
+            reports.check_recorded_hosted(saved)
 
     def test_missing_extra_and_duplicate_reports(self):
         for path in reports.SAVED.glob("*.json"):

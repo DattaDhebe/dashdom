@@ -1,0 +1,50 @@
+{
+  "version": "2.1.1",
+  "release_commit": "48b2e6520eba4cff2086258fd8ef36a97d53e4e4",
+  "os": "macOS-15.8.3-x86_64-i386-64bit-Mach-O",
+  "architecture": "x86_64",
+  "python": "3.13.17",
+  "archives_verified": {
+    "darwin-x64": {
+      "file": "dashdom-2.1.1-x86_64-apple-darwin.tar.gz",
+      "sha256": "7c23fc3abe94ab111c3703b06e83ce2fa8bc4fa45940cff09cb0e1d200cfcbb1",
+      "executable_sha256": "66a57a90e3d3b15d3002803d212310a958297a00f9c307cee6ca11921029e9eb"
+    }
+  },
+  "executed_target": "darwin-x64",
+  "source": "GitHub Releases",
+  "cli": {
+    "selector": "#departure",
+    "scripts_off": "Loading",
+    "scripts_on": "G24 on platform 3"
+  },
+  "reader": {
+    "preview_applied": true,
+    "tools": 1,
+    "extraction": "Loading",
+    "protocol": "2025-11-25",
+    "clean_exits": 2
+  },
+  "browser": {
+    "preview_applied": true,
+    "tools": 22,
+    "extraction": "G24 on platform 3",
+    "protocol": "2025-11-25",
+    "clean_exits": 2
+  },
+  "consumer": {
+    "workspace": "disposable",
+    "outputs": [
+      "version=2.1.1",
+      "matches=1"
+    ],
+    "verified_path": true,
+    "expected_failures": [
+      "checksum mismatch",
+      "Selector not found",
+      "did not match",
+      "timed out"
+    ]
+  },
+  "completed_utc": "2027-01-01T21:49:05+00:00"
+}

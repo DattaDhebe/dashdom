@@ -1,0 +1,50 @@
+{
+  "version": "2.1.1",
+  "release_commit": "48b2e6520eba4cff2086258fd8ef36a97d53e4e4",
+  "os": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "architecture": "x86_64",
+  "python": "3.13.18",
+  "archives_verified": {
+    "linux-x64": {
+      "file": "dashdom-2.1.1-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "89136791443d20ec196c90f82e804743af580bcf7a53e03630a9208f6b739c52",
+      "executable_sha256": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8"
+    }
+  },
+  "executed_target": "linux-x64",
+  "source": "GitHub Releases",
+  "cli": {
+    "selector": "#departure",
+    "scripts_off": "Loading",
+    "scripts_on": "G24 on platform 3"
+  },
+  "reader": {
+    "preview_applied": true,
+    "tools": 1,
+    "extraction": "Loading",
+    "protocol": "2025-11-25",
+    "clean_exits": 2
+  },
+  "browser": {
+    "preview_applied": true,
+    "tools": 22,
+    "extraction": "G24 on platform 3",
+    "protocol": "2025-11-25",
+    "clean_exits": 2
+  },
+  "consumer": {
+    "workspace": "disposable",
+    "outputs": [
+      "version=2.1.1",
+      "matches=1"
+    ],
+    "verified_path": true,
+    "expected_failures": [
+      "checksum mismatch",
+      "Selector not found",
+      "did not match",
+      "timed out"
+    ]
+  },
+  "completed_utc": "2027-01-01T21:48:59+00:00"
+}
