@@ -1,6 +1,6 @@
 // Keep locale records private to this realm. Only a tag and primitive
 // override values cross into the bounded, data-only ICU4X operation.
-(invoke, stringify, language) => {
+(invoke, stringify, language, loadDateTime, deferred, expose) => {
     "use strict";
     const records = new WeakMap();
     const define = Object.defineProperty;
@@ -93,6 +93,22 @@
     define(intl, Symbol.toStringTag, {value:"Intl", configurable:true});
     define(intl, "getCanonicalLocales", {enumerable:false});
     define(intl, "Locale", {value:Locale, writable:true, configurable:true});
-    installDateTime(intl, invoke, resolve, language);
+    const dates = deferred(loadDateTime, {
+        invoke, resolve, language, canonical:intl.getCanonicalLocales, Clock:Date, now:Date.now,
+        getTime:Function.prototype.call.bind(Date.prototype.getTime)
+    });
+    expose(intl, ["DateTimeFormat"], dates, false);
+    // The date methods use the private formatter even if the public
+    // constructor is replaced or removed before the first formatting call.
+    const method = (key, value) => define(Date.prototype, key, {value, configurable:true, writable:true});
+    method("toLocaleDateString", function toLocaleDateString(locales = undefined, settings = undefined) {
+        return dates().local(this, locales, settings, "date", "date");
+    });
+    method("toLocaleTimeString", function toLocaleTimeString(locales = undefined, settings = undefined) {
+        return dates().local(this, locales, settings, "time", "time");
+    });
+    method("toLocaleString", function toLocaleString(locales = undefined, settings = undefined) {
+        return dates().local(this, locales, settings, "any", "all");
+    });
     define(globalThis, "Intl", {value:intl, writable:true, configurable:true});
 }

@@ -1,13 +1,12 @@
 // One text socket per page. Only the host opens connections and checks
 // transport policy. Commands refer to the original cancellable task.
-platform => {
+(platform, builtins) => {
     "use strict";
     const {observing, rejectObservation, EventTarget, MessageEvent, Event, DOMException,
-           invoke, enqueue, cancelTask, tasks, pending, utf8Encode, URL} = platform;
+           invoke, enqueue, cancelTask, tasks, pending, utf8Encode, URL, dispatch, later} = platform;
+    const {WeakMap, tag, define, entries} = builtins;
     const CONNECTING = 0, OPEN = 1, CLOSING = 2, CLOSED = 3;
     const records = new WeakMap();
-    const dispatch = Function.prototype.call.bind(EventTarget.prototype.dispatchEvent);
-    const later = Promise.resolve();
     let active = null;
 
     function record(socket) {
@@ -41,7 +40,7 @@ platform => {
                 wasClean:{value:!!init.wasClean, enumerable:true}
             });
         }
-        get [Symbol.toStringTag]() { return "CloseEvent"; }
+        get [tag]() { return "CloseEvent"; }
     }
 
     function finish(socket, state, result) {
@@ -112,7 +111,7 @@ platform => {
                                event => deliver(this, state, event));
             active = state;
         }
-        get [Symbol.toStringTag]() { return "WebSocket"; }
+        get [tag]() { return "WebSocket"; }
         get url() { return record(this).url; }
         get readyState() { return record(this).ready; }
         get bufferedAmount() { return record(this).buffered; }
@@ -163,7 +162,7 @@ platform => {
         }
     }
     for (const object of [WebSocket, WebSocket.prototype])
-        for (const [key, value] of Object.entries({CONNECTING, OPEN, CLOSING, CLOSED}))
-            Object.defineProperty(object, key, {value, enumerable:true});
+        for (const [key, value] of entries({CONNECTING, OPEN, CLOSING, CLOSED}))
+            define(object, key, {value, enumerable:true});
     return {WebSocket, CloseEvent};
 }

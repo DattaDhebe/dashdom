@@ -1012,14 +1012,7 @@ impl PageLoop {
 
 struct Installer {
     web: Vec<u8>,
-    ranges: Vec<u8>,
-    channels: Vec<u8>,
-}
-
-enum Binding {
-    Web,
-    Ranges,
-    Channels,
+    deferred: [(&'static str, Vec<u8>); 5],
 }
 
 // Compile the bundled modules under the same limits. The short-lived
@@ -1037,9 +1030,6 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
         let source = concat!(
             "const makeCopyRecord = ",
             include_str!("script/copy_record.js"),
-            ";\n",
-            "const installDateTime = ",
-            include_str!("script/date_time.js"),
             ";\n",
             "const installLocale = ",
             include_str!("script/locale.js"),
@@ -1061,12 +1051,6 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
             ";\n",
             "const makeInlineFrames = ",
             include_str!("script/inline_frames.js"),
-            ";\n",
-            "const installWebSocket = ",
-            include_str!("script/web_socket.js"),
-            ";\n",
-            "const installIndexedDB = ",
-            include_str!("script/indexed.js"),
             ";\nexport default ",
             include_str!("web.js")
         );
@@ -1079,29 +1063,49 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
         };
         Ok(Installer {
             web: compile("dashdom:web", source)?,
-            ranges: compile(
-                "dashdom:ranges",
-                concat!("export default ", include_str!("script/ranges.js")),
-            )?,
-            channels: compile(
-                "dashdom:channels",
-                concat!("export default ", include_str!("script/channels.js")),
-            )?,
+            deferred: [
+                (
+                    "loadRanges",
+                    compile(
+                        "dashdom:ranges",
+                        concat!("export default ", include_str!("script/ranges.js")),
+                    )?,
+                ),
+                (
+                    "loadChannels",
+                    compile(
+                        "dashdom:channels",
+                        concat!("export default ", include_str!("script/channels.js")),
+                    )?,
+                ),
+                (
+                    "loadIndexedDB",
+                    compile(
+                        "dashdom:indexed",
+                        concat!("export default ", include_str!("script/indexed.js")),
+                    )?,
+                ),
+                (
+                    "loadWebSocket",
+                    compile(
+                        "dashdom:socket",
+                        concat!("export default ", include_str!("script/web_socket.js")),
+                    )?,
+                ),
+                (
+                    "loadDateTime",
+                    compile(
+                        "dashdom:dates",
+                        concat!("export default ", include_str!("script/date_time.js")),
+                    )?,
+                ),
+            ],
         })
     })
 }
 
 impl Installer {
-    fn load<'js>(
-        &'static self,
-        ctx: Ctx<'js>,
-        binding: Binding,
-    ) -> rquickjs::Result<Function<'js>> {
-        let bytes = match binding {
-            Binding::Web => &self.web,
-            Binding::Ranges => &self.ranges,
-            Binding::Channels => &self.channels,
-        };
+    fn load<'js>(ctx: Ctx<'js>, bytes: &'static [u8]) -> rquickjs::Result<Function<'js>> {
         // SAFETY: The compiler uses bundled sources and this QuickJS build.
         // The immutable bytes outlive every page. No page data, files or
         // network responses can supply a bytecode buffer.
@@ -1125,19 +1129,15 @@ fn browser_installer<'js>(
     let installer = BYTECODE.get_or_try_init(|| compile_installer(stop.clone()))?;
     // QuickJS copies nested functions into each runtime when a module
     // loads. Keep infrequently used APIs out of the initial module.
-    host.set(
-        "loadRanges",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
-            installer.load(ctx, Binding::Ranges)
-        })?,
-    )?;
-    host.set(
-        "loadChannels",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
-            installer.load(ctx, Binding::Channels)
-        })?,
-    )?;
-    installer.load(ctx.clone(), Binding::Web)
+    for (name, bytes) in &installer.deferred {
+        host.set(
+            *name,
+            Function::new(ctx.clone(), move |ctx: Ctx<'js>| {
+                Installer::load(ctx, bytes)
+            })?,
+        )?;
+    }
+    Installer::load(ctx.clone(), &installer.web)
 }
 
 struct ModuleJobs<'js> {
@@ -1388,6 +1388,56 @@ mod tests {
     #[test]
     fn deferred_channel_bytecode_is_absent_from_the_initial_runtime() {
         check_deferred_module("loadChannels", "MessageChannel");
+    }
+
+    #[test]
+    fn deferred_storage_socket_and_date_modules_load_separately() {
+        for (loader, name) in [
+            ("loadIndexedDB", "IndexedDB"),
+            ("loadWebSocket", "WebSocket"),
+            ("loadDateTime", "DateTimeFormat"),
+        ] {
+            check_deferred_module(loader, name);
+        }
+    }
+
+    #[test]
+    fn deferred_factories_run_once_per_page_and_only_on_first_access() {
+        let runtime = Runtime::new().unwrap();
+        runtime.set_memory_limit(HEAP_BYTES);
+        let context = Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let host = Function::new(ctx.clone(), || r#"{"result":null}"#).unwrap();
+            let core = browser_installer(&ctx, &host, &CancellationToken::new()).unwrap();
+            ctx.globals().set("testCore", core).unwrap();
+            ctx.globals().set("testHost", host).unwrap();
+            let url = Url::parse("https://example.org/").unwrap();
+            ctx.globals().set("testLocation", crate::document::location_fields(&url).to_string()).unwrap();
+            // Count actual private loads during installation and page access.
+            // Merely listing browser properties should not activate a group.
+            let log: String = ctx.eval(r#"
+                const loads = [];
+                testHost.now = () => 0;
+                for (const key of ["loadIndexedDB", "loadWebSocket", "loadDateTime", "loadChannels", "loadRanges"]) {
+                    const load = testHost[key];
+                    testHost[key] = () => { loads.push(key); return load(); };
+                }
+                testCore(testHost, testLocation, "en-US", true, false);
+                Object.keys(globalThis);
+                Object.getOwnPropertyNames(Intl);
+                loads.push("ready");
+                void IDBRequest; void indexedDB; void IDBDatabase;
+                loads.push("database");
+                void CloseEvent; void WebSocket;
+                loads.push("socket");
+                new Date(NaN).toLocaleString(); void Intl.DateTimeFormat;
+                loads.push("date");
+                void MessagePort; void MessageChannel;
+                void Range; void Selection;
+                loads.join(",")
+            "#).unwrap();
+            assert_eq!(log, "ready,loadIndexedDB,database,loadWebSocket,socket,loadDateTime,date,loadChannels,loadRanges");
+        });
     }
 
     fn check_deferred_module(loader: &str, name: &str) {

@@ -7,6 +7,51 @@ use tokio::{
 };
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn first_date_read_in_a_promise_keeps_page_order_and_original_time_inputs() {
+    check(
+        r#"
+        const order = [], instant = new Date(0);
+        Promise.resolve().then(() => {
+            order.push("enter");
+            const parse = JSON.parse, names = Intl.getCanonicalLocales, read = Date.prototype.getTime;
+            let calls = 0;
+            JSON.parse = (...args) => { calls++; return parse(...args); };
+            Intl.getCanonicalLocales = (...args) => { calls++; return names(...args); };
+            Date.prototype.getTime = function() { calls++; return read.call(this); };
+            const DateTime = Intl.DateTimeFormat;
+            JSON.parse = parse;
+            Intl.getCanonicalLocales = names;
+            Date.prototype.getTime = read;
+            const formatter = new DateTime("en-GB", {timeZone:"UTC"});
+            order.push(formatter.format(instant), DateTime === Intl.DateTimeFormat,
+                formatter instanceof DateTime, calls);
+        });
+        queueMicrotask(() => { order.push("next"); done(order); });
+        "#,
+        json!(["enter", "01/01/1970", true, true, 0, "next"]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn date_methods_are_independent_of_public_constructor_overrides() {
+    check(
+        r#"
+        const original = Date.prototype.toLocaleDateString;
+        const replacement = function PageFormatter() {};
+        Intl.DateTimeFormat = replacement;
+        const first = original.call(new Date(0), "en-GB", {timeZone:"UTC"});
+        const preserved = Intl.DateTimeFormat === replacement;
+        delete Intl.DateTimeFormat;
+        const second = new Date(0).toLocaleTimeString("en-GB", {timeZone:"UTC", hour12:false});
+        done([first, preserved, second, "DateTimeFormat" in Intl, Date.prototype.toLocaleDateString === original]);
+        "#,
+        json!(["01/01/1970", true, "00:00:00", false, true]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn tokyo_rollover_updates_the_weekday_and_numeric_clock() {
     check(
         r#"

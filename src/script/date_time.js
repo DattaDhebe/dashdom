@@ -1,10 +1,10 @@
 // Gregorian formatting in a page realm. The only host inputs are baked
 // locale records and the IANA offset at a specific millisecond instant.
-(intl, invoke, resolve, language) => {
+(platform, builtins) => {
     "use strict";
+    const {invoke, resolve, language, canonical, Clock, now, getTime} = platform;
+    const {WeakMap, Map, parse, define, tag} = builtins;
     const records = new WeakMap(), patterns = new Map();
-    const canonical = intl.getCanonicalLocales, parse = JSON.parse, define = Object.defineProperty;
-    const Clock = Date, now = Clock.now, getTime = Function.prototype.call.bind(Clock.prototype.getTime);
     const widths = ["narrow","short","long"], digits = ["numeric","2-digit"];
     const styles = ["full","long","medium","short"], cycles = ["h11","h12","h23","h24"];
     const zeros = {latn:48, arab:1632, arabext:1776, deva:2406, beng:2534, thai:3664,
@@ -259,7 +259,7 @@
     }
     const method = (object, key, value) => define(object, key, {value, configurable:true, writable:true});
     const proto = DateTimeFormat.prototype;
-    define(proto, Symbol.toStringTag, {value:"Intl.DateTimeFormat", configurable:true});
+    define(proto, tag, {value:"Intl.DateTimeFormat", configurable:true});
     define(proto, "format", {configurable:true, get() {
         const state = record(this);
         return state.bound ??= value => format(state, value);
@@ -271,19 +271,10 @@
         options(settings);
         return list.filter(tag => !!lookup(tag));
     });
-    method(intl, "DateTimeFormat", DateTimeFormat);
     function local(receiver, locales, settings, required, defaults) {
         const value = getTime(receiver);
         if (Number.isNaN(value)) return "Invalid Date";
         return format(initialize(locales, settings, required, defaults), value);
     }
-    method(Clock.prototype, "toLocaleDateString", function toLocaleDateString(locales = undefined, settings = undefined) {
-        return local(this, locales, settings, "date", "date");
-    });
-    method(Clock.prototype, "toLocaleTimeString", function toLocaleTimeString(locales = undefined, settings = undefined) {
-        return local(this, locales, settings, "time", "time");
-    });
-    method(Clock.prototype, "toLocaleString", function toLocaleString(locales = undefined, settings = undefined) {
-        return local(this, locales, settings, "any", "all");
-    });
+    return {DateTimeFormat, local};
 }

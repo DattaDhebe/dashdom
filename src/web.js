@@ -3204,15 +3204,11 @@
             set(value) { Object.defineProperty(this, name, {configurable:true, writable:true, value}); }
         });
     }
-    const {WebSocket, CloseEvent} = installWebSocket({
-        observing, rejectObservation, EventTarget, MessageEvent, Event, DOMException,
-        invoke, enqueue, cancelTask, tasks:() => tasks, pending, utf8Encode, URL
-    });
     // One worker owns a cancellable host task until termination, failure or
     // a normal close. Message deliveries leave that task in the pending map.
     const workers = new WeakMap();
     let activeWorker = null;
-    const copyMessage = makeCopyRecord(name => { throw new DOMException(name, name); });
+    const copyRecord = makeCopyRecord(name => { throw new DOMException(name, name); });
     function workerRecord(worker) {
         const state = workers.get(worker);
         if (!state) throw new TypeError("expected Worker");
@@ -3275,7 +3271,7 @@
             const state = workerRecord(this);
             if (state !== activeWorker) return;
             if (!arguments.length) throw new TypeError("expected a message");
-            const payload = stringify(copyMessage(value, options));
+            const payload = stringify(copyRecord(value, options));
             if (state !== activeWorker) return;
             if (state.sent >= 32 || tasks.length >= 128 || pending.size >= 128)
                 throw new DOMException("worker message limit exceeded", "QuotaExceededError");
@@ -3794,8 +3790,47 @@
     // An IndexedDB transaction stays active through the creating turn's
     // microtasks, then only during its own request dispatch turns.
     let turn = 0;
-    installIndexedDB({invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn});
-    installLocale(invoke, stringify, language);
+    // Capture the same intrinsics at page creation as the eager installers.
+    // Each group keeps its private factory and objects for this realm alone.
+    const builtins = {Map, Set, WeakMap, define:Object.defineProperty, entries:Object.entries,
+        tag:Symbol.toStringTag, parse, stringify};
+    function deferred(load, platform) {
+        let api, loading = false;
+        return () => {
+            if (api) return api;
+            if (loading) throw new TypeError("Recursive browser API initialization");
+            loading = true;
+            try {
+                api = load()(platform, builtins);
+                return api;
+            } finally {
+                loading = false;
+            }
+        };
+    }
+    function expose(target, keys, lookup, enumerable = true) {
+        // Resolve each name independently so that reading one constructor
+        // never reinstalls a sibling that page code deleted or replaced.
+        for (const name of keys) builtins.define(target, name, {
+            configurable:true, enumerable,
+            get() { return lookup()[name]; },
+            set(value) { builtins.define(this, name, {configurable:true, enumerable, writable:true, value}); }
+        });
+    }
+    const dispatchEvent = EventTarget.prototype.dispatchEvent;
+    const database = deferred(host.loadIndexedDB, {
+        invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn, copyRecord, dispatch:dispatchEvent
+    });
+    expose(globalThis, ["IDBFactory", "IDBRequest", "IDBOpenDBRequest", "IDBVersionChangeEvent",
+        "IDBDatabase", "IDBTransaction", "IDBObjectStore"], database);
+    builtins.define(globalThis, "indexedDB", {configurable:true, get() { return database().indexedDB; }});
+    const sockets = deferred(host.loadWebSocket, {
+        observing, rejectObservation, EventTarget, MessageEvent, Event, DOMException,
+        invoke, enqueue, cancelTask, tasks:() => tasks, pending, utf8Encode, URL,
+        dispatch:Function.prototype.call.bind(dispatchEvent), later:Promise.resolve()
+    });
+    expose(globalThis, ["WebSocket", "CloseEvent"], sockets);
+    installLocale(invoke, stringify, language, host.loadDateTime, deferred, expose);
     installMedia(Event, EventTarget);
     // SPA routers may reset the scroll position on Back and Forward.
     for (const key of ["scrollX","scrollY","pageXOffset","pageYOffset"])
@@ -3830,7 +3865,7 @@
         }
     });
     Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource,
-        MessageEvent, Worker, WebSocket, CloseEvent});
+        MessageEvent, Worker});
     const dispatch = (message, bytes) => {
         const event = parse(message);
         if (event.type === "ready") {

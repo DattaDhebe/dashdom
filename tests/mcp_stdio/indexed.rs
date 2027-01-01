@@ -38,6 +38,112 @@ async fn check(script: &str, expected: Value) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn indexed_and_socket_globals_keep_page_overrides_when_siblings_are_read() {
+    check(
+        r#"
+        const names = ["IDBFactory", "IDBRequest", "IDBOpenDBRequest", "IDBVersionChangeEvent",
+            "IDBDatabase", "IDBTransaction", "IDBObjectStore", "WebSocket", "CloseEvent"];
+        const visible = key => {
+            const d = Object.getOwnPropertyDescriptor(window, key);
+            return d?.configurable && d.enumerable;
+        };
+        const db = Object.getOwnPropertyDescriptor(window, "indexedDB");
+        const flags = [names.every(visible), db.configurable, db.enumerable,
+            Reflect.set(window, "indexedDB", null)];
+        const replacement = function PageFactory() {};
+        window.IDBFactory = replacement;
+        delete window.IDBDatabase;
+        window.WebSocket = replacement;
+        const factory = window.indexedDB;
+        const close = new CloseEvent("close", {code:1000});
+        done([flags, factory.cmp(1, 2), factory.constructor !== replacement,
+            IDBFactory === replacement, visible("IDBFactory"), "IDBDatabase" in window,
+            WebSocket === replacement, visible("WebSocket"), close.code, close instanceof Event,
+            delete window.indexedDB, typeof IDBRequest, "indexedDB" in window]);
+        "#,
+        json!([
+            [true, true, false, false],
+            -1,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            1000,
+            true,
+            true,
+            "function",
+            false
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn indexed_and_socket_first_reads_in_a_promise_preserve_turns_and_identity() {
+    check(
+        r#"
+        const order = [];
+        Promise.resolve().then(() => {
+            order.push("enter");
+            // Page replacements during the first read must not become permanent
+            // serialization or event delivery hooks for later browser tasks.
+            const {parse, stringify} = JSON, dispatch = EventTarget.prototype.dispatchEvent;
+            let hooks = 0;
+            JSON.parse = (...args) => { hooks++; return parse(...args); };
+            JSON.stringify = (...args) => { hooks++; return stringify(...args); };
+            EventTarget.prototype.dispatchEvent = function(e) { hooks++; return dispatch.call(this,e); };
+            const factory = indexedDB, Factory = IDBFactory, Request = IDBRequest;
+            const Close = CloseEvent, Socket = WebSocket;
+            JSON.parse = parse;
+            JSON.stringify = stringify;
+            EventTarget.prototype.dispatchEvent = dispatch;
+            const socket = new Socket("/cancelled");
+            socket.onclose = e => order.push(e instanceof Close && e.code === 1006 ? "close" : "bad");
+            socket.close();
+            const open = factory.open("turns");
+            open.onupgradeneeded = () => {
+                order.push("upgrade");
+                open.result.createObjectStore("items").put({name:"saved"}, 1);
+            };
+            open.onsuccess = () => {
+                const db = open.result, tx = db.transaction("items");
+                const items = tx.objectStore("items");
+                queueMicrotask(() => {
+                    const read = items.get(1);
+                    read.onsuccess = () => order.push(read.result.name);
+                });
+                tx.oncomplete = () => {
+                    db.close();
+                    done([order, hooks, factory === indexedDB, Factory === IDBFactory,
+                        factory instanceof Factory, open instanceof Request, Request === IDBRequest,
+                        socket instanceof WebSocket, Socket === WebSocket, Close === CloseEvent,
+                        failure(() => items.get(1))]);
+                };
+            };
+            order.push("leave");
+        });
+        queueMicrotask(() => order.push("queued"));
+        "#,
+        json!([
+            ["enter", "leave", "queued", "close", "upgrade", "saved"],
+            0,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            "TransactionInactiveError"
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn indexed_async_upgrade_cloning_and_readback() {
     check(
         r#"

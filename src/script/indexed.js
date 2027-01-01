@@ -1,9 +1,9 @@
-// Installed privately alongside web.js. The host keeps committed snapshots
+// Installed privately on first use. The host keeps committed snapshots
 // for this browser session and origin. Transactions work on a copy.
-platform => {
+(platform, builtins) => {
     "use strict";
-    const {invoke, enqueue, Event, EventTarget, DOMException, turn} = platform;
-    const {parse, stringify} = JSON;
+    const {invoke, enqueue, Event, EventTarget, DOMException, turn, copyRecord, dispatch} = platform;
+    const {parse, stringify, Map, Set, WeakMap, define, entries, tag} = builtins;
     const secret = {}, slots = new WeakMap();
     const problem = name => new DOMException(name, name);
     function fail(name) { throw problem(name); }
@@ -46,8 +46,6 @@ platform => {
         return a < b ? -1 : a > b ? 1 : 0;
     }
 
-    const copyRecord = makeCopyRecord(fail);
-
     class IDBVersionChangeEvent extends Event {
         constructor(type, options = {}) {
             super(type, options);
@@ -70,7 +68,6 @@ platform => {
         }
     }
     class IDBOpenDBRequest extends IDBRequest {}
-    const dispatch = EventTarget.prototype.dispatchEvent;
     function send(target, event) {
         try { return dispatch.call(target, event); }
         catch { return null; } // Uncaught request handler errors abort the transaction.
@@ -436,8 +433,7 @@ platform => {
     }
     const classes = {IDBFactory, IDBRequest, IDBOpenDBRequest, IDBVersionChangeEvent,
         IDBDatabase, IDBTransaction, IDBObjectStore};
-    for (const [name, cls] of Object.entries(classes))
-        Object.defineProperty(cls.prototype, Symbol.toStringTag, {value:name, configurable:true});
-    Object.assign(globalThis, classes);
-    Object.defineProperty(globalThis, "indexedDB", {value:new IDBFactory(secret), configurable:true});
+    for (const [name, cls] of entries(classes))
+        define(cls.prototype, tag, {value:name, configurable:true});
+    return {...classes, indexedDB:new IDBFactory(secret)};
 }
