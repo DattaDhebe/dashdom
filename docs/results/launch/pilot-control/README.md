@@ -95,6 +95,35 @@ python3 -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot
 python3 -B benchmarks/compat/test_pilot_examples.py -v
 ```
 
+## Counter source, separate first attempts
+
+On 1 January 2027 UTC, the same disconnected Linux guest ran the
+[pinned counter source](../pilot/REVIEW.md#three-possible-replacements-from-public-source).
+The target `#spanTarget` starts empty. A microtask sets its text to
+`0`. No click is needed or permitted. The first [three observations](counter.jsonl)
+yield **0/3 matched controls**. The earlier six checks are unchanged.
+
+| Engine | Before | After | Decision |
+| --- | --- | --- | --- |
+| DashDOM v2.1.1 | Empty | Empty | Miss |
+| Lightpanda 1.0.11 | Empty | 0 | Inputs differed |
+| Chromium 156 | Empty | 0 | Inputs differed |
+
+The source links a stylesheet. The loopback server supplied only the
+page and the inert control. Both reference browsers made an additional
+request that received a denial. The log records the denial without its
+URL. Even though both displayed the expected number, the requests prevent
+an equivalent comparison. No timing or live-site credit follows.
+
+To repeat on an isolated Linux x64 guest, put the unchanged file from
+the pinned upstream revision in `sources/bennadel.github.io.html`. The
+driver requires the recorded digest. Use a fresh output path.
+
+```sh
+python3 -B benchmarks/compat/pilot_examples.py --counter --sources sources --host "$HOST_DESCRIPTION" --dashdom "$DASHDOM" --lightpanda "$LIGHTPANDA" --chromium "$CHROME" --out counter-new.jsonl
+python3 -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot-control/counter.jsonl
+```
+
 ## Replay offline
 
 ```sh
