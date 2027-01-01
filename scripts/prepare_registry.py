@@ -36,13 +36,20 @@ def record_digest(data):
 
 
 def python_candidate(wheel, path):
-    """Add the description type missing from the signed GitHub wheels.
-
-    Keep these new, unsigned files separate. Preserve every native payload,
-    client, permission and timestamp and recompute RECORD for the metadata.
-    """
+    """Copy verified wheels intact. Only v2.1.1 needs an unsigned metadata repair."""
     record = f"{DIST}.dist-info/RECORD"
     metadata = f"{DIST}.dist-info/METADATA"
+    header, separator, text = wheel.read(metadata).partition(b"\n\n")
+    require(separator and text.strip(), "Missing wheel description")
+    types = BytesParser().parsebytes(header).get_all("Description-Content-Type", [])
+    if types or VERSION != "2.1.1":
+        require(types == ["text/plain"], "Expected exactly one text/plain wheel description type")
+        with open(wheel.filename, "rb") as source, path.open("xb") as output:
+            shutil.copyfileobj(source, output)
+        return
+
+    # Preserve every native payload, client, permission and timestamp.
+    # The v2.1.1 review copy needs a fresh RECORD for its changed METADATA.
     lines = []
     with ZipFile(path, "x") as output:
         for item in wheel.infolist():
@@ -50,9 +57,6 @@ def python_candidate(wheel, path):
                 continue
             data = wheel.read(item)
             if item.filename == metadata:
-                header, separator, text = data.partition(b"\n\n")
-                require(separator and text and b"Description-Content-Type:" not in header,
-                        "Recheck the wheel description before preparing a new release")
                 data = header + b"\nDescription-Content-Type: text/plain" + separator + text
             output.writestr(copy(item), data)
             lines.append(f"{item.filename},{record_digest(data)},{len(data)}\n")
@@ -198,7 +202,7 @@ def prepare(downloads, crate, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("downloads", type=Path, help="Local v2.1.1 release files")
+    parser.add_argument("downloads", type=Path, help=f"Local v{VERSION} release files")
     parser.add_argument("crate", type=Path, help="Crate freshly packaged from the matching tag")
     parser.add_argument("output", type=Path, help="New folder for local review only")
     args = parser.parse_args()

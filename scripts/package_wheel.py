@@ -5,6 +5,7 @@ from base64 import urlsafe_b64encode
 from hashlib import sha256
 from pathlib import Path
 import sys
+import tomllib
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,7 +45,16 @@ def build_wheel(output, platform, binary, notices, license_text):
     path = output / f"{name}-{tag}.whl"
     # Earlier release assets were CLI-only. Preserve their archive layout
     # and metadata when replaying an older pinned installer workflow.
-    sdk = tuple(map(int, VERSION.split("."))) >= (1, 7, 0)
+    version = tuple(map(int, VERSION.split(".")))
+    sdk = version >= (1, 7, 0)
+    summary = "Standalone headless browser with a local MCP server and JSON CLI"
+    description_header = ""
+    if version > (2, 1, 1):
+        with (ROOT / "pyproject.toml").open("rb") as project:
+            summary = tomllib.load(project)["project"]["description"]
+        if not isinstance(summary, str) or not summary.strip() or not summary.isprintable():
+            raise ValueError("Expected a single-line project description")
+        description_header = "Description-Content-Type: text/plain\n"
     usage = "Run dashdom --help for CLI usage or dashdom mcp for local stdio.\n"
     if sdk:
         client = (ROOT / "integrations/clients/dashdom.py").read_text(encoding="utf-8").encode()
@@ -66,7 +76,8 @@ def build_wheel(output, platform, binary, notices, license_text):
         add(f"{info}/licenses/{NOTICES}", notices)
         add(f"{info}/METADATA", (
             f"Metadata-Version: 2.4\nName: dashdom\nVersion: {VERSION}\n"
-            "Summary: Standalone headless browser with a local MCP server and JSON CLI\n"
+            f"Summary: {summary}\n"
+            f"{description_header}"
             "License-Expression: MIT\nLicense-File: LICENSE\n"
             f"License-File: {NOTICES}\n"
             "Project-URL: Repository, https://github.com/DattaDhebe/dashdom\n\n"

@@ -95,6 +95,24 @@ or submissions were performed.
   source crate and registry candidates. Hashes of checkout files can vary
   with line endings. The reviewed artifacts remain local.
 
+## Wheel metadata follow-up
+
+On 2 January 2027, rebuilding all five v2.1.1 wheels from the verified
+native archives reproduced the [GitHub files](../../v2.1.1/packages.json)
+byte for byte. The five repaired review copies matched the original
+[candidate digests](candidates.json) and passed Twine 7.0.0 strict checks.
+
+For releases after v2.1.1, the [wheel builder](../../../../scripts/package_wheel.py)
+reads the summary from `pyproject.toml` and declares the plain-text
+description when it creates the wheel. The review script copies these
+wheels unchanged and rejects missing, duplicate or unexpected description
+types. Only v2.1.1 uses the repair step.
+
+All five platform tags passed `twine check --strict` in a simulated
+2.1.2 build with placeholder executables. The [offline tests](../../../../scripts/test_prepare_registry.py)
+also check that staging preserves the wheel bytes. These fixtures test
+packaging only. Native installs still need verification for each release.
+
 ## Repeat locally
 
 Use a complete checkout with the annotated v2.1.1 tag. Download the
@@ -107,6 +125,7 @@ output directories. From PowerShell at the repository root run
 
 ```powershell
 python -B scripts/check_release.py target/publish-v211/downloads target/publish-v211/release.json docs/results/v2.1.1/hosted.json target/publish-v211/registry.json --check docs/results/v2.1.1/packages.json
+python -B scripts/test_package_wheel.py -v
 python -B scripts/test_prepare_registry.py -v
 $stage = "$PWD\target\launch-registry"
 if ((git rev-parse "v2.1.1^{commit}") -ne "48b2e6520eba4cff2086258fd8ef36a97d53e4e4") { throw "Wrong source" }
