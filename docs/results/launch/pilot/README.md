@@ -70,12 +70,16 @@ python -B benchmarks/compat/preflight_scripted.py ../pilot-drafts/01.json
    target to match after 300 ms of quiet, with no script issues, action
    or network policy failures. Save the sealed review and a digest of a
    host record covering hardware, operating system, engine binaries,
-   protocols and limits. Keep a separate dated copy of the registration.
+   protocols and limits. Copy the draft `host.json` into a fresh
+   `../pilot-run/` directory. Fill in the Linux x86_64 platform string,
+   CPU model, logical CPU count, hardware description and runtime version.
+   Verify engine hashes and protocols on the collector. Keep this file
+   beside the new registration. Retain a separate dated copy of both.
 
 ```sh
 python -B benchmarks/compat/review_tasks.py record ../pilot-reviews ../pilot-drafts/01-review.json
 # After all ten approved preflights, in a fresh study directory
-python -B benchmarks/compat/launch_pilot.py --register ../pilot-run/registration.json --reviews ../pilot-reviews --rehearsals ../pilot-rehearsals --host-record ../pilot-host.json
+python -B benchmarks/compat/launch_pilot.py --register ../pilot-run/registration.json --reviews ../pilot-reviews --rehearsals ../pilot-rehearsals --host-record ../pilot-run/host.json
 ```
 
 ## First attempts and remaining dependencies
@@ -93,7 +97,28 @@ interruption or a denied request, never silently rerun it.
 For a registered log, keep each schedule key and replace `status` and
 `reason` with the registration digest, UTC `start`, UTC `finish` and an
 `observation` in the [roster schema](../../../../benchmarks/compat/ROSTER.md#first-attempt-evidence).
-Store the digest under `registration`. Score only in the new directory.
+Store the digest under `registration` and record `metrics` for the attempt
+in that same JSON line. Save all 30 rows as `raw.jsonl` in the new directory.
+
+* Use `null` for missing measurements. Keep the observation, including
+  a refusal, timeout or interruption. Do not fill gaps with other runs.
+* A complete measurement contains a Boolean `clean` shutdown flag,
+  `wall_ns` from before process creation through the answer,
+  `peak_tree_rss_bytes` and `memory_samples` from 5 ms process tree
+  sampling, `response_bytes` for the task replies and `mcp_calls`
+  (null for CDP). Keep the same startup and response boundaries as the
+  [loopback procedure](../protocol-three/).
+* Include `input_sha256` in each complete measurement. Use the roster's
+  canonical JSON digest of an ordered list of response body SHA-256
+  strings, document first, followed by scripts in request order. Hash
+  the bytes supplied to the worker. Keep raw page content private.
+
+The report retains each miss and its reason. It withholds **all** timing
+comparisons if any input varies across engines, any answer fails or any
+sample is incomplete. With all gates satisfied it derives cold median and
+p95, throughput, peak sampled memory, calls and bytes. The public plan
+allows one cold attempt per task. Warm measurements stay in the local
+suite to avoid repeat visits outside the review.
 
 ```sh
 python -B benchmarks/compat/launch_pilot.py --summarize ../pilot-run

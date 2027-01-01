@@ -89,6 +89,18 @@ class Evidence(unittest.TestCase):
         with patch.object(dashboard, "read", return_value=archived), self.assertRaisesRegex(ValueError, "protocol"):
             list(dashboard.protocol_rows())
 
+    def test_registered_pilot_suppresses_unmatched_timings(self):
+        from compat import launch_pilot, test_launch_pilot
+        marker, samples = test_launch_pilot.trial()
+        with patch.object(launch_pilot, "verify", return_value=launch_pilot.classify(samples, marker)):
+            rows = list(dashboard.pilot_rows())
+        self.assertTrue(all(row["measurements"]["n"] == 10 and "Cold median" in row["note"] for row in rows))
+        samples[-1]["observation"] = {"result": "timeout"}
+        with patch.object(launch_pilot, "verify", return_value=launch_pilot.classify(samples, marker)):
+            rows = list(dashboard.pilot_rows())
+        self.assertTrue(all("measurements" not in row and "timing withheld" in row["note"] for row in rows))
+        self.assertEqual(rows[-1]["failed"], 1)
+
     def test_missing_or_inconsistent_pilot(self):
         records = [r for r in self.rows if r["study"] == "pilot"]
         self.assertEqual(len(records), 3)

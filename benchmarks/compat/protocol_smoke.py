@@ -358,6 +358,15 @@ def validate_read(row, engine, idx, cold, stopped):
     return False
 
 
+def timing(group, engine):
+    """Summarize an already validated, fully correct set of equivalent reads."""
+    ms = sorted(row["wall_ns"] / 1e6 for row in group)
+    return dict(n=len(ms), median_ms=statistics.median(ms), p95_ms=ms[math.ceil(.95 * len(ms)) - 1],
+                tasks_per_active_s=1000 * len(ms) / sum(ms),
+                mcp_calls=None if engine == "chromium" else sum(row["mcp_calls"] for row in group),
+                response_bytes=sum(row["response_bytes"] for row in group))
+
+
 def summarize(records):
     rows = iter(records)
 
@@ -407,11 +416,7 @@ def summarize(records):
         rec["hello_bytes"] = sum(row["hello_bytes"] for row in ends[e])
         for kind in ("cold", "warm"):
             group = [row for row in items if (row["index"] % (warm + 1) == 0) == (kind == "cold")]
-            ms = sorted(r["wall_ns"] / 1e6 for r in group)
-            rec[kind] = dict(n=len(ms), median_ms=statistics.median(ms), p95_ms=ms[math.ceil(.95 * len(ms)) - 1],
-                             tasks_per_active_s=1000 * len(ms) / sum(ms),
-                             mcp_calls=None if e == "chromium" else sum(r["mcp_calls"] for r in group),
-                             response_bytes=sum(r["response_bytes"] for r in group))
+            rec[kind] = timing(group, e)
     return dict(schedule=meta, results=report)
 
 

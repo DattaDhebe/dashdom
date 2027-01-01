@@ -182,14 +182,20 @@ def pilot_rows():
     from compat.launch_pilot import PINS, verify
 
     report = verify(DATA / folder)
-    builds = {name: digest for name, _, digest in PINS.values()}
-    note = "Plan only · no attempts" if report["status"] == "planned" else "First attempts"
+    builds = {name: (key, digest) for key, (name, _, digest) in PINS.items()}
     for row in report["rows"]:
         require(row["total"] == 10, "pilot plan size changed")
+        engine, digest = builds[row["engine"]]
+        measured = report.get("cold", {}).get(engine)
+        note = "Plan only · no attempts" if report["status"] == "planned" else "First attempts · timing withheld"
+        if measured:
+            note = f'Cold median {measured["median_ms"]:.2f} ms · p95 {measured["p95_ms"]:.2f} ms'
         item = record("pilot", row["workload"], row["version"], row["channel"], row["date"],
                       row["platform"], row["total"], raw=folder + "raw.jsonl",
                       reproduce=GITHUB + "tree/main/docs/results/launch/pilot", engine=row["engine"],
-                      **{key: row[key] for key in COUNTS}, note=note, binary=builds[row["engine"]])
+                      **{key: row[key] for key in COUNTS}, note=note, binary=digest)
+        if measured:
+            item["measurements"] = measured
         yield dict(item, status=report["status"], public_corpus_credit=report["public_corpus_credit"],
                    plan_sha256=report["plan_sha256"])
 

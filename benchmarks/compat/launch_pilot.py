@@ -13,6 +13,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import preflight_scripted as probe
+import protocol_smoke as smoke
 import review_tasks
 import roster as r
 
@@ -64,6 +65,10 @@ def write(path, data):
 def drafts(folder):
     rows = candidates()
     folder.mkdir(parents=True, exist_ok=False)
+    engines = r.read(RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
+    write(folder / "host.json", dict(os=None, cpu=None, logical_cpus=None, host=None, runtime=None,
+                                    engines=engines, concurrency=1, deadline_s=80, sample_ms=5,
+                                    startup="fresh", quiet_ms=300))
     for i, row in enumerate(rows, 1):
         task = {k: v for k, v in row.items() if k != "id"}
         draft = review_tasks.template("scripted", "css")
@@ -82,7 +87,10 @@ def qualify(reviews, rehearsals):
     for i, row in enumerate(candidates(), 1):
         matched = by_site.get(row["site"], {}).copy()
         review = matched.pop("review_sha256", None)
-        r.require(review and r.digest(matched) == r.digest(row), "Review does not bind this task")
+        # Review notes store the task fields. Preflight also derives id from
+        # the validated URL, so compare both definitions in preflight form.
+        r.require(review and r.digest(probe.candidate(matched)) == r.digest(row),
+                  "Review does not bind this task")
         file = r.read(rehearsals / f"{i:02}.json")
         r.require(probe.inspect(row, file)["ready_for_review"], "Unverified script requirement")
         approved.append(dict(task_sha256=r.digest(row), review_sha256=review, rehearsal_sha256=r.digest(file)))
@@ -95,6 +103,46 @@ def timepoint(value):
     return moment
 
 
+def host_digest(host):
+    # Bind the machine and worker policy before any public attempts. Retain
+    # hardware details locally, and compare with the release pins on replay.
+    r.fields(host, ["os", "cpu", "logical_cpus", "host", "runtime", "engines", "concurrency",
+                    "deadline_s", "sample_ms", "startup", "quiet_ms"])
+    for key in ("os", "cpu", "host", "runtime"):
+        r.string(host[key])
+    r.require(host["os"].startswith("Linux-") and "x86_64" in host["os"]
+              and smoke.integer(host["logical_cpus"], 1) and host["startup"] == "fresh",
+              "Expected a Linux x64 host with fresh workers")
+    for key, value in (("concurrency", 1), ("deadline_s", 80), ("sample_ms", 5), ("quiet_ms", 300)):
+        r.require(r.number(host[key], value) == value, "Mixed pilot policy")
+    expected = r.read(RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
+    r.require(host["engines"] == expected and set(expected) == set(PINS)
+              and all(expected[e]["sha256"] == pin for e, (_, _, pin) in PINS.items()),
+              "Different engine, protocol or version")
+    return r.digest(host)
+
+
+def metrics(item, duration):
+    # The input digest covers document and script responses. Never store page
+    # contents here. A failed or incomplete measurement cannot earn a timing.
+    sample = item["metrics"]
+    if sample is None:
+        return False
+    r.fields(sample, ["input_sha256", "wall_ns", "peak_tree_rss_bytes", "memory_samples",
+                      "response_bytes", "mcp_calls", "clean"])
+    r.pin(sample["input_sha256"])
+    r.require(all(smoke.integer(sample[k]) for k in
+                  ("peak_tree_rss_bytes", "memory_samples", "response_bytes"))
+              and type(sample["clean"]) is bool and smoke.integer(sample["wall_ns"], 1)
+              and sample["wall_ns"] <= round(duration * 1e9) + 1000,
+              "Invalid counters or wall time outside attempt")
+    calls = sample["mcp_calls"]
+    r.require(calls is None if item["engine"] == "chromium" else smoke.integer(calls),
+              "Wrong protocol counters")
+    return bool(sample["clean"] and sample["memory_samples"] and sample["peak_tree_rss_bytes"]
+                and sample["response_bytes"] and calls != 0 and sample["wall_ns"] <= 80 * 10**9)
+
+
 def classify(attempts, registration=None):
     scheduled = list(schedule())
     tasks = candidates()
@@ -103,6 +151,10 @@ def classify(attempts, registration=None):
     last = None
     visit = {}
     day = DATE
+    measured = {e: [] for e in PINS}
+    inputs = {}
+    misses = []
+    withheld = set()
     if registration is not None:
         r.fields(registration, ["plan_sha256", "host_sha256", "reviews", "registered_at"])
         r.pin(registration["host_sha256"])
@@ -118,14 +170,15 @@ def classify(attempts, registration=None):
         for key in ("review_sha256", "rehearsal_sha256"):
             r.require(len({check[key] for check in registration["reviews"]}) == 10, "Repeated evidence")
     for expected, item in zip(scheduled, attempts, strict=True):
-        r.require(all(item[k] == v for k, v in expected.items()), "Duplicated, reordered or different task")
+        r.require(type(item.get("case")) is int and all(item.get(k) == v for k, v in expected.items()),
+                  "Duplicated, reordered or different task")
         e = expected["engine"]
         if registration is None:
             r.require(item == dict(expected, status="untested", reason="review_pending"),
                       "An unregistered plan cannot claim outcomes")
             counts[e]["untested"] += 1
             continue
-        r.fields(item, [*expected, "registration", "start", "finish", "observation"])
+        r.fields(item, [*expected, "registration", "start", "finish", "observation", "metrics"])
         r.require(item["registration"] == r.digest(registration), "Different registration")
         begin, end = timepoint(item["start"]), timepoint(item["finish"])
         case = expected["case"]
@@ -137,13 +190,32 @@ def classify(attempts, registration=None):
         state = {"pass": "correct", "denied": "unavailable", "unavailable": "unavailable",
                  "partial": "partial"}.get(outcome, "failed")
         counts[e][state] += 1
+        if outcome != "pass":
+            misses.append(dict(engine=e, case=case, reason=outcome))
+            withheld.add("incorrect_or_unavailable")
+        if not metrics(item, (end - begin).total_seconds()):
+            withheld.add("incomplete_measurements")
+        else:
+            sample = item["metrics"]
+            if inputs.setdefault(case, sample["input_sha256"]) != sample["input_sha256"]:
+                withheld.add("different_inputs")
+            measured[e].append(sample)
     rows = []
     for engine, (label, version, _) in PINS.items():
         totals = {k: counts[engine][k] for k in ("correct", "partial", "failed", "unavailable", "untested")}
         rows.append(dict(engine=label, version=version, channel="release" if engine == "dashdom" else "reference",
                          platform=HOST, date=day, workload="Scripted public pilot", total=10, **totals))
-    return dict(schema="scripted-pilot-v1", plan_sha256=PIN, public_corpus_credit=0,
-                status="planned" if registration is None else "first_attempts", rows=rows)
+    report = dict(schema="scripted-pilot-v1", plan_sha256=PIN, public_corpus_credit=0,
+                  status="planned" if registration is None else "first_attempts", rows=rows)
+    if registration is not None:
+        report.update(misses=misses, timing_withheld=sorted(withheld))
+        if not withheld:
+            report["cold"] = {
+                e: dict(smoke.timing(group, e),
+                        peak_tree_rss_bytes=max(x["peak_tree_rss_bytes"] for x in group))
+                for e, group in measured.items()
+            }
+    return report
 
 
 def derive(folder):
@@ -151,7 +223,11 @@ def derive(folder):
     r.require(len(raw) <= r.BOUND, "Oversize evidence")
     records = [json.loads(line, object_pairs_hook=r.unique) for line in raw.splitlines()]
     registration = folder / "registration.json"
-    return classify(records, r.read(registration) if registration.exists() else None)
+    if not registration.exists():
+        return classify(records)
+    marker = r.read(registration)
+    r.require(host_digest(r.read(folder / "host.json")) == marker["host_sha256"], "Host record changed")
+    return classify(records, marker)
 
 
 def verify(folder):
@@ -188,8 +264,10 @@ if __name__ == "__main__":
     elif args.register:
         if not (args.reviews and args.rehearsals and args.host_record):
             cli.error("--reviews, --rehearsals and --host-record are required")
+        if args.host_record.resolve() != (args.register.parent / "host.json").resolve():
+            cli.error("Keep host.json with the new registration for independent replay")
         registration = dict(plan_sha256=PIN, reviews=qualify(args.reviews, args.rehearsals),
-                            host_sha256=r.digest(r.read(args.host_record)), registered_at=probe.clock())
+                            host_sha256=host_digest(r.read(args.host_record)), registered_at=probe.clock())
         write(args.register, registration)
         print(r.digest(registration))
     elif args.summarize:

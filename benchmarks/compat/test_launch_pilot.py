@@ -10,10 +10,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import launch_pilot as p
 
 
+def fixture_host():
+    engines = p.r.read(p.RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
+    return dict(os="Linux-test-x86_64", cpu="test cpu", logical_cpus=2, host="unit test", runtime="3.13",
+                engines=engines, concurrency=1, deadline_s=80, sample_ms=5, startup="fresh", quiet_ms=300)
+
+
 def trial():
     tasks = p.candidates()
     now = datetime(2027, 1, 1, tzinfo=timezone.utc)
-    registration = dict(plan_sha256=p.PIN, host_sha256=p.r.digest("synthetic"),
+    registration = dict(plan_sha256=p.PIN, host_sha256=p.host_digest(fixture_host()),
                         registered_at=now.isoformat(), reviews=[])
     for task in tasks:
         registration["reviews"].append(dict(task_sha256=p.r.digest(task),
@@ -25,7 +31,10 @@ def trial():
         obs = dict(result="observed", http=200, documents=1, subrequests=task["subrequests"],
                    static_match=False, initialized=True, settled=True, script_issues=0, matches=1,
                    clicks=0, answer_sha256=p.r.text_digest(task["after"]))
-        rows.append(dict(key, registration=p.r.digest(registration), start=now.isoformat(),
+        sample = dict(input_sha256=p.r.digest(["fixture", task]), wall_ns=key["case"] * 10**8,
+                      peak_tree_rss_bytes=1048576, memory_samples=10, response_bytes=100,
+                      mcp_calls=None if key["engine"] == "chromium" else 2, clean=True)
+        rows.append(dict(key, registration=p.r.digest(registration), start=now.isoformat(), metrics=sample,
                          finish=(now + timedelta(seconds=3)).isoformat(), observation=obs))
         now += timedelta(seconds=8)
     return registration, rows
@@ -37,6 +46,12 @@ class Pilot(unittest.TestCase):
             out = Path(folder) / "questions"
             p.drafts(out)
             self.assertEqual(len(list(out.glob("*-review.json"))), 10)
+            template = p.r.read(out / "host.json")
+            with self.assertRaises(ValueError):
+                p.host_digest(template)
+            for field in ("os", "cpu", "logical_cpus", "host", "runtime"):
+                template[field] = fixture_host()[field]
+            self.assertEqual(p.host_digest(template), p.host_digest(fixture_host()))
             for path in out.glob("*-review.json"):
                 self.assertTrue(all(v is None for v in p.r.read(path)["review"].values()))
             with self.assertRaises(FileExistsError):
@@ -72,6 +87,48 @@ class Pilot(unittest.TestCase):
         self.assertEqual((summary["correct"], summary["partial"], summary["failed"],
                           summary["unavailable"], summary["total"]), (1, 1, 7, 1, 10))
 
+    def test_performance_requires_all_correct_matching_measured_inputs(self):
+        registration, records = trial()
+        report = p.classify(records, registration)
+        self.assertEqual(report["misses"], [])
+        self.assertEqual(report["cold"]["dashdom"], dict(n=10, median_ms=550, p95_ms=1000,
+                         tasks_per_active_s=10000 / 5500, mcp_calls=20, response_bytes=1000,
+                         peak_tree_rss_bytes=1048576))
+        self.assertIsNone(report["cold"]["chromium"]["mcp_calls"])
+        records[1]["metrics"]["input_sha256"] = p.r.digest("updated document")
+        self.assertNotIn("cold", p.classify(records, registration))
+        records[2]["observation"] = {"result": "denied"}
+        records[2]["metrics"] = None
+        report = p.classify(records, registration)
+        self.assertEqual(report["misses"], [dict(engine="dashdom", case=3, reason="denied")])
+        self.assertEqual(report["timing_withheld"], ["different_inputs", "incomplete_measurements",
+                                                     "incorrect_or_unavailable"])
+        self.assertNotIn("cold", report)
+        for field, value in (("response_bytes", True), ("mcp_calls", None), ("wall_ns", 4 * 10**9)):
+            marker, rows = trial()
+            rows[0]["metrics"][field] = value
+            with self.assertRaises(ValueError):
+                p.classify(rows, marker)
+
+    def test_registered_host_and_metric_replay(self):
+        marker, rows = trial()
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            p.write(out / "registration.json", marker)
+            p.write(out / "host.json", fixture_host())
+            (out / "raw.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+            p.write(out / "report.json", p.derive(out))
+            self.assertEqual(len(p.verify(out)["cold"]), 3)
+            host = fixture_host()
+            host["cpu"] = "changed"
+            (out / "host.json").write_text(json.dumps(host))
+            with self.assertRaisesRegex(ValueError, "Host record changed"):
+                p.derive(out)
+            for key, value in (("os", "Windows"), ("concurrency", True), ("quiet_ms", 1),
+                               ("engines", {}), ("startup", "warm")):
+                with self.assertRaises(ValueError):
+                    p.host_digest(dict(host, **{key: value}))
+
     def test_input_identity_order_and_pacing(self):
         registration, records = trial()
         self.assertEqual(p.classify(records, registration)["rows"][0]["correct"], 10)
@@ -84,6 +141,39 @@ class Pilot(unittest.TestCase):
             p.classify(records, registration)
         with self.assertRaises(ValueError):
             p.classify(records)
+
+    def test_review_round_trip_and_changed_task(self):
+        # Temporary records exercise the registration path without visiting a site.
+        fixture = p.r.read(p.RESULTS / "scripted-preflight/quotes.json")
+        _, attempts = trial()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            drafts, notes, runs = (root / x for x in ("drafts", "notes", "runs"))
+            p.drafts(drafts)
+            notes.mkdir()
+            runs.mkdir()
+            for i, row in enumerate(p.candidates(), 1):
+                path = drafts / f"{i:02}-review.json"
+                review = p.r.read(path)
+                review["review"] = dict(reviewed_on="2025-01-01", reviewer_ref="unit-test",
+                                        purpose="Test review seal", permission="No network",
+                                        control="Synthetic control", request_basis="Test input")
+                path.write_text(json.dumps(review), encoding="utf8")
+                sealed = p.review_tasks.record(notes, path)
+                for attempt in fixture["attempts"]:
+                    attempt["observation"] = attempts[i - 1]["observation"]
+                fixture["task_sha256"] = p.r.digest(row)
+                p.write(runs / f"{i:02}.json", fixture)
+            checked = p.qualify(notes, runs)
+            self.assertEqual([x["task_sha256"] for x in checked],
+                             [p.r.digest(row) for row in p.candidates()])
+            # A valid seal for a revised question cannot qualify the original.
+            (notes / (sealed["review_sha256"] + ".json")).unlink()
+            review["task"]["after"] = "Some other answer"
+            path.write_text(json.dumps(review), encoding="utf8")
+            p.review_tasks.record(notes, path)
+            with self.assertRaisesRegex(ValueError, "Review does not bind"):
+                p.qualify(notes, runs)
 
     def test_missing_reviews_do_not_qualify(self):
         with tempfile.TemporaryDirectory() as folder:
