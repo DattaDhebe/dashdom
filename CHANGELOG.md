@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Cargo source archive includes the browser's JavaScript modules
+  and the Rust static reader example. Linux CI builds the archive
+  offline to catch missing runtime files.
+
 - A document can now schedule work with `MessageChannel` and transfer
   local ports or ArrayBuffers. `structuredClone` preserves cycles, repeated
   references and shared views within a snapshot. The [five local cases](docs/results/message-channels/)
