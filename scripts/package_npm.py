@@ -120,11 +120,21 @@ def read_archives(dist: Path, version: str):
 
 
 def package(dist: Path, version: str) -> Path:
-    include_sdk = release_version(version) >= (1, 7, 0)
+    release = release_version(version)
+    include_sdk = release >= (1, 7, 0)
+    # Keep the package.json bytes from the tagged releases when replaying an archive.
+    if release < (0, 7, 0):
+        description = "Standalone headless browser with a JSON CLI and local MCP server"
+    elif release <= (2, 1, 1):
+        description = ("A fast, lightweight browser engine for automation, crawling and AI agents. "
+                       "JavaScript execution, no graphical rendering.")
+    else:
+        description = ("Run DashDOM locally from Node to extract a scripted page as JSON or Markdown, "
+                       "or start the browser over stdio MCP.")
     metadata = {
         "name": "dashdom",
         "version": version,
-        "description": "Run DashDOM locally from Node to extract a scripted page as JSON or Markdown, or start the browser over stdio MCP.",
+        "description": description,
         "mcpName": "io.github.DattaDhebe/dashdom",
         "license": "MIT",
         "repository": "github:DattaDhebe/dashdom",
@@ -148,7 +158,7 @@ def package(dist: Path, version: str) -> Path:
             add("index.mjs", SDK_ENTRY)
             for name in ("dashdom.mjs", "dashdom.d.mts"):
                 add(name, (ROOT / "integrations" / "clients" / name).read_text(encoding="utf-8").encode())
-        add("LICENSE", (ROOT / "LICENSE").read_bytes())
+        add("LICENSE", (ROOT / "LICENSE").read_text(encoding="utf-8").encode())
         add("README.md", b"# DashDOM\n\nRun dashdom --help for CLI usage or dashdom mcp for stdio.\n"
             b"Includes native builds for Linux (glibc) and macOS on x64/arm64 and Windows x64.\n")
         for platform, executable, notices in read_archives(dist, version):

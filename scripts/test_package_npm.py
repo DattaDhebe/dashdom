@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,6 +87,47 @@ class NpmPackageTests(unittest.TestCase):
         for platform in TARGETS:
             self.fixture(platform, version=version)
         return package(self.dist, version)
+
+    def test_descriptions_follow_the_release_and_preserve_package_contents(self):
+        original = "Standalone headless browser with a JSON CLI and local MCP server"
+        historical = ("A fast, lightweight browser engine for automation, crawling and AI agents. "
+                      "JavaScript execution, no graphical rendering.")
+        future = ("Run DashDOM locally from Node to extract a scripted page as JSON or Markdown, "
+                  "or start the browser over stdio MCP.")
+        for version, expected in (("0.6.0", original), ("0.7.0", historical),
+                                  ("2.1.1", historical), ("2.1.2", future)):
+            with self.subTest(version=version), tarfile.open(self.fixture_package(version)) as tar:
+                manifest = json.load(tar.extractfile("package/package.json"))
+                self.assertEqual(manifest["version"], version)
+                self.assertEqual(manifest["description"], expected)
+        with (tarfile.open(self.dist / "dashdom-2.1.1.tgz") as old,
+              tarfile.open(self.dist / "dashdom-2.1.2.tgz") as new):
+            self.assertEqual(len(new.getnames()), 17)
+            self.assertEqual(old.getnames(), new.getnames())
+            manifest = json.load(old.extractfile("package/package.json"))
+            manifest.update(version="2.1.2", description=future)
+            self.assertEqual(json.load(new.extractfile("package/package.json")), manifest)
+            for name in new.getnames():
+                self.assertEqual(old.getmember(name).mode, new.getmember(name).mode)
+                if name != "package/package.json":
+                    self.assertEqual(old.extractfile(name).read(), new.extractfile(name).read())
+
+    def test_license_checkout_newlines_do_not_change_the_archive(self):
+        version = "2.1.1"
+        reference = self.fixture_package(version).read_bytes()
+        clients = self.dist / "integrations/clients"
+        clients.mkdir(parents=True)
+        for name in ("dashdom.mjs", "dashdom.d.mts"):
+            shutil.copyfile(CLIENTS / name, clients / name)
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        with patch("package_npm.ROOT", self.dist):
+            for newline in ("\n", "\r\n"):
+                with self.subTest(newline=newline):
+                    (self.dist / "LICENSE").write_text(license_text, encoding="utf-8", newline=newline)
+                    path = package(self.dist, version)
+                    self.assertEqual(path.read_bytes(), reference)
+                    with tarfile.open(path) as tar:
+                        self.assertEqual(tar.extractfile("package/LICENSE").read(), license_text.encode())
 
     def test_pre_sdk_packages_remain_cli_only(self):
         for version in ("1.4.0", "1.6.9"):
