@@ -260,6 +260,55 @@ async fn rejected_module_evaluations_recover_only_on_request_without_reading_get
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_counts_only_rejections_still_unhandled_at_the_read() {
+    let scripts = r#"<script>
+        Promise.reject(Error("sensitive")).catch(() => {});
+        const later = Promise.reject("sensitive");
+        Promise.resolve().then(() => later.catch(() => {}));
+        const timer = Promise.reject("sensitive");
+        setTimeout(() => {
+            timer.catch(() => {});
+            document.querySelector("main").textContent = "Ready";
+            document.querySelector("main").id = "settled";
+        }, 1);
+    </script>"#;
+    let (handled, _) = read_until(scripts, true, 8, false, None, Some("#settled")).await;
+    recovered(&handled, 0, 0);
+
+    let unhandled = format!(
+        r#"{scripts}<script>
+            Promise.reject(Error("sensitive"));
+            Promise.resolve().then(() => {{ throw Error("sensitive"); }});
+        </script>"#
+    );
+    let (report, _) = read_until(&unhandled, true, 8, false, None, Some("#settled")).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None);
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 2);
+    let (normal, _) = read_until(&unhandled, false, 8, false, None, Some("#settled")).await;
+    assert_eq!(normal.pages[0].error, None);
+    assert!(normal.pages[0].script_issues.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_bounds_rejection_counts_without_spending_the_callback_budget() {
+    let scripts = r#"<script>
+        for (let i = 0; i < 70; i++) Promise.reject("sensitive");
+        setTimeout(() => {
+            document.querySelector("main").id = "ready";
+            throw Error("sensitive");
+        }, 1);
+    </script>"#;
+    let (report, _) = read_until(scripts, true, 8, false, None, Some("#ready")).await;
+    assert_eq!(report.pages[0].error, None);
+    assert_eq!(
+        report.pages[0].script_issues.as_ref().unwrap().exceptions,
+        64
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn top_level_await_rejections_are_counted_once_on_the_settling_turn() {
     let scripts = r#"
         <script type=module>

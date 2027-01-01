@@ -374,7 +374,10 @@ these counters also cover Fetch and XHR data sources. A refused request
 increments `blocked_sources`. A transport failure or HTTP status of 400
 or higher increments `failed_sources`, even if page code handles the error.
 Excluding one or more initial scripts by document policy adds one blocked
-source. A response with any of these issues is inconclusive for deciding
+source. The page's unhandled promise rejections still pending at the
+comparison read contribute to the exception count, up to 64 total.
+A catch registered before the read removes that rejection from the count.
+Worker realms remain separate. Any such issue is inconclusive for deciding
 whether the selected result needs JavaScript. v2.1.1 predates this change.
 
 For a missing or denied static import, DashDOM skips the entire dependent

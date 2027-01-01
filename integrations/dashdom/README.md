@@ -70,7 +70,8 @@ different URL, multiple matches and truncated text are inconclusive.
 The observed DOM can still change after the quiet interval. v2.1.1's
 crawl report does not expose every failed fetch or XHR handled by page
 code. The development build counts rejected fetches and XHR, HTTP errors
-and script exclusions by document policy in [comparison mode](../../docs/CRAWLING.md).
+and script exclusions by document policy, plus unhandled page promise
+rejections outstanding at extraction, in [comparison mode](../../docs/CRAWLING.md).
 If other evidence shows a blocked request or script failure,
 report **inconclusive** even when the text matched. Separate navigations
 can return different HTML. Without proof of equivalent input, report

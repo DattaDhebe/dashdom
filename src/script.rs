@@ -549,6 +549,18 @@ impl PageLoop {
         vm.set_interrupt_handler(Some(Box::new(move || {
             stop.is_cancelled() || Instant::now() >= clock.get()
         })));
+        if let Some(pending) = self.network.pending_rejections.clone() {
+            // QuickJS pairs each reported rejection with at most one later
+            // handled notification. Never retain a promise or inspect its reason.
+            vm.set_host_promise_rejection_tracker(Some(Box::new(move |_, _, _, handled| {
+                use std::sync::atomic::Ordering::Relaxed;
+                if handled {
+                    pending.fetch_sub(1, Relaxed);
+                } else {
+                    pending.fetch_add(1, Relaxed);
+                }
+            })));
+        }
         let context = Context::full(&vm).map_err(|_| "cannot create script context")?;
         let (url, script_base) = {
             let dom = self.state.dom.lock().unwrap();

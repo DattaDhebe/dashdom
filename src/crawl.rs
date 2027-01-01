@@ -552,6 +552,9 @@ async fn visit(
             .recover_scripts
             .then(|| Arc::new(std::sync::Mutex::new(ScriptIssues::default())));
         page_network.script_issues = issues.clone();
+        let pending_rejections =
+            (issues.is_some() && access.compares_static()).then(|| Arc::new(AtomicUsize::new(0)));
+        page_network.pending_rejections = pending_rejections.clone();
         if excluded {
             crate::script::SourceIssue::Blocked.record(&page_network);
         }
@@ -592,6 +595,17 @@ async fn visit(
                 // A late script can postpone load until after initialization.
                 // Collect its counters in the same turn as the extracted text.
                 page.script_issues = snapshot_issues();
+                // A catch can be installed in a later microtask or timer. Count only
+                // rejections still outstanding at the read, without consuming the
+                // recovery budget while the page is running.
+                if let (Some(counts), Some(pending)) =
+                    (&mut page.script_issues, &pending_rejections)
+                {
+                    counts.exceptions = counts
+                        .exceptions
+                        .saturating_add(pending.load(Ordering::Relaxed))
+                        .min(64);
+                }
                 if let Some(plan) = &access.button {
                     plan.check_route(dom)?;
                 }

@@ -204,7 +204,8 @@ class Workflow(unittest.TestCase):
     def test_caught_request_failures(self):
         if not DEVELOPMENT:
             self.skipTest("Requires development comparison diagnostics")
-        for code in (b"fetch('https://other.invalid/no').catch(()=>{})",
+        for code in (b"Promise.reject(Error('CANARY'))",
+                     b"fetch('https://other.invalid/no').catch(()=>{})",
                      b"fetch('/missing').catch(()=>{})",
                      b"const xhr=new XMLHttpRequest();xhr.open('GET','/missing');xhr.send()"):
             with self.subTest(code=code):
