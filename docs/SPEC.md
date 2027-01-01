@@ -1450,7 +1450,10 @@ strings, buffers, views and other blobs. Strings use UTF-8. The default
 `"transparent"` preserves line endings and `"native"` normalizes them for
 the host. `size` and `slice(start, end, type)` use byte offsets. Each call
 to `bytes()` or `arrayBuffer()` returns a fresh copy. `text()` decodes UTF-8
-and `stream()` creates a new stream with its own reader and cursor.
+and strips one leading byte order mark from the selected range. The
+8 MiB limit applies to both the input and the UTF-8 output after replacing
+invalid sequences. `stream()` creates a new stream with its own reader
+and cursor.
 
 `URL.createObjectURL(blob)` registers the bytes in the current document.
 Page `fetch` and asynchronous XHR can read that URL by GET without a

@@ -1,7 +1,7 @@
 //! Private body helpers. JS owns all buffers and the per-page blob registry.
 use crate::network::MAX_RESPONSE_BYTES;
 use ring::rand::{SecureRandom, SystemRandom};
-use rquickjs::{ArrayBuffer, Ctx, Exception, Function, Result};
+use rquickjs::{ArrayBuffer, Ctx, Exception, Function, Result, TypedArray};
 
 fn encode<'js>(ctx: Ctx<'js>, text: rquickjs::String<'js>) -> Result<ArrayBuffer<'js>> {
     let text = text.to_cstring()?.validate()?;
@@ -9,6 +9,19 @@ fn encode<'js>(ctx: Ctx<'js>, text: rquickjs::String<'js>) -> Result<ArrayBuffer
         return Err(Exception::throw_range(&ctx, "body size limit exceeded"));
     }
     ArrayBuffer::new_copy(ctx, text.as_bytes())
+}
+
+fn decode(ctx: Ctx<'_>, input: TypedArray<'_, u8>) -> Result<String> {
+    // SAFETY: these private byte views belong to the current QuickJS runtime.
+    // The synchronous decoder only borrows the view until it has produced
+    // owned Rust data. It cannot call JS, detach or resize the backing store.
+    // Construct JS exceptions only after the borrow ends.
+    let result = unsafe { input.as_bytes() }.map(crate::network::decode_body_view);
+    match result {
+        Some(Ok(text)) => Ok(text),
+        Some(Err(_)) => Err(Exception::throw_range(&ctx, "decoded body too large")),
+        None => Err(Exception::throw_type(&ctx, "detached body")),
+    }
 }
 
 fn blob_id(ctx: Ctx<'_>) -> Result<String> {
@@ -36,6 +49,7 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>, host: &Function<'js>, allowed: bool) 
         if cfg!(windows) { "\r\n" } else { "\n" },
     )?;
     host.set("blobId", Function::new(ctx.clone(), blob_id)?)?;
+    host.set("decodeBody", Function::new(ctx.clone(), decode)?)?;
     host.set("encodeBody", Function::new(ctx.clone(), encode)?)
 }
 

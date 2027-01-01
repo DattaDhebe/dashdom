@@ -1070,6 +1070,27 @@ fn decode_bounded(
             Err(error) => bytes = error.into_bytes(),
         }
     }
+    transcode_bounded(&bytes, encoding, limit)
+}
+
+/// Decode a complete in-memory body, without copying its backing buffer.
+/// Fetch and Blob consume one leading UTF-8 BOM, including on a subview.
+pub(crate) fn decode_body_view(bytes: &[u8]) -> Result<String, BrowserError> {
+    if bytes.len() > MAX_RESPONSE_BYTES {
+        return Err(BrowserError::ResponseTooLarge);
+    }
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    match std::str::from_utf8(bytes) {
+        Ok(text) => Ok(text.to_owned()),
+        Err(_) => transcode_bounded(bytes, UTF_8, MAX_RESPONSE_BYTES),
+    }
+}
+
+fn transcode_bounded(
+    bytes: &[u8],
+    encoding: &'static Encoding,
+    limit: usize,
+) -> Result<String, BrowserError> {
     // decode_to_string cannot reallocate. Leave room for a final code point
     // and enforce the byte limit even when decoding expands the input.
     let mut decoder = encoding.new_decoder_without_bom_handling();
@@ -1078,7 +1099,7 @@ fn decode_bounded(
         .ok_or(BrowserError::ResponseTooLarge)?
         .clamp(4, limit + 4);
     let mut decoded = String::with_capacity(capacity);
-    let (status, _, _) = decoder.decode_to_string(&bytes, &mut decoded, true);
+    let (status, _, _) = decoder.decode_to_string(bytes, &mut decoded, true);
     if matches!(status, CoderResult::OutputFull) || decoded.len() > limit {
         return Err(BrowserError::ResponseTooLarge);
     }
@@ -1426,6 +1447,25 @@ mod tests {
         assert!(jar
             .values(&Url::parse("https://sub.app.example.org/").unwrap(), false)
             .is_empty());
+    }
+
+    #[test]
+    fn body_decoding_limits_both_raw_and_expanded_bytes() {
+        let mut bytes = vec![b'a'; MAX_RESPONSE_BYTES + 1];
+        bytes[..3].copy_from_slice(b"\xef\xbb\xbf");
+        assert!(decode_body_view(&bytes).is_err());
+        assert_eq!(
+            decode_body_view(&bytes[..MAX_RESPONSE_BYTES])
+                .unwrap()
+                .len(),
+            MAX_RESPONSE_BYTES - 3
+        );
+        let invalid = vec![0xff; MAX_RESPONSE_BYTES / 3 + 1];
+        assert!(decode_body_view(&invalid).is_err());
+        assert_eq!(
+            decode_body_view(&invalid[1..]).unwrap().len(),
+            MAX_RESPONSE_BYTES / 3 * 3
+        );
     }
 
     fn document(bytes: &[u8], content_type: &str) -> String {

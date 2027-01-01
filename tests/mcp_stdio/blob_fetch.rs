@@ -111,6 +111,23 @@ async fn network_bytes_survive_text_replacement_bom_and_clone_consumption() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn whole_body_text_reads_only_the_view_and_strips_exactly_one_bom() {
+    let result = check(
+        &[r#"
+        const source=Uint8Array.of(88,239,187,191,239,187,191,65,0,255,89);
+        const slice=new Blob([source]).slice(1,-1);
+        const json=new Blob(['x\uFEFF{"n":1}!']).slice(1,-1);
+        return [await slice.text(), await new Response(slice).text(), await new Response(json).json()];
+        "#],
+        "",
+        None,
+    )
+    .await;
+    let expected = "\u{feff}A\0�";
+    assert_eq!(result, [json!([expected, expected, {"n": 1}])]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn both_transport_paths_keep_full_utf8_beyond_the_public_encoder_limit() {
     for tail in [vec![], vec![0, 255]] {
         let mut data = vec![b'a'; 65_535];

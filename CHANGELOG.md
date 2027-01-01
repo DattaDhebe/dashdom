@@ -9,7 +9,8 @@
 - Add [Blob and document-local object URLs](docs/SPEC.md#blobs-and-object-urls)
   with slicing, revocation and single-range GETs. The
   [binary timetable and ticket preview](docs/results/blob-reads/) now
-  pass alongside the text control.
+  pass alongside the text control. Large whole-body reads use the
+  native UTF-8 decoder within the existing page and byte limits.
 
 - Page scripts can inspect a limited set of response headers through
   Fetch and XMLHttpRequest. Both [Angular HTTP backends](docs/results/framework-clients/)

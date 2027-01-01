@@ -2473,9 +2473,6 @@
             let {need = 0, point = 0, low = 0x80, high = 0xbf, seen = false} = state.pending ?? {};
             state.pending = stream ? {seen} : null;
             const parts = [], points = [];
-            // Whole-body decoders additionally enforce the transport's
-            // decoded UTF-8 budget, across replacement characters and chunks.
-            let remaining = state.remaining;
             for (let i = 0; i < bytes.length; ++i) {
                 const byte = bytes[i];
                 if (need) {
@@ -2513,10 +2510,6 @@
                     seen = true;
                     if (!state.ignoreBOM && point === 0xfeff) continue;
                 }
-                if (remaining !== undefined) {
-                    remaining -= point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
-                    if (remaining < 0) throw refusal(new RangeError("decoded body too large"));
-                }
                 points.push(point);
                 if (points.length === 256) {
                     parts.push(String.fromCodePoint(...points));
@@ -2527,10 +2520,8 @@
                 state.pending = {need, point, low, high, seen};
             } else if (need) {
                 if (state.fatal) throw new TypeError("incomplete UTF-8");
-                if (remaining < 3) throw refusal(new RangeError("decoded body too large"));
                 points.push(0xfffd);
             }
-            state.remaining = remaining;
             parts.push(String.fromCodePoint(...points));
             return parts.join("");
         }
@@ -2570,22 +2561,11 @@
     // views for binary replies and Blob slices never escape by reference.
     const headerLists = makeHeaders(refusal);
     const responses = new WeakMap(), streams = new WeakMap(), readers = new WeakMap();
-    const bodyDecode = Function.prototype.call.bind(TextDecoder.prototype.decode);
     function decodeBody(body) {
         if (typeof body === "string")
             return body.startsWith("\uFEFF") ? body.slice(1) : body;
-        // Bound each decoder call exactly like public TextDecoder.decode.
-        // The stream state handles a scalar split across a chunk boundary.
-        const decoder = new TextDecoder(), output = [];
-        const size = body.length;
-        decoderState(decoder).remaining = 8 * 1024 * 1024;
-        for (let offset = 0; offset < size; offset += maxEncodeUnits) {
-            const count = Math.min(maxEncodeUnits, size - offset);
-            const chunk = blobs.view(body, offset, count);
-            const text = bodyDecode(decoder, chunk, {stream:offset + count < size});
-            output.push(text);
-        }
-        return output.join("");
+        try { return host.decodeBody(body); }
+        catch (error) { throw refusal(error); }
     }
     function bodyState(body, signal = null) {
         return {body, signal, used:false, offset:0, reader:null, error:undefined};

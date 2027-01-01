@@ -675,11 +675,15 @@ a lock preserves the cursor. No read starts another network request.
 
 The [Blob registry](../src/script/blob.js) belongs to one document.
 [Native helpers](../src/script/body.rs) supply random identifiers and
-bounded UTF-8 encoding. [Content policy](../src/content_policy.rs) checks
+bounded UTF-8 conversion. For a whole-body read, Rust borrows the exact
+byte range of the private view. The decoder enforces the size limit
+before and after UTF-8 replacement. The borrow ends before returning
+to QuickJS. Streaming `TextDecoder` keeps its own incremental state.
+[Content policy](../src/content_policy.rs) checks
 for explicit `blob:` permission in each applicable connection directive.
 A local GET captures the bytes before queuing a page task. Revocation
-removes the entry for future reads. Text XHR decodes these local bytes
-in QuickJS. Only fetch and XHR can read the registry. These reads generate
+removes the entry for future reads. Text XHR uses the same native decoder
+for local bytes. Only fetch and XHR can read the registry. These reads generate
 no network events. See [Blob API limits](SPEC.md#blobs-and-object-urls).
 
 ### Response metadata
