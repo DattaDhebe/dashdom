@@ -129,6 +129,7 @@ jobs:
           python -B benchmarks/compat/test_wpt_encoding.py
           python -B scripts/test_compare_builds.py
           python -B scripts/test_check_jquery.py
+          python -B scripts/test_check_jquery_ready.py
           python -B benchmarks/compat/test_import_meta.py
           python -B benchmarks/compat/test_event_stream.py
           python -B benchmarks/compat/test_dedicated_worker.py
@@ -460,6 +461,7 @@ jobs:
           done
           python -B scripts/check_frameworks.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_jquery.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_jquery_ready.py target/release/dashdom "$RUNNER_TEMP"
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
         run: python -B scripts/check_spa_builds.py target/release/dashdom --build

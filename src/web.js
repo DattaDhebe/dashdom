@@ -139,6 +139,9 @@
         ReferenceError.prototype, SyntaxError.prototype, RangeError.prototype,
         URIError.prototype, EvalError.prototype]));
     function listenerFailed(event, error) {
+        // A timer may dispatch a synthetic event. Its listener's exception
+        // must not become a recoverable timer error as it bubbles out.
+        if (inScheduledCallback && error && typeof error === "object") refusal(error);
         if (event !== readinessEvent || !recordException || !error ||
             !ordinaryError(prototypeOf(error)) || !recordException(error)) throw error;
     }
@@ -2245,10 +2248,22 @@
     function cancelTask(id) {
         if (pending.delete(id)) aborted.push(id);
     }
+    let inScheduledCallback = false, scheduledFailure = null;
+    function runScheduled(fn, args) {
+        if (!recordException) return fn(...args);
+        inScheduledCallback = true;
+        try { return fn(...args); }
+        catch (error) {
+            // Only an exception leaving this callback qualifies. Rust checks
+            // its native brand and import provenance before inspecting it.
+            scheduledFailure = error;
+            throw error;
+        } finally { inScheduledCallback = false; }
+    }
     function setTimeout(fn, delay, ...args) {
         if (typeof fn !== "function") throw new TypeError("expected function");
         delay = Math.min(2147483647,Math.max(0,Math.trunc(Number(delay) || 0)));
-        return enqueue({delay,cancellable:true}, () => fn(...args), true);
+        return enqueue({delay,cancellable:true}, () => runScheduled(fn, args), true);
     }
     function clearTimeout(id) {
         id = Number(id);
@@ -2434,7 +2449,7 @@
         const start = clock();
         const id = enqueue({delay:0, cancellable:true}, () => {
             idleCallbacks.delete(id);
-            callback(new IdleDeadline(timeout > 0 && clock() - start >= timeout));
+            runScheduled(callback, [new IdleDeadline(timeout > 0 && clock() - start >= timeout)]);
         });
         idleCallbacks.add(id);
         return id;
@@ -3289,13 +3304,16 @@
     if (recordException) {
         // Rust checks the native error brand before calling this private
         // predicate. RangeError also represents DOM and codec limits.
-        const ordinaryModuleError = Set.prototype.has.bind(new Set([
+        const ordinaryAsyncError = Set.prototype.has.bind(new Set([
             Error.prototype, TypeError.prototype, ReferenceError.prototype,
             URIError.prototype, EvalError.prototype
         ]));
         dispatch.markRefusal = refusal;
-        dispatch.recoverModule = error => !isRefusal(error) &&
-            ordinaryModuleError(prototypeOf(error)) && recordException(error);
+        dispatch.recoverAsync = (error, scheduled) => {
+            if (scheduled && scheduledFailure !== error) return false;
+            scheduledFailure = null;
+            return !isRefusal(error) && ordinaryAsyncError(prototypeOf(error)) && recordException(error);
+        };
     }
     return dispatch;
 }

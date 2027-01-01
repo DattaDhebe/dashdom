@@ -425,6 +425,11 @@ and Chrome both put three stops in the expected order and read the
 route after clicking a button. The previous build failed before the
 click in both versions. [See the supported HTML APIs](docs/SPEC.md#parsing-html-into-a-separate-document).
 
+When one jQuery ready handler threw an error, the crawler could still
+read “Route 24” from the other handler with [script recovery](docs/CRAWLING.md#partial-reads)
+enabled. Both [recovered answers](docs/results/jquery/#independent-ready-handlers)
+were partial. The default strict mode stopped on the error.
+
 ### Public reads with JavaScript
 
 The [development build bbfa588](docs/results/web-reads/#development-build-bbfa588)

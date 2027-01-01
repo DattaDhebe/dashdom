@@ -183,8 +183,16 @@ During [partial reads](CRAWLING.md#partial-reads), each root skipped for
 a missing or denied static source counts once, even on a cached refusal.
 For roots that link, the [page loop](../src/script.rs) removes a settled
 evaluation promise exactly once. A top-level `await` can settle it on a
-later turn. Classic scripts, module rejections and browser-generated
-startup listeners share a 64-exception allowance per page.
+later turn. Classic scripts, module rejections, browser-generated
+startup listeners and eligible scheduled callbacks share a 64-exception
+allowance per page.
+
+For a timer or idle callback, the development build removes the pending
+entry before invocation. The installer tracks an escaping error by
+identity, so the runtime can distinguish it from failures elsewhere in
+the same turn. After an eligible exception, the runtime drains pending
+microtasks and submits queued work once. [The jQuery replay](results/jquery/#independent-ready-handlers)
+checks the answer and the exception count together.
 
 The native runtime checks that a rejected value is a catchable error and
 excludes proxies. A private [installer closure](../src/web.js) checks its
@@ -194,7 +202,7 @@ reads a page-defined error name, message or stack. The
 loader rejections so a failed `await import()` cannot become an ordinary
 module exception. If the bridge cannot record a new entry after dropping
 resolved promises from its 64-entry buffer, it stops recovering module
-rejections for the page. See the
+rejections and scheduled callback errors for the page. See the
 [module rules](SPEC.md#javascript-modules) for eligible errors.
 
 The [dashboard](compatibility.html) reads one of six archived runs.

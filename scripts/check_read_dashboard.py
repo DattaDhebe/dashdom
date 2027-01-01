@@ -111,6 +111,15 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def failure_phase(row):
+    if row["result"] == "javascript" and type(row.get("static_match")) is bool:
+        if row.get("initialized") is True:
+            return "After initialization"
+        if row.get("initialized") is False:
+            return "During initialization"
+    return ""
+
+
 def check_ui(reports, chromium):
     from playwright.sync_api import sync_playwright
 
@@ -137,6 +146,9 @@ def check_ui(reports, chromium):
                     hosts = page.locator("#sites tr").evaluate_all(
                         "rows => rows.map(row => row.cells[0].firstChild.textContent)")
                     assert hosts == [row["id"] for row in report["cases"]]
+                    phases = page.locator("#sites tr").evaluate_all(
+                        """rows => rows.map(row => row.cells[3].querySelector(".failure-phase")?.textContent || "")""")
+                    assert phases == [failure_phase(row) for row in report["cases"]]
                     assert page.locator("#score").text_content() == f'{report["summary"]["matched"]}/100'
                     assert "clean" in page.locator("#score").get_attribute("aria-label")
                     stamp = page.locator("#stamp").text_content()
@@ -164,6 +176,16 @@ def check_ui(reports, chromium):
                             assert page.locator("#sites tr").count() == expected
                         else:
                             assert page.locator(f'#outcome option[value="{key}"]').count() == 0
+                    failures = [row for row in report["cases"] if row["result"] == "javascript"]
+                    if failures:
+                        page.select_option("#outcome", "javascript")
+                        assert page.locator("#sites tr").count() == len(failures)
+                        assert page.locator("#sites .failure-phase").all_text_contents() == [
+                            failure_phase(row) for row in failures if failure_phase(row)]
+                assert page.evaluate("""() => [
+                    {result:"javascript"}, {result:"javascript", initialized:false},
+                    {result:"javascript", static_match:true, initialized:null}
+                ].every(row => !failurePhase(row))""")
                 # A stale or changed download must never populate the score.
                 altered = dict(reports[LATEST], binary_sha256="0" * 64)
                 page.route(origin + f"results/web-reads/{LATEST}.json",

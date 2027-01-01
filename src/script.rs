@@ -465,7 +465,7 @@ impl PageLoop {
                 let dispatch = self.bind(&ctx, &url, &modules)?;
                 let recover = if modules.recovering() {
                     imports.register_marker(dispatch.get("markRefusal")?)?;
-                    Some(dispatch.get("recoverModule")?)
+                    Some(dispatch.get("recoverAsync")?)
                 } else {
                     None
                 };
@@ -904,7 +904,7 @@ struct ModuleJobs<'js> {
 }
 
 impl<'js> ModuleJobs<'js> {
-    fn recover_rejection(&self, reason: rquickjs::Value<'js>) -> bool {
+    fn recover_async_error(&self, reason: rquickjs::Value<'js>, scheduled: bool) -> bool {
         // The native brand check excludes proxies and prototype lookalikes
         // before the private installer inspects the direct prototype.
         self.recover.as_ref().is_some_and(|recover| {
@@ -912,7 +912,9 @@ impl<'js> ModuleJobs<'js> {
                 && !reason.is_uncatchable_error()
                 && !reason.is_proxy()
                 && !self.imports.rejected_import(&reason)
-                && recover.call::<_, bool>((reason,)).unwrap_or(false)
+                && recover
+                    .call::<_, bool>((reason, scheduled))
+                    .unwrap_or(false)
         })
     }
 }
@@ -1007,9 +1009,19 @@ fn dispatch_turn<'js>(
         }
         ctx.drain_jobs().map_err(|_| failure())?;
     }
-    let message: String = dispatch.call((event.to_string(),)).map_err(|_| failure())?;
-    if !message.is_empty() {
-        return Err(message);
+    match dispatch.call::<_, String>((event.to_string(),)) {
+        Ok(message) if !message.is_empty() => return Err(message),
+        Ok(_) => {}
+        Err(error)
+            if event["type"] == "task"
+                && modules.recovering()
+                && error.is_exception()
+                && jobs.recover_async_error(ctx.catch(), true) =>
+        {
+            // Drain jobs and flush effects queued before the throw exactly
+            // once. The failed callback is already off the pending list.
+        }
+        Err(_) => return Err(failure().into()),
     }
     ctx.drain_jobs().map_err(|_| failure())?;
     // DOMContentLoaded and chunk handlers may insert further scripts in a
@@ -1027,7 +1039,7 @@ fn dispatch_turn<'js>(
         if let Some(result) = jobs.pending[index].result::<()>() {
             jobs.pending.swap_remove(index);
             if let Err(error) = result {
-                if error.is_exception() && jobs.recover_rejection(ctx.catch()) {
+                if error.is_exception() && jobs.recover_async_error(ctx.catch(), false) {
                     continue;
                 }
                 return Err(format!("module script: {}", failure()));

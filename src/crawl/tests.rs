@@ -183,6 +183,59 @@ document.addEventListener("DOMContentLoaded", () => {
     main.id = "done";
 });
 </script>"#,
+                        "/scheduled-chain" => r#"200 OK
+
+<main>Wait</main><script>
+const log = [], main = document.querySelector("main");
+setTimeout(label => {
+    log.push(label);
+    queueMicrotask(() => log.push("promise"));
+    requestIdleCallback(deadline => {
+        if (deadline instanceof IdleDeadline) log.push("idle");
+        setTimeout(() => {
+            main.textContent = log.join(" ");
+            main.id = "done";
+        }, 0);
+        throw new ReferenceError("private callback detail");
+    });
+    const error = new TypeError("private callback detail");
+    for (const key of ["name", "message", "stack"])
+        Object.defineProperty(error, key, {get() { log.push("inspected"); return "private callback detail"; }});
+    throw error;
+}, 0, "timer");
+</script>"#,
+                        "/callback-64" | "/callback-65" => r#"200 OK
+
+<main>Wait</main><script>
+const count = location.pathname.endsWith("65") ? 64 : 63;
+for (let i = 0; i < count; ++i)
+    document.addEventListener("DOMContentLoaded", () => { throw new Error("private callback detail"); });
+setTimeout(() => {
+    const main = document.querySelector("main");
+    main.textContent = "Ready";
+    main.id = "done";
+    throw new Error("private callback detail");
+}, 0);
+</script>"#,
+                        "/callback-limit" | "/callback-quota" | "/callback-object" | "/callback-proxy" => r#"200 OK
+
+<main>Wait</main><script>
+setTimeout(() => {
+    document.querySelector("main").id = "done";
+    if (location.pathname.endsWith("limit")) throw new RangeError("private callback detail");
+    if (location.pathname.endsWith("quota")) localStorage.setItem("too-big", "x".repeat(131073));
+    if (location.pathname.endsWith("proxy")) throw new Proxy(new Error(), {});
+    throw Object.create(TypeError.prototype);
+}, 0);
+</script>"#,
+                        "/callback-import" => r#"200 OK
+
+<main>Wait</main><script>
+import("/private/asset.js").catch(reason => setTimeout(() => {
+    document.querySelector("main").id = "done";
+    throw reason;
+}, 0));
+</script>"#,
                         "/synthetic" => r#"200 OK
 
 <main>Wait</main><script>
@@ -428,6 +481,68 @@ async fn startup_listener_recovery_stops_after_64_exceptions() {
     assert_eq!(over.error, Some("javascript"));
     assert!(over.texts.is_none());
     assert_eq!(over.script_issues.unwrap().exceptions, 64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scheduled_recovery_flushes_prior_jobs_once_and_keeps_strict_reads_strict() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let strict = lifecycle_read(&site, "/scheduled-chain", false).await;
+    assert_eq!(strict.error, Some("javascript"));
+    assert!(strict.texts.is_none());
+    assert!(strict.script_issues.is_none());
+
+    let page = lifecycle_read(&site, "/scheduled-chain", true).await;
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.control.unwrap().texts, ["Wait"]);
+    assert_eq!(page.texts.unwrap(), ["timer promise idle"]);
+    let issues = page.script_issues.unwrap();
+    assert_eq!(issues.exceptions, 2);
+    assert_eq!((issues.blocked_sources, issues.failed_sources), (0, 0));
+    assert_eq!(
+        *site.requests.lock().unwrap(),
+        [
+            "/robots.txt",
+            "/scheduled-chain",
+            "/robots.txt",
+            "/scheduled-chain"
+        ]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scheduled_recovery_shares_the_page_exception_budget() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let page = lifecycle_read(&site, "/callback-64", true).await;
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.unwrap(), ["Ready"]);
+    assert_eq!(page.script_issues.unwrap().exceptions, 64);
+    let over = lifecycle_read(&site, "/callback-65", true).await;
+    assert_eq!(over.error, Some("javascript"));
+    assert!(over.texts.is_none());
+    assert_eq!(over.script_issues.unwrap().exceptions, 64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scheduled_recovery_excludes_limits_import_failures_and_error_lookalikes() {
+    let site = Site::new("200 OK\n\nUser-agent: *\nDisallow: /private\n").await;
+    for path in [
+        "/callback-limit",
+        "/callback-quota",
+        "/callback-object",
+        "/callback-proxy",
+        "/callback-import",
+    ] {
+        let page = lifecycle_read(&site, path, true).await;
+        assert_eq!(page.error, Some("javascript"), "{path} {page:?}");
+        assert!(page.texts.is_none());
+        assert_eq!(page.script_issues.unwrap().exceptions, 0, "{path}");
+    }
+    assert!(!site
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|path| path.starts_with("/private")));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

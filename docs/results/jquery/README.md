@@ -33,6 +33,30 @@ two versions of one local workflow. Neither adds public-site credit.
 cover the APIs used here. XML parsing, full document editing and the
 rest of the jQuery API have separate requirements.
 
+## Independent ready handlers
+
+A second [loopback test](../../../scripts/check_jquery_ready.py) registers
+two ready handlers. In the throwing case the first handler throws a
+`TypeError`. jQuery reports that error from a timer. The other handler
+changes “Wait” to “Route 24”. Without JavaScript the answer is absent.
+
+| jQuery | [bbfa588 with recovery](ready-before.json) | [Callback fix with recovery](ready-after.json) | Chrome 159 |
+| --- | --- | --- | --- |
+| 3.7.1 | Script error | Route 24, one exception | Route 24, one exception |
+| 4.0.0 | Script error | Route 24, one exception | Route 24, one exception |
+
+Both DashDOM builds stopped on the throwing case in strict mode. With
+the throw removed, both returned the answer in both modes. The two
+recovered answers count as **partial reads**. Each DashDOM attempt
+required three local GETs for robots.txt, the document and jQuery.
+Chrome requested the document and, with scripts enabled, the library.
+The test uses a 300 ms quiet interval to catch a delayed exception.
+
+This test isolates one way a page can fail after initialization. It
+cannot establish which scripts caused errors in the [public study](../web-reads/).
+The timing, memory and other checks below describe the earlier parser
+comparison. Each callback recording includes its own executable hash.
+
 ## Timing and memory
 
 We used the same Windows 11 machine and Rust 1.101.0 release profile in
@@ -74,6 +98,7 @@ Run the offline checks with Python 3.11 or later from the repository root.
 
 ```sh
 python -B scripts/test_check_jquery.py
+python -B scripts/test_check_jquery_ready.py
 python -B scripts/test_compare_builds.py
 python -B benchmarks/compat/test_mcp_reads.py
 python -B integrations/cdp/matrix/results.py docs/results/jquery/playwright.json --require-target
@@ -89,7 +114,8 @@ cargo build --locked --release
 mkdir -p target/framework-lab
 npm pack --ignore-scripts --pack-destination target/framework-lab jquery@3.7.1 jquery@4.0.0
 python -B scripts/check_jquery.py target/release/dashdom target/framework-lab
+python -B scripts/check_jquery_ready.py target/release/dashdom target/framework-lab
 ```
 
 Append `.exe` on Windows. For the Chrome control, install Playwright
-1.66.1 for Python and add `--chrome /path/to/chrome` to the last command.
+1.66.1 for Python and add `--chrome /path/to/chrome` to either command.

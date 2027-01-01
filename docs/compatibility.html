@@ -84,6 +84,8 @@ details p {max-width:78ch}
   td {display:flex; justify-content:space-between; gap:.5rem; border:0; padding:.3rem 0; text-align:right}
   td:first-child {display:block; text-align:left; font-size:1.05rem}
   td[data-label]::before {content:attr(data-label); font-size:.86rem; font-weight:400; color:var(--quiet); text-align:left}
+  td:last-child {display:grid; grid-template-columns:auto minmax(0,1fr); row-gap:0}
+  td:last-child small {grid-column:2}
 }
 @media(max-width:470px) {form {grid-template-columns:1fr} nav {font-size:.9rem} nav strong {width:100%}}
 </style>
@@ -127,6 +129,7 @@ details p {max-width:78ch}
     <p>Each task specifies a site, language, selector and expected phrase. DashDOM checks the first 100 matches after 300 ms of quiet. Missing pages, blocked requests and timeouts remain in the total. A dash means no measurement was available.</p>
     <p>Eligible scripts are candidates before loading. Some may fail or be blocked. A phrase present in the initial HTML can still be found without JavaScript. A match after scripts alone does not establish that an entire application works.</p>
     <p>The score counts clean matches. DashDOM found the phrase without recording a script issue. In recovery mode, a partial match found the phrase despite a blocked script, a failed load or an exception. Partial matches stay separate.</p>
+    <p>For script failures, the original HTML control records whether the tab finished initialization. “During initialization” means the tab failed to start. “After initialization” means it started, then failed before the read finished. Without a control, the phase stays unknown.</p>
     <p>Starting with v2.0.1 the runner also records failed module dependencies, delayed script failures and startup listener errors through the captured document revision. Earlier runs covered fewer issues.</p>
     <p>All runs kept the same 100 tasks. Each run fetched new responses. Website changes and network conditions can affect the results.</p>
     <p>The sample favors public information and documentation. It excludes login, checkout and other account actions. Local interaction tests are reported separately.</p>
@@ -179,6 +182,11 @@ const labels = {
 };
 const category = row => row.result === "matched" ? (row.static_match ? "static" : "dynamic") : row.result;
 const format = key => labels[key] || key.replaceAll("_"," ");
+function failurePhase(row) {
+  if (row.result !== "javascript" || typeof row.static_match !== "boolean" ||
+      typeof row.initialized !== "boolean") return "";
+  return row.initialized ? "After initialization" : "During initialization";
+}
 function add(parent, tag, text) {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -259,6 +267,8 @@ function draw(report) {
       const result = add(tr,"td",format(category(row)));
       result.dataset.label = "After JavaScript";
       result.className = row.result === "matched" ? "success" : "missed";
+      const phase = failurePhase(row);
+      if (phase) add(result,"small",phase).className = "failure-phase";
       if (row.http >= 300) add(result,"small","HTTP "+row.http);
       const issues = [[row.blocked_sources,"blocked"],[row.failed_sources,"failed loads"],
         [row.exceptions,"exceptions"]].filter(([count]) => count);

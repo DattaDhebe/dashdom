@@ -138,6 +138,18 @@ class ReadReports(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected build and CI run"):
             self.verify_copy("bbfa588")
 
+    def test_script_failure_phase_requires_a_recorded_html_control(self):
+        report = dashboard.validate(self.folder / "bbfa588.json", "recover")
+        phases = [dashboard.failure_phase(row) for row in report["cases"]]
+        self.assertEqual(phases.count("During initialization"), 5)
+        self.assertEqual(phases.count("After initialization"), 7)
+        self.assertEqual(phases.count(""), 88)
+        for row in (dict(result="javascript"), dict(result="javascript", initialized=False),
+                    dict(result="javascript", static_match=True, initialized=None),
+                    dict(result="timeout", static_match=False, initialized=False)):
+            with self.subTest(row=row):
+                self.assertEqual(dashboard.failure_phase(row), "")
+
     def test_recovery_runs_cannot_be_substituted(self):
         with self.assertRaises(ValueError):
             self.verify_copy(dashboard.LATEST)

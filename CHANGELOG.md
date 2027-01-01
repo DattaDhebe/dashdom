@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A crawl with `--javascript --recover-scripts` can now finish after
+  eligible timer and idle callback exceptions. The [jQuery ready test](docs/results/jquery/#independent-ready-handlers)
+  recovered both answers with one exception each. Strict reads still stop.
+- The [compatibility dashboard](https://dattadhebe.github.io/dashdom/compatibility.html)
+  shows when a reported JavaScript failure occurred if the run recorded
+  whether the page finished initialization.
 - Page scripts can parse HTML with `DOMParser`, create a separate HTML
   document and copy or move nodes into the page. `compareDocumentPosition`
   follows the current tree order. The [jQuery check](docs/results/jquery/)

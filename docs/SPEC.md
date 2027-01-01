@@ -941,7 +941,10 @@ entry module's evaluation promise once it settles, including after a
 top-level `await`. It can recover a native error with the direct prototype
 of `Error`, `TypeError`, `ReferenceError`, `URIError` or `EvalError`.
 Each recovered rejection adds one to `pages[].script_issues.exceptions`.
-Classic scripts, startup listeners and module evaluations share the
+The development build applies the same eligibility checks to errors
+escaping `setTimeout` and `requestIdleCallback` callbacks. It keeps
+queued work and never retries the failed callback. Classic scripts,
+startup listeners, module evaluations and these callbacks share the
 64-exception allowance. Treat any [script issue](CRAWLING.md#partial-reads)
 as evidence of a partial read.
 
@@ -952,7 +955,7 @@ rejections propagated directly from `import()`. Argument conversion
 can throw before the loader sees a request. A page can catch its own
 import failure. DashDOM tracks up to 64 pending or failed dynamic imports
 by identity to distinguish loader failures from independent errors.
-If that tracker fills and another entry is needed, further module errors
+If that tracker fills and another entry is needed, further module and callback errors
 stop the read. Invalid maps, wrong module MIME types, compile or link
 errors and exhausted execution limits remain fatal. A missing or
 denied static source follows the separate rule for skipping a dependent
