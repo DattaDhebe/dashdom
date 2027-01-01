@@ -45,6 +45,68 @@ const INITIAL_GC_BYTES: usize = 1024 * 1024;
 const MAX_TASKS: usize = 512;
 pub(crate) const DEFAULT_SCRIPT_LIMIT: usize = 64;
 
+// A page has no compositor. Coalesce a frame's callbacks on one wake-up
+// while still charging every registration to the usual task limits.
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+
+fn elapsed_ms(origin: Instant) -> f64 {
+    (origin.elapsed().as_micros() / 100) as f64 / 10.0
+}
+
+// Keep at most 32 callbacks on the page thread. Removing an entry frees
+// its slot immediately, even if a replacement arrives in the same turn.
+#[derive(Default)]
+struct Callbacks {
+    timers: Vec<(tokio::time::Instant, u32)>,
+    frames: Vec<u32>,
+    frame_deadline: Option<tokio::time::Instant>,
+}
+
+impl Callbacks {
+    fn len(&self) -> usize {
+        self.timers.len() + self.frames.len()
+    }
+
+    fn cancel(&mut self, ids: &[u32]) {
+        self.timers.retain(|(_, id)| !ids.contains(id));
+        self.frames.retain(|id| !ids.contains(id));
+        if self.frames.is_empty() {
+            self.frame_deadline = None;
+        }
+    }
+
+    fn schedule(&mut self, task: Task) {
+        let now = tokio::time::Instant::now();
+        if task.frame {
+            self.frame_deadline.get_or_insert(now + FRAME_INTERVAL);
+            self.frames.push(task.id);
+        } else {
+            let delay = task.delay.unwrap_or(0).min(i32::MAX as u64);
+            self.timers
+                .push((now + Duration::from_millis(delay), task.id));
+        }
+    }
+
+    async fn next(&mut self, origin: Instant) -> Value {
+        // A higher priority action can interrupt the sleep. Only dequeue
+        // after waking, and preserve registration order for equal deadlines.
+        if let Some((index, &(at, id))) = self.timers.iter().enumerate().min_by_key(|(_, t)| t.0) {
+            if self.frame_deadline.is_none_or(|frame| at <= frame) {
+                tokio::time::sleep_until(at).await;
+                self.timers.remove(index);
+                return json!({"type":"task","id":id});
+            }
+        }
+        if let Some(at) = self.frame_deadline {
+            tokio::time::sleep_until(at).await;
+            self.frame_deadline = None;
+            return json!({"type":"frame","ids":std::mem::take(&mut self.frames),
+                          "timestamp":elapsed_ms(origin)});
+        }
+        std::future::pending().await
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Stores {
     pub(crate) data: HashMap<String, [HashMap<String, String>; 2]>,
@@ -244,6 +306,8 @@ struct Effects {
 struct Task {
     id: u32,
     delay: Option<u64>,
+    #[serde(default)]
+    frame: bool,
     request: Option<Request>,
     classic: Option<String>,
     #[serde(default)]
@@ -461,8 +525,9 @@ impl PageLoop {
         };
         context.with(|ctx| {
             let imports = dynamic::Imports::install(&ctx, modules.clone());
+            let time_origin = Instant::now();
             let bindings = with_binding_budget(&deadline, &self.token, || {
-                let dispatch = self.bind(&ctx, &url, &modules)?;
+                let dispatch = self.bind(&ctx, &url, &modules, time_origin)?;
                 let recover = if modules.recovering() {
                     imports.register_marker(dispatch.get("markRefusal")?)?;
                     Some(dispatch.get("recoverAsync")?)
@@ -485,6 +550,7 @@ impl PageLoop {
             let mut workers = HashMap::<u32, mpsc::Sender<String>>::new();
             let mut sockets = HashMap::<u32, mpsc::Sender<SocketCommand>>::new();
             let mut cancellations = HashMap::<u32, CancellationToken>::new();
+            let mut callbacks = Callbacks::default();
             let mut budget = MAX_TASKS;
             // Network jobs run on Tokio. JS and its job queue stay on this thread.
             let _guard = handle.enter();
@@ -497,6 +563,7 @@ impl PageLoop {
             let mut turn = |event: Value,
                             initial: Vec<Source>,
                             tasks: &mut JoinSet<Value>,
+                            callbacks: &mut Callbacks,
                             revision: Option<u64>| {
                 // Static dependencies of lazy modules may need I/O. Compile
                 // them before locking the document for evaluation.
@@ -581,12 +648,13 @@ impl PageLoop {
                 result
                     .tasks
                     .retain(|task| !result.aborted.contains(&task.id));
+                callbacks.cancel(&result.aborted);
                 let scheduled = result
                     .tasks
                     .iter()
                     .filter(|t| t.worker_post.is_none() && t.socket_command.is_none())
                     .count();
-                if tasks.len() + requests.len() + scheduled > 32 {
+                if tasks.len() + callbacks.len() + requests.len() + scheduled > 32 {
                     return Err(String::from("too many pending tasks"));
                 }
                 let started = requests.len()
@@ -607,7 +675,7 @@ impl PageLoop {
                 for name in requests {
                     modules.schedule(name, tasks);
                 }
-                for task in result.tasks {
+                for mut task in result.tasks {
                     let id = task.id;
                     if let Some(command) = task.socket_command {
                         if let Some(sender) = sockets.get(&id) {
@@ -640,17 +708,23 @@ impl PageLoop {
                         modules.schedule_classic(id, src, tasks);
                         continue;
                     }
-                    let request = task.request.is_some();
+                    let Some(request) = task.request.take() else {
+                        if task.worker.is_some() || task.web_socket || task.event_source {
+                            return Err("missing task request".into());
+                        }
+                        callbacks.schedule(task);
+                        continue;
+                    };
                     let cancellable = task.cancellable;
                     let transport = if task.worker.is_some() {
-                        if !self.javascript || !workers.is_empty() || !request || !cancellable {
+                        if !self.javascript || !workers.is_empty() || !cancellable {
                             return Err("worker unavailable".into());
                         }
                         let (port, sender) = worker::Port::new(id, streams.clone());
                         workers.insert(id, sender);
                         Some(Transport::Worker(port))
                     } else if task.web_socket {
-                        if !self.javascript || !sockets.is_empty() || !request || !cancellable {
+                        if !self.javascript || !sockets.is_empty() || !cancellable {
                             return Err("socket unavailable".into());
                         }
                         let (socket, sender) =
@@ -661,7 +735,7 @@ impl PageLoop {
                         task.event_source
                             .then(|| Transport::Events(EventStream::new(id, streams.clone())))
                     };
-                    let job = task.run(self.network.clone(), url.clone(), transport);
+                    let job = task.run(request, self.network.clone(), url.clone(), transport);
                     if cancellable {
                         let token = CancellationToken::new();
                         cancellations.insert(id, token.clone());
@@ -670,22 +744,27 @@ impl PageLoop {
                             // pending request even if the response races abort.
                             match token.run_until_cancelled(job).await {
                                 Some(result) => result,
-                                None if request => json!({"type":"task","id":id,"error":"aborted"}),
-                                None => json!({"type":"task","id":id}),
+                                None => json!({"type":"task","id":id,"error":"aborted"}),
                             }
                         });
                     } else {
                         tasks.spawn(job);
                     }
                 }
-                activity.scheduled = !tasks.is_empty();
+                activity.scheduled = !tasks.is_empty() || callbacks.len() != 0;
                 self.state.changed.notify_waiters();
                 Ok(ActionResult {
                     navigation: result.navigation,
                     popup: result.popup,
                 })
             };
-            let first = turn(json!({"type":"ready"}), sources, &mut work, None);
+            let first = turn(
+                json!({"type":"ready"}),
+                sources,
+                &mut work,
+                &mut callbacks,
+                None,
+            );
             let failed = first.is_err();
             let _ = ready.send(first);
             if failed {
@@ -695,6 +774,7 @@ impl PageLoop {
             // block_on before entering QuickJS, including after a timer.
             enum Next {
                 Stop,
+                Callback(Value),
                 Stream(Value, oneshot::Sender<()>),
                 Action(Option<QueuedAction>),
                 Task(Option<Result<Value, tokio::task::JoinError>>),
@@ -707,13 +787,17 @@ impl PageLoop {
                         action = self.receive.recv() => Next::Action(action),
                         Some((event, ack)) = deliveries.recv() => Next::Stream(event, ack),
                         task = work.join_next(), if !work.is_empty() => Next::Task(task),
+                        event = callbacks.next(time_origin) => Next::Callback(event),
                     }
                 });
                 match next {
                     Next::Stop | Next::Action(None) => return Ok(()),
+                    Next::Callback(event) => {
+                        turn(event, Vec::new(), &mut work, &mut callbacks, None)?;
+                    }
                     Next::Stream(event, ack) => {
                         if !ack.is_closed() {
-                            turn(event, Vec::new(), &mut work, None)?;
+                            turn(event, Vec::new(), &mut work, &mut callbacks, None)?;
                             let _ = ack.send(());
                         }
                     }
@@ -723,10 +807,14 @@ impl PageLoop {
                             // module or network turn can run before dispatch.
                             let result = match action.resolve(&self.state) {
                                 Ok(_) if reply.is_closed() => continue,
-                                Ok((event, revision)) => {
-                                    turn(event, Vec::new(), &mut work, Some(revision))
-                                        .map_err(BrowserError::Script)
-                                }
+                                Ok((event, revision)) => turn(
+                                    event,
+                                    Vec::new(),
+                                    &mut work,
+                                    &mut callbacks,
+                                    Some(revision),
+                                )
+                                .map_err(BrowserError::Script),
                                 Err(error) => Err(error),
                             };
                             let _ = reply.send(result);
@@ -747,7 +835,7 @@ impl PageLoop {
                                 code,
                             });
                         }
-                        turn(message, sources, &mut work, None)?;
+                        turn(message, sources, &mut work, &mut callbacks, None)?;
                     }
                     Next::Task(_) => return Err("page task failed".into()),
                 }
@@ -760,6 +848,7 @@ impl PageLoop {
         ctx: &Ctx<'js>,
         url: &Url,
         modules: &modules::Modules,
+        time_origin: Instant,
     ) -> rquickjs::Result<Function<'js>> {
         let state = self.state.clone();
         let stores = self.stores.clone();
@@ -825,6 +914,10 @@ impl PageLoop {
         } else {
             None
         };
+        host.set(
+            "now",
+            Function::new(ctx.clone(), move || elapsed_ms(time_origin))?,
+        )?;
         let install = browser_installer(ctx, &self.token)?;
         let location = crate::document::location_fields(url);
         install.call((
@@ -1009,21 +1102,29 @@ fn dispatch_turn<'js>(
         }
         ctx.drain_jobs().map_err(|_| failure())?;
     }
-    match dispatch.call::<_, String>((event.to_string(),)) {
-        Ok(message) if !message.is_empty() => return Err(message),
-        Ok(_) => {}
-        Err(error)
-            if event["type"] == "task"
-                && modules.recovering()
-                && error.is_exception()
-                && jobs.recover_async_error(ctx.catch(), true) =>
-        {
-            // Drain jobs and flush effects queued before the throw exactly
-            // once. The failed callback is already off the pending list.
+    let deliver = |message: &Value| -> Result<(), String> {
+        match dispatch.call::<_, String>((message.to_string(),)) {
+            Ok(reply) if !reply.is_empty() => return Err(reply),
+            Ok(_) => {}
+            Err(error)
+                if message["type"] == "task"
+                    && modules.recovering()
+                    && error.is_exception()
+                    && jobs.recover_async_error(ctx.catch(), true) => {}
+            Err(_) => return Err(failure().into()),
         }
-        Err(_) => return Err(failure().into()),
+        ctx.drain_jobs().map_err(|_| failure().to_owned())
+    };
+    if event["type"] == "frame" {
+        // Snapshot order and time once. A callback or its microtasks can
+        // remove a later handle from the private pending map. New frame
+        // requests only reach the scheduler when this turn flushes.
+        for id in event["ids"].as_array().ok_or_else(failure)? {
+            deliver(&json!({"type":"task","id":id,"timestamp":event["timestamp"]}))?;
+        }
+    } else {
+        deliver(&event)?;
     }
-    ctx.drain_jobs().map_err(|_| failure())?;
     // DOMContentLoaded and chunk handlers may insert further scripts in a
     // microtask. Check load blockers only after running those jobs.
     if event["type"] == "ready" || event.get("classic").is_some() {
@@ -1062,49 +1163,49 @@ enum Transport {
 }
 
 impl Task {
-    async fn run(self, network: Arc<Network>, origin: Url, transport: Option<Transport>) -> Value {
+    async fn run(
+        self,
+        request: Request,
+        network: Arc<Network>,
+        origin: Url,
+        transport: Option<Transport>,
+    ) -> Value {
         let id = self.id;
-        if let Some(request) = self.request {
-            if let Some(Transport::Socket(socket)) = transport {
-                return match socket.run(&network, &origin, &request.url).await {
-                    Ok((code, reason)) => {
-                        json!({"type":"task","id":id,"status":101,"code":code,"reason":reason})
-                    }
-                    Err(()) => json!({"type":"task","id":id,"error":"socket unavailable"}),
-                };
-            }
-            if let Some(Transport::Worker(port)) = transport {
-                return if port
-                    .run(
-                        network,
-                        origin,
-                        request.url,
-                        self.worker.unwrap_or_default(),
-                    )
-                    .await
-                    .is_ok()
-                {
-                    json!({"type":"task","id":id,"status":200})
-                } else {
-                    json!({"type":"task","id":id,"error":"worker unavailable"})
-                };
-            }
-            if let Some(Transport::Events(stream)) = transport {
-                // An open or message turn keeps the request active. Only
-                // this terminal task (or cancellation) retires the request.
-                let _ = network.event_source(request, &origin, &stream).await;
-                return json!({"type":"task","id":id,"error":"event stream ended"});
-            }
-            match network.fetch(request, Some(&origin), self.xhr).await {
-                Ok((url, status, body)) => json!({
-                    "type":"task","id":id,"url":url.as_str(),"status":status,"body":body
-                }),
-                Err(error) => json!({"type":"task","id":id,"error":error.to_string()}),
-            }
-        } else {
-            let delay = self.delay.unwrap_or(0).min(i32::MAX as u64);
-            tokio::time::sleep(Duration::from_millis(delay)).await;
-            json!({"type":"task","id":id})
+        if let Some(Transport::Socket(socket)) = transport {
+            return match socket.run(&network, &origin, &request.url).await {
+                Ok((code, reason)) => {
+                    json!({"type":"task","id":id,"status":101,"code":code,"reason":reason})
+                }
+                Err(()) => json!({"type":"task","id":id,"error":"socket unavailable"}),
+            };
+        }
+        if let Some(Transport::Worker(port)) = transport {
+            return if port
+                .run(
+                    network,
+                    origin,
+                    request.url,
+                    self.worker.unwrap_or_default(),
+                )
+                .await
+                .is_ok()
+            {
+                json!({"type":"task","id":id,"status":200})
+            } else {
+                json!({"type":"task","id":id,"error":"worker unavailable"})
+            };
+        }
+        if let Some(Transport::Events(stream)) = transport {
+            // An open or message turn keeps the request active. Only
+            // this terminal task (or cancellation) retires the request.
+            let _ = network.event_source(request, &origin, &stream).await;
+            return json!({"type":"task","id":id,"error":"event stream ended"});
+        }
+        match network.fetch(request, Some(&origin), self.xhr).await {
+            Ok((url, status, body)) => json!({
+                "type":"task","id":id,"url":url.as_str(),"status":status,"body":body
+            }),
+            Err(error) => json!({"type":"task","id":id,"error":error.to_string()}),
         }
     }
 }

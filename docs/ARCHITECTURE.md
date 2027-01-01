@@ -187,7 +187,7 @@ later turn. Classic scripts, module rejections, browser-generated
 startup listeners and eligible scheduled callbacks share a 64-exception
 allowance per page.
 
-For a timer or idle callback, the development build removes the pending
+For a timer, frame or idle callback, the development build removes the pending
 entry before invocation. The installer tracks an escaping error by
 identity, so the runtime can distinguish it from failures elsewhere in
 the same turn. After an eligible exception, the runtime drains pending
@@ -435,7 +435,7 @@ current state before repeating an action that may have submitted a form.
    [content restrictions](../src/content_policy.rs). The HTML insertion
    context matters when a script replaces table cells or form content.
 3. [QuickJS](../src/script.rs) runs supported scripts and delivers events,
-   timers and network results to the [DOM bindings](../src/web.js).
+   timers, frame callbacks and network results to the [DOM bindings](../src/web.js).
    JavaScript can be disabled. The CDP client has no general-purpose
    JavaScript execution endpoint.
 4. [Locator records](../src/document/semantics/locators.rs) and
@@ -647,6 +647,22 @@ preserving JavaScript references. Comparing nodes follows the current
 tree order, even after a move. The [jQuery check](results/jquery/)
 reorders a list, inserts a parsed card and clicks its button. Code that
 inserts untrusted markup still needs to sanitize it.
+
+### Page callbacks
+
+In development builds the [page loop](../src/script.rs) waits for the
+earliest timer or frame alongside network results and client actions.
+Each page owns its deadlines. Clearing a timer releases its pending slot
+in the same turn. The [bindings](../src/web.js) map a repeating timer's
+stable public handle to a fresh task on each tick, so a callback or a
+promise it queues can stop the interval.
+
+Frame requests share one wake-up after about 16 ms. The page snapshots
+their IDs and reads its monotonic clock once. It checks each ID again
+before invocation and drains microtasks between callbacks. The entire
+batch shares one execution deadline. Each registration still counts
+toward the page's 32 pending slots and 512 total tasks. No frame draws
+pixels. Network idle tracks requests independently of scheduled work.
 
 ### JavaScript startup
 

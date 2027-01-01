@@ -367,7 +367,7 @@ partial read. The extracted text can be stale or incomplete.
 | --- | --- |
 | `blocked_sources` | Script loads refused by the origin, document, robots or request policy |
 | `failed_sources` | Missing or failed script loads, including a dynamically inserted classic script that reports a load error |
-| `exceptions` | Recovered classic script exceptions, module evaluation rejections, startup listener errors and eligible timer or idle callback errors |
+| `exceptions` | Recovered classic script exceptions, module evaluation rejections, startup listener errors and eligible timer, frame or idle callback errors |
 
 For a missing or denied static import, DashDOM skips the entire dependent
 module script. Three module tags sharing one missing file can count as
@@ -387,9 +387,11 @@ and `pageshow`, a failing listener can leave later handlers free to run.
 Listener order, one-shot removal and propagation rules still apply.
 
 In the development build, an ordinary error thrown directly from a
-`setTimeout` or `requestIdleCallback` callback can also leave the page
-readable. The failed callback ends. Pending microtasks and later work
-still run. A [jQuery ready handler](results/jquery/#independent-ready-handlers)
+`setTimeout`, `setInterval`, `requestAnimationFrame` or `requestIdleCallback`
+callback can also leave the page readable. Each recovered error counts
+once. Pending microtasks and later callbacks still run. An interval
+keeps ticking until cleared or the page reaches a limit. A
+[jQuery ready handler](results/jquery/#independent-ready-handlers)
 can therefore supply text even when another handler fails. Treat that
 answer as partial. These callbacks follow the module error rules below.
 Errors from a synthetic event listener inside the callback stay fatal.

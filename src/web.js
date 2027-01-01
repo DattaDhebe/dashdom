@@ -2238,10 +2238,10 @@
         return null;
     }
     const pending = new Map();
-    function enqueue(task, callback, timer = false) {
+    function enqueue(task, callback) {
         if (pending.size >= 128 || tasks.length >= 128) throw refusal(new Error("task limit exceeded"));
         task.id = ++next;
-        pending.set(next, {callback, timer});
+        pending.set(next, {callback, frame:task.frame === true});
         tasks.push(task);
         return next;
     }
@@ -2249,10 +2249,11 @@
         if (pending.delete(id)) aborted.push(id);
     }
     let inScheduledCallback = false, scheduledFailure = null;
-    function runScheduled(fn, args) {
-        if (!recordException) return fn(...args);
+    const applyCallback = Reflect.apply, pageWindow = globalThis;
+    function runScheduled(fn, args, receiver) {
+        if (!recordException) return applyCallback(fn, receiver, args);
         inScheduledCallback = true;
-        try { return fn(...args); }
+        try { return applyCallback(fn, receiver, args); }
         catch (error) {
             // Only an exception leaving this callback qualifies. Rust checks
             // its native brand and import provenance before inspecting it.
@@ -2260,14 +2261,64 @@
             throw error;
         } finally { inScheduledCallback = false; }
     }
-    function setTimeout(fn, delay, ...args) {
+    // A timer has one public handle. Each firing consumes a fresh task.
+    // Keep the mapping while the callback runs so it can clear itself.
+    let timers, timerLevel = 0;
+    function startTimer(fn, delay, args, repeat) {
         if (typeof fn !== "function") throw new TypeError("expected function");
-        delay = Math.min(2147483647,Math.max(0,Math.trunc(Number(delay) || 0)));
-        return enqueue({delay,cancellable:true}, () => runScheduled(fn, args), true);
+        delay = Math.max(0, +delay | 0);
+        let handle, depth = timerLevel + 1;
+        function arm() {
+            const wait = depth > 6 && delay < 4 ? 4 : delay;
+            return enqueue({delay:wait,cancellable:true}, fire);
+        }
+        function fire() {
+            timerLevel = depth;
+            if (!repeat) timers.delete(handle);
+            try { runScheduled(fn, args, pageWindow); }
+            finally {
+                if (repeat && timers.has(handle)) {
+                    ++depth;
+                    timers.set(handle, arm());
+                }
+            }
+        }
+        handle = arm();
+        (timers ??= new Map()).set(handle, handle);
+        return handle;
+    }
+    function setTimeout(fn, delay = 0, ...args) {
+        return startTimer(fn, delay, args, false);
+    }
+    function setInterval(fn, delay = 0, ...args) {
+        return startTimer(fn, delay, args, true);
     }
     function clearTimeout(id) {
-        id = Number(id);
-        if (pending.get(id)?.timer) cancelTask(id);
+        id = +id | 0;
+        const task = timers?.get(id);
+        if (task !== undefined) {
+            timers.delete(id);
+            cancelTask(task);
+        }
+    }
+    function clearInterval(id) { clearTimeout(id); }
+
+    // Frame delivery uses the same private, monotonic clock as performance.
+    const monotonicNow = host.now, timeOrigin = Date.now() - monotonicNow();
+    class Performance extends EventTarget {
+        constructor() { throw new TypeError("Illegal constructor"); }
+        get timeOrigin() { return timeOrigin; }
+        now() { return monotonicNow(); }
+        toJSON() { return {timeOrigin}; }
+    }
+    const performance = Object.setPrototypeOf(new EventTarget(), Performance.prototype);
+    function requestAnimationFrame(fn) {
+        if (typeof fn !== "function") throw new TypeError("expected function");
+        return enqueue({frame:true}, event => runScheduled(fn, [event.timestamp], pageWindow));
+    }
+    function cancelAnimationFrame(id) {
+        id = +id >>> 0;
+        if (pending.get(id)?.frame) cancelTask(id);
     }
     // At most three UTF-8 bytes per UTF-16 code unit, including lone
     // surrogates. A supplementary scalar consumes two units atomically.
@@ -3192,7 +3243,8 @@
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){}, getComputedStyle,
         Storage, fetch, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
-        setTimeout, clearTimeout, queueMicrotask, requestIdleCallback, cancelIdleCallback,
+        setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, requestIdleCallback, cancelIdleCallback,
+        requestAnimationFrame, cancelAnimationFrame, Performance, performance,
         IdleDeadline, PageTransitionEvent,
         // Keep values in the page realm. Never inspect or coerce an argument.
         console:{
@@ -3287,6 +3339,7 @@
             }
         } else if (event.type === "flush") {
             ++turn;
+            timerLevel = 0;
             const output = stringify({tasks,navigation,aborted,popup});
             tasks = [];
             aborted = [];

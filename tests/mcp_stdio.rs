@@ -32,6 +32,8 @@ mod multilingual;
 mod mutation_observers;
 #[path = "mcp_stdio/node_position.rs"]
 mod node_position;
+#[path = "mcp_stdio/scheduled_callbacks.rs"]
+mod scheduled_callbacks;
 #[path = "mcp_stdio/select.rs"]
 mod select;
 #[path = "mcp_stdio/shadow.rs"]

@@ -942,8 +942,9 @@ top-level `await`. It can recover a native error with the direct prototype
 of `Error`, `TypeError`, `ReferenceError`, `URIError` or `EvalError`.
 Each recovered rejection adds one to `pages[].script_issues.exceptions`.
 The development build applies the same eligibility checks to errors
-escaping `setTimeout` and `requestIdleCallback` callbacks. It keeps
-queued work and never retries the failed callback. Classic scripts,
+escaping `setTimeout`, `setInterval`, `requestAnimationFrame` and
+`requestIdleCallback` callbacks. It keeps queued work without retrying
+the failed invocation. A repeating timer can still fire again. Classic scripts,
 startup listeners, module evaluations and these callbacks share the
 64-exception allowance. Treat any [script issue](CRAWLING.md#partial-reads)
 as evidence of a partial read.
@@ -1273,7 +1274,7 @@ the complete example with different catalogs and both response orders.
   only the bytecode compiled from its own bundled browser API installer.
   Inline and same-origin external classic scripts execute in document order
   after parsing. The host drains promise jobs and `queueMicrotask` callbacks
-  and services one-shot timers, asynchronous GET/POST fetch and XHR, and
+  and services timers, frame callbacks, asynchronous GET/POST fetch and XHR, and
   client actions. Concurrent HTTP responses reenter the page independently.
   See [dynamically inserted scripts](#dynamically-inserted-classic-scripts)
   for route chunks. `--no-js` or
@@ -1311,6 +1312,28 @@ the complete example with different catalogs and both response orders.
   `load` with the document as target, then `pageshow` with `persisted` false.
   The document reports `visible` throughout. There is no background-tab
   simulation or page restoration from a back/forward cache.
+- **Page timers in development builds.** `setTimeout` and `setInterval`
+  take a function, a delay in milliseconds and optional arguments. The
+  callback receives the page window as its receiver. Either `clearTimeout`
+  or `clearInterval` cancels either type of timer. The interval keeps one
+  handle across ticks. A timer scheduled at nesting level greater than
+  five has a minimum delay of 4 ms. See the [HTML timer rules](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers).
+- **Frame callbacks in development builds.** `requestAnimationFrame(fn)`
+  queues a one-shot callback. DashDOM targets a 16 ms delay from the
+  first request in a batch. The callbacks share a timestamp and run in
+  registration order with microtasks between them. A request made during
+  delivery runs in a later batch. `cancelAnimationFrame(id)` can still
+  remove a later callback from the current batch. This covers the
+  [callback sequence](https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#animation-frames)
+  without layout, painting or display synchronization.
+  `performance.now()` uses the same monotonic page clock at 0.1 ms
+  resolution. `performance.timeOrigin` estimates the corresponding epoch
+  time in milliseconds when the page bindings start.
+- **Callback limits.** Each interval tick and frame request consumes one
+  of the page's 512 tasks. Canceling a timer or frame frees its pending
+  slot without refunding that task. The 32 pending slots are shared
+  with other work. A quiet network does not mean these callbacks have
+  finished. Wait for an element that indicates the answer is ready.
 - **Idle work.** `requestIdleCallback` queues a cancellable task for the
   next available turn. Its `IdleDeadline` reports up to 50 ms remaining,
   or zero after the requested timeout. `cancelIdleCallback` can remove a

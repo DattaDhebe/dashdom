@@ -183,6 +183,71 @@ document.addEventListener("DOMContentLoaded", () => {
     main.id = "done";
 });
 </script>"#,
+                        "/frame-error" => r#"200 OK
+
+<main>Wait</main><script>
+const log = [], main = document.querySelector("main");
+let stamp;
+requestAnimationFrame(time => {
+    stamp = time;
+    log.push("first");
+    Promise.resolve().then(() => {
+        log.push("microtask");
+        cancelAnimationFrame(unwanted);
+    });
+    throw new TypeError("private callback detail");
+});
+const unwanted = requestAnimationFrame(() => log.push("cancelled"));
+const last = requestAnimationFrame(time => {
+    log.push(time === stamp ? "same frame" : "late");
+    main.textContent = log.join(" ");
+    main.id = "done";
+});
+clearInterval(last);
+</script>"#,
+                        "/frame-32" | "/frame-33" => r#"200 OK
+
+<main>Wait</main><script>
+const count = location.pathname.endsWith("33") ? 33 : 32;
+let calls = 0;
+for (let i = 0; i < count; i++) requestAnimationFrame(() => {
+    if (++calls === count) {
+        const main = document.querySelector("main");
+        main.textContent = "Ran " + calls;
+        main.id = "done";
+    }
+});
+</script>"#,
+                        "/replace-timers" => r#"200 OK
+
+<main>Wait</main><script>
+const ids = Array.from({length:31}, () => setInterval(() => {}, 60000));
+requestAnimationFrame(() => {
+    ids.forEach(clearInterval);
+    const main = document.querySelector("main");
+    setTimeout(() => main.textContent = "Replaced", 0);
+    setTimeout(() => main.id = "done", 0);
+});
+</script>"#,
+                        "/tasks-512" | "/tasks-513" => r#"200 OK
+
+<main>Wait</main><script>
+// Sixteen firings and 31 cancelled registrations per tick cost 512 tasks.
+let ticks = 0;
+const id = setInterval(() => {
+    ++ticks;
+    const count = ticks === 16 && location.pathname.endsWith("513") ? 32 : 31;
+    for (let i = 0; i < count; i++) {
+        cancelAnimationFrame(requestAnimationFrame(() => { throw new Error("unexpected"); }));
+    }
+    if (ticks === 16) {
+        clearTimeout(id);
+        const main = document.querySelector("main");
+        main.textContent = "Ran " + ticks;
+        main.id = "done";
+    }
+}, 0);
+</script>"#,
                         "/scheduled-chain" => r#"200 OK
 
 <main>Wait</main><script>
@@ -481,6 +546,41 @@ async fn startup_listener_recovery_stops_after_64_exceptions() {
     assert_eq!(over.error, Some("javascript"));
     assert!(over.texts.is_none());
     assert_eq!(over.script_issues.unwrap().exceptions, 64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn frame_recovery_keeps_later_callbacks_and_honors_microtask_cancellation() {
+    let site = Site::new("404 Not Found\n\n").await;
+    let strict = lifecycle_read(&site, "/frame-error", false).await;
+    assert_eq!(strict.error, Some("javascript"));
+    assert!(strict.texts.is_none());
+
+    let page = lifecycle_read(&site, "/frame-error", true).await;
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.control.unwrap().texts, ["Wait"]);
+    assert_eq!(page.texts.unwrap(), ["first microtask same frame"]);
+    assert_eq!(page.script_issues.unwrap().exceptions, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn frame_batches_and_interval_ticks_obey_pending_and_total_task_limits() {
+    let site = Site::new("404 Not Found\n\n").await;
+    for (path, expected) in [
+        ("/frame-32", "Ran 32"),
+        ("/replace-timers", "Replaced"),
+        ("/tasks-512", "Ran 16"),
+    ] {
+        let page = lifecycle_read(&site, path, true).await;
+        assert_eq!(page.error, None, "{path} {page:?}");
+        assert_eq!(page.texts.unwrap(), [expected]);
+        assert_eq!(page.script_issues.unwrap().exceptions, 0);
+    }
+    for path in ["/frame-33", "/tasks-513"] {
+        let page = lifecycle_read(&site, path, true).await;
+        assert_eq!(page.error, Some("javascript"), "{path} {page:?}");
+        assert!(page.texts.is_none());
+        assert_eq!(page.script_issues.unwrap().exceptions, 0);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
