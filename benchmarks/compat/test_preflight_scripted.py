@@ -3,6 +3,7 @@ from contextlib import redirect_stdout
 import copy
 from datetime import datetime, timedelta, timezone
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -59,6 +60,34 @@ class RehearsalTests(unittest.TestCase):
         for update in (dict(documents=2), dict(before=None, button="Click"), dict(review_sha256=r.digest("x")),
                        dict(url="http://quotes.toscrape.com/js/"), dict(target_css=".a, .b")):
             self.assertRaises(ValueError, probe.candidate, dict(self.raw, **update))
+
+    def test_host_check_never_passes_a_task_or_writes_a_trial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = {engine: Path(tmp) / engine for engine in r.ENGINES}
+            for name, path in paths.items():
+                path.write_bytes(json.dumps(name).encode())
+            args = ["--check-host"] + [arg for name in paths for arg in ("--" + name, str(paths[name]))]
+            self.enterContext(patch.object(probe.sys, "platform", "linux"))
+            self.enterContext(patch.object(probe.os, "geteuid", create=True, return_value=1000))
+            self.enterContext(patch.object(probe, "identify", return_value=ENGINES))
+            live = self.enterContext(patch.object(probe, "live", side_effect=AssertionError))
+            invoke = self.enterContext(patch.object(collector, "invoke", return_value={"ready": True}))
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(probe.main(args), 0)
+            self.assertEqual(json.loads(out.getvalue()),
+                             dict(workers=ENGINES, study_visits=0, public_corpus_credit=0))
+            self.assertEqual([call.args[0] for call in invoke.call_args_list], list(r.ENGINES))
+            self.assertTrue(all(call.args[-1] is None for call in invoke.call_args_list))
+            self.assertEqual(set(Path(tmp).iterdir()), set(paths.values()))
+            for extra in ([str(TASK)], ["--live"], ["--output", "report.json"], ["--revision", REV]):
+                with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                    probe.main(args + extra)
+            live.assert_not_called()
+            self.assertEqual(invoke.call_count, 4)
+            invoke.return_value = {"result": "unavailable"}
+            with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                probe.main(args)
+            self.assertEqual(invoke.call_count, 5)
 
     def test_separate_report_first_attempt_pacing_and_privacy(self):
         report = self.run_trial()

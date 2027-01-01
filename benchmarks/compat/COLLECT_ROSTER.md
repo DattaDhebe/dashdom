@@ -9,6 +9,19 @@ of the read cohorts operates controls.
 
 ## Try one scripted task before registering the study
 
+Before any approved visit, a collector operator can check the four
+trusted executables and their normal isolation settings with **no study
+task**. Run as an unprivileged Linux user. The command checks hashes and
+versions before and after worker startup. It supplies no URL, does no
+robots check and refuses a task, output file or live run flag. Keep its
+output private. A successful host check supplies no permission or study
+credit and does not validate the separate three-engine pilot transport.
+
+```sh
+python -B benchmarks/compat/preflight_scripted.py --check-host \
+  --dashdom "$DASHDOM" --chrome "$CHROME" --edge "$EDGE" --firefox "$FIREFOX"
+```
+
 The [single-task preflight](preflight_scripted.py) uses the same
 collector and controls on one candidate page. It accepts the
 [scripted task fields](ROSTER.md) without a review digest. It rejects

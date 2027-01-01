@@ -84,12 +84,16 @@ def inspect(row, report):
                 public_corpus_credit=0)
 
 
-def rehearse(row, revision, engines, attempt, save):
-    report = dict(header(row, revision, engines), attempts=[])
-    # Check all four isolated workers before sending even the first robots request.
+def check_workers(attempt):
+    """Pass no task. The isolated workers stop before constructing a site transport."""
     for engine in r.ENGINES:
         if attempt(engine, None) != {"ready": True}:
             raise collector.PreflightError(f"{engine} isolation or version check failed")
+
+
+def rehearse(row, revision, engines, attempt, save):
+    report = dict(header(row, revision, engines), attempts=[])
+    check_workers(attempt)
     for engine in r.ENGINES:
         if report["attempts"]:
             time.sleep(60)
@@ -104,6 +108,33 @@ def rehearse(row, revision, engines, attempt, save):
     return report
 
 
+def prepare(paths):
+    engines = identify(paths)
+    pins = dict(engines=engines)
+    identities = collector.verify(pins, paths)
+
+    def attempt(engine, task):
+        executable = paths[engine]
+        require(collector.identity(executable) == identities[engine], "Executable changed")
+        result = collector.invoke(engine, executable, engines[engine]["version"], task)
+        require(collector.identity(executable) == identities[engine], "Executable changed")
+        return result
+
+    def recheck():
+        require(collector.verify(pins, paths) == identities, "Executable changed")
+
+    return engines, attempt, recheck
+
+
+def check_host(args):
+    require(sys.platform == "linux" and os.geteuid() != 0, "Requires non-root Linux")
+    paths = {engine: getattr(args, engine).resolve(strict=True) for engine in r.ENGINES}
+    engines, attempt, recheck = prepare(paths)
+    check_workers(attempt)
+    recheck()
+    return dict(workers=engines, public_corpus_credit=0, study_visits=0)
+
+
 def live(args, row):
     require(sys.platform == "linux" and os.geteuid() != 0, "Requires non-root Linux")
     import fcntl
@@ -113,19 +144,9 @@ def live(args, row):
     try:
         fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
         require(not path.is_symlink() and not path.exists(), "Output already exists")
-        engines = identify(paths)
-        pins = dict(engines=engines)
-        identities = collector.verify(pins, paths)
-
-        def attempt(engine, task):
-            executable = paths[engine]
-            require(collector.identity(executable) == identities[engine], "Executable changed")
-            result = collector.invoke(engine, executable, engines[engine]["version"], task)
-            require(collector.identity(executable) == identities[engine], "Executable changed")
-            return result
-
+        engines, attempt, recheck = prepare(paths)
         report = rehearse(row, args.revision, engines, attempt, lambda state: collector.persist(path, state))
-        require(collector.verify(pins, paths) == identities, "Executable changed")
+        recheck()
         saved = r.read(path)
         require(saved == report, "Saved trial differs")
         return saved
@@ -135,18 +156,25 @@ def live(args, row):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("task", type=Path)
+    parser.add_argument("task", type=Path, nargs="?")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", type=Path)
     mode.add_argument("--live", action="store_true")
+    mode.add_argument("--check-host", action="store_true", help="Test four isolated workers without a study URL")
     parser.add_argument("--revision")
     parser.add_argument("--output", type=Path)
     for engine in r.ENGINES:
         parser.add_argument("--" + engine, type=Path)
     args = parser.parse_args(argv)
     try:
-        opts = [args.output, args.revision, *(getattr(args, engine) for engine in r.ENGINES)]
-        require(all((value is not None) == args.live for value in opts), "Invalid live options")
+        paths = [getattr(args, engine) for engine in r.ENGINES]
+        if args.check_host:
+            require(all(paths) and args.task is None and args.output is None and args.revision is None,
+                    "Supply only the four browser paths for a host check")
+            print(json.dumps(check_host(args), sort_keys=True))
+            return 0
+        require(args.task and all((value is not None) == args.live for value in [args.output, args.revision, *paths]),
+                "Invalid task or live options")
         row = candidate(r.read(args.task))
         if not args.live and not args.check:
             print(json.dumps(dict(format=FORMAT, task_sha256=r.digest(row), public_corpus_credit=0)))
