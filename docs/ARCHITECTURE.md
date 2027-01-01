@@ -782,6 +782,14 @@ flowchart LR
     Light --> Agent[MCP and extraction]
 ```
 
+In the development bridge, an explicit [open-root locator request](SPEC.md#open-shadow-locators-in-development)
+also walks connected open trees. The worker caches encoded references for
+one page of results. A page-local key binds a shadow reference to the
+element, generation and full path of hosts. An action checks that path and
+the host state again. A keyboard edit resolves the current focus directly
+and pins the resulting revision. Cross-component moves invalidate earlier
+handles. This is a DOM boundary within a worker, separate from OS isolation.
+
 ### Custom element upgrades
 
 Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).

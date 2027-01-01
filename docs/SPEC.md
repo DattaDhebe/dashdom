@@ -193,6 +193,26 @@ When present, `text_runs` lists direct text runs for exact matching or
 is null if there are more than 64 runs. Simple fragment links can carry
 both a literal `attributes.href` and a `resolved_href`.
 
+#### Open shadow locators in development
+
+On a worker advertising `locator_shadow`, use
+`{"selector":"button","locator":true,"locator_shadow":true}` with
+`dashdom_extract`. Each CSS selector runs separately in the document
+and its connected open roots. Offset, revision and budgets apply to the
+whole scan. Closed roots, detached hosts and template contents stay out.
+The response adds `has_open_roots`. A shadow row names its nearest
+`shadow_host` and includes host ancestry. Optional `match_text` includes
+open-root descendants for text matching. Check `match_truncated` and
+`text_truncated` before drawing a conclusion. Ordinary `text` stays local
+to the element's own tree.
+
+Use `{"selector":"*","locator":true,"locator_focus":true,"locator_shadow":true}`
+to read only the URL, revision and `focused_ref` (null if unavailable).
+Omit `locator_shadow` to restrict focus to the document. Focus lookup
+rejects pagination, frame discovery, markup and attribute options. Pass
+both the opaque reference and revision when acting. Ordinary reads and
+targetless MCP edits retain their existing scope.
+
 #### Frame discovery and popup capture
 
 Enable `frame_sources` and `locator` on `dashdom_extract` with the exact

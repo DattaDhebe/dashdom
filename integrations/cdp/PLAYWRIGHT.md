@@ -8,9 +8,9 @@ WebSocket reads with scripts off.
 
 ## Version and scope
 
-This guide describes the **v1.4 development bridge**. Use the bridge and
+This guide describes the **development bridge after v2.1.1**. Use the bridge and
 worker from the same checkout with Playwright 1.66.1. See the
-[v1.3.0 guide](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/integrations/cdp/PLAYWRIGHT.md)
+[v2.1.1 guide](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/integrations/cdp/PLAYWRIGHT.md)
 for the previous release. For v1.1.0
 behavior, see its [bridge guide](https://github.com/DattaDhebe/dashdom/blob/v1.1.0/integrations/cdp/PLAYWRIGHT.md).
 That release already supports independent pages, history, selected locators
@@ -356,9 +356,18 @@ private content. [Locator reads](SELECTORS.md#live-text-and-markup) explain the
 limits on markup, attributes and edited values. The pointer handshake
 maps a temporary virtual point to the resolved control. Its coordinates
 have no visual meaning. CSS hit testing, independent mouse movement,
-forced clicks, dragging, shadow-tree traversal and arbitrary locator callbacks are
+forced clicks, dragging, closed-root traversal and arbitrary locator callbacks are
 outside this subset. Pin the client version above because Playwright's
 internal call format can change.
+
+## Open components in development
+
+The [paired checks and packaging instructions](../../docs/results/launch/playwright/)
+cover scripted and declarative open roots, control discovery, typing,
+filling, clicking, scoped XPath and post-removal reads. The [selector
+guide](SELECTORS.md) explains boundaries. Tab order stays within the
+current physical tree. Slotted layout, cross-root keyboard ordering and
+delegated focus remain open. The 20 checks are separate from the 117.
 
 ## Direct DashDOM operations
 

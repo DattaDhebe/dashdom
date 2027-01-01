@@ -12,10 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from matrix.run import HERE, VERSION, exercise
 
 
-async def run(binary, chromium):
-    if version("playwright") != VERSION:
-        raise RuntimeError(f"install playwright=={VERSION}")
-    expected = {
+def expectations(chromium):
+    return {
         "ready": "Ready",
         "declarative": "Weekend board",
         "text": 1,
@@ -38,6 +36,40 @@ async def run(binary, chromium):
         "detach": [1, 0, 0, 1],
         "large_focus": ["L", 1],
     }
+
+
+
+def page_digest():
+    return hashlib.sha256((HERE / "shadow.html").read_text(encoding="utf8").encode()).hexdigest()
+
+
+def replay():
+    root = HERE.parents[2] / "docs/results"
+    saved = root / "launch/playwright"
+    for name, reference, passed in [
+        ("before", root / "mixed-tabs/playwright.json", 4),
+        ("after", saved / "playwright.json", 20),
+        ("chrome", root / "playwright/chromium.json", 20),
+        ("consumer", saved / "playwright.json", 20),
+    ]:
+        report = json.loads((saved / (name + ".json")).read_bytes())
+        expected = expectations(name == "chrome")
+        clients = report["results"]
+        if (report["playwright"] != VERSION or report["engine"] != ("chromium" if name == "chrome" else "dashdom")
+                or report["binary_sha256"] != json.loads(reference.read_bytes())["binary_sha256"]
+                or report["page_sha256"] != page_digest() or set(clients) != {"python", "node"}
+                or report["defined"] != len(expected) or report["passed_in_both"] != passed
+                or any(row.keys() != expected.keys() or set(row.values()) - {"pass", "client-error", "fail"}
+                       for row in clients.values())
+                or sum(all(row[key] == "pass" for row in clients.values()) for key in expected) != passed):
+            raise ValueError(f"Invalid {name} shadow report")
+        print(f"{name} {passed}/{len(expected)} paired")
+
+
+async def run(binary, chromium):
+    if version("playwright") != VERSION:
+        raise RuntimeError(f"install playwright=={VERSION}")
+    expected = expectations(chromium)
     results = {}
     for client in ("python", "node"):
         try:
@@ -58,7 +90,7 @@ async def run(binary, chromium):
         digest = hashlib.file_digest(source, "sha256").hexdigest()
     print(json.dumps({
         "engine": "chromium" if chromium else "dashdom", "playwright": VERSION,
-        "binary_sha256": digest, "page_sha256": hashlib.sha256((HERE / "shadow.html").read_text(encoding="utf8").encode()).hexdigest(),
+        "binary_sha256": digest, "page_sha256": page_digest(),
         "results": results, "defined": len(expected), "passed_in_both": passed,
     }, indent=2))
     return int(passed != len(expected))
@@ -69,5 +101,8 @@ if __name__ == "__main__":
     engine = parser.add_mutually_exclusive_group(required=True)
     engine.add_argument("--dashdom", type=Path)
     engine.add_argument("--chrome", type=Path)
+    engine.add_argument("--replay", action="store_true")
     args = parser.parse_args()
+    if args.replay:
+        sys.exit(replay())
     sys.exit(asyncio.run(run((args.dashdom or args.chrome).resolve(strict=True), bool(args.chrome))))

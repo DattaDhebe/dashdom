@@ -224,6 +224,7 @@ jobs:
         run: |
           python -B scripts/test_measure_replies.py -v
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
+          python -B scripts/measure_replies.py --replay docs/results/launch/compact
       - run: cargo fmt --all -- --check
       - name: Avoid overlapping JavaScript worker deadlines on shared Windows and Intel Mac runners
         if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'
@@ -323,6 +324,7 @@ jobs:
           npm install --prefix target/playwright-matrix --ignore-scripts --no-audit --no-fund --no-save --no-package-lock @playwright/test@1.66.1
           export DASHDOM_PLAYWRIGHT_TEST="$PWD/target/playwright-matrix/node_modules/@playwright/test"
           python -B integrations/cdp/matrix/run.py target/release/dashdom --baseline docs/results/playwright/dashdom.json
+          python -B integrations/cdp/test_shadow.py --replay
           python -B integrations/cdp/test_shadow.py --dashdom target/release/dashdom
       - name: Verify Linux sandbox restrictions and isolated session state
         if: runner.os == 'Linux'
