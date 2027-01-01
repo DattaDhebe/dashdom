@@ -1086,6 +1086,54 @@ SVG parser modes throw `NotSupportedError`. Unknown MIME types throw
 `TypeError`. Full document editing and independent browsing contexts
 are outside this API.
 
+### Inline iframe documents
+
+Page scripts can use a connected HTML `iframe` with a missing or empty
+`src`, the literal `about:blank`, or an allowed `srcdoc`. DashDOM exposes
+`contentDocument` and a small `contentWindow` view. Use the child
+document to prepare a fragment and then copy it into the parent.
+
+```js
+const frame = document.createElement("iframe")
+frame.hidden = true
+document.body.append(frame)
+const child = frame.contentWindow.document
+child.open()
+child.write("<!doctype html><p>North ")
+child.writeln("08:25</p>")
+child.close()
+document.querySelector("output").append(document.importNode(child.querySelector("p"), true))
+frame.remove()
+```
+
+The [initial blank document](https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element)
+makes no request. It inherits the creator's base URL at insertion.
+`srcdoc` takes precedence over `src` and requires permission for the
+inherited origin under the parent frame policy. A child `base` element
+only affects that child. Views have a document, location with a read-only
+`href`, event listeners, `parent`, `top`, `self`, `window`, `frameElement`
+and `closed`. Removing the frame disconnects its view. Reattaching
+creates a new document.
+
+[Opening a child stream](https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#opening-the-input-stream)
+clears the child tree and listeners, keeps the document handle, sets
+`readyState` to `loading` and uses the parent URL without its fragment.
+A write to a closed stream opens it implicitly. Each write charges
+the cumulative markup and parsed nodes against the page's shared
+mutation budget. A split tag or character reference can span writes.
+Closing the stream completes parsing, fires `DOMContentLoaded` at
+`interactive` and dispatches load events at `complete`. A new stream
+or removal during those events stops delivery for the old stream.
+The parent waits for pending inline loads before its load event.
+
+**Limits.** Scripts and resource URLs in the child stay inert. The view
+has no separate JavaScript realm, navigation, cookie jar or nested frames.
+A sandbox, `credentialless`, `csp` attribute, denied inline source or a
+nonblank URL without `srcdoc` returns null for both getters. Child
+controls and text stay outside parent MCP reads until a page script
+moves or copies them. Complex parser reordering can replace child
+nodes. Stream opening on the top document after parsing is unsupported.
+
 ### Editing a live element
 
 Use `append()`, `prepend()` and `replaceChildren()` on elements to insert

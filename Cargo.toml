@@ -20,6 +20,7 @@ include = [
     "/src/script/dialog.js",
     "/src/script/headers.js",
     "/src/script/indexed.js",
+    "/src/script/inline_frames.js",
     "/src/script/locale.js",
     "/src/script/media.js",
     "/src/script/traversal.js",

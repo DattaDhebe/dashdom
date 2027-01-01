@@ -111,6 +111,8 @@ pub(crate) struct Dom {
     base: Option<(NodeId, Url)>,
     // Skip subtree scans on moves in documents that have never had a base.
     has_base_elements: bool,
+    // The script installer can skip the initial frame walk on ordinary pages.
+    pub(crate) has_inline_frames: bool,
     nodes: Vec<NodeId>,
     templates: tree::HostFragments,
     shadows: tree::HostFragments,
@@ -157,6 +159,7 @@ impl Dom {
             html,
             base: None,
             has_base_elements: false,
+            has_inline_frames: false,
             nodes: Vec::new(),
             templates: Default::default(),
             shadows: Default::default(),
@@ -184,6 +187,7 @@ impl Dom {
         dom.html.select(&INTERACTIVE).for_each(&mut index);
         for el in dom.html.root_element().descendent_elements() {
             index(el);
+            dom.has_inline_frames |= Self::is_inline_frame(el);
             if el.value().name() == "base" {
                 dom.has_base_elements = true;
                 if dom.base.is_none() && Self::is_base(&el) {
@@ -746,7 +750,8 @@ impl Dom {
                 let other = key.parse().map_err(|_| "invalid node handle")?;
                 return Ok(json!(self.document_position(index, other)?));
             }
-            "customCandidates" => return self.custom_candidates(index, key == "children", value),
+            "customCandidates" => return self.element_candidates(index, key == "children", value),
+            "frameCandidates" => return self.element_candidates(index, false, "iframe"),
             "query" | "all" | "byId" | "byTag" | "byClass" => {
                 return self.query_nodes(index, op, key);
             }
@@ -820,6 +825,8 @@ impl Dom {
         let id = *self.nodes.get(index as usize).ok_or("unknown node")?;
         let current = self.html.tree.get(id).unwrap();
         match op {
+            "frameDocument" => return self.frame_document(id),
+            "frameWrite" => return self.frame_write(id, key, value),
             "owner" => {
                 return Ok(json!(self
                     .auxiliary_owner(id)

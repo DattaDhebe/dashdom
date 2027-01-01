@@ -174,6 +174,7 @@ python -B scripts/check_angular_http.py target/release/dashdom
 python -B scripts/check_lit.py target/release/dashdom target/framework-lab
 python -B scripts/check_blob_reads.py target/release/dashdom
 python -B scripts/check_date_reads.py target/release/dashdom
+python -B scripts/check_frame_reads.py target/release/dashdom
 python -B scripts/check_locale_matrix.py target/release/dashdom
 ```
 
@@ -184,6 +185,13 @@ test a client-side update and history change. All four apps check event
 order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
+
+The [inline frame checks](../scripts/check_frame_reads.py) load each
+fixture twice on loopback. The first read must see a placeholder with
+scripts disabled. A second read must return the correct data, including
+the change after a click in the preview. Each task fails on an unexpected
+request. Use the browser comparison flags below to run the same fixtures
+in Chrome, Edge, Firefox and WebKit.
 
 The [date checks](../scripts/check_date_reads.py) test a UTC control,
 a daylight saving transition, Tokyo dates and a click that changes the

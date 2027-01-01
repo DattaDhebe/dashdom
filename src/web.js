@@ -14,16 +14,25 @@
     }
     let address = parse(locationJSON);
     const mutationTargets = new Map(), customDefinitions = new Map();
+    let frameSeen = false;
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "") {
         key = String(key);
         value = String(value);
-        const commit = mutationTargets.size && mutationOps.has(op) && planMutation(op, index, key, value);
+        const commit = mutationTargets.size && (mutationOps.has(op) || op === "frameWrite" && value !== "close")
+            && planMutation(op, index, key, value);
         const react = customDefinitions.size && mutationOps.has(op) && planReactions(op, index, key, value);
+        const parsedFrames = (op === "adjacent" || op === "setHtml") && /<iframe[\s/>]/i.test(op === "adjacent" ? value : key);
+        const frames = (frameSeen && mutationOps.has(op) || parsedFrames) &&
+            inlineFrames.plan(op, index, key, value, parsedFrames);
+        if (op === "frameWrite" && mutationTargets.size && (value === "write" || value === "finish"))
+            value += "Observed";
         const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw refusal(new Error(reply.error));
+        if (op === "frameWrite" && reply.result?.[2]) frameRecords(reply.result[2]);
         if (commit) commit();
+        if (frames) frames();
         if (react) react();
         return reply.result;
     }
@@ -212,8 +221,8 @@
             const entry = {current, target, related};
             path.push(entry);
             if (!(current instanceof Node)) break;
-            if (current === document) {
-                current = event.type === "load" ? null : globalThis;
+            if (current instanceof Document) {
+                current = event.type === "load" ? null : current.defaultView;
             } else if (shadowData.has(current)) {
                 const {host, mode} = shadowData.get(current);
                 const viaSlot = slots.pop();
@@ -268,7 +277,7 @@
             function deliver(index, capture) {
                 const {current, target, related} = path[index];
                 state.index = index;
-                event.target = state.documentLoad ? document : target;
+                event.target = state.documentLoad || target;
                 if (state.related) event.relatedTarget = related;
                 notify(current, event, capture, current === target ? 2 : capture ? 1 : 3, state);
             }
@@ -283,7 +292,7 @@
             } finally {
                 const end = path.at(-1);
                 const clear = shadowData.has(end?.current);
-                event.target = state.documentLoad ? document : clear ? null : end?.target ?? null;
+                event.target = state.documentLoad || (clear ? null : end?.target ?? null);
                 state.documentLoad = false;
                 if (state.related) event.relatedTarget = state.related = clear ? null : end?.related ?? null;
                 event.currentTarget = null;
@@ -419,10 +428,12 @@
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
                 tag === "template" ? HTMLTemplateElement : tag === "slot" ? HTMLSlotElement :
                 tag === "script" ? HTMLScriptElement :
+                tag === "iframe" ? HTMLIFrameElement :
                 tag === "dialog" ? HTMLDialogElement :
                 tag === "a" ? HTMLAnchorElement : tag === "area" ? HTMLAreaElement :
                 tag === "select" ? HTMLSelectElement : tag === "option" ? HTMLOptionElement : Element;
             const wrapper = new Wrapper(index, wrapping);
+            if (tag === "iframe") frameSeen = true;
             if (tag) localNames.set(wrapper, tag);
             else if (info) {
                 localNames.set(wrapper, info[0]);
@@ -513,18 +524,21 @@
         getElementsByClassName(classes) { return invoke("byClass", this[nodeId], classes).map(node); }
     }
     class TokenList {
-        constructor(element) { this.element = element; }
-        tokens() { return new Set(this.element.className.split(/\s+/).filter(Boolean)); }
+        constructor(element, attribute = "class") { this.element = element; this.attribute = attribute; }
+        get value() { return this.element.getAttribute(this.attribute) ?? ""; }
+        set value(text) { this.element.setAttribute(this.attribute, text); }
+        toString() { return this.value; }
+        tokens() { return new Set(this.value.split(/\s+/).filter(Boolean)); }
         contains(token) { return this.tokens().has(token); }
         add(...values) {
             const tokens = this.tokens();
             for (const value of values) tokens.add(value);
-            this.element.className = [...tokens].join(" ");
+            this.value = [...tokens].join(" ");
         }
         remove(...values) {
             const tokens = this.tokens();
             for (const value of values) tokens.delete(value);
-            this.element.className = [...tokens].join(" ");
+            this.value = [...tokens].join(" ");
         }
         toggle(token, force = !this.contains(token)) {
             if (force) this.add(token); else this.remove(token);
@@ -785,6 +799,23 @@
         };
     }
     function mutationChildren(parent) { return invoke("mutationChildren", parent[nodeId]).map(node); }
+    function frameRecords(records) {
+        const changes = [];
+        for (const [index, op, data] of records) {
+            const text = op === "text";
+            const child = text ? null : node(data);
+            const target = text ? node([index, 3]) : child.parentNode;
+            const type = text ? "characterData" : "childList";
+            const matches = interested(target, type);
+            if (!matches.size) continue;
+            if (text) changes.push({matches, old:data, fields:{target, type}});
+            else {
+                changes.push({matches, fields:{target, type, addedNodes:mutationList([child]),
+                    removedNodes:emptyNodes, previousSibling:child.previousSibling, nextSibling:null}});
+            }
+        }
+        if (changes.length) prepareRecords(changes)();
+    }
     function planMutation(op, index, key, value) {
         let target = nodes.get(index);
         if (!target) return;
@@ -819,7 +850,7 @@
             change(parent, interested(parent, "childList"), [], [target], target.previousSibling, target.nextSibling);
             return prepareRecords(changes);
         }
-        if (op === "setText" || op === "setHtml" || op === "adjacent") {
+        if (op === "setText" || op === "setHtml" || op === "adjacent" || op === "frameWrite") {
             if (op === "setHtml" && target instanceof HTMLTemplateElement) target = target.content;
             const anchor = target;
             if (op === "adjacent" && (key === "beforebegin" || key === "afterend")) target = anchor.parentNode;
@@ -835,8 +866,13 @@
             }
             return () => {
                 const all = mutationChildren(target);
-                change(target, matches, all.slice(prev ? all.indexOf(prev) + 1 : 0,
-                    next ? all.indexOf(next) : all.length), removed, prev, next);
+                if (op === "frameWrite") {
+                    const before = new Set(removed), after = new Set(all);
+                    change(target, matches, all.filter(n => !before.has(n)), removed.filter(n => !after.has(n)));
+                } else {
+                    change(target, matches, all.slice(prev ? all.indexOf(prev) + 1 : 0,
+                        next ? all.indexOf(next) : all.length), removed, prev, next);
+                }
                 prepareRecords(changes)();
             };
         }
@@ -1147,11 +1183,13 @@
             if (!this.dispatchEvent(new Event("click", {bubbles:true, cancelable:true, composed:true}))) {
                 if (changed) {
                     this.checked = checked;
-                    if (previous && onActivePage(previous)) previous.checked = true;
+                    if (previous && previous.isConnected && previous.ownerDocument === this.ownerDocument)
+                        previous.checked = true;
                 }
                 return;
             }
-            if (!onActivePage(this)) return;
+            const primary = onActivePage(this);
+            if (!primary && !(this.isConnected && documentInfo.get(this.ownerDocument)?.slot)) return;
             if (this.tagName === "LABEL" && !activatingLabels.has(this) && submissions === start && !navigation) {
                 // Resolve the current association after the cancellable label
                 // event. A handler may remove the control or change "for".
@@ -1159,10 +1197,15 @@
                 if (field && !invoke("fieldDisabled", field[nodeId])) {
                     activatingLabels.add(this);
                     try {
-                        field.focus();
-                        if (onActivePage(field) && labelControl(this) === field) field.click();
+                        if (primary) field.focus();
+                        if (field.isConnected && field.ownerDocument === this.ownerDocument &&
+                            labelControl(this) === field) field.click();
                     } finally { activatingLabels.delete(this); }
                 }
+            }
+            if (!primary) {
+                if (changed) emitInput(this);
+                return;
             }
             if (this.tagName === "A" && this.hasAttribute("href")) {
                 if (activation && this.getAttribute("target")?.toLowerCase() === "_blank") {
@@ -1511,11 +1554,6 @@
             key = String(key).toLowerCase();
             super.removeAttribute(key);
             if (key === "src") detachedScripts.delete(this);
-        }
-    }
-    class HTMLIFrameElement extends HTMLElement {
-        static [Symbol.hasInstance](node) {
-            return node instanceof HTMLElement && node.localName === "iframe";
         }
     }
     class HTMLOptionElement extends HTMLElement {
@@ -1994,9 +2032,11 @@
     let hasAuxiliary = false;
     const documentInfo = new WeakMap();
     function parsedDocument(source, kind) {
-        const [index, url, mode] = invoke("parseHTML", -1, source, kind);
+        return wrapDocument(invoke("parseHTML", -1, source, kind));
+    }
+    function wrapDocument([index, url, mode]) {
         const doc = new Document(index, wrapping);
-        documentInfo.set(doc, {url, mode});
+        documentInfo.set(doc, {__proto__:null, url, mode});
         nodes.set(index, doc);
         hasAuxiliary = true;
         return doc;
@@ -2038,27 +2078,32 @@
         get implementation() { return documentInfo.get(this).implementation ??= new DOMImplementation(wrapping); }
         get URL() { return this === document ? address.href : documentInfo.get(this).url; }
         get documentURI() { return this.URL; }
-        get location() { return null; }
+        get location() { return documentInfo.get(this).view?.location ?? null; }
         get contentType() { return "text/html"; }
         get characterSet() { return "UTF-8"; }
         get charset() { return this.characterSet; }
         get referrer() { return ""; }
         get currentScript() { return this === document ? node(currentScriptId) : null; }
+        open() {
+            if (this === document && parserBlocking) return this;
+            return inlineFrames.open(this);
+        }
+        close() { if (this !== document) inlineFrames.close(this); }
         write(...parts) {
-            if (this !== document) throw new DOMException("No insertion point", "InvalidStateError");
-            writeFragment(parts, false);
+            if (this === document) writeFragment(parts, false);
+            else inlineFrames.write(this, parts, false);
         }
         writeln(...parts) {
-            if (this !== document) throw new DOMException("No insertion point", "InvalidStateError");
-            writeFragment(parts, true);
+            if (this === document) writeFragment(parts, true);
+            else inlineFrames.write(this, parts, true);
         }
-        get defaultView() { return this === document ? globalThis : null; }
+        get defaultView() { return this === document ? globalThis : documentInfo.get(this).view ?? null; }
         get compatMode() { return this === document ? invoke("compatMode") : documentInfo.get(this).mode; }
         // With no layout, a quirks-mode body has no independent scroll box.
         get scrollingElement() { return this.compatMode === "BackCompat" ? this.body : this.documentElement; }
-        get readyState() { return this === document ? readiness : "complete"; }
+        get readyState() { return this === document ? readiness : documentInfo.get(this).readiness ?? "complete"; }
         get visibilityState() { return this.hidden ? "hidden" : "visible"; }
-        get hidden() { return this !== document; }
+        get hidden() { return this !== document && !documentInfo.get(this).view; }
         get prerendering() { return false; }
         get nodeType() { return 9; }
         get nodeName() { return "#document"; }
@@ -2120,7 +2165,13 @@
         set title(v) { (this.querySelector("title") || this.head.appendChild(this.createElement("title"))).textContent = v; }
     }
     const document = new Document(-1, wrapping);
-    documentInfo.set(document, {});
+    documentInfo.set(document, Object.create(null));
+    const inlineFrames = makeInlineFrames({
+        HTMLElement, TokenList, Event, EventTarget, DOMException, nodeId, node, nodes, invoke, parse,
+        wrapDocument, documentInfo, onActivePage, listeners, removeListener, eventState,
+        enqueue, getComputedStyle, dispatchReadiness, handlerNames
+    });
+    const {HTMLIFrameElement} = inlineFrames;
     const HTMLDialogElement = makeDialog({
         HTMLElement, DOMException, Event, document, onActivePage, enqueue,
         installToggle: type => { globalThis.ToggleEvent = type; },
@@ -2157,9 +2208,10 @@
     }
     let readiness = "loading";
     function dispatchReadiness(target, event) {
+        const previous = readinessEvent;
         readinessEvent = event;
         try { target.dispatchEvent(event); }
-        finally { readinessEvent = null; }
+        finally { readinessEvent = previous; }
     }
     function setReadiness(state) {
         readiness = state;
@@ -3469,10 +3521,10 @@
             setReadiness("interactive");
             dispatchReadiness(document, new Event("DOMContentLoaded", {bubbles:true}));
         } else if (event.type === "finishLoading") {
-            if (readiness === "interactive" && !loadingScripts) {
+            if (readiness === "interactive" && !loadingScripts && !inlineFrames.loading) {
                 setReadiness("complete");
                 const load = new Event("load");
-                eventState.get(load).documentLoad = true;
+                eventState.get(load).documentLoad = document;
                 dispatchReadiness(windowEvents, load);
                 dispatchReadiness(windowEvents, new PageTransitionEvent("pageshow"));
             }
@@ -3574,5 +3626,6 @@
             return !isRefusal(error) && ordinaryAsyncError(prototypeOf(error)) && recordException(error);
         };
     }
+    if (host.parserFrames) inlineFrames.connect(-1);
     return dispatch;
 }

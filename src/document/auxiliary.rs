@@ -1,11 +1,19 @@
 //! Inert HTML documents share the page's node arena, handles and write budget.
-//! Each is a separate root. Only the original document owns a browsing context.
+//! Each is a separate root. Only the original document can issue requests.
+mod frame;
+
 use super::*;
 use std::borrow::Cow;
 
+struct Root {
+    // about:blank and about:srcdoc inherit a snapshot of the creator's base.
+    fallback: Url,
+    frame: Option<frame::Frame>,
+}
+
 #[derive(Default)]
 pub(super) struct Documents {
-    urls: HashMap<NodeId, Url>,
+    roots: HashMap<NodeId, Root>,
     // Only detached roots need a remembered owner. Once inserted, the tree
     // determines ownership for all descendants, including existing JS handles.
     detached: HashMap<NodeId, NodeId>,
@@ -19,17 +27,34 @@ impl Dom {
             self.url.clone()
         };
         let bytes = source.len() + url.as_str().len();
+        let parsed = self.parse_auxiliary(source, bytes, false)?;
+        let mode = compat_mode(&parsed);
+        let id = self.install_auxiliary(parsed, bytes)?;
+        let result = json!([self.indices[&id], url.as_str(), mode]);
+        self.documents.roots.insert(
+            id,
+            Root {
+                fallback: url,
+                frame: None,
+            },
+        );
+        Ok(result)
+    }
+
+    fn parse_auxiliary(&self, source: &str, bytes: usize, srcdoc: bool) -> Result<Html, String> {
         let available = self
             .budget
             .checked_sub(bytes + 128)
             .ok_or("document mutation limit exceeded")?;
-        let parsed = incremental::inert(source, available / 128)?;
+        incremental::inert(source, available / 128, srcdoc)
+    }
+
+    fn install_auxiliary(&mut self, parsed: Html, bytes: usize) -> Result<NodeId, String> {
         self.charge(bytes + parsed.tree.nodes().len() * 128)?;
-        let quirks = parsed.quirks_mode == html5ever::tree_builder::Quirks;
         // Keep a real document node for selectors such as :root. Access to
         // the active page compares root identities, not node types.
         let id = self.html.tree.extend_tree(parsed.tree).id();
-        let handle = self.node_handle(id).0;
+        self.node_handle(id);
         for element in self
             .html
             .tree
@@ -43,21 +68,15 @@ impl Dom {
             self.has_base_elements |= element.value().name() == "base";
         }
         self.detach_template_contents(id);
-        let result = json!([
-            handle,
-            url.as_str(),
-            if quirks { "BackCompat" } else { "CSS1Compat" }
-        ]);
-        self.documents.urls.insert(id, url);
-        Ok(result)
+        Ok(id)
     }
 
     pub(super) fn is_auxiliary(&self, id: NodeId) -> bool {
-        self.documents.urls.contains_key(&id)
+        self.documents.roots.contains_key(&id)
     }
 
     pub(super) fn auxiliary_roots(&self) -> impl Iterator<Item = NodeId> + '_ {
-        self.documents.urls.keys().copied()
+        self.documents.roots.keys().copied()
     }
 
     pub(super) fn in_active_tree(&self, element: ElementRef<'_>) -> bool {
@@ -67,7 +86,7 @@ impl Dom {
     }
 
     pub(super) fn auxiliary_owner(&self, mut id: NodeId) -> Option<NodeId> {
-        if self.documents.urls.is_empty() {
+        if self.documents.roots.is_empty() {
             return None;
         }
         loop {
@@ -105,7 +124,7 @@ impl Dom {
     }
 
     pub(super) fn set_owner(&mut self, id: NodeId, target: i32) -> Result<(), String> {
-        if target == -1 && self.documents.urls.is_empty() {
+        if target == -1 && self.documents.roots.is_empty() {
             return Ok(());
         }
         let owner = if target == -1 {
@@ -140,7 +159,7 @@ impl Dom {
                 self.base_url()
             });
         };
-        let url = &self.documents.urls[&owner];
+        let url = &self.documents.roots[&owner].fallback;
         if !base_element && self.has_base_elements {
             if let Some(base) = self
                 .html
@@ -186,6 +205,14 @@ impl Dom {
             .into_iter()
             .map(|child| self.node_handle(child))
             .collect::<Vec<_>>()))
+    }
+}
+
+fn compat_mode(parsed: &Html) -> &'static str {
+    if parsed.quirks_mode == html5ever::tree_builder::Quirks {
+        "BackCompat"
+    } else {
+        "CSS1Compat"
     }
 }
 

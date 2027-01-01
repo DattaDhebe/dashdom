@@ -484,6 +484,37 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### Inline frame documents
+
+The [page binding](../src/script/inline_frames.js) tracks a frame's
+document, view and stream while it is connected. The
+[native DOM](../src/document/auxiliary/frame.rs) checks the frame
+element, source and parent policy before allocating a child tree.
+
+```mermaid
+flowchart LR
+    A[Parent script] --> B{Frame source}
+    B -->|Blank or allowed srcdoc| C[Separate document root]
+    B -->|Other or restricted| D[No inline document]
+    C --> E[HTML parser and shared mutation budget]
+    E --> F[Child DOM and event listeners]
+    F -->|Parent imports or moves selected nodes| G[Main DOM]
+    G --> H[Agent extraction]
+```
+
+The child shares the parent arena and write budget. It has no request
+scheduler or script evaluator. The browser holds the parse tree and a
+map of parser nodes to live handles until the stream closes. It parses
+the cumulative input without EOF on writes and supplies EOF on close.
+This keeps partial character references and incomplete tags pending.
+The parser reuses a matching prefix, reports text and child additions
+to observers, and can replace the tree if HTML parsing changes the
+structure. Detachment cancels pending loads and drops the view.
+
+The [Playwright bridge](../integrations/cdp/frames.py) handles eligible
+same-origin URL navigation separately. Inline documents stay out of the
+agent's frame source list.
+
 ### Date and time formatting
 
 The [page formatter](../src/script/date_time.js) caches only the requested

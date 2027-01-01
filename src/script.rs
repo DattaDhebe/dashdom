@@ -975,6 +975,9 @@ impl PageLoop {
         body::install(ctx, &host, self.network.content.blob_connect())?;
         let install = browser_installer(ctx, &self.token)?;
         let location = crate::document::location_fields(url);
+        if self.javascript && self.state.dom.lock().unwrap().has_inline_frames {
+            host.set("parserFrames", true)?;
+        }
         install.call((
             host,
             location.to_string(),
@@ -1023,6 +1026,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
             ";\n",
             "const makeDialog = ",
             include_str!("script/dialog.js"),
+            ";\n",
+            "const makeInlineFrames = ",
+            include_str!("script/inline_frames.js"),
             ";\n",
             "const installWebSocket = ",
             include_str!("script/web_socket.js"),
@@ -1205,7 +1211,7 @@ fn dispatch_turn<'js>(
     }
     // DOMContentLoaded and chunk handlers may insert further scripts in a
     // microtask. Check load blockers only after running those jobs.
-    if event["type"] == "ready" || event.get("classic").is_some() {
+    if event["type"] == "ready" || event["type"] == "task" || event.get("classic").is_some() {
         dispatch
             .call::<_, ()>((r#"{"type":"finishLoading"}"#,))
             .map_err(|_| failure())?;

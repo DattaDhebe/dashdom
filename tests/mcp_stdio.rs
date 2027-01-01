@@ -28,6 +28,8 @@ mod forms;
 mod history;
 #[path = "mcp_stdio/indexed.rs"]
 mod indexed;
+#[path = "mcp_stdio/inline_frames.rs"]
+mod inline_frames;
 #[path = "mcp_stdio/keyboard.rs"]
 mod keyboard;
 #[path = "mcp_stdio/lifecycle.rs"]

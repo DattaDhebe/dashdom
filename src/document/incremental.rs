@@ -33,13 +33,29 @@ fn parts(mut source: &str, chunk: usize) -> impl Iterator<Item = &str> {
 }
 
 fn parse_chunks(source: &str, chunk: usize, limit: usize) -> Result<Html, String> {
-    parse_with_options(source, chunk, limit, Default::default())
+    parse_with_options(source, chunk, limit, Default::default(), true)
 }
 
-pub(super) fn inert(source: &str, limit: usize) -> Result<Html, String> {
+pub(super) fn inert(source: &str, limit: usize, srcdoc: bool) -> Result<Html, String> {
+    frame_input(source, limit, srcdoc, true)
+}
+
+pub(super) fn frame_input(
+    source: &str,
+    limit: usize,
+    srcdoc: bool,
+    finish: bool,
+) -> Result<Html, String> {
     let mut options = html5ever::ParseOpts::default();
     options.tree_builder.scripting_enabled = false;
-    parse_with_options(source, INPUT_BYTES, limit.min(super::MAX_NODES), options)
+    options.tree_builder.iframe_srcdoc = srcdoc;
+    parse_with_options(
+        source,
+        INPUT_BYTES,
+        limit.min(super::MAX_NODES),
+        options,
+        finish,
+    )
 }
 
 fn parse_with_options(
@@ -47,23 +63,30 @@ fn parse_with_options(
     chunk: usize,
     limit: usize,
     options: html5ever::ParseOpts,
+    finish: bool,
 ) -> Result<Html, String> {
     // html5ever 0.39 checks for a BOM on every feed, including restarts
     // after scripts. Only new feed boundaries could drop an extra U+FEFF.
     let sink = HtmlTreeSink::new(Html::new_document());
     let mut parser = html5ever::parse_document(sink, options);
-    let html = if source.len() <= chunk
+    if source.len() <= chunk
         || parts(source, chunk)
             .skip(1)
             .any(|part| part.starts_with('\u{feff}'))
     {
-        parser.one(source)
+        parser.process(source.into());
     } else {
         for part in parts(source, chunk) {
             parser.process(part.into());
             check(&parser.tokenizer.sink.sink.0.borrow(), limit)?;
         }
+    }
+    // A write can end inside a tag or character reference. Only close()
+    // should flush that token or synthesize a missing body at EOF.
+    let html = if finish {
         parser.finish()
+    } else {
+        parser.tokenizer.sink.sink.0.into_inner()
     };
     // EOF can flush text and insert implied elements.
     check(&html, limit)?;

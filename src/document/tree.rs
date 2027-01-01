@@ -25,10 +25,10 @@ impl HostFragments {
 }
 
 impl Dom {
-    // Shadow-including tree order for custom element upgrades. Template
+    // Shadow-including tree order for a named element or all custom elements. Template
     // contents are detached and participate only when explicitly selected.
     // A light-tree replacement leaves the host's own shadow root intact.
-    pub(super) fn custom_candidates(
+    pub(super) fn element_candidates(
         &self,
         index: i32,
         children_only: bool,
@@ -54,12 +54,14 @@ impl Dom {
                 continue;
             };
             let tag = el.value().name();
-            if el.value().name.ns == html5ever::ns!(html)
-                && tag.contains('-')
-                && (name.is_empty() || tag == name)
-            {
+            let matches = match name {
+                "" => tag.contains('-'),
+                "iframe" => Self::is_inline_frame(el),
+                _ => tag == name,
+            };
+            if el.value().name.ns == html5ever::ns!(html) && matches {
                 if handles.len() >= 4096 {
-                    return Err("custom element candidate limit exceeded".into());
+                    return Err("element candidate limit exceeded".into());
                 }
                 handles.push(*self.indices.get(&id).ok_or("unindexed element")?);
             }
