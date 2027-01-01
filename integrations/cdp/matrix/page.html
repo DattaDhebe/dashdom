@@ -56,17 +56,20 @@ footer { margin-top:1.4rem }
   form label:first-child { flex-basis:100% }
 }
 </style>
+@@styles@@
 </head>
 <body>
 <nav aria-label="DashDOM"><a href="./">DashDOM</a><a href="compatibility.html">Website reads</a><a href="browsers.html">Benchmarks</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/integrations/cdp/matrix">Tests</a></nav>
 <header>
-<div><small>Development build · Playwright @@version@@</small>
+<div><small>Development 75edc50 · Playwright @@version@@</small>
 <h1>Playwright compatibility</h1>
 <p>Each row checks one behavior on local pages. An operation counts once, after the Python and Node.js clients both pass.</p></div>
 <div><span id="score">@@score@@</span><div class="track" aria-hidden="true"><span></span></div><b>@@passed@@ of @@total@@</b> passed in both clients</div>
 </header>
 <main>
 <p>The recorded Chrome reference passed all @@total@@ checks in both clients. These checks cover a selected set of non-rendering APIs. Website compatibility is measured <a href="compatibility.html">separately</a>. <a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/playwright">See builds and limitations</a>.</p>
+@@evidence@@
+<h2>Locked operations</h2>
 <form hidden id="filters" role="search">
 <label>Find an operation<input type="search" id="query" placeholder="Try getByRole or wait_for_url"></label>
 <label>Group<select id="group"><option value="">All groups</option>
@@ -77,15 +80,15 @@ footer { margin-top:1.4rem }
 </form>
 <output id="count" aria-live="polite">Showing @@total@@ operations</output>
 <table aria-label="Paired Playwright results"><thead><tr><th scope="col">Operation and expected behavior</th><th scope="col">Python</th><th scope="col">Node.js</th></tr></thead>
-<tbody>
+<tbody id="operations">
 @@rows@@
 </tbody></table>
-<footer>Mismatch means a call returned a different result. Error includes unsupported calls, timeouts and privacy restrictions. <a href="results/playwright/dashdom.json">DashDOM data</a> · <a href="results/playwright/chromium.json">Chrome data</a> · <a href="#">Back to top</a></footer>
+<footer>Mismatch means a call returned a different result. Error includes unsupported calls, timeouts and privacy restrictions. <a href="results/launch/playwright/playwright.json">DashDOM data</a> · <a href="results/playwright/dashdom.json">Earlier matrix</a> · <a href="results/playwright/chromium.json">Chrome data</a> · <a href="#">Back to top</a></footer>
 </main>
 <script>
 const byId = key => document.getElementById(key);
 const filters = byId("filters");
-const rows = Array.from(document.querySelectorAll("tbody tr"), row => ({
+const rows = Array.from(document.querySelectorAll("#operations tr"), row => ({
   row, text:row.textContent.toLowerCase(), group:row.dataset.group, state:row.dataset.state
 }));
 function show() {

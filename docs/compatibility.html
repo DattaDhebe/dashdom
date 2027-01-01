@@ -94,6 +94,56 @@ details p {max-width:78ch}
 }
 @media(max-width:470px) {form {grid-template-columns:1fr} nav {font-size:.9rem} nav strong {width:100%}}
 </style>
+<!-- evidence-style -->
+<style id="evidence-style">
+#evidence{margin:1.6rem 0 2rem;border-block:1px solid var(--ink);padding:1.15rem 0;font-size:.94rem}
+#evidence [hidden]{display:none!important}
+#evidence h2{margin:0 auto 0 0;letter-spacing:-.035em;font-size:1.4rem}
+#evidence p{max-width:96ch;margin:.65rem 0 0}
+#evidence .rule{margin:.28rem 0 .8rem}
+#evidence a{color:inherit;font:inherit;font-weight:650;text-underline-offset:.2em}
+#evidence .studies,#evidence-controls{display:flex;align-items:baseline;gap:.5rem 1rem;flex-wrap:wrap}
+#evidence-count{font-weight:700;margin-right:auto}
+#evidence-controls{align-items:end;gap:.65rem;margin:.95rem 0}
+#evidence-controls label{flex:1 1 10rem;display:grid;gap:.2rem;min-width:0}
+#evidence-controls label:first-child{flex-grow:1.6}
+#evidence-controls select,#evidence-controls button{margin:0;width:100%;max-width:100%;min-width:0}
+#evidence-controls button{flex:0 1 auto;width:auto}
+#evidence .window{max-height:26rem;overflow:auto;overscroll-behavior-inline:contain;margin-top:.85rem;border:1px solid var(--ink);border-radius:.65rem}
+#evidence table{display:table;table-layout:auto;width:100%;min-width:60rem;border-spacing:0;border-collapse:separate;background:var(--paper);color:var(--ink);font-size:.87rem;font-variant-numeric:tabular-nums;line-height:1.35}
+#evidence caption{text-align:left;font-weight:650;padding:.65rem}
+#evidence thead{position:static;width:auto;height:auto;overflow:visible;clip-path:none;display:table-header-group}
+#evidence tbody{display:table-row-group}
+#evidence tr{display:table-row}
+#evidence td,#evidence th{display:table-cell;vertical-align:top;width:auto;text-align:right;white-space:normal;padding:.68rem .44rem;border:0;border-bottom:1px solid color-mix(in srgb,var(--ink) 20%,transparent);font-size:inherit;color:inherit;font-weight:400}
+#evidence td::before{content:none}
+#evidence thead th{position:sticky;z-index:1;top:0;background:var(--ink);color:var(--paper);font-weight:650}
+#evidence th:first-child,#evidence :is(th,td):nth-child(2),#evidence :is(th,td):nth-child(n+9){text-align:left}
+#evidence tbody th,#evidence tbody td:nth-child(4){font-weight:700}
+#evidence tbody tr:hover>*{background:color-mix(in srgb,var(--ink) 6%,var(--paper))}
+#evidence small{display:block;font-size:.82rem;color:inherit;font-weight:400;margin-top:.22rem}
+#evidence td a{display:block;padding:0 0 .35rem}
+#evidence td details{padding:.4rem 0 0;margin:0;border:0}
+#evidence td summary{font-weight:650;text-decoration:underline;text-underline-offset:.22em;cursor:pointer}
+#evidence .release,#evidence .development,#evidence .reference{display:inline-block;font-size:.75rem;font-weight:700;margin-bottom:.25rem;border-radius:.25rem;padding:.1rem .4rem}
+#evidence .release{color:#135442;background:#cef6e8}
+#evidence .development{color:#743607;background:#ffe2b8}
+#evidence .reference{color:#32476d;background:#dbe5fd}
+@media(max-width:36rem){#evidence-controls label{flex-basis:100%}#evidence .studies{font-size:.86rem}}
+@media(max-width:48rem){
+  #evidence .window{max-height:32rem}
+  #evidence table,#evidence tbody,#evidence caption{display:block;min-width:0}
+  #evidence thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #evidence tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem .25rem;padding:.7rem;border-block-start:1px solid var(--ink)}
+  #evidence th,#evidence td{display:block;border:0;padding:0;text-align:left;overflow-wrap:anywhere}
+  #evidence th,#evidence td:nth-child(2){grid-column:1/-1}
+  #evidence td[data-label]::before{content:attr(data-label);display:block;color:inherit;font-weight:400;font-size:.8rem}
+  #evidence td:nth-child(9){grid-column:span 2}
+  #evidence small{display:inline-block;margin-left:.2rem}
+  #evidence th small{display:block;margin-left:0}
+}
+</style>
+<!-- /evidence-style -->
 </head>
 <body>
 <nav aria-label="DashDOM"><strong>DashDOM</strong><a href="index.html">Home</a><a href="browsers.html">Benchmarks</a><a href="https://github.com/DattaDhebe/dashdom">GitHub</a></nav>
@@ -125,6 +175,75 @@ details p {max-width:78ch}
   <a id="raw" href="results/web-reads/0cdcfcc.json">Download JSON</a>
   <a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Method</a>
 </aside>
+<!-- evidence-panel -->
+<section id="evidence" aria-labelledby="evidence-title">
+<div class="studies">
+  <h2 id="evidence-title">Compare results by build</h2>
+  <a href="playwright.html#evidence">Playwright</a> <a href="history.html#evidence">All studies</a>
+</div>
+<p>The 100-site study counts clean matches. A partial match returned the answer alongside a script issue. Access, redirect and network blocks are unavailable. Timeouts count as failures. The smaller MCP study uses its original answers. The public pilot is awaiting review. Its ten tasks per engine are untested.</p>
+<p class="rule">Change shows the gain or loss in correct answers on a comparable run. Each sample keeps its own denominator.</p>
+<div id="evidence-controls" hidden>
+  <label>Workload<select name="workload"><option value="">All workloads</option><option value="100 public sites">100 public sites</option><option value="Eight URLs via MCP">Eight URLs via MCP</option><option value="Scripted public pilot">Scripted public pilot</option></select></label>
+  <label>Build<select name="channel"><option value="">All builds</option><option value="development">Development</option><option value="reference">Reference</option><option value="release">Release</option></select></label>
+  <label>Platform<select name="platform"><option value="">All platforms</option><option value="Linux x64">Linux x64</option><option value="Windows x64">Windows x64</option></select></label>
+  <button type="button" id="evidence-reset">Clear filters</button>
+</div>
+<div class="studies">
+  <span id="evidence-count" role="status">15 records</span>
+  <a href="results/launch/dashboard.json" download>Download all studies (JSON)</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/EVIDENCE.md">Scoring and reproduction</a>
+</div>
+<div class="window" tabindex="0" role="region" aria-label="Scrollable results by build">
+<table>
+<caption>Public reads · dates in UTC</caption>
+<thead><tr><th scope="col">Build and platform</th><th scope="col">Workload</th><th scope="col">Sample</th><th scope="col">Correct</th><th scope="col">Partial</th><th scope="col">Failed</th><th scope="col">Unavailable</th><th scope="col">Untested</th><th scope="col">Change</th><th scope="col">Evidence</th></tr></thead>
+<tbody>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.1.1 · 0cdcfcc<small>2027-01-01 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">17</td><td data-label="Partial">48</td><td data-label="Failed">19</td><td data-label="Unavailable">16</td><td data-label="Untested">0</td><td data-label="Change">0<small>vs v2.1.1 · 5a448ef</small></td><td><a href="results/web-reads/0cdcfcc.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.1.1 · 5a448ef<small>2027-01-01 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">17</td><td data-label="Partial">48</td><td data-label="Failed">20</td><td data-label="Unavailable">15</td><td data-label="Untested">0</td><td data-label="Change">-1<small>vs v2.1.1 · 6b82827</small></td><td><a href="results/web-reads/5a448ef.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.1.1 · 6b82827<small>2027-01-01 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">18</td><td data-label="Partial">46</td><td data-label="Failed">21</td><td data-label="Unavailable">15</td><td data-label="Untested">0</td><td data-label="Change">+1<small>vs v2.1.1 · 00e2b0d</small></td><td><a href="results/web-reads/6b82827.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.1.1 · 00e2b0d<small>2027-01-01 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">17</td><td data-label="Partial">48</td><td data-label="Failed">19</td><td data-label="Unavailable">16</td><td data-label="Untested">0</td><td data-label="Change">+1<small>vs v2.1.1 · bbfa588</small></td><td><a href="results/web-reads/00e2b0d.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="Eight URLs via MCP" data-channel="release" data-platform="Windows x64"><th scope="row"><span class="release">Release</span><br>DashDOM v2.1.1<small>2026-12-31 · Windows x64</small></th><td>Eight URLs via MCP<small>Two modes × four rounds</small></td><td data-label="Total">64</td><td data-label="Correct">64</td><td data-label="Partial">0</td><td data-label="Failed">0</td><td data-label="Unavailable">0</td><td data-label="Untested">0</td><td data-label="Change">+12<small>vs v2.1.0</small></td><td><a href="results/mcp-reads/v2.1.1.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-mcp-read-checks">Rerun</a></td></tr>
+<tr data-workload="Eight URLs via MCP" data-channel="release" data-platform="Windows x64"><th scope="row"><span class="release">Release</span><br>DashDOM v2.1.0<small>2026-12-31 · Windows x64</small></th><td>Eight URLs via MCP<small>Two modes × four rounds</small></td><td data-label="Total">64</td><td data-label="Correct">52</td><td data-label="Partial">0</td><td data-label="Failed">12</td><td data-label="Unavailable">0</td><td data-label="Untested">0</td><td data-label="Change">—</td><td><a href="results/mcp-reads/observations.csv" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-mcp-read-checks">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.1.1 · bbfa588<small>2026-12-31 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">16</td><td data-label="Partial">43</td><td data-label="Failed">24</td><td data-label="Unavailable">17</td><td data-label="Untested">0</td><td data-label="Change">-2<small>vs v2.1.1 · 256471c</small></td><td><a href="results/web-reads/bbfa588.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.1.1 · 256471c<small>2026-12-31 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">18</td><td data-label="Partial">45</td><td data-label="Failed">21</td><td data-label="Unavailable">16</td><td data-label="Untested">0</td><td data-label="Change">+2<small>vs v2.0.1 · 988061b</small></td><td><a href="results/web-reads/256471c.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.0.1 · 988061b<small>2026-12-30 · Linux x64</small></th><td>100 public sites<small>Wider recovery</small></td><td data-label="Total">100</td><td data-label="Correct">16</td><td data-label="Partial">48</td><td data-label="Failed">22</td><td data-label="Unavailable">14</td><td data-label="Untested">0</td><td data-label="Change">—</td><td><a href="results/web-reads/988061b.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v2.0.0 · ac42533<small>2026-12-30 · Linux x64</small></th><td>100 public sites<small>Recovery</small></td><td data-label="Total">100</td><td data-label="Correct">18</td><td data-label="Partial">33</td><td data-label="Failed">35</td><td data-label="Unavailable">14</td><td data-label="Untested">0</td><td data-label="Change">+2<small>vs v1.0.0 · 5fd2016</small></td><td><a href="results/web-reads/ac42533.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v1.0.0 · 5fd2016<small>2026-12-29 · Linux x64</small></th><td>100 public sites<small>Recovery</small></td><td data-label="Total">100</td><td data-label="Correct">16</td><td data-label="Partial">32</td><td data-label="Failed">37</td><td data-label="Unavailable">15</td><td data-label="Untested">0</td><td data-label="Change">—</td><td><a href="results/web-reads/recovery.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="100 public sites" data-channel="development" data-platform="Linux x64"><th scope="row"><span class="development">Development</span><br>DashDOM v1.0.0 · c450ad2<small>2026-12-29 · Linux x64</small></th><td>100 public sites<small>Strict</small></td><td data-label="Total">100</td><td data-label="Correct">17</td><td data-label="Partial">0</td><td data-label="Failed">23</td><td data-label="Unavailable">60</td><td data-label="Untested">0</td><td data-label="Change">—</td><td><a href="results/web-reads/baseline.json" download>Raw</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/benchmarks/compat#public-reads-with-javascript">Rerun</a></td></tr>
+<tr data-workload="Scripted public pilot" data-channel="reference" data-platform="Linux x64"><th scope="row"><span class="reference">Reference</span><br>Chromium 156.0.8078.79<small>2027-01-01 · Linux x64</small></th><td>Scripted public pilot<small>Plan only · no attempts</small></td><td data-label="Total">10</td><td data-label="Correct">0</td><td data-label="Partial">0</td><td data-label="Failed">0</td><td data-label="Unavailable">0</td><td data-label="Untested">10</td><td data-label="Change">—</td><td><a href="results/launch/pilot/raw.jsonl" download>Plan</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot">Review</a></td></tr>
+<tr data-workload="Scripted public pilot" data-channel="reference" data-platform="Linux x64"><th scope="row"><span class="reference">Reference</span><br>Lightpanda 1.0.11<small>2027-01-01 · Linux x64</small></th><td>Scripted public pilot<small>Plan only · no attempts</small></td><td data-label="Total">10</td><td data-label="Correct">0</td><td data-label="Partial">0</td><td data-label="Failed">0</td><td data-label="Unavailable">0</td><td data-label="Untested">10</td><td data-label="Change">—</td><td><a href="results/launch/pilot/raw.jsonl" download>Plan</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot">Review</a></td></tr>
+<tr data-workload="Scripted public pilot" data-channel="release" data-platform="Linux x64"><th scope="row"><span class="release">Release</span><br>DashDOM 2.1.1<small>2027-01-01 · Linux x64</small></th><td>Scripted public pilot<small>Plan only · no attempts</small></td><td data-label="Total">10</td><td data-label="Correct">0</td><td data-label="Partial">0</td><td data-label="Failed">0</td><td data-label="Unavailable">0</td><td data-label="Untested">10</td><td data-label="Change">—</td><td><a href="results/launch/pilot/raw.jsonl" download>Plan</a><a href="https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot">Review</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<script>
+(() => {
+  const panel = document.getElementById('evidence');
+  const controls = panel.querySelector('#evidence-controls');
+  const selects = [...controls.querySelectorAll('select')];
+  const rows = [...panel.querySelectorAll('tbody tr')];
+  function filter() {
+    let n = 0;
+    for (const row of rows) {
+      row.hidden = !selects.every(s => !s.value || row.dataset[s.name] === s.value);
+      if (!row.hidden) n++;
+    }
+    panel.querySelector('#evidence-count').textContent = n
+      ? n + ' of ' + rows.length + ' records' : 'No matching records. Clear the filters to see all builds.';
+    panel.querySelector('.window').scrollTop = 0;
+  }
+  controls.addEventListener('change', filter);
+  controls.querySelector('button').addEventListener('click', () => {
+    for (const s of selects) s.value = '';
+    filter();
+  });
+  controls.hidden = false;
+  filter();
+})();
+</script>
+<!-- /evidence-panel -->
 <section id="explore" hidden aria-labelledby="title">
   <div class="line"><h2 id="title">Explore the sites</h2><output id="count" aria-live="polite"></output></div>
   <form role="search" id="filters">

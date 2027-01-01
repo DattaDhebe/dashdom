@@ -1,0 +1,203 @@
+"""Exercise offline generation. Add --chrome PATH to verify all three pages in Chromium."""
+
+import argparse
+from http.server import BaseHTTPRequestHandler
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import evidence_dashboard as dashboard
+
+
+class Evidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = dashboard.collect()
+
+    def test_rebuild_without_network(self):
+        with patch("socket.socket.connect", side_effect=AssertionError("unexpected network")):
+            outputs = dashboard.generate(self.rows)
+        self.assertEqual(len(outputs), 4)
+        for path, content in outputs.items():
+            self.assertEqual(path.read_text(encoding="utf-8"), content, path.name)
+        for row in self.rows:
+            self.assertTrue((dashboard.DOCS / row["raw"]).is_file())
+            self.assertTrue(row["reproduce"].startswith(dashboard.GITHUB))
+            self.assertEqual(row["total"], sum(row[key] for key in dashboard.COUNTS))
+
+    def test_comparable_only(self):
+        public = [r for r in self.rows if r["workload"] == "100 public sites"]
+        self.assertEqual([(r["correct"], r["partial"]) for r in public[:2]], [(17, 0), (16, 32)])
+        self.assertTrue(all(r["total"] == 100 for r in public))
+        self.assertIsNone(public[1]["change"])  # New script policy.
+        self.assertIsNone(public[3]["change"])  # Wider diagnostics.
+        self.assertEqual(public[2]["change"]["correct"], 2)
+        for study in ("platform", "workload", "series", "engine"):
+            a, b = (dict(public[-1]) for _ in range(2))
+            b[study] += " changed"
+            self.assertIsNone(dashboard.comparisons([a, b])[1]["change"])
+
+    def test_release_scope_and_unrun_checks(self):
+        roots = [r for r in self.rows if r["workload"] == "Open shadow roots"]
+        release, = [r for r in roots if r["channel"] == "release"]
+        self.assertEqual((release["correct"], release["failed"], release["untested"]), (0, 0, 20))
+        changed, = [r for r in roots if r["change"]]
+        self.assertEqual((changed["correct"], changed["change"]["correct"]), (20, 16))
+        compact = [r for r in self.rows if r["study"] == "history"]
+        self.assertEqual([r["correct"] for r in compact], [800] * 4)
+        self.assertTrue(all(r["change"] is None for r in compact))
+
+    def test_wrong_worker(self):
+        with patch.object(dashboard, "DEV", "0" * 64), self.assertRaisesRegex(ValueError, "executable"):
+            list(dashboard.playwright_rows())
+
+    def test_mcp_duplicate_and_missing_attempts(self):
+        from check_contributing import mcp_reads
+
+        source = mcp_reads.RESULTS
+        lines = (source / "observations.csv").read_text(encoding="utf-8").splitlines(keepends=True)
+        release = json.loads((source / "v2.1.1.json").read_bytes())
+        with TemporaryDirectory() as temp, patch.object(mcp_reads, "RESULTS", Path(temp)):
+            root = Path(temp)
+            (root / "cases.json").write_bytes((source / "cases.json").read_bytes())
+            for changed in (lines[:-1], [*lines[:-1], lines[1]]):
+                (root / "observations.csv").write_text("".join(changed), encoding="utf-8", newline="\n")
+                with self.assertRaisesRegex(ValueError, "incomplete MCP"):
+                    list(dashboard.mcp_rows())
+            (root / "observations.csv").write_bytes((source / "observations.csv").read_bytes())
+            observations = release["observations"]
+            for changed in (observations[:-1], [*observations[:-1], observations[0]]):
+                (root / "v2.1.1.json").write_text(json.dumps(dict(release, observations=changed)), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    list(dashboard.mcp_rows())
+
+    def test_local_protocol_timings_are_verified(self):
+        archived = dashboard.read("launch/protocol-three/report.json")
+        recorded = [r for r in self.rows if r["workload"] == "Local scripted reads"]
+        self.assertEqual(len(recorded), len(archived["results"]))
+        for row in recorded:
+            values = archived["results"][row["engine"].lower()]
+            self.assertEqual(row["measurements"], values)
+            if "cold" in values:
+                self.assertEqual(values["cold"]["n"] + values["warm"]["n"], row["total"])
+                self.assertIn("ms p95", dashboard.timing(row))
+        archived["results"]["dashdom"]["total"] += 1
+        with patch.object(dashboard, "read", return_value=archived), self.assertRaisesRegex(ValueError, "protocol"):
+            list(dashboard.protocol_rows())
+
+    def test_missing_or_inconsistent_pilot(self):
+        records = [r for r in self.rows if r["study"] == "pilot"]
+        self.assertEqual(len(records), 3)
+        for row in records:
+            self.assertEqual((row["status"], row["total"], row["untested"], row["public_corpus_credit"]),
+                             ("planned", 10, 10, 0))
+            self.assertIn("no attempts", row["note"])
+            self.assertIsNone(row["change"])
+        archived = dashboard.DATA / "launch/pilot"
+        with TemporaryDirectory() as temp, patch.object(dashboard, "DATA", Path(temp)):
+            folder = Path(temp) / "launch/pilot"
+            folder.mkdir(parents=True)
+            with self.assertRaises(FileNotFoundError):
+                list(dashboard.pilot_rows())
+            raw = (archived / "raw.jsonl").read_bytes()
+            (folder / "raw.jsonl").write_bytes(raw)
+            report = json.loads((archived / "report.json").read_bytes())
+            report["rows"][0].update(correct=1, untested=9)
+            (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "differs"):
+                list(dashboard.pilot_rows())
+            (folder / "raw.jsonl").write_bytes(raw.replace(b"untested", b"pass", 1))
+            with self.assertRaises(ValueError):
+                list(dashboard.pilot_rows())
+
+
+def check_ui(executable):
+    from check_home import serve
+    from playwright.sync_api import sync_playwright
+
+    root = dashboard.DOCS
+    paths = {"/" + name + ".html": root / (name + ".html") for name in dashboard.PAGES}
+    for path in [root / "results/history.json", dashboard.OUTPUT, *(root / "results/web-reads").glob("*.json")]:
+        paths["/" + path.relative_to(root).as_posix()] = path
+    errors = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            file = paths.get(self.path)
+            if not file:
+                return self.send_error(404)
+            data = file.read_bytes()
+            self.send_response(200)
+            kind = "application/json" if file.suffix == ".json" else "text/html"
+            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    with serve(Handler) as (_, origin), sync_playwright() as api:
+        base = origin + "/"
+        browser = api.chromium.launch(executable_path=str(executable.resolve()))
+        page = browser.new_page(service_workers="block", reduced_motion="reduce")
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.set_default_timeout(5000)
+        for name in dashboard.PAGES:
+            page.goto(base + name + ".html#evidence")
+            panel = page.locator("#evidence")
+            table = panel.get_by_role("table")
+            visible = table.locator("tbody tr:visible")
+            total = visible.count()
+            assert table.get_by_role("columnheader").count() == 10
+            assert table.get_by_role("rowheader").count() == total > 0
+            for width in (1280, 768, 320):
+                page.set_viewport_size({"width": width, "height": 850})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                if width <= 768:
+                    assert panel.locator(".window").evaluate("el => el.scrollWidth <= el.clientWidth")
+                panel.locator("select[name=channel]").select_option("release")
+                assert 0 < visible.count() < total
+                assert visible.evaluate_all("rows => rows.every(r => r.dataset.channel === 'release')")
+                panel.locator("#evidence-reset").press("Enter")
+                assert visible.count() == total
+            with page.expect_download() as save:
+                panel.locator('a[download]').first.click()
+            assert save.value.path().read_bytes() == dashboard.OUTPUT.read_bytes()
+            if name == "playwright":
+                panel.locator("select[name=workload]").select_option("Open shadow roots")
+                assert visible.count() == 5
+                page.locator("#state").select_option("gap")
+                assert page.locator("#operations tr:visible").count() == 1
+                assert visible.count() == 5
+            elif name == "compatibility":
+                page.locator("#sites tr").first.wait_for()
+                assert page.locator("#sites tr").count() == 100
+            else:
+                panel.locator("select[name=workload]").select_option("Local scripted reads")
+                panel.locator("summary").first.press("Enter")
+                assert "ms p95" in panel.locator("details[open]").inner_text()
+                panel.locator("select[name=workload]").select_option("Local replies · trial 1")
+                panel.locator("select[name=platform]").select_option("Linux x64")
+                assert visible.count() == 0 and "No matching" in panel.locator("#evidence-count").inner_text()
+                page.locator("#releases").press("Enter")
+                assert page.locator("#plot .row").count() > 0
+        assert not errors, errors
+        print(f"Chrome {browser.version} verified filters, downloads, native controls and narrow screens")
+        browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--chrome", type=Path)
+    args, remaining = parser.parse_known_args()
+    result = unittest.main(argv=[sys.argv[0], *remaining], exit=False)
+    if not result.result.wasSuccessful():
+        sys.exit(1)
+    if args.chrome:
+        check_ui(args.chrome)
