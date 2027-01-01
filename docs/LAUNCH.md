@@ -88,6 +88,8 @@ python -B scripts/test_launch_install.py -v
 python -B scripts/check_install_reports.py
 python -B scripts/test_install_reports.py -v
 python -B scripts/test_prepare_registry.py -v
+python -B scripts/test_registry_listings.py -v
+python -B scripts/check_registry_listings.py --check docs/results/launch/packages/listings-2027-01-01-utc.json
 python -B benchmarks/compat/test_launch_pilot.py -v
 python -B benchmarks/compat/test_pilot_journal.py -v
 python -B benchmarks/compat/test_lightpanda_control.py -v
