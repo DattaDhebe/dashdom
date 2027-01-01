@@ -102,7 +102,13 @@ copy.onclick = async function(event) {
 def instrument(name, source):
     if source.count("<script>") != 1 or source.count("</script>") != 1:
         raise ValueError("expected one application script")
-    if source.count("await navigator.clipboard.writeText(") != 1 or source.count("navigator.") != 1:
+    # The install page also reads the platform to choose its default tab.
+    # Only that read and the single mocked clipboard call may use navigator.
+    platform = "else if (/Mac|Linux/.test(navigator.platform)) method.value = 'unix';"
+    if name == "install" and source.count(platform) != 1:
+        raise ValueError("expected one platform default")
+    remaining = source.replace(platform, "") if name == "install" else source
+    if remaining.count("await navigator.clipboard.writeText(") != 1 or remaining.count("navigator.") != 1:
         raise ValueError("expected one clipboard fallback")
     # Inline the decorative icon so native image loading never alters the trace.
     source = source.replace("icons/dashdom.svg", "data:,")
