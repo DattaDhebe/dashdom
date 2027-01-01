@@ -30,7 +30,7 @@ async def board():
                 status, body = "404 Not Found", b""
                 media, extra = "text/html", ""
                 if method == b"GET":
-                    if path in {b"/board", b"/controls", b"/elements", b"/journey", b"/windows", b"/nested"}:
+                    if path in {b"/board", b"/controls", b"/elements", b"/journey", b"/windows", b"/nested", b"/shadow"}:
                         status = "200 OK"
                         body = (HERE / (path[1:].decode() + ".html")).read_bytes()
                     elif path == b"/controls/load":

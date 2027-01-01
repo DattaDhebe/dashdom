@@ -99,6 +99,8 @@ class Document:
         self.trace_redirects = "redirects" in properties.get("dashdom_history", {})
         self.observe_routes = "document_url" in properties.get("dashdom_network", {})
         self.read_markup = "locator_markup" in properties.get("dashdom_extract", {})
+        self.read_shadow = "locator_shadow" in properties.get("dashdom_extract", {})
+        self.read_focus = "locator_focus" in properties.get("dashdom_extract", {})
         self.popup_supported = ("capture_popup" in properties.get("dashdom_click", {})
                                 and "frame_origin" in properties.get("dashdom_navigate", {})
                                 and self.history_supported)

@@ -113,10 +113,10 @@ def attribute_filter(source, work):
 
 def filter_rows(rows, name, source, work=None):
     if name in ("internal:has-text", "internal:has-not-text"):
-        require(not any(row.get("text_truncated") for row in rows), "Text query exceeded the read limit")
+        require(not any(row.get("text_truncated") or row.get("match_truncated") for row in rows), "Text query exceeded the read limit")
         test = matcher(source, work)
         return [row for row in rows if row["tag"] not in ("script", "style", "head", "template")
-                and test(row["text"]) != (name == "internal:has-not-text")]
+                and test(row.get("match_text", row["text"])) != (name == "internal:has-not-text")]
     if name == "visible":
         return [row for row in rows if row["visible"] == (source == "true")]
     raise LocatorError("Unsupported selector engine")
@@ -134,6 +134,7 @@ class Query:
         self.scoped_candidates = 250_000
         self.work = Work()
         self.tree = None
+        self.has_open_roots = False
 
     async def xpath(self, source, rows, mode=None):
         path = Path(source)
@@ -158,6 +159,8 @@ class Query:
             args = dict(selector=selector, locator=True, limit=100)
             if self.attribute is not None:
                 args["locator_attribute"] = self.attribute
+            if getattr(self.page, "read_shadow", False):
+                args["locator_shadow"] = True
             if self.markup:
                 args["locator_markup"] = True
             if self.revision is not None:
@@ -170,6 +173,8 @@ class Query:
                 self.revision = data["revision"]
                 await self.page.update_url(data["url"])
             require(self.revision == data["revision"], "Locator revision changed")
+            if data.get("has_open_roots"):
+                self.has_open_roots = True
             rows = data["elements"]
             require(len(rows) <= 100, "Invalid locator page")
             offset += len(rows)
@@ -217,6 +222,8 @@ class Query:
         if refs:
             labels = {}
             for item in await self.css("[id]"):
+                if item.get("shadow_host") != row.get("shadow_host"):
+                    continue
                 key = item["attributes"].get("id")
                 if key in refs and key not in labels:
                     require(not item["text_truncated"], "Description exceeds the read limit")
@@ -231,33 +238,36 @@ class Query:
     async def labels(self, source):
         # Resolve associations across batches, including labels after their
         # controls and names supplied by nodes outside a locator's scope.
+        # ID references and implicit labels stay inside one physical root.
         identifiers, targets, wrapping = {}, set(), set()
         candidates = []
         test = matcher(source, self.work)
         async for batch in self.batches(LABEL_SELECTOR, filtered=True):
             for row in batch:
                 attrs, ref, tag = row["attributes"], row["reference"], row["tag"]
+                tree = row.get("shadow_host")
                 if attrs.get("id"):
-                    identifiers.setdefault(attrs["id"], ref)
+                    identifiers.setdefault((tree, attrs["id"]), ref)
                 if tag == "label":
                     if "for" in attrs:
-                        targets.add(attrs["for"])
+                        targets.add((tree, attrs["for"]))
                     else:
-                        wrapping.add(ref)
+                        wrapping.add((tree, ref))
                 native = tag in LABELABLE and not (
                     tag == "input" and attrs.get("type", "").lower() == "hidden")
-                wrapped = wrapping.intersection(row["ancestors"]) if native else set()
+                wrapped = wrapping.intersection((tree, r) for r in row["ancestors"]) if native else set()
                 # Consume the first labelable descendant even when its name
                 # does not match. Never transfer the label to a later field.
                 wrapping.difference_update(wrapped)
                 direct = bool(wrapped or attrs.get("aria-label", "").strip())
-                target = attrs.get("id") if native else None
+                target = (tree, attrs["id"]) if native and attrs.get("id") else None
                 if (direct or target or attrs.get("aria-labelledby")) and test(row["name"]):
                     candidates.append((row, direct, target))
                     require(len(candidates) <= 1000, "Locator scan limit exceeded")
         return [row for row, direct, target in candidates
                 if direct or (target in targets and identifiers.get(target) == row["reference"])
-                or any(key in identifiers for key in row["attributes"].get("aria-labelledby", "").split())]
+                or any((row.get("shadow_host"), key) in identifiers
+                       for key in row["attributes"].get("aria-labelledby", "").split())]
 
     async def semantic(self, name, source, roots):
         # Inspect up to the shared call budget without materializing a full
@@ -273,7 +283,7 @@ class Query:
 
                 def keep(row):
                     return row["tag"] not in ("script", "style", "head", "template") and (
-                        row["text_truncated"] or test(row["text"]))
+                        row["text_truncated"] or row.get("match_truncated") or test(row.get("match_text", row["text"])))
             elif name in ("internal:attr", "internal:testid"):
                 selector, keep = attribute_filter(source, self.work)
             else:
@@ -285,12 +295,13 @@ class Query:
             if text:
                 # Even a truncated ancestor cannot be the smallest match
                 # when a known matching descendant appears on a later page.
-                ancestors = {ref for row in rows if not row["text_truncated"] for ref in row["ancestors"]}
+                ancestors = {ref for row in rows if not (row["text_truncated"] or row.get("match_truncated"))
+                             for ref in row["ancestors"]}
                 rows = [row for row in rows if row["reference"] not in ancestors]
             self.cache[key] = rows
         rows = self.within(roots, self.cache[key])
         if text:
-            require(not any(row["text_truncated"] for row in rows), "Text query exceeded the read limit")
+            require(not any(row["text_truncated"] or row.get("match_truncated") for row in rows), "Text query exceeded the read limit")
         return rows
 
     def spend(self, visits):
@@ -311,13 +322,23 @@ class Query:
         # pinned revision without retaining unrelated rows.
         require(len(refs) <= 1000, "Locator scan limit exceeded")
         rows = []
+        order = {}
         if refs:
             async for batch in self.batches("*", filtered=True):
                 self.spend(len(batch))
+                for row in batch:
+                    order[row["reference"]] = len(order)
                 rows.extend(row for row in batch if row["reference"] in refs)
                 if len(rows) == len(refs):
                     break
             require(len(rows) == len(refs), "Incomplete locator union")
+            if any(r.get("shadow_host") for r in rows):
+                # A union visits each host's shadow children immediately after
+                # its light children, before the next sibling. A single selector
+                # instead visits the document first, then open roots.
+                self.spend(sum(len(r["ancestors"]) + 1 for r in rows))
+                rows.sort(key=lambda r: [order[a] for a in reversed(r["ancestors"])]
+                          + [order[r["reference"]]])
         return rows
 
     async def resolve(self, parsed, depth=0, root=None):

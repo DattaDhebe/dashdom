@@ -274,6 +274,14 @@ struct Labels<'a> {
 
 impl<'a> Labels<'a> {
     fn collect(root: ElementRef<'a>, budget: &mut Budget) -> Result<Self, String> {
+        Self::collect_tree(*root, budget)
+    }
+
+    // IDs and native label associations never leave the physical tree.
+    fn collect_tree(
+        root: ego_tree::NodeRef<'a, scraper::Node>,
+        budget: &mut Budget,
+    ) -> Result<Self, String> {
         let mut index = Self::default();
         let mut labels = Vec::new();
         let mut template_depth = 0;
@@ -378,7 +386,7 @@ impl Dom {
             .filter(|&i| self.element(i).is_ok_and(|el| self.can_focus(el)))
     }
 
-    /// Cycle through native tab stops in this document. A radio group has
+    /// Cycle through native tab stops in the current tree. A radio group has
     /// one stop, preferring its checked member. Arrows stay within a group.
     pub(super) fn focus_step(
         &self,
@@ -402,7 +410,10 @@ impl Dom {
             reverse = !reverse;
         }
         let mut order = Vec::new();
-        for el in self.html.root_element().descendent_elements() {
+        // A shadow control is absent from the document's own tab order.
+        // Keep a gesture inside the tree where its target was resolved.
+        let root = current.ancestors().last().unwrap_or(*current);
+        for el in root.descendants().filter_map(ElementRef::wrap) {
             if role_of(el).is_none() || !self.in_modal_scope(el) {
                 continue;
             }
@@ -454,12 +465,19 @@ impl Dom {
         if !self.in_modal_scope(el) {
             return Err("control is outside the active modal dialog".into());
         }
-        let state = state(el, &mut Budget(SCAN_BUDGET))?.ok_or("control is hidden or inert")?;
-        if state.disabled {
-            return Err("control is disabled".into());
-        }
+        Self::check_enabled(el, &mut Budget::default())?;
         if fill && (el.attr("readonly").is_some() || flag(el, "aria-readonly")) {
             return Err("control is read-only".into());
+        }
+        Ok(())
+    }
+
+    pub(super) fn check_enabled(el: ElementRef<'_>, budget: &mut Budget) -> Result<(), String> {
+        if state(el, budget)?
+            .ok_or("control is hidden or inert")?
+            .disabled
+        {
+            return Err("control is disabled".into());
         }
         Ok(())
     }

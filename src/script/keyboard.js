@@ -1,6 +1,11 @@
 // Focus and submission state may change during a page event handler.
 ({Event, invoke, nodeId, node, document, onActivePage, textField, range, setRange, isSubmit,
     refusal, edited, editedByUser, submissions, navigating}, {Set}) => {
+    // document.activeElement exposes the outer host. Native key dispatch
+    // needs the focused control inside its own tree, including after Tab.
+    function activeTarget() {
+        return node(invoke("active")) || document.body || document;
+    }
     class KeyboardEvent extends Event {
         constructor(type, init = {}) {
             super(type, init);
@@ -98,7 +103,7 @@
         if (action !== "focus" && !shift && !textField(el)) return "expected a text field";
         el.focus();
         const origin = submissions();
-        const current = () => document.activeElement === el && !navigating() && submissions() === origin;
+        const current = () => activeTarget() === el && !navigating() && submissions() === origin;
         if (!current()) return "control lost focus before dispatch";
         if (action === "focus") return "";
         if (shift) {
@@ -133,7 +138,7 @@
                 editSelection(el, erase ? null : key, !erase ? "insertText" :
                     key === "Backspace" ? "deleteContentBackward" : "deleteContentForward", current);
             }
-            fire(document.activeElement || document, "keyup");
+            fire(activeTarget(), "keyup");
         }
         return "";
     }
@@ -146,7 +151,7 @@
             key, code, shiftKey, keyCode:keyCodes[code], bubbles:true, cancelable:true
         }));
         const start = submissions();
-        const current = () => document.activeElement === el && !navigating() && submissions() === start;
+        const current = () => activeTarget() === el && !navigating() && submissions() === start;
         const down = dispatch(el, "keydown");
         const type = el.type.toLowerCase();
         const button = el.tagName === "BUTTON" || (el.tagName === "INPUT" && ["button","submit","reset"].includes(type));
@@ -160,7 +165,7 @@
                 const next = node(invoke("step", el[nodeId], gesture));
                 if (next && next !== el) {
                     next.focus();
-                    if (key !== "Tab" && document.activeElement === next && !next.checked) next.click();
+                    if (key !== "Tab" && activeTarget() === next && !next.checked) next.click();
                 }
             } else if (textField(el) && (key === "ArrowLeft" || key === "ArrowRight")) {
                 const {start, end} = range(el);
@@ -181,7 +186,7 @@
                 else if (line && (radio || checkbox || text)) implicitSubmit(el);
             }
         }
-        const up = dispatch(document.activeElement || document, "keyup");
+        const up = dispatch(activeTarget(), "keyup");
         if (down && up && key === " " && current() && (button || checkbox || (radio && !el.checked)))
             el.click();
     }

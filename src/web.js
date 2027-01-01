@@ -3,6 +3,8 @@
 (host, locationJSON, language, javascript, observing, recordConsole, recordException) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify, hasOwn = Object.hasOwn;
+    // Preserve validated host arguments such as the shadow mode if page code replaces String.
+    const asString = String;
     // Keep host refusals and quota errors fatal when they propagate through
     // a module's top-level await. A page can still catch its own rejection.
     const refusals = recordException && new WeakSet();
@@ -18,8 +20,8 @@
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "", splice) {
-        key = String(key);
-        value = String(value);
+        key = asString(key);
+        value = asString(value);
         const commit = mutationTargets.size && (mutationOps.has(op) || op === "frameWrite" && value !== "close")
             && observers().planMutation(op, index, key, value);
         const react = customDefinitions.size && mutationOps.has(op) && custom().planReactions(op, index, key, value);
@@ -679,9 +681,9 @@
         get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
         get nextElementSibling() { return node(invoke("nextElementSibling", this[nodeId])); }
         attachShadow(options) {
-            const mode = String(options?.mode);
+            const mode = asString(options?.mode);
             if (mode !== "open" && mode !== "closed") throw new TypeError("Expected open or closed mode");
-            const assignment = options.slotAssignment === undefined ? "named" : String(options.slotAssignment);
+            const assignment = options.slotAssignment === undefined ? "named" : asString(options.slotAssignment);
             if (assignment !== "named" && assignment !== "manual") throw new TypeError("Invalid slot assignment");
             if (assignment !== "named" || options.delegatesFocus || options.clonable || options.serializable)
                 throw new DOMException("Unsupported shadow options", "NotSupportedError");
@@ -697,7 +699,7 @@
                 catch (error) { data.declarative = true; throw error; }
                 return existing;
             }
-            const id = invoke("attachShadow", childHandle(this));
+            const id = invoke("attachShadow", childHandle(this), mode);
             if (id == null) throw new DOMException("Cannot attach shadow root", "NotSupportedError");
             return new ShadowRoot(shadowData, id, this, mode);
         }
@@ -2224,7 +2226,7 @@
             }
             if (invoke("focusable", el[nodeId])) {
                 el.focus();
-                if (document.activeElement !== el) return "control lost focus before dispatch";
+                if (node(invoke("active")) !== el) return "control lost focus before dispatch";
             } else if (event.type === "press") return "control cannot be focused";
             if (event.type === "click" && event.capturePopup) {
                 activation = {control:el, used:false, url:null};

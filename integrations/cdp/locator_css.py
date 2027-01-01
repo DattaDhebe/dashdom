@@ -54,7 +54,17 @@ class CSS:
     async def select(self, part, roots):
         groups = part["body"]
         if not self.validate(groups):
-            return self.query.within(roots, await self.query.css(part["source"]))
+            matches = await self.query.css(part["source"])
+            # A native selector cannot see through a shadow host. Resolve
+            # relations across open roots from Playwright's parsed steps.
+            if not getattr(self.query, "has_open_roots", False) or all(
+                len(group["simples"]) == 1 and not group["simples"][0]["selector"]["functions"]
+                for group in groups
+            ):
+                rows = self.query.within(roots, matches)
+                if len(groups) > 1 and any(r.get("shadow_host") for r in rows):
+                    return await self.query.ordered({r["reference"] for r in rows})
+                return rows
         # Each chained locator has a separate scope for positions and relations.
         if roots is None or len(roots) <= 1:
             return await self.groups(groups, roots)
@@ -103,7 +113,9 @@ class CSS:
         parents, following = set(), []
         for row in document:
             if row["ancestors"]:
-                parent = row["ancestors"][0]
+                # Host children and top-level shadow children are separate
+                # sibling lists, even though both can match a child step.
+                parent = (row.get("shadow_host"), row["ancestors"][0])
                 if parent in parents:
                     following.append(row)
                 if row["reference"] in refs:
@@ -129,8 +141,9 @@ class CSS:
                         "Direct text run limit exceeded")
                 return [r for r in rows if any(normalize(s) == needle
                         for s in r.get("text_runs", [r["text"]]) or [""])]
+            require(not any(r.get("match_truncated") for r in rows), "Text query exceeded the read limit")
             needle = needle.casefold()
-            return [r for r in rows if needle in normalize(r["text"]).casefold()]
+            return [r for r in rows if needle in normalize(r.get("match_text", r["text"])).casefold()]
         if name in ("text", "text-matches"):
             if name == "text-matches":
                 pattern = "/" + args[0] + "/" + (args[1] if len(args) == 2 else "")

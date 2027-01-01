@@ -9,6 +9,7 @@ mod overview;
 pub(crate) use history::{location_fields, History};
 mod select;
 mod semantics;
+mod shadow_actions;
 mod slots;
 mod structure;
 mod styles;
@@ -118,6 +119,7 @@ pub(crate) struct Dom {
     nodes: Vec<NodeId>,
     templates: tree::HostFragments,
     shadows: tree::HostFragments,
+    shadow_references: shadow_actions::References,
     documents: auxiliary::Documents,
     indices: HashMap<NodeId, usize>,
     pub(crate) generation: u64,
@@ -178,6 +180,7 @@ impl Dom {
             nodes: Vec::with_capacity(elements),
             templates: Default::default(),
             shadows: Default::default(),
+            shadow_references: Default::default(),
             documents: Default::default(),
             indices: HashMap::with_capacity(elements),
             generation,
@@ -269,12 +272,13 @@ impl Dom {
         click: bool,
     ) -> Result<usize, String> {
         let stale = "element reference is stale or invalid";
-        let index = reference
-            .strip_prefix(&format!("g{}-e", self.generation))
-            .and_then(|s| s.parse().ok())
-            .ok_or(stale)?;
+        let ordinary = reference.strip_prefix(&format!("g{}-e", self.generation));
+        let index = match ordinary {
+            Some(suffix) => suffix.parse().map_err(|_| stale)?,
+            None => self.shadow_reference_index(reference).ok_or(stale)?,
+        };
         let element = self.element(index).map_err(|_| stale)?;
-        if !self.in_active_tree(element)
+        if (ordinary.is_some() && !self.in_active_tree(element))
             || !self.in_modal_scope(element)
             || !(INTERACTIVE.matches(&element)
                 || (focus && self.can_focus(element))
@@ -902,7 +906,7 @@ impl Dom {
                 return Ok(json!(parent.map(|id| self.node_handle(id))));
             }
             "attachShadow" => {
-                let root = self.attach_shadow(id)?;
+                let root = self.attach_shadow(id, key)?;
                 return Ok(json!(root.map(|root| self.node_handle(root).0)));
             }
             "shadowHost" => {
