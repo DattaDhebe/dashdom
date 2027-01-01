@@ -1,0 +1,8 @@
+name: hermes-dashdom
+version: 0.1.0
+description: Extract one scripted DOM value from an operator-approved public page with local DashDOM.
+requires_env:
+  - DASHDOM_BINARY
+  - DASHDOM_PAGE
+provides_tools:
+  - dashdom_extract_value

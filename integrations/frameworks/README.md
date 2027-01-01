@@ -1,6 +1,12 @@
 # Read pages from agent frameworks
 
-These examples target the [v1.7 SDK](../clients/#one-page-reads).
+For a JavaScript-updated value, try the [Hermes Agent and LangChain
+scripted extractor](SCRIPTED.md). The [agent-browser evaluation](AGENT_BROWSER.md)
+uses the separate development CDP bridge. Both include local replay commands.
+
+## Static reads
+
+These examples use the [one-page SDK](../clients/#one-page-reads).
 Use a trusted local package and copy the adapter beside your application.
 Install just the framework you use. The native executable needs no model
 account or framework runtime.
