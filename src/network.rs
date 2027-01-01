@@ -889,16 +889,14 @@ fn nosniff(headers: &header::HeaderMap) -> bool {
 fn javascript_mime(headers: &header::HeaderMap) -> bool {
     let values = headers.get_all(header::CONTENT_TYPE);
     let mut types = values.iter();
-    let Some(mime) = types
-        .next()
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-    else {
+    let Some(mime) = types.next().and_then(|value| value.to_str().ok()) else {
         return false;
     };
-    if types.next().is_some() {
-        return false;
-    }
+    types.next().is_none() && javascript_type(mime)
+}
+
+fn javascript_type(mime: &str) -> bool {
+    let mime = mime.split(';').next().unwrap_or_default();
     matches!(
         mime.trim().to_ascii_lowercase().as_str(),
         "application/ecmascript"

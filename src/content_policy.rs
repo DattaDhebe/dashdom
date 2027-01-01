@@ -174,10 +174,18 @@ impl Policy {
             })
     }
 
-    // Object URLs are local to the page. A connect-src (or its default-src
-    // fallback) must explicitly allow blob: in every applicable policy.
+    // Each applicable policy must explicitly allow the object URL scheme
+    // for this destination. Fetch and worker creation use different fallbacks.
     pub(crate) fn blob_connect(&self) -> bool {
-        self.allows(Destination::Connect, |list| {
+        self.blob(Destination::Connect)
+    }
+
+    pub(crate) fn blob_worker(&self) -> bool {
+        self.blob(Destination::Worker)
+    }
+
+    fn blob(&self, kind: Destination) -> bool {
+        self.allows(kind, |list| {
             list.iter()
                 .any(|source| source.eq_ignore_ascii_case("blob:"))
         })
@@ -408,6 +416,30 @@ mod tests {
                 !wildcard.web_socket(&page, &Url::parse(target).unwrap()),
                 "{target}"
             );
+        }
+    }
+
+    #[test]
+    fn worker_blob_requires_its_own_permission_in_every_applicable_policy() {
+        for (rule, allowed) in [
+            ("connect-src 'none'", true),
+            ("worker-src 'self'; connect-src blob:", false),
+            ("worker-src *", false),
+            ("script-src blob:; default-src 'none'", true),
+            ("child-src 'none'; script-src blob:", false),
+            ("worker-src BLOB:; child-src 'none'", true),
+            ("sandbox allow-scripts; worker-src blob:", false),
+            ("sandbox allow-same-origin; worker-src blob:", false),
+            (
+                "sandbox allow-same-origin allow-scripts; default-src blob:",
+                true,
+            ),
+        ] {
+            let mut policy = Policy::default();
+            policy.add(rule);
+            assert_eq!(policy.blob_worker(), allowed, "{rule}");
+            policy.add("child-src 'none'");
+            assert!(!policy.blob_worker(), "{rule}");
         }
     }
 

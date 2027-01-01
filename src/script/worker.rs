@@ -5,6 +5,7 @@ use super::{
     json, mpsc, oneshot, CancellationToken, Cell, Context, Deserialize, Duration, EvalOptions,
     Function, Handle, Instant, Network, Rc, Runtime, Url, Value,
 };
+use rquickjs::{Ctx, TypedArray};
 use std::sync::Arc;
 
 const LIFETIME: Duration = Duration::from_secs(5);
@@ -14,8 +15,65 @@ const MAX_BYTES: usize = 64 * 1024;
 
 type Delivery = (Value, oneshot::Sender<()>);
 
+// Snapshot a registered Blob before page code can revoke its URL. Keep
+// at most one source outside the JS heap, never serialize it in task JSON.
+#[derive(Clone, Default)]
+pub(super) struct Staging(Rc<Cell<Option<Snapshot>>>);
+
+struct Snapshot {
+    id: u32,
+    url: String,
+    code: String,
+}
+
+impl Staging {
+    pub(super) fn install<'js>(
+        self,
+        ctx: &Ctx<'js>,
+        host: &Function<'js>,
+        network: Arc<Network>,
+        origin: Url,
+    ) -> rquickjs::Result<()> {
+        let stage =
+            move |id: u32, url: String, mime: String, input: Option<TypedArray<'js, u8>>| {
+                // SAFETY: worker_blob synchronously copies the private byte view
+                // and cannot enter JS, resize or detach its storage.
+                let bytes = input.as_ref().and_then(|view| unsafe { view.as_bytes() });
+                match network.worker_blob(&origin, &url, &mime, bytes) {
+                    Ok(code) => {
+                        // A duplicate still needs policy and type validation.
+                        // It cannot displace the source of a live worker.
+                        if id != 0 {
+                            self.0.set(Some(Snapshot { id, url, code }));
+                        }
+                        true
+                    }
+                    Err(error) => {
+                        super::SourceIssue::classify(&error)
+                            .unwrap_or(super::SourceIssue::Failed)
+                            .record(&network);
+                        false
+                    }
+                }
+            };
+        host.set("stageWorker", Function::new(ctx.clone(), stage)?)
+    }
+
+    pub(super) fn clear(&self) {
+        self.0.set(None);
+    }
+
+    pub(super) fn take(&self, id: u32, url: &str) -> Option<String> {
+        self.0
+            .take()
+            .filter(|s| s.id == id && s.url == url)
+            .map(|s| s.code)
+    }
+}
+
 pub(super) struct Port {
     id: u32,
+    local: Option<String>,
     inbox: mpsc::Receiver<String>,
     page: mpsc::Sender<Delivery>,
 }
@@ -27,13 +85,25 @@ struct Output {
 }
 
 impl Port {
-    pub(super) fn new(id: u32, page: mpsc::Sender<Delivery>) -> (Self, mpsc::Sender<String>) {
+    pub(super) fn new(
+        id: u32,
+        page: mpsc::Sender<Delivery>,
+        local: Option<String>,
+    ) -> (Self, mpsc::Sender<String>) {
         let (sender, inbox) = mpsc::channel(MESSAGES);
-        (Self { id, inbox, page }, sender)
+        (
+            Self {
+                id,
+                inbox,
+                page,
+                local,
+            },
+            sender,
+        )
     }
 
     pub(super) async fn run(
-        self,
+        mut self,
         network: Arc<Network>,
         origin: Url,
         target: String,
@@ -43,10 +113,14 @@ impl Port {
             return Err(());
         }
         tokio::time::timeout(LIFETIME, async {
-            let (url, code) = network
-                .worker_script(&target, &origin)
-                .await
-                .map_err(|_| ())?;
+            let (url, code) = if target.starts_with("blob:") {
+                (target, self.local.take().ok_or(())?)
+            } else {
+                network
+                    .worker_script(&target, &origin)
+                    .await
+                    .map_err(|_| ())?
+            };
             let url = Url::parse(&url).map_err(|_| ())?;
             let stop = CancellationToken::new();
             // Dropping the job on terminate(), document replacement or timeout

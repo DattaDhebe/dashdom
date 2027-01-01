@@ -7,6 +7,38 @@ use super::{
 pub(super) const MAX_BYTES: usize = 256 * 1024;
 
 impl Network {
+    // A document-local object URL never enters the HTTP loader or journal.
+    // Apply the same JavaScript type and source limits as a worker GET.
+    pub(crate) fn worker_blob(
+        &self,
+        origin: &Url,
+        target: &str,
+        mime: &str,
+        bytes: Option<&[u8]>,
+    ) -> Result<String, BrowserError> {
+        if self.observing() {
+            self.observation_rejected();
+            return Err(BrowserError::ContentPolicy);
+        }
+        if !self.content.blob_worker()
+            || !target.starts_with("blob:")
+            || !Url::parse(target).is_ok_and(|url| url.origin() == origin.origin())
+        {
+            return Err(BrowserError::ContentPolicy);
+        }
+        let bytes = bytes.ok_or(BrowserError::InvalidNavigationTarget)?;
+        if !super::javascript_type(mime) {
+            return Err(BrowserError::Script(
+                "worker requires a JavaScript MIME type".into(),
+            ));
+        }
+        if bytes.len() > MAX_BYTES {
+            return Err(BrowserError::ResponseTooLarge);
+        }
+        let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+        decode_bounded(bytes.to_vec(), UTF_8, MAX_BYTES)
+    }
+
     pub(crate) async fn worker_script(
         &self,
         target: &str,

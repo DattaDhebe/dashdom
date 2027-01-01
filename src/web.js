@@ -3147,9 +3147,21 @@
             catch { throw new DOMException("invalid worker URL", "SyntaxError"); }
             // A subclass setter can run page code, including new Worker().
             this.onmessage = this.onerror = null;
+            // A refused object URL never occupies the executable worker
+            // slot. Each constructor still gets its own cancellable error.
+            if (resolved.startsWith("blob:") &&
+                    !blobs.stageWorker(activeWorker === null ? next + 1 : 0, resolved)) {
+                const state = {rejected:true};
+                workers.set(this, state);
+                state.id = enqueue({delay:0, cancellable:true}, () => {
+                    state.rejected = false;
+                    this.dispatchEvent(new Event("error", {cancelable:true}));
+                });
+                return;
+            }
             if (activeWorker !== null)
                 throw new DOMException("one worker per page", "QuotaExceededError");
-            const state = {sent:0, received:0};
+            const state = {sent:0, received:0, rejected:false};
             workers.set(this, state);
             state.id = enqueue({request:{url:resolved}, worker:name, cancellable:true}, event => {
                 if (state !== activeWorker) return;
@@ -3182,7 +3194,10 @@
         }
         terminate() {
             const state = workerRecord(this);
-            if (state === activeWorker) {
+            if (state.rejected) {
+                state.rejected = false;
+                cancelTask(state.id);
+            } else if (state === activeWorker) {
                 activeWorker = null;
                 cancelTask(state.id);
             }

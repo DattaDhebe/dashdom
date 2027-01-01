@@ -1600,9 +1600,11 @@ and the [local implementation](../src/script/blob.js).
 
 `URL.revokeObjectURL(url)` prevents future reads. A read already started
 keeps its bytes. Replacing the document or closing the tab drops its URLs.
-Other pages cannot use them, even at the same origin. Script loading,
-workers and navigation cannot use object URLs. Binary uploads remain
-unsupported for both fetch and XHR.
+Other pages cannot use them, even at the same origin. On the development
+branch, a [classic dedicated worker](#dedicated-workers) can use a
+document's own JavaScript Blob. Other script loading and navigation
+cannot use object URLs. Binary uploads remain unsupported for both fetch
+and XHR.
 
 ### Web Storage
 
@@ -1706,7 +1708,15 @@ self.onmessage = event => {
 };
 ```
 
-- The initial GET and every redirect must pass the page's network and
+- On the development branch, `new Worker(URL.createObjectURL(blob))`
+  can start a classic worker from the current document's registry. The
+  Blob needs a JavaScript MIME type. Source bytes and decoded UTF-8 each
+  have a 256 KiB limit. The constructor snapshots accepted bytes, so
+  immediate revocation only prevents later uses. An unknown, revoked,
+  disallowed or invalid Blob schedules one cancellable `error` event
+  without reserving the live slot. A second eligible worker still throws
+  `QuotaExceededError` while that slot is occupied.
+- For HTTP workers the initial GET and every redirect must pass the page's network and
   same-origin checks. CSP selects `worker-src`, then `child-src`, then
   `script-src`, then `default-src` in each policy. The final response
   must be successful and fit in 256 KiB before and after UTF-8 decoding.
@@ -1948,10 +1958,15 @@ document loads replace the previous policy.
 | Classic scripts, modules, inline script elements and import maps | `script-src-elem`, `script-src`, `default-src` |
 | Inline event attributes | `script-src-attr`, `script-src`, `default-src` |
 | Fetch and XMLHttpRequest | `connect-src`, `default-src` |
+| Dedicated workers | `worker-src`, `child-src`, `script-src`, `default-src` |
 | Form submission | `form-action` |
 | Document base URL | `base-uri` |
 
-For [object URL](#blobs-and-object-urls) reads, each applicable `connect-src`
+For a worker using an [object URL](#blobs-and-object-urls), every
+applicable worker source list must explicitly allow `blob:`. A CSP
+sandbox must grant both scripts and same-origin access.
+
+For fetch and XHR object URL reads, each applicable `connect-src`
 list must explicitly include `blob:`. If a policy omits `connect-src`, its
 `default-src` list applies when present. Neither `'self'` nor `*` grants
 access to these URLs.

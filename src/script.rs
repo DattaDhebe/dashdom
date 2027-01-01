@@ -572,8 +572,9 @@ impl PageLoop {
         context.with(|ctx| {
             let imports = dynamic::Imports::install(&ctx, modules.clone());
             let time_origin = Instant::now();
+            let staged = worker::Staging::default();
             let bindings = with_binding_budget(&deadline, &self.token, || {
-                let dispatch = self.bind(&ctx, &url, &modules, time_origin)?;
+                let dispatch = self.bind(&ctx, &url, &modules, time_origin, staged.clone())?;
                 let recover = if modules.recovering() {
                     imports.register_marker(dispatch.get("markRefusal")?)?;
                     Some(dispatch.get("recoverAsync")?)
@@ -639,6 +640,9 @@ impl PageLoop {
                             SourceIssue::Failed
                         };
                         issue.record(&self.network);
+                    }
+                    if event["failedBlobWorker"] == true {
+                        SourceIssue::Failed.record(&self.network);
                     }
                     if event.get("error").is_some() {
                         self.network.observation_rejected();
@@ -756,7 +760,8 @@ impl PageLoop {
                         if !self.javascript || !workers.is_empty() || !cancellable {
                             return Err("worker unavailable".into());
                         }
-                        let (port, sender) = worker::Port::new(id, streams.clone());
+                        let (port, sender) =
+                            worker::Port::new(id, streams.clone(), staged.take(id, &request.url));
                         workers.insert(id, sender);
                         Some(Transport::Worker(port))
                     } else if task.web_socket {
@@ -787,6 +792,8 @@ impl PageLoop {
                         tasks.spawn(job);
                     }
                 }
+                // A Blob worker may have been terminated in its creating turn.
+                staged.clear();
                 activity.scheduled = !tasks.is_empty() || callbacks.len() != 0;
                 Ok(ActionResult {
                     navigation: result.navigation,
@@ -901,6 +908,7 @@ impl PageLoop {
         url: &Url,
         modules: &modules::Modules,
         time_origin: Instant,
+        staged: worker::Staging,
     ) -> rquickjs::Result<Function<'js>> {
         let state = self.state.clone();
         let stores = self.stores.clone();
@@ -973,6 +981,7 @@ impl PageLoop {
             Function::new(ctx.clone(), move || elapsed_ms(time_origin))?,
         )?;
         body::install(ctx, &host, self.network.content.blob_connect())?;
+        staged.install(ctx, &host, self.network.clone(), url.clone())?;
         let install = browser_installer(ctx, &host, &self.token)?;
         let location = crate::document::location_fields(url);
         if self.javascript && self.state.dom.lock().unwrap().has_inline_frames {
@@ -1306,6 +1315,7 @@ impl Task {
             .into();
         }
         if let Some(Transport::Worker(port)) = transport {
+            let local = request.url.starts_with("blob:");
             return if port
                 .run(
                     network,
@@ -1318,7 +1328,7 @@ impl Task {
             {
                 json!({"type":"task","id":id,"status":200})
             } else {
-                json!({"type":"task","id":id,"error":"worker unavailable"})
+                json!({"type":"task","id":id,"error":"worker unavailable","failedBlobWorker":local})
             }
             .into();
         }

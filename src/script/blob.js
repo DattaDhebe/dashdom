@@ -1,9 +1,12 @@
-// Private to a document. No Blob data is written to disk or interpreted
-// as source code. Streams and consumers never receive a stored byte view.
+// Private to a document. Streams and consumers never receive a stored
+// byte view. Only the checked worker loader can snapshot script bytes.
 ({host, origin, stream, decode, inputBytes, bufferLength, typedFields, Headers, refusal, DOMException}) => {
     const Bytes = Uint8Array, isView = ArrayBuffer.isView;
     const blobs = new WeakMap(), urls = new Map();
     const set = Function.prototype.call.bind(Bytes.prototype.set);
+    const lookupURL = Map.prototype.get.bind(urls);
+    const registerURL = Map.prototype.set.bind(urls);
+    const removeURL = Map.prototype.delete.bind(urls);
     const limit = 8 * 1024 * 1024;
     function quota() {
         return refusal(new DOMException("Blob limit exceeded", "QuotaExceededError"));
@@ -117,16 +120,20 @@
         const item = data(blob);
         if (urls.size >= 128) throw quota();
         const url = "blob:" + origin + "/" + host.blobId();
-        urls.set(url, item);
+        registerURL(url, item);
         return url;
     }
     function revoke(url) {
         // Unknown and previously revoked URLs are harmless.
-        urls.delete(url);
+        removeURL(url);
+    }
+    function stageWorker(id, url) {
+        const item = lookupURL(url);
+        return host.stageWorker(id, url, item?.type ?? "", item?.bytes ?? null);
     }
     function invalid() { return refusal(new TypeError("object URL unavailable")); }
     function lookup(url, method, fields) {
-        const item = urls.get(url);
+        const item = lookupURL(url);
         if (method !== "GET" || !host.blobAllowed || !item) throw invalid();
         const range = fields == null ? null : new Headers(fields).get("range");
         const headers = [["content-type", item.type]];
@@ -145,5 +152,5 @@
         headers.push(["content-length", String(bytes.length)]);
         return {bytes, status, headers};
     }
-    return {Blob, wrap, source, encode, copy, view, create, revoke, lookup};
+    return {Blob, wrap, source, encode, copy, view, create, revoke, lookup, stageWorker};
 }

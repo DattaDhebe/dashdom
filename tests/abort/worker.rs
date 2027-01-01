@@ -77,6 +77,126 @@ async fn named_worker_copies_messages_and_has_an_independent_global() {
 }
 
 #[tokio::test]
+async fn blob_worker_keeps_its_source_after_revocation_and_has_its_own_location() {
+    let (tab, listener) = page_with_head(
+        r#"<meta http-equiv="Content-Security-Policy"
+            content="connect-src 'none'; worker-src blob:; script-src 'unsafe-inline'">"#,
+        r#"
+        const code = `
+            self.onmessage = e => {
+                postMessage([self.name, location.protocol, location.href === e.data.url,
+                    location.origin === e.data.origin, typeof fetch, e.data.value * 2]);
+                close();
+            };`;
+        const blob = new Blob([code], {type:'Application/JavaScript; charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const job = new Worker(url, {type:'classic', name:'local'});
+        URL.revokeObjectURL(url);
+        job.onerror = () => output.textContent += 'error';
+        job.onmessage = e => output.textContent += e.data.join('|');
+        job.postMessage({url, origin:location.origin, value:21});
+        "#,
+    )
+    .await;
+    settled(&tab, "local|blob:|true|true|undefined|42").await;
+    no_get(listener);
+}
+
+#[tokio::test]
+async fn blob_workers_share_the_live_slot_and_release_it_on_termination() {
+    let (tab, listener) = page(
+        r#"
+        function source(value) {
+            return URL.createObjectURL(new Blob(["postMessage('" + value + "'); close();"],
+                {type:'text/javascript'}));
+        }
+        const first = new Worker(source('late'));
+        first.onmessage = first.onerror = () => output.textContent += 'late';
+        first.terminate();
+        const job = new Worker(source('ready'));
+        job.onmessage = e => output.textContent += e.data;
+        job.onerror = () => output.textContent += 'error';
+        for (const url of [source('duplicate'), '/worker.js']) {
+            try { new Worker(url); output.textContent += 'accepted'; }
+            catch (e) { output.textContent += e.name + '|'; }
+        }
+        "#,
+    )
+    .await;
+    settled(&tab, "QuotaExceededError|QuotaExceededError|ready").await;
+    no_get(listener);
+}
+
+#[tokio::test]
+async fn blocked_blob_errors_are_cancellable_and_leave_the_live_worker_alone() {
+    let (tab, listener) = page_with_head(
+        r#"<meta http-equiv="Content-Security-Policy"
+            content="connect-src blob:; worker-src 'self'; script-src 'unsafe-inline' blob:">"#,
+        r#"
+        const url = URL.createObjectURL(new Blob(["postMessage('unexpected'); close();"],
+            {type:'text/javascript'}));
+        const errors = new Set();
+        function blocked() {
+            const job = new Worker(url);
+            job.onmessage = () => output.textContent += 'unexpected';
+            job.onerror = e => {
+                if (e.target !== job || errors.has(job)) output.textContent += 'invalid';
+                errors.add(job);
+                if (errors.size === 2) live.postMessage('ready');
+                if (errors.size > 2) output.textContent += 'late';
+            };
+            job.postMessage(1);
+            return job;
+        }
+        const cancelled = blocked();
+        cancelled.onerror = () => output.textContent += 'cancelled';
+        cancelled.terminate();
+        blocked();
+        const live = new Worker('/worker.js');
+        live.onmessage = e => output.textContent += e.data;
+        live.onerror = () => output.textContent += 'error';
+        blocked();
+        "#,
+    )
+    .await;
+    serve(
+        &listener,
+        SCRIPT,
+        "self.onmessage = e => { postMessage(e.data); close(); };",
+    )
+    .await;
+    settled(&tab, "ready").await;
+    no_get(listener);
+}
+
+#[tokio::test]
+async fn blob_worker_rejects_missing_revoked_invalid_and_oversized_sources() {
+    for source in [
+        "const url = 'blob:' + location.origin + '/private-marker';",
+        "const url = 'blob:https://example.org/private-marker';",
+        "const url = create(code); URL.revokeObjectURL(url);",
+        "const url = create(code, 'text/plain');",
+        "const url = create(code, '');",
+        "const url = create(code + ' '.repeat(256 * 1024));",
+        "const url = create(\"throw new Error('private-marker')\");",
+    ] {
+        let script = format!(
+            r#"
+            const code = "postMessage('unexpected'); close();";
+            const create = (text, type = 'text/javascript') =>
+                URL.createObjectURL(new Blob([text], {{type}}));
+            {source}
+            {}
+            "#,
+            EXPECT_ERROR.replace("'/worker.js'", "url")
+        );
+        let (tab, listener) = page(&script).await;
+        settled(&tab, "error").await;
+        no_get(listener);
+    }
+}
+
+#[tokio::test]
 async fn live_worker_preserves_state_until_graceful_close() {
     let (mut tab, listener) = page(
         r#"

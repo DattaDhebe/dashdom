@@ -635,8 +635,16 @@ sequenceDiagram
     participant L as Script loader
     participant W as Worker runtime
     P->>L: Request classic worker
+    alt Document-owned Blob
+        L->>L: Check registry, origin, CSP, MIME and byte limits
+        break Refused Blob
+            L-->>P: Schedule cancellable error without using worker slot
+        end
+        L->>L: Snapshot bytes before returning to page
+    else HTTP script
+        L->>L: Check each hop, MIME type and size
+    end
     P->>L: Queue a copy of the first message
-    L->>L: Check each hop, MIME type and size
     L->>W: Start worker with bounded inbox
     loop Until close, cancellation or deadline
         W->>W: Process one turn and promise jobs
@@ -788,8 +796,15 @@ to QuickJS. Streaming `TextDecoder` keeps its own incremental state.
 for explicit `blob:` permission in each applicable connection directive.
 A local GET captures the bytes before queuing a page task. Revocation
 removes the entry for future reads. Text XHR uses the same native decoder
-for local bytes. Only fetch and XHR can read the registry. These reads generate
-no network events. See [Blob API limits](SPEC.md#blobs-and-object-urls).
+for local bytes. These reads generate no network events.
+
+The development [worker loader](../src/script/worker.rs) separately checks
+the effective worker directive and sandbox permissions. A private binding
+copies at most one validated script into a page-local slot. The worker
+task must match both its ID and URL. The loader clears unclaimed bytes
+at the end of the turn, including immediate termination. Neither script
+bytes nor a network request appear in the HTTP journal. The same runtime
+limits apply to HTTP and Blob workers. See [Blob API limits](SPEC.md#blobs-and-object-urls).
 
 ### Response metadata
 
