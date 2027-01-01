@@ -211,7 +211,7 @@ impl Dom {
             }
         }
         if has_fragments {
-            dom.detach_template_contents(dom.html.tree.root().id());
+            dom.detach_initial_templates();
         }
         dom
     }
@@ -902,7 +902,10 @@ impl Dom {
             }
             "attachShadow" => {
                 let root = self.attach_shadow(id)?;
-                return Ok(json!(self.node_handle(root).0));
+                return Ok(json!(root.map(|root| self.node_handle(root).0)));
+            }
+            "shadowHost" => {
+                return Ok(json!(self.shadows.host(id).map(|host| self.indices[&host])));
             }
             "html" if current.value().is_fragment() => {
                 return self.serialize_shadow(id).map(Value::String);
@@ -1156,7 +1159,9 @@ impl Dom {
             }
             "tagInfo" => {
                 let name = &el.value().name;
-                return Ok(if name.ns == html5ever::ns!(html) {
+                return Ok(if let Some((root, mode)) = self.shadows.parsed_shadow(id) {
+                    json!([name.local.as_ref(), self.indices[&root], mode])
+                } else if name.ns == html5ever::ns!(html) {
                     json!(name.local.as_ref())
                 } else {
                     json!([name.local.as_ref(), name.ns.as_ref()])
@@ -1526,6 +1531,44 @@ mod tests {
             assert_eq!(dom.node_handle(text), (count, 3));
             assert_eq!(dom.node_handle(text), (count, 3));
             assert_eq!(dom.snapshot().elements, page.elements);
+        }
+    }
+
+    #[test]
+    fn parsed_shadow_content_stays_out_of_document_reads_and_resource_selection() {
+        for mode in ["open", "closed"] {
+            let url = Url::parse("https://example.org/folder/").unwrap();
+            let dom = Dom::new(
+                url.clone(),
+                200,
+                format!(
+                    r#"<main><h1>Station</h1><x-card><template shadowrootmode="{mode}">
+                    <base href="/other/"><script src="/other.js"></script>
+                    <h2>Shadow</h2><button id="inside">Shadow</button>
+                    </template><p>Light</p></x-card><button>Book</button></main>"#
+                ),
+                7,
+            )
+            .unwrap();
+            let page = dom.snapshot();
+            assert!(page.text.contains("Light"));
+            assert!(!page.text.contains("Shadow"));
+            assert_eq!(page.elements.len(), 1);
+            assert_eq!(page.elements[0].text, "Book");
+            assert_eq!(dom.base_url(), &url);
+            assert_eq!(dom.script_candidates(32), (0, false));
+            assert!(dom.extract("#inside, template, h2", 10).unwrap().is_empty());
+            assert!(!dom.markdown().unwrap().contains("Shadow"));
+            let inner = dom
+                .html
+                .tree
+                .nodes()
+                .filter_map(ElementRef::wrap)
+                .find(|el| el.attr("id") == Some("inside"))
+                .unwrap();
+            assert!(dom.is_connected(inner.id()));
+            assert!(dom.click_reference(&dom.id(inner)).is_err());
+            assert!(dom.focusable_reference(&dom.id(inner)).is_err());
         }
     }
 

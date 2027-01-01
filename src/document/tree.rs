@@ -3,25 +3,92 @@
 use super::*;
 use std::collections::HashSet;
 
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum ParsedMode {
+    Open,
+    Closed,
+}
+
+struct Host {
+    id: NodeId,
+    parsed_mode: Option<ParsedMode>,
+}
+
 #[derive(Default)]
 pub(super) struct HostFragments {
     contents: HashMap<NodeId, NodeId>,
-    hosts: HashMap<NodeId, NodeId>,
+    hosts: HashMap<NodeId, Host>,
 }
 
 impl HostFragments {
-    fn associate(&mut self, host: NodeId, fragment: NodeId) {
+    fn associate(&mut self, host: NodeId, fragment: NodeId, parsed_mode: Option<ParsedMode>) {
         self.contents.insert(host, fragment);
-        self.hosts.insert(fragment, host);
+        self.hosts.insert(
+            fragment,
+            Host {
+                id: host,
+                parsed_mode,
+            },
+        );
     }
 
     pub(super) fn host(&self, fragment: NodeId) -> Option<NodeId> {
-        self.hosts.get(&fragment).copied()
+        self.hosts.get(&fragment).map(|host| host.id)
+    }
+
+    pub(super) fn parsed_shadow(&self, host: NodeId) -> Option<(NodeId, ParsedMode)> {
+        let root = *self.contents.get(&host)?;
+        Some((root, self.hosts.get(&root)?.parsed_mode?))
     }
 
     pub(super) fn roots(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.hosts.keys().copied()
     }
+}
+
+// Use the same set of HTML hosts for parser insertion and attachShadow.
+// Custom names follow the page registry's bounded ASCII subset in web.js.
+fn shadow_host(el: ElementRef<'_>) -> bool {
+    let tag = el.value().name();
+    el.value().name.ns == html5ever::ns!(html)
+        && (matches!(
+            tag,
+            "article"
+                | "aside"
+                | "blockquote"
+                | "body"
+                | "div"
+                | "footer"
+                | "header"
+                | "h1"
+                | "h2"
+                | "h3"
+                | "h4"
+                | "h5"
+                | "h6"
+                | "main"
+                | "nav"
+                | "p"
+                | "section"
+                | "span"
+        ) || (tag.len() <= 128
+            && tag.starts_with(|c: char| c.is_ascii_lowercase())
+            && tag.contains('-')
+            && tag.bytes().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'.' | b'-')
+            })
+            && !matches!(
+                tag,
+                "annotation-xml"
+                    | "color-profile"
+                    | "font-face"
+                    | "font-face-src"
+                    | "font-face-uri"
+                    | "font-face-format"
+                    | "font-face-name"
+                    | "missing-glyph"
+            )))
 }
 
 impl Dom {
@@ -71,16 +138,21 @@ impl Dom {
 
     // Detached roots keep ordinary ancestry, selectors and serialization
     // scoped to each tree. Only connectivity crosses the shadow host link.
-    pub(super) fn attach_shadow(&mut self, host: NodeId) -> Result<NodeId, String> {
-        if !self.html.tree.get(host).unwrap().value().is_element()
+    pub(super) fn attach_shadow(&mut self, host: NodeId) -> Result<Option<NodeId>, String> {
+        if !self
+            .html
+            .tree
+            .get(host)
+            .and_then(ElementRef::wrap)
+            .is_some_and(shadow_host)
             || self.shadows.contents.contains_key(&host)
         {
-            return Err("invalid shadow host".into());
+            return Ok(None);
         }
         self.charge(0)?;
         let root = self.html.tree.orphan(Node::Fragment).id();
-        self.shadows.associate(host, root);
-        Ok(root)
+        self.shadows.associate(host, root, None);
+        Ok(Some(root))
     }
 
     pub(crate) fn is_connected(&self, id: NodeId) -> bool {
@@ -103,6 +175,35 @@ impl Dom {
     /// Detach it once, so document queries, event paths and controls cannot
     /// see inert descendants. Index every element before doing this.
     pub(super) fn detach_template_contents(&mut self, root: NodeId) {
+        self.detach_templates(root, false);
+    }
+
+    pub(super) fn detach_initial_templates(&mut self) {
+        self.detach_templates(self.html.tree.root().id(), true);
+    }
+
+    fn declaration(&self, id: NodeId) -> Option<(NodeId, ParsedMode)> {
+        let template = ElementRef::wrap(self.html.tree.get(id)?)?;
+        if template.value().name.ns != html5ever::ns!(html) || template.value().name() != "template"
+        {
+            return None;
+        }
+        let mode = template.attr("shadowrootmode")?;
+        let mode = if mode.eq_ignore_ascii_case("open") {
+            ParsedMode::Open
+        } else if mode.eq_ignore_ascii_case("closed") {
+            ParsedMode::Closed
+        } else {
+            return None;
+        };
+        let host = ElementRef::wrap(template.parent()?)?;
+        (shadow_host(host) && !self.shadows.contents.contains_key(&host.id()))
+            .then_some((host.id(), mode))
+    }
+
+    fn detach_templates(&mut self, root: NodeId, initial: bool) {
+        // Collect in document order before any detach. A nested declaration
+        // still has its host even when an enclosing tree is already detached.
         let fragments: Vec<_> = self
             .html
             .tree
@@ -113,9 +214,19 @@ impl Dom {
             .filter(|n| n.value().is_fragment())
             .map(|n| (n.parent().unwrap().id(), n.id()))
             .collect();
-        for (host, fragment) in fragments {
+        for (template, fragment) in fragments {
             self.html.tree.get_mut(fragment).unwrap().detach();
-            self.templates.associate(host, fragment);
+            if initial {
+                if let Some((host, mode)) = self.declaration(template) {
+                    // Reuse the parsed fragment and its children in place.
+                    // Shadow contents never enter the document query scope.
+                    self.html.tree.get_mut(template).unwrap().detach();
+                    self.shadows.associate(host, fragment, Some(mode));
+                    self.node_handle(fragment);
+                    continue;
+                }
+            }
+            self.templates.associate(template, fragment, None);
         }
     }
 
@@ -135,7 +246,7 @@ impl Dom {
         // Newly created and shallow-cloned templates start with an empty
         // content fragment. Its allocation is part of the host's charge.
         let fragment = self.html.tree.orphan(Node::Fragment).id();
-        self.templates.associate(id, fragment);
+        self.templates.associate(id, fragment, None);
         Ok(fragment)
     }
 
@@ -384,7 +495,7 @@ impl Dom {
             let copy = self.html.tree.orphan(value).id();
             if let Some(parent) = parent {
                 if fragment {
-                    self.templates.associate(copies[parent], copy);
+                    self.templates.associate(copies[parent], copy, None);
                 } else {
                     self.html
                         .tree

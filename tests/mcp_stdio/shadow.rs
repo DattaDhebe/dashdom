@@ -7,11 +7,15 @@ use tokio::{
 };
 
 async fn run(script: &str, expected: Value) -> Value {
+    run_page("<x-panel>Light</x-panel>", script, expected).await
+}
+
+async fn run_page(markup: &str, script: &str, expected: Value) -> Value {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let reply = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n\
-         <!doctype html><body><x-panel>Light</x-panel><output></output><script>\
+         <!doctype html><body>{markup}<output></output><script>\
          const panel = document.querySelector('x-panel'), output = document.querySelector('output');\
          output.textContent = JSON.stringify((() => {{ {script} }})());</script>"
     );
@@ -42,6 +46,161 @@ async fn run(script: &str, expected: Value) -> Value {
         expected
     );
     page
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn parsed_shadow_roots_scope_nested_content_and_distribute_light_children() {
+    run_page(
+        concat!(
+            "<x-panel><span slot=title>Light</span>",
+            "<template shadowrootmode=OPEN><slot name=title>Fallback</slot><slot></slot>",
+            "<section id=inner><template shadowrootmode=open><b id=deep>Inside</b></template>",
+            "Nested light</section></template>Body</x-panel>"
+        ),
+        r#"
+        const root = panel.shadowRoot, inner = root.getElementById("inner");
+        const nested = inner.shadowRoot, deep = nested.getElementById("deep");
+        const [title, body] = root.querySelectorAll("slot");
+        return [
+            root instanceof ShadowRoot && root.host === panel && root.mode === "open",
+            nested instanceof ShadowRoot && nested.host === inner && nested.mode === "open",
+            deep.isConnected && deep.getRootNode() === nested && deep.getRootNode({composed:true}) === document,
+            document.getElementById("inner") === null && root.getElementById("deep") === null,
+            panel.querySelector("template") === null && root.querySelector("template") === null,
+            panel.childNodes.length, panel.textContent, inner.textContent, deep.textContent,
+            panel.firstChild.assignedSlot === title && title.assignedElements()[0] === panel.firstChild,
+            body.assignedNodes()[0] === panel.lastChild && panel.lastChild.parentNode === panel,
+            panel.cloneNode(true).shadowRoot === null
+        ];
+        "#,
+        json!([true, true, true, true, true, 2, "LightBody", "Nested light", "Inside", true, true, true]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn parsed_closed_root_hides_its_contents_and_slot_from_the_document() {
+    run_page(
+        concat!(
+            "<x-panel><template shadowrootmode=closed><button id=private>Inside</button>",
+            "<slot></slot></template><span>Light</span></x-panel>"
+        ),
+        r#"
+        const light = panel.firstChild;
+        const checks = [
+            panel.shadowRoot === null, panel.querySelector("template") === null,
+            document.getElementById("private") === null && !panel.querySelector("button"),
+            panel.outerHTML, light.assignedSlot === null
+        ];
+        try { panel.attachShadow({mode:"open"}); } catch (error) { checks.push(error.name); }
+        const root = panel.attachShadow({mode:"closed"});
+        checks.push(root.host === panel && root.mode === "closed", root.childNodes.length,
+            panel.shadowRoot === null, panel.firstChild === light);
+        return checks;
+        "#,
+        json!([
+            true,
+            true,
+            true,
+            "<x-panel><span>Light</span></x-panel>",
+            true,
+            "NotSupportedError",
+            true,
+            0,
+            true,
+            true
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn matching_attach_reclaims_the_parsed_root_exactly_once() {
+    run_page(
+        "<x-panel><template shadowrootmode=open><i>Server</i><b>Copy</b></template>Light</x-panel>",
+        r#"
+        const root = panel.shadowRoot, first = root.firstChild, last = root.lastChild;
+        function failure(mode) {
+            try { panel.attachShadow({mode}); return "missing"; } catch (e) { return e.name; }
+        }
+        const log = [failure("closed"), root.textContent, first.isConnected && last.isConnected];
+        const claimed = panel.attachShadow({mode:"open"});
+        log.push(root === claimed && panel.shadowRoot === claimed, root.childNodes.length,
+            !first.isConnected && first.parentNode === null && first.textContent === "Server",
+            !last.isConnected && last.parentNode === null, panel.textContent);
+        claimed.append("Client");
+        log.push(failure("open"), root.textContent);
+        return log;
+        "#,
+        json!([
+            "NotSupportedError",
+            "ServerCopy",
+            true,
+            true,
+            0,
+            true,
+            true,
+            "Light",
+            "NotSupportedError",
+            "Client"
+        ]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn invalid_duplicate_and_fragment_declarations_remain_templates() {
+    run_page(
+        concat!(
+            "<x-panel><template shadowrootmode=open>First</template>",
+            "<template shadowrootmode=closed>Second</template></x-panel>",
+            "<button><template shadowrootmode=open>Wrong host</template></button>",
+            "<section><template shadowrootmode=other>Wrong mode</template></section>",
+            "<template id=stash><template shadowrootmode=open>Stored</template></template>"
+        ),
+        r#"
+        function inert(host) {
+            const template = host.firstChild;
+            return template instanceof HTMLTemplateElement && template.content.textContent;
+        }
+        const button = document.querySelector("button"), section = document.querySelector("section");
+        const div = document.createElement("div");
+        document.body.append(div);
+        div.innerHTML = "<template shadowrootmode=open>Inserted</template>";
+        return [
+            panel.shadowRoot.textContent, inert(panel),
+            button.shadowRoot === null && inert(button), section.shadowRoot === null && inert(section),
+            inert(document.getElementById("stash").content), div.shadowRoot === null && inert(div)
+        ];
+        "#,
+        json!(["First", "Second", "Wrong host", "Wrong mode", "Stored", "Inserted"]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn defining_a_custom_element_upgrades_connected_parsed_shadow_children() {
+    run_page(
+        concat!(
+            "<x-panel><template shadowrootmode=open><x-label>Station</x-label>",
+            "<template><x-label>Stored</x-label></template></template></x-panel>"
+        ),
+        r#"
+        const root = panel.shadowRoot, label = root.firstChild, log = [];
+        class Label extends HTMLElement {
+            constructor() { super(); log.push("upgrade", this === label); }
+            connectedCallback() { log.push("connected", this.getRootNode() === root, this.textContent); }
+            disconnectedCallback() { log.push("removed"); }
+        }
+        customElements.define("x-label", Label);
+        log.push(label instanceof Label, root.lastChild.content.firstChild instanceof Label);
+        panel.attachShadow({mode:"open"});
+        log.push(label.isConnected);
+        return log;
+        "#,
+        json!(["upgrade", true, "connected", true, "Station", true, false, "removed", false]),
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -427,8 +427,14 @@
         if (index == null) return null;
         if (!nodes.has(index)) {
             const info = kind === 1 ? invoke("tagInfo", index) : null;
-            const tag = typeof info === "string" ? info : null;
-            if (kind === 11) return new DocumentFragment(nodeId, index);
+            const declared = Array.isArray(info) && info.length === 3;
+            const tag = declared ? info[0] : typeof info === "string" ? info : null;
+            if (kind === 11) {
+                // A custom child can upgrade and ask for its root before
+                // any page code has touched the host, even for closed roots.
+                const host = invoke("shadowHost", index);
+                return host == null ? new DocumentFragment(nodeId, index) : shadowRoots.get(node(host));
+            }
             const Wrapper = kind === 3 ? Text : kind === 8 ? Comment : kind === 10 ? DocumentType :
                 info?.[1] === "http://www.w3.org/2000/svg" ? SVGElement :
                 info?.[1] === "http://www.w3.org/1998/Math/MathML" ? MathMLElement :
@@ -447,6 +453,7 @@
                 foreignNamespaces.set(wrapper, info[1]);
             }
             nodes.set(index, wrapper);
+            if (declared) new ShadowRoot(shadowData, info[1], wrapper, info[2], true);
         }
         return nodes.get(index);
     }
@@ -1123,10 +1130,10 @@
         return null;
     }
     class ShadowRoot extends DocumentFragment {
-        constructor(token, index, host, mode) {
+        constructor(token, index, host, mode, declarative = false) {
             if (token !== shadowData) throw new TypeError("Illegal constructor");
             super(nodeId, index);
-            shadowData.set(this, {host, mode});
+            shadowData.set(this, {host, mode, declarative});
             shadowRoots.set(host, this);
         }
         get host() { return shadowData.get(this).host; }
@@ -1136,8 +1143,6 @@
         get innerHTML() { return invoke("html", this[nodeId]); }
         set innerHTML(value) { invoke("setHtml", this[nodeId], value === null ? "" : value); }
     }
-    const shadowHosts = new Set(["article", "aside", "blockquote", "body", "div", "footer", "header",
-        "h1", "h2", "h3", "h4", "h5", "h6", "main", "nav", "p", "section", "span"]);
     const reservedNames = new Set(["annotation-xml", "color-profile", "font-face", "font-face-src",
         "font-face-uri", "font-face-format", "font-face-name", "missing-glyph"]);
     function attributeName(element, key) {
@@ -1153,11 +1158,21 @@
             if (assignment !== "named" && assignment !== "manual") throw new TypeError("Invalid slot assignment");
             if (assignment !== "named" || options.delegatesFocus || options.clonable || options.serializable)
                 throw new DOMException("Unsupported shadow options", "NotSupportedError");
-            const tag = this.localName;
-            const custom = customName(tag);
-            if (!(this instanceof HTMLElement) || (!shadowHosts.has(tag) && !custom) || shadowRoots.has(this))
-                throw new DOMException("Cannot attach shadow root", "NotSupportedError");
-            return new ShadowRoot(shadowData, invoke("attachShadow", childHandle(this)), this, mode);
+            const existing = shadowRoots.get(this);
+            if (existing) {
+                const data = shadowData.get(existing);
+                if (!data.declarative || data.mode !== mode)
+                    throw new DOMException("Cannot attach shadow root", "NotSupportedError");
+                // Claim the parsed tree once. Commit through the normal edit
+                // path so observer records and disconnect callbacks survive.
+                data.declarative = false;
+                try { invoke("setText", existing[nodeId], ""); }
+                catch (error) { data.declarative = true; throw error; }
+                return existing;
+            }
+            const id = invoke("attachShadow", childHandle(this));
+            if (id == null) throw new DOMException("Cannot attach shadow root", "NotSupportedError");
+            return new ShadowRoot(shadowData, id, this, mode);
         }
         get shadowRoot() {
             const root = shadowRoots.get(this);
