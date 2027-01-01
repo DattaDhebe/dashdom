@@ -4,6 +4,13 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 95a9638](docs/results/service-navigation/) read the desktop menu
+with a single embedded rule and with the full GOV.UK Frontend 6.6.0
+stylesheet embedded. DashDOM improved from 2/4 to 4/4 local checks.
+Chrome, Edge, Firefox and WebKit passed all four in both runs. The
+same build passed [64/64 public MCP reads](docs/results/service-navigation/mcp.json).
+These results leave the separate 100-site score unchanged.
+
 [Build 607fbc0](docs/results/runtime-pools/) passed 7,200 session checks
 in four paired ten-tab trials. The new dense workload requires the page
 script to count 1,000 div/span pairs before installing its click handler.

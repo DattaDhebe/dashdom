@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Page scripts can read literal custom properties from embedded
+  `html` and `:root` rules when the page policy permits the style
+  block. Inline priority, slot inheritance and changes to `style.media`
+  are reflected in computed values. The [GOV.UK Frontend checks](docs/results/service-navigation/)
+  improved from two passes to four without external stylesheet requests.
+
 - Navigation now starts at most two Tokio workers by default and MCP
   starts at most eight. Explicit worker settings and crawl scheduling
   retain their existing behavior. Setup skips runtime startup. The DOM

@@ -1,0 +1,191 @@
+{
+  "assets_sha256": {
+    "all.bundle.js": "7656fa3678df6338e6a9a844a9736e4c149a33c755b4d0b851c79cd50c3449bb",
+    "govuk-frontend-6.6.0.tgz": "52c4eb554e54d8a6e4ba801e9da5ec3a5b930fd2f117a39677f0b6296e954751",
+    "govuk-frontend.min.css": "cda09c60ce00d90a4886f096817e237cdefcb7ff267e4cfe9816fb98a7d17b7f"
+  },
+  "binary_sha256": {
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521",
+    "dashdom": "8abd7aa09ac1558f3cc4a215d1ec7192b1fede207492b826786a47e67cb79dcf"
+  },
+  "checks": {
+    "chrome": {
+      "accordion": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "inline": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "root": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "stylesheet": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      }
+    },
+    "dashdom": {
+      "accordion": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "inline": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "root": {
+        "initialized": false,
+        "passed": false,
+        "requests": 3,
+        "result": "javascript",
+        "static": true
+      },
+      "stylesheet": {
+        "initialized": false,
+        "passed": false,
+        "requests": 3,
+        "result": "javascript",
+        "static": true
+      }
+    },
+    "edge": {
+      "accordion": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "inline": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "root": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "stylesheet": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      }
+    },
+    "firefox": {
+      "accordion": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "inline": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "root": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "stylesheet": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      }
+    },
+    "webkit": {
+      "accordion": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "inline": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "root": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      },
+      "stylesheet": {
+        "initialized": true,
+        "passed": true,
+        "requests": 3,
+        "result": "exact",
+        "static": true
+      }
+    }
+  },
+  "expected_sha256": {
+    "accordion": "8d206d935c4bc744f1615a1fe9972f6d7580df7148612bef56e619a3a4ccf6a7",
+    "inline": "311365bcc1d82c680211b24e5b466b0b0c46a544e9fdea2e633da1a564f36ca2",
+    "root": "311365bcc1d82c680211b24e5b466b0b0c46a544e9fdea2e633da1a564f36ca2",
+    "stylesheet": "311365bcc1d82c680211b24e5b466b0b0c46a544e9fdea2e633da1a564f36ca2"
+  },
+  "mode": "service_navigation_loopback",
+  "page_sha256": {
+    "accordion": "626c5baaacf6a98e547e72ff16fa4dfd8068b8d793f353babc765e8fcbfe038f",
+    "inline": "560592be8e5aac4abda2b311e8232854a2b7400a3fcd0e23677f047b1bc716f5",
+    "root": "56f4756576fa24dc61b8a5a11182f636b8dc85b2315f8fca4c9b0f9acdcdaa0a",
+    "stylesheet": "ca342f9aae8d8bbdac11717cba7de47fded21b4102f369737171005735920117"
+  },
+  "passed": {
+    "chrome": 4,
+    "dashdom": 2,
+    "edge": 4,
+    "firefox": 4,
+    "webkit": 4
+  },
+  "public_corpus_credit": 0,
+  "versions": {
+    "chrome": "159.0.8154.112",
+    "dashdom": "2.1.1",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1",
+    "webkit": "27.2"
+  }
+}

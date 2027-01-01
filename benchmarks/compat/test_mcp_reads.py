@@ -86,6 +86,9 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         indexed = indexes["candidate"]["sha256"]
         for filename in ("legacy.json", "script-500.json"):
             self.assertEqual(json.loads((pools / filename).read_bytes())["executable_sha256"], indexed)
+        service = reads.RESULTS.parent / "service-navigation"
+        current = json.loads((service / "after.json").read_bytes())["binary_sha256"]["dashdom"]
+        self.assertEqual(json.loads((service / "before.json").read_bytes())["binary_sha256"]["dashdom"], indexed)
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -106,6 +109,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (workers / "mcp.json", "2.1.1", built),
             (channels / "mcp.json", "2.1.1", ports),
             (pools / "mcp.json", "2.1.1", indexed),
+            (service / "mcp.json", "2.1.1", current),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

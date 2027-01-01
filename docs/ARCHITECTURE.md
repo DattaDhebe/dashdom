@@ -773,8 +773,12 @@ skip the reaction scans.
 The development build keeps media and style reads inside the page runtime.
 [Media queries](../src/script/media.js) evaluate a fixed desktop profile.
 The [style view](../src/web.js) reads inline declarations and selected
-defaults on demand, so the same view follows DOM edits. Neither path
-opens a display or fetches a stylesheet.
+defaults on demand, so the same view follows DOM edits. When a custom
+property read reaches the document root, [Rust](../src/document/styles.rs)
+checks the page policy and parses eligible embedded styles on first use.
+The document caches literal values, priority and selector specificity.
+DOM mutations and policy changes discard the cache. These reads use
+no display or external stylesheet requests.
 
 ```mermaid
 flowchart LR
@@ -782,6 +786,10 @@ flowchart LR
     Query --> Profile[Fixed desktop profile]
     JS --> Style[Read-only style view]
     Style --> DOM[Live DOM]
+    Style -->|Root custom property| Cache[Document property cache]
+    Cache -->|First read| Styles[Policy check and bounded CSS parser]
+    Styles -->|Embedded styles| DOM
+    DOM -->|Invalidate on edit| Cache
     JS --> Link[Anchor or area]
     Link --> Base[Current document base]
     Base --> URL[URL parser]

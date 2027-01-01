@@ -1056,8 +1056,38 @@ it returns the body. Scroll offsets stay at zero.
 `getComputedStyle(element)` provides a live, read-only view of inline
 declarations, common element defaults and selected inherited values
 including color, visibility and custom properties. It follows reparenting.
-It does not load stylesheets, resolve the full CSS cascade or calculate
-geometry. Pseudo-element and detached-element reads return empty values.
+Pseudo-element and detached-element reads return empty values.
+
+### Root custom properties
+
+On the development branch, a script can read a literal such as
+`--govuk-breakpoint-tablet: 40.0625rem` from an embedded `<style>`
+using `getComputedStyle(document.documentElement).getPropertyValue(name)`.
+Descendants inherit the value, including through assigned slots and
+shadow hosts. A retained view reflects text edits, `style.media` changes
+and node removal. Reading the computed value leaves `element.style`
+unchanged. [See the four local workflows](results/service-navigation/).
+
+- The parser accepts top-level `html` and `:root` selectors, alone or
+  in a list of these selectors. Property names are case sensitive.
+  Priority, specificity and source order decide between declarations.
+  An important rule beats a normal inline value. Inline values win
+  ties at the same priority. Inline `setProperty` accepts the optional
+  `"important"` argument and `getPropertyPriority` reports it.
+- Only document HTML style elements with an empty or CSS type and
+  empty, `all` or `screen` media participate. Each Content Security
+  Policy must permit the block through `style-src-elem`, `style-src`
+  or `default-src`, in that order. An allowed nonce can authorize a
+  block. Hash-only permissions are unsupported.
+- The document allows at most 128 eligible blocks, 256 KiB of combined
+  CSS text and 256 distinct supported properties. Exceeding a total
+  discards all embedded values. The parser skips individual names over
+  256 bytes and values over 4,096 bytes.
+- The subset accepts identifiers, numbers, dimensions, percentages,
+  hashes, strings and commas. It skips other selectors, at-rules,
+  functions including `var()` and unsupported values. An earlier
+  supported value can therefore remain visible. There is no external
+  CSS loading, full cascade, stylesheet object model or layout.
 
 ### Link URL components
 

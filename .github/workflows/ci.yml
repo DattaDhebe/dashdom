@@ -134,6 +134,7 @@ jobs:
           python -B scripts/test_check_jquery.py
           python -B scripts/test_check_jquery_ready.py
           python -B scripts/test_scheduled_callbacks.py
+          python -B scripts/test_service_navigation.py
           python -B scripts/test_vue_transition.py
           python -B scripts/test_callback_reports.py
           python -B scripts/test_angular_http.py
@@ -514,11 +515,11 @@ jobs:
         run: >-
           python -B benchmarks/compat/engine_health.py --build release
           --dashdom ${{ runner.os == 'Windows' && 'target/x86_64-pc-windows-msvc/release/dashdom.exe' || 'target/release/dashdom' }}
-      - name: Verify React, Vue and jQuery against pinned package hashes
+      - name: Verify React, Vue, jQuery, Lit and GOV.UK Frontend against pinned package hashes
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: |
-          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13 jquery:3.7.1 jquery:4.0.0 lit-html:3.3.3; do
+          for spec in react:18.3.1 react-dom:18.3.1 vue:3.5.13 jquery:3.7.1 jquery:4.0.0 lit-html:3.3.3 govuk-frontend:6.6.0; do
             name="${spec%:*}"
             file="$name-${spec#*:}.tgz"
             curl --fail --silent --show-error --location --retry 3 \
@@ -531,6 +532,8 @@ jobs:
           python -B scripts/check_scheduled_callbacks.py --dashdom target/release/dashdom
           python -B scripts/check_vue_transition.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_lit.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_service_navigation.py --packages "$RUNNER_TEMP" \
+            --dashdom target/release/dashdom --output "$RUNNER_TEMP/service-navigation.json"
           python -B scripts/check_blob_reads.py target/release/dashdom
           python -B scripts/check_worker_blobs.py --dashdom target/release/dashdom
           python -B scripts/check_message_channels.py --dashdom target/release/dashdom

@@ -525,6 +525,16 @@ also passed all five local workflows.
 [See the before and after results](docs/results/framework-clients/) ·
 [Repeat the tests](docs/results/framework-clients/#reproduce)
 
+### Reading a GOV.UK service menu
+
+The development build now reads the CSS breakpoint that GOV.UK Frontend
+uses to open its desktop menu. DashDOM went from **2/4 to 4/4** on the
+[local menu and accordion checks](docs/results/service-navigation/).
+Chrome, Edge, Firefox and WebKit passed all four. The same DashDOM
+build passed [64/64 public MCP reads](docs/results/service-navigation/mcp.json)
+on eight URLs. The [style reader](docs/SPEC.md#root-custom-properties)
+uses embedded rules and makes no external CSS requests.
+
 ### Reading content after a Vue transition
 
 The development build supports repeating timers and animation frame
