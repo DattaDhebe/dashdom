@@ -55,6 +55,9 @@ The client controls approval. Treat page content as untrusted.
 
 [Claude Code, Cursor, Copilot and Gemini](docs/CLIENTS.md#project-setup) · [Other MCP hosts](integrations/README.md) · [Frameworks](integrations/frameworks/) · [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.DattaDhebe%2Fdashdom/versions/latest)
 
+The development adapters include an [opt-in Hermes and LangChain tool](integrations/frameworks/SCRIPTED.md).
+The [agent-browser trial](integrations/frameworks/AGENT_BROWSER.md) lists the seven working operations and three gaps.
+
 ## Use the CLI
 
 ### Extract links for a crawler
@@ -85,6 +88,8 @@ use `--approved-example install`. Treat a blocked or failed read as inconclusive
 | Does the agent get the expected text? | [v2.1.1 passed 64/64](docs/results/v2.1.1/) on eight URLs, two read modes and four rounds. Five URLs are DashDOM documentation. |
 | Does that generalize to other sites? | The separate [100-page audit](docs/results/web-reads/) reports successful, partial and failed reads. It does not establish 90% compatibility. |
 | Can I use Playwright? | [116/117 operations](docs/results/release-windows/v2.1.1/playwright.json) passed in Python and Node on Windows. The bridge withholds protected attributes. [Supported operations](integrations/cdp/PLAYWRIGHT.md) · [20 separate development checks](docs/results/launch/playwright/) |
+
+[Compare release and development evidence](docs/EVIDENCE.md) · [Public pilot status](docs/results/launch/pilot/)
 
 ## Stable CLI and MCP
 
@@ -144,7 +149,7 @@ python -B scripts/check_integrations.py
 python -B scripts/compare_windows_releases.py --readme README.md
 ```
 
-[Build and test](docs/DEVELOPMENT.md) · [Release checks and worked examples](docs/PROJECT_NOTES.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Build and test](docs/DEVELOPMENT.md) · [Launch review](docs/LAUNCH.md) · [Release checks and worked examples](docs/PROJECT_NOTES.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contribute and support
 
@@ -209,4 +214,5 @@ MCP Registry identifier · `mcp-name: io.github.DattaDhebe/dashdom`
 <a id="chrome-edge-and-other-browsers"></a>
 <a id="compact-mcp-replies"></a>
 <a id="lightpanda-on-linux"></a>
+
 [Find the full set of earlier results and examples in the project notes.](docs/PROJECT_NOTES.md)

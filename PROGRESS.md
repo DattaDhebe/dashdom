@@ -4,33 +4,29 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Launch verification on `work/launch-evidence`
 
-Starting point [86a9d63](https://github.com/DattaDhebe/dashdom/commit/86a9d63afb7a7bdb8a311c83e1be743de7230d8d),
-[green CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886),
-and stable [v2.1.1](docs/results/v2.1.1/) at `48b2e65`. The local tree
-already contained open-root locator work. Keep the original 117 checks
-separate from its new fixture. The user’s local goal file stays untracked.
-No publishing, deployment or registry changes in this work.
+Review [the implementation and release checklist](docs/LAUNCH.md).
+The starting revision [86a9d63](https://github.com/DattaDhebe/dashdom/commit/86a9d63afb7a7bdb8a311c83e1be743de7230d8d)
+had [green main CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886)
+and in-progress open-root changes. Stable [v2.1.1](docs/results/v2.1.1/)
+is `48b2e65`. This local branch has no hosted run, tag, deployment or release.
+Use the [tool inventory and build commands](docs/LAUNCH.md#build-and-replay)
+and a fresh output directory. The following commands assume Windows x64,
+a release build and the optional dependencies for the named tests.
 
-Host on 2027-01-01 was Windows 11 x64 build 26300 with Rust and Cargo
-1.101.0 GNU, Python 3.13.11, Node 24.22.3, npm 11.19.1, Git 2.56.1
-and Playwright 1.66.1. The verified Windows release executable SHA-256
-is `2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739`.
-Use a fresh output directory for every measurement.
-
-| # | Checkpoint and evidence | Next local command |
+| # | Checkpoint and evidence | Recheck or resume |
 | --- | --- | --- |
-| 1 | First run and [release comparison](docs/results/release-windows/) | `python -B scripts/compare_windows_releases.py --readme README.md` |
-| 2 | [Train page](docs/routes.html) and static control | `python -B scripts/check_home.py` |
-| 3 | [Native packages](docs/results/v2.1.1/packages.json) and clean installation | `python -B scripts/test_launch_install.py` |
-| 4 | [Agent skill](integrations/dashdom/) and same-document comparison | `python -B scripts/check_integrations.py` |
-| 5 | Public pilot, separate from [formal registration](benchmarks/compat/ROSTER.md) | `python -B benchmarks/compat/preflight_scripted.py --help` |
-| 6 | Contributor guide and [train regression](docs/results/v2.1.1/) | `git show v2.1.1:CHANGELOG.md` |
-| 7 | [Distribution](docs/DISTRIBUTION.md) and isolated consumer checks | `python -B scripts/test_package_npm.py` |
-| 8 | [Playwright baseline](docs/results/mixed-tabs/playwright.json) and new open-tree cases | `python -B integrations/cdp/test_shadow.py --dashdom target/release/dashdom.exe` |
-| 9 | [Agent examples](integrations/frameworks/) and extension tests | `python -B scripts/check_integrations.py` |
-| 10 | [Compatibility data](docs/compat-summary.md) and offline replay | `python -B scripts/test_benchmark_history.py` |
-| 11 | [Install workflow](.github/workflows/installs.yml) and action consumer | `python -B scripts/test_launch_install.py` |
-| 12 | [Frozen compact-reply trials](docs/results/replies-windows-gnu/) and pilot measurements | `python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu` |
+| 1 | Verified [README first run](README.md#try-a-javascript-page) and release figures | `python -B scripts/compare_windows_releases.py --readme README.md` |
+| 2 | Verified [both CLI and MCP modes](docs/results/launch/train/windows-x64.json), narrow screens, sharing and video | `python -B scripts/check_home.py --dashdom target/release/dashdom.exe` |
+| 3 | [Windows and Linux x64](docs/results/launch/installs/) passed. Fresh hosted Windows, ARM64 Linux and both Macs pending | `python -B scripts/check_launch_install.py --output native.json` on each host |
+| 4 | [Read-only comparison](integrations/dashdom/) passed 11 development tests | `python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom.exe --development` |
+| 5 | [Ten public candidates](docs/results/launch/pilot/) planned. Site reviews, controlled live workers and scoring pending | `python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts` |
+| 6 | [Issue form, guides](CONTRIBUTING.md) and [train preview](docs/TRAIN_RESULT.md) verified | `python -B scripts/check_contributing.py --form` |
+| 7 | [Packages](docs/results/launch/packages/) tested locally. Owner confirmation and releases reserved for maintainers | `python -B scripts/test_prepare_registry.py` |
+| 8 | [Bridge ZIP](docs/results/launch/playwright/) passed 20/20 additional checks. `read.all` remains protected, 116/117 | `python -B integrations/cdp/test_shadow.py --replay` |
+| 9 | [Hermes, LangChain](integrations/frameworks/SCRIPTED.md) and [agent-browser](integrations/frameworks/AGENT_BROWSER.md) tested | `python -B integrations/frameworks/test_scripted.py --dashdom target/release/dashdom.exe --hermes --langchain` |
+| 10 | [Three evidence pages](docs/EVIDENCE.md), 35 validated rows | `python -B scripts/test_evidence_dashboard.py` |
+| 11 | [Consumer](examples/action-consumer/) and four failure paths passed on two hosts. Hosted Action pending | `python -B scripts/test_launch_install.py -v` then [native workflow](.github/workflows/installs.yml) |
+| 12 | [Linux smoke](docs/results/launch/protocol-three/) and [both byte trials](docs/results/launch/compact/) passed. Public timings await #5 | `python -B benchmarks/compat/test_protocol_smoke.py` |
 
 ## Development after v2.1.1
 

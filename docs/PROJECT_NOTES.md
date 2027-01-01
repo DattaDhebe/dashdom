@@ -865,7 +865,7 @@ dashdom crawl https://example.org/ --javascript --overview --max-pages 3 --check
 
 **In v2.1.1**, `--markdown` and MCP `view: "markdown"`
 include more records and [live results](SPEC.md#choose-how-much-to-return).
-The [train example](#try-a-javascript-page) shows how to read a result
+The [train example](../README.md#try-a-javascript-page) shows how to read a result
 that sits outside the article.
 
 DashDOM v2.1.1 also reads content that blocking classic scripts
