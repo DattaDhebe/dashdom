@@ -55,6 +55,20 @@ in the last 40 rounds.
 
 ### Memory use with 500 JavaScript tabs
 
+[Development build 6da3b85](docs/results/active-tabs/) completed **4,500
+MCP calls** in each of two 500-tab trials. Every tab used IndexedDB,
+cancelled a WebSocket and formatted a UTC date. The earlier build exceeded
+the 1,024 MiB limit at revisit both times. Loading request and stream
+APIs on first use left **15.26 to 16.91 MiB** below the limit on these
+pages, which skipped those APIs.
+
+[![500 active tabs on Windows. Peak samples fell from 1,054 and 1,054 MiB to 1,007 and 1,009 MiB.](docs/results/active-tabs/budget.svg)](docs/results/active-tabs/)
+
+The measurements sum worker working sets at phase boundaries. Shared
+pages can count more than once, and short spikes can go undetected.
+
+#### Earlier trials
+
 [Development build ec47cb7](docs/results/on-demand-apis/) loads IndexedDB,
 WebSocket and date formatting when a page first uses them. On pages that
 skipped these APIs, the highest sampled working set fell by **35.1 MiB**
@@ -75,6 +89,11 @@ recorded 38,900 successful session lifecycles before a host restart.
 Neither trial establishes continuous operation for a day or a week.
 
 ### Opening ten JavaScript sessions together
+
+[Build 6da3b85](docs/results/active-tabs/#ten-tabs-in-a-fresh-process)
+saved **0.87 to 1.46 MiB** of private memory at the tenth open compared
+with ec47cb7, measured as median paired differences across four trials.
+The separate 20-task comparison showed no clear speed change.
 
 Across [120 pairs of fresh processes](docs/results/on-demand-apis/#private-memory-with-ten-tabs),
 ec47cb7 saved **0.66 to 1.36 MiB** in median paired private memory at

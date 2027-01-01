@@ -1517,8 +1517,12 @@ the complete example with different catalogs and both response orders.
   dedicated thread and fresh runtime per scripted page. The process reuses
   only the bytecode compiled from its own bundled browser API installer.
   [Source builds](ARCHITECTURE.md#javascript-startup) load ranges, message
-  channels, IndexedDB, WebSocket and date formatting on first use. Reading
-  a constructor returns the same object within a page. The lazy names
+  channels, IndexedDB, WebSocket, date formatting and the request module
+  on first use. `fetch` remains a regular function. Calling it, creating
+  an object URL or reading `Headers`, `Response`, `Blob`, `XMLHttpRequest`,
+  `ReadableStream`, `ReadableStreamDefaultReader`, `Worker` or `EventSource`
+  initializes the request module for that page. Reading a constructor
+  returns the same object within a page. The lazy names
   use accessor descriptors, so code inspecting the descriptor's `value`
   directly can see `undefined`. Page replacements and deletions persist
   when related APIs load. The `indexedDB` property remains read-only.

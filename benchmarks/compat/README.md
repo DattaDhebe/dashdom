@@ -71,6 +71,15 @@ Use `--bundle-version 2.1.0` for the [original run](../../docs/results/mcp-reads
 Its exact URL and filename no longer match the updated desktop page.
 The other answers and all URLs, selectors and ordering stay fixed.
 
+A worker timeout or broken connection stops the run. The output file
+keeps the completed checks and identifies the interrupted step. The
+command exits with a failure and gives no score for an incomplete run.
+
+On the upstream repository, include `[mcp-reads]` in the head commit
+message on a push to `main` to run this schedule on the Linux x64 package
+after platform tests. The separate CI job saves the results for 30 days.
+Regular pushes and pull requests skip these public visits.
+
 Run `python -B benchmarks/compat/test_mcp_reads.py` for the offline checks.
 The tests pin both the original answer file and the
 [schedule](../../docs/results/mcp-reads/observations.csv). A successful

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="464" viewBox="0 0 960 464" role="img" aria-labelledby="title desc">
+<title id="title">Peak working set with 500 active tabs</title>
+<desc id="desc">The two earlier runs exceeded the 1,024 MiB limit at revisit. Both new runs completed all 4,500 calls. Each tab uses IndexedDB, date formatting and WebSocket cancellation.</desc>
+<style>
+svg{--bg:#f7fafb;--text:#162733;--quiet:#455e70;--grid:#d3dee3;--under:#007164;--over:#af4031}
+@media(prefers-color-scheme:dark){svg{--bg:#101c25;--text:#f4f8fc;--quiet:#bdced9;--grid:#354a5b;--under:#63e5bd;--over:#ff9f8f}}
+text{fill:var(--text);font:22px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.title{font-size:33px;font-weight:630}.hint{font-size:20px;fill:var(--quiet)}
+.pass{color:var(--under)}.stop{color:var(--over)}.delta{fill:currentColor;font-weight:600}
+.glow{opacity:0;transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+.glow{animation:pulse 8s ease-out infinite}
+@keyframes pulse{0%,26%,100%{opacity:0}4%{opacity:.32;transform:scale(.4)}24%{opacity:0;transform:scale(1.5)}}
+}
+</style>
+<rect width="960" height="464" rx="18" fill="var(--bg)"/>
+<text x="30" y="48" class="title">Peak working set with 500 active tabs</text>
+<text x="30" y="83" class="hint">Windows x64 · 20 processes · IndexedDB, date formatting and socket cancellation</text>
+<g class="head">
+<text x="30" y="133" class="hint">Run</text>
+<text x="272" y="133" text-anchor="end" class="hint">Peak (MiB)</text>
+<text x="497" y="133" text-anchor="middle" class="hint">1,024 MiB limit</text>
+<text x="731" y="133" class="hint">Result</text>
+<text x="930" y="133" text-anchor="end" class="hint">Calls</text>
+</g>
+<path d="M30 149H930M30 213H930M30 277H930M30 341H930M30 405H930" stroke="var(--grid)" fill="none"/>
+<path d="M497 145V406" stroke="var(--quiet)" stroke-width="2" stroke-dasharray="4 5"/>
+<g class="stop" transform="translate(0 181)">
+<text x="30" y="8">1 · Earlier</text>
+<text x="272" y="8" text-anchor="end">1,054.25</text>
+<rect x="497.00" y="-6" width="122.51" height="12" fill="currentColor"/>
+<circle cx="619.51" r="9" fill="currentColor"/>
+<circle class="glow" cx="619.51" r="16" fill="currentColor" style="animation-delay:0s"/>
+<text class="delta" x="482" y="8" text-anchor="end">30.25 over</text>
+<text x="731" y="8">Stopped</text>
+<text x="930" y="8" text-anchor="end">2,500</text></g>
+<g class="pass" transform="translate(0 245)">
+<text x="30" y="8">2 · New</text>
+<text x="272" y="8" text-anchor="end">1,007.09</text>
+<rect x="428.51" y="-6" width="68.49" height="12" fill="currentColor"/>
+<circle cx="428.51" r="9" fill="currentColor"/>
+<circle class="glow" cx="428.51" r="16" fill="currentColor" style="animation-delay:2s"/>
+<text class="delta" x="512" y="8" text-anchor="start">16.91 under</text>
+<text x="731" y="8">Complete</text>
+<text x="930" y="8" text-anchor="end">4,500</text></g>
+<g class="pass" transform="translate(0 309)">
+<text x="30" y="8">3 · New</text>
+<text x="272" y="8" text-anchor="end">1,008.74</text>
+<rect x="435.21" y="-6" width="61.79" height="12" fill="currentColor"/>
+<circle cx="435.21" r="9" fill="currentColor"/>
+<circle class="glow" cx="435.21" r="16" fill="currentColor" style="animation-delay:4s"/>
+<text class="delta" x="512" y="8" text-anchor="start">15.26 under</text>
+<text x="731" y="8">Complete</text>
+<text x="930" y="8" text-anchor="end">4,500</text></g>
+<g class="stop" transform="translate(0 373)">
+<text x="30" y="8">4 · Earlier</text>
+<text x="272" y="8" text-anchor="end">1,053.60</text>
+<rect x="497.00" y="-6" width="119.89" height="12" fill="currentColor"/>
+<circle cx="616.89" r="9" fill="currentColor"/>
+<circle class="glow" cx="616.89" r="16" fill="currentColor" style="animation-delay:6s"/>
+<text class="delta" x="482" y="8" text-anchor="end">29.60 over</text>
+<text x="731" y="8">Stopped</text>
+<text x="930" y="8" text-anchor="end">2,500</text></g>
+<text x="30" y="441" class="hint">All four runs peaked at revisit. Sampling can miss brief spikes.</text></svg>

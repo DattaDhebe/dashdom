@@ -1,0 +1,187 @@
+{
+  "binaries": {
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521",
+    "dashdom": "a7e4951a6c03c7a887c9870bec884de1de37cb9375cc3f3e87088aebf06d54cf"
+  },
+  "checks": {
+    "chrome": {
+      "blocked_pair": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      },
+      "revoke": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.8154.112"
+      }
+    },
+    "dashdom": {
+      "blocked_pair": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      },
+      "revoke": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "2.1.1"
+      }
+    },
+    "edge": {
+      "blocked_pair": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      },
+      "revoke": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "159.0.4402.78"
+      }
+    },
+    "firefox": {
+      "blocked_pair": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      },
+      "revoke": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "162.0.1"
+      }
+    },
+    "webkit": {
+      "blocked_pair": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "control": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "reply": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      },
+      "revoke": {
+        "passed": true,
+        "phase": "complete",
+        "requests": 2,
+        "version": "27.2"
+      }
+    }
+  },
+  "expected": {
+    "blocked_pair": {
+      "scripted": [
+        "Use printed timetable"
+      ],
+      "static": [
+        "Wait"
+      ]
+    },
+    "control": {
+      "scripted": [
+        "Platform 7"
+      ],
+      "static": [
+        "Wait"
+      ]
+    },
+    "reply": {
+      "scripted": [
+        "G24 / 7"
+      ],
+      "static": [
+        "Wait"
+      ]
+    },
+    "revoke": {
+      "scripted": [
+        "G24 ready"
+      ],
+      "static": [
+        "Wait"
+      ]
+    }
+  },
+  "mode": "classic_blob_workers",
+  "pages": {
+    "blocked_pair": "c6c12c3aaacf3727c60bb1d35abbd5b17b38409b416e8ba1046f64bd3948b214",
+    "control": "83ccfcbf0991df409cfe55a53e57dd30858349cfea70a00b1e7e5255430ba897",
+    "reply": "587fc15b327ce318ba284bb3eab4130f5eb80757d4778df99469a480d328ebbf",
+    "revoke": "097fc34d0e534e2589228c88c01000b307cc4bc91ff6321ac5650ce7e0333c81"
+  },
+  "passed": {
+    "chrome": 4,
+    "dashdom": 4,
+    "edge": 4,
+    "firefox": 4,
+    "webkit": 4
+  },
+  "public_corpus_credit": 0
+}

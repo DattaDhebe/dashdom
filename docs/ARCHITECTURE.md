@@ -952,12 +952,12 @@ pixels. Network idle tracks requests independently of scheduled work.
 Scripted pages each get a new QuickJS runtime. The process caches only
 the bytecode for its own [browser bindings](../src/web.js). A temporary
 compiler runs without page data or host bindings. It compiles the core
-installer and five optional modules under one heap limit and cancellation
+installer and six optional modules under one heap limit and cancellation
 deadline. It strips source and debug information. No page supplies bytecode.
 
 QuickJS copies nested functions when loading a module. The page loads
 the core installer immediately. It can then initialize each of these
-groups once, independently of the other four.
+groups once, independently of the other five.
 
 | Module | First use |
 | --- | --- |
@@ -966,6 +966,7 @@ groups once, independently of the other four.
 | [IndexedDB](../src/script/indexed.js) | Read the factory or a database interface |
 | [WebSocket](../src/script/web_socket.js) | Read `WebSocket` or `CloseEvent` |
 | [Date formatting](../src/script/date_time.js) | Read `Intl.DateTimeFormat` or call a localized `Date` method |
+| [Requests and bodies](../src/script/requests.js) | Call `fetch`, create an object URL or read a request, stream, Blob, Worker or EventSource constructor |
 
 The private loaders accept no path or byte buffer. Each returns a
 synchronous factory without draining pending promises. This keeps the
@@ -974,6 +975,16 @@ JSON and event functions needed at setup before running page code.
 IndexedDB reads the live event-loop turn through a closure so a later
 transaction still follows the current page turn. See the
 [measurements and descriptor behavior](results/on-demand-apis/).
+
+The request module shares one object URL store across Fetch, XHR and
+workers in a page. Workers read the current task queue and next ID through
+closures because the queue changes between host turns. The core captures
+byte copying and URL map operations before page code runs. Reading
+`fetch` alone keeps the module unloaded. Message channels can clone
+ordinary values without loading it and use the page's original Blob class
+once it exists. The [500-tab comparison](results/active-tabs/) exercises
+the database, socket and date modules on every page while skipping
+requests. Separate tests cover the request module itself.
 
 When several tabs start together in one process, the first compiles the
 installer while the others wait for the same immutable bytes. A failed

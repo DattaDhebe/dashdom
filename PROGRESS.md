@@ -4,6 +4,15 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 6da3b85](docs/results/active-tabs/) completed both 500-tab trials
+with IndexedDB, WebSocket cancellation and date formatting on every page.
+Peak samples were 1,007.09 and 1,008.74 MiB. The previous build stopped
+above 1,024 MiB in both launch orders. The new build passed 47 local
+browser comparisons and 987 URL cases. Both Playwright clients passed
+116/117 operations. A timeout interrupted the Windows public reads.
+The runner now records the completed checks and the interruption without
+assigning a score. The earlier 64/64 result remains specific to its build.
+
 [Build ec47cb7](docs/results/on-demand-apis/) defers IndexedDB, WebSocket
 and date formatting until first use. Peak working set samples in the
 two 500-tab trials fell by 35.1 and 54.8 MiB. On standard and large

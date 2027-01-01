@@ -43,8 +43,31 @@ that both stores were initially empty. The revisit must retain the
 stored values. A reused session ID must have empty stores.
 A revisit must carry the individual cookie. After closing, the same ID
 must reopen with no cookie and close successfully. Passing requires
-three distinct GETs and six successful tool calls per tab, both overlap
-checks, complete memory samples and clean process exits.
+three distinct GETs and six successful tool calls per tab in these two
+modes, both overlap checks, complete memory samples and clean process exits.
+
+### Exercise three APIs on every page
+
+Add `--active-apis` to the scripted mode to include a per-tab IndexedDB
+marker, a UTC date formatting check and a WebSocket that closes before
+connecting. The open writes its own marker, the revisit reads it back
+and the fresh session must find an empty database. This test checks the
+socket's close event. It does not measure live connections.
+
+Each worker sends all navigations before waiting for `output#ready` on
+each tab. A page sets that ID only after its transaction finishes and
+all three checks pass. Three waits raise the count to nine calls per tab.
+At 500 tabs that's 4,500 calls, 1,500 HTTP requests and 1,500 waits.
+The 5-second wait timeout fits inside the shared trial deadline.
+See the [recorded runs](../../docs/results/active-tabs/).
+
+```sh
+python -B benchmarks/compat/test_active_scale.py --dashdom target/release/dashdom
+python -B benchmarks/compat/scale.py --dashdom target/release/dashdom --sessions 500 --javascript --active-apis --max-rss-mib 1024 --run > active.json
+python -B benchmarks/compat/scale.py --dashdom target/release/dashdom --sessions 500 --javascript --active-apis --max-rss-mib 1024 --check active.json
+```
+
+### Limits and verification
 
 Startup and all phases share `--timeout-seconds` (1–30, default 30).
 Cleanup runs separately. `--max-rss-mib` (1–1024, default 512) limits the
@@ -53,8 +76,9 @@ phase. Shared pages may count repeatedly. Samples exclude the fixture,
 can miss short spikes and cannot enforce an OS memory cap.
 
 The offline checker compares the executable digest, topology, timing,
-overlap and result counts against the supplied plan. The two modes have
-different schemas, operation counts by phase and memory sample labels.
+overlap and result counts against the supplied plan. The three modes have
+different schemas. The active test also pins the generated pages, selector,
+wait timeout and counts of calls and successful waits.
 The checker rejects mixed reports. It cannot establish report provenance.
 This single-host trial measures simultaneous session state. Sustained
 duration, real sites and distributed scheduling need separate tests.

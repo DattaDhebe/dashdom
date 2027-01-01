@@ -108,7 +108,14 @@ async def measure(binary, bundle_version):
             if host in last:
                 await asyncio.sleep(max(0, 1.05 + last[host] - monotonic()))
             last[host] = monotonic()
-            result = await observe(worker, case, mode)
+            try:
+                result = await observe(worker, case, mode)
+            except (TimeoutError, EOFError, OSError) as error:
+                # A late reply could be mistaken for another operation.
+                # Preserve the completed prefix and stop without retrying.
+                report["interrupted"] = dict(case=key, mode=mode, repetition=repetition,
+                                              reason=type(error).__name__)
+                break
             report["observations"].append(dict(case=key, mode=mode, repetition=repetition, **result))
             print(repetition, mode, key, result["result"], flush=True)
     finally:
@@ -140,6 +147,11 @@ def main():
         json.dump(report, out, indent=2)
         out.write("\n")
     passed = sum(row["result"] == "pass" for row in report["observations"])
+    if "interrupted" in report:
+        stop = report["interrupted"]
+        print(f"Interrupted on {stop['case']} ({stop['mode']}, {stop['reason']}). "
+              f"Completed {len(report['observations'])} of 64 checks. No score.")
+        return 1
     print(f"DashDOM {report['version']} passed {passed}/64")
     return 0 if report["closed"] and passed == 64 else 1
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -153,6 +153,18 @@ class Checks(unittest.IsolatedAsyncioTestCase):
                     passed[mode] += 1
                 self.assertEqual(passed, {"md": 32, "css": 32})
 
+    def test_interrupted_public_run_matches_the_active_tabs_build(self):
+        folder = reads.RESULTS.parent / "active-tabs"
+        trial = json.loads((folder / "mcp-interrupted.json").read_bytes())
+        self.assertEqual(trial["sha256"], json.loads((folder / "active-new-first.json").read_bytes())["executable_sha256"])
+        self.assertEqual(trial["definitions_sha256"], reads.source_digest("cases.json"))
+        self.assertEqual(trial["schedule_sha256"], reads.source_digest("observations.csv"))
+        self.assertEqual(trial["interrupted"], dict(case="iana", mode="md", repetition=1, reason="TimeoutError"))
+        self.assertIs(trial["closed"], False)
+        self.assertEqual([(r["case"], r["mode"], r["repetition"]) for r in trial["observations"]],
+                         self.schedule[:2])
+        self.assertTrue(all(r["result"] == "pass" for r in trial["observations"]))
+
     def test_by_url_table_matches_the_three_runs_in_both_modes(self):
         root = reads.RESULTS
         with (root / "observations.csv").open(encoding="utf-8", newline="") as source:
@@ -221,6 +233,24 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(reads.matches(mode, before, after["expected_text"]))
         with self.assertRaises(ValueError):
             reads.plan("latest")
+
+    async def test_dead_worker_keeps_only_completed_steps_and_records_no_page_content(self):
+        for error in (TimeoutError, EOFError, BrokenPipeError):
+            worker = MockWorker([])
+            worker.receive.side_effect = [dict(id=1, result={"structuredContent": {
+                "markdown": "Example domain documentation examples"}}), error("private text")]
+            worker.handshake = AsyncMock(return_value="2.1.1")
+            worker.close = AsyncMock(return_value=False)
+            with (self.subTest(error=error), patch.object(reads, "Worker", return_value=worker),
+                  patch.object(reads.asyncio, "create_subprocess_exec", new_callable=AsyncMock)):
+                report = await reads.measure(Path(__file__), "2.1.1")
+                worker.close.assert_awaited_once()
+                self.assertEqual(len(worker.calls), 2)
+                self.assertEqual(len(report["observations"]), 1)
+                self.assertEqual(report["observations"][0]["result"], "pass")
+                self.assertEqual(report["interrupted"], dict(case="timetable", mode="md", repetition=1,
+                                                            reason=error.__name__))
+                self.assertNotIn("private text", json.dumps(report))
 
     async def test_failed_navigation_counts_once_without_extraction_or_retry(self):
         worker = MockWorker([{"isError": True, "content": "page content"}])

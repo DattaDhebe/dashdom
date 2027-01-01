@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Pages load response, stream, Blob, worker and request bindings on
+  first use. Reading `fetch` remains cheap. Eight constructor globals
+  now use accessor descriptors. The new [500-tab test](docs/results/active-tabs/)
+  checks IndexedDB ownership, WebSocket cancellation and date formatting
+  on every visit. Both Windows runs finished under 1,024 MiB.
+- Public MCP checks now retain completed observations when the worker
+  times out or disconnects. Interrupted runs exit unsuccessfully and
+  receive no score. [Opt-in CI instructions](benchmarks/compat/README.md)
+  cover the tested Linux package.
+
 - Scripted pages now load IndexedDB, WebSocket and localized date
   formatting on first use. Direct reads preserve constructor identity.
   The new getters change what property descriptor inspection returns.

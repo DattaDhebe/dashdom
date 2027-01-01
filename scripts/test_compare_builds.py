@@ -58,6 +58,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("declarative-shadow", "paired", "lit-before", "lit-after"),
             ("slot-events", "paired", "before", "after"),
             ("on-demand-apis", "paired", "dates-before", "dates-after"),
+            ("active-tabs", "paired", "blobs-before", "blobs-after"),
             ("framework-clients", "paired", "angular-before", "angular-after"),
             ("framework-clients", "paired", "lit-before", "lit-after"),
             ("blob-reads", "paired", "before", "after"),
@@ -107,6 +108,43 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             self.assertEqual(dates["binary_sha256"]["dashdom"], digest)
             for prefix in ("indexed", "socket"):
                 self.assertEqual(read(f"{prefix}-{stage}")["dashdom_sha256"], digest)
+        self.assertEqual(read("legacy")["executable_sha256"], pins["candidate"])
+        self.assertEqual(read("legacy")["status"], "passed")
+        self.assertEqual(read("playwright")["binary_sha256"], pins["candidate"])
+
+    def test_active_tabs_use_the_same_builds_and_preserve_failures(self):
+        from compare_startup import check_saved
+        from render_active import FOLDER, HASHES, load_trials
+        import check_blob_reads
+        import check_worker_blobs
+        import scale
+
+        def read(name):
+            return json.loads((FOLDER / f"{name}.json").read_bytes())
+
+        pins = dict(baseline=HASHES["previous"], candidate=HASHES["new"])
+        for name in ("standard", "standard-repeat", "dense", "dense-repeat"):
+            trial = check_saved(FOLDER / name, pins, dense=name.startswith("dense"))
+            self.assertEqual(trial["run"]["pairs"], 30)
+            self.assertEqual(trial["per_build"]["completed_checks"], 1800)
+        self.assertEqual([row["status"] for row in load_trials(active=False)], ["passed"] * 4)
+        trials = load_trials()
+        self.assertEqual([row["status"] for row in trials], ["failed", "passed", "passed", "failed"])
+        for row in (trials[0], trials[-1]):
+            args = scale.options(["--javascript", "--active-apis", "--sessions", "500", "--max-rss-mib", "1024",
+                                  "--sha256", HASHES["previous"], "--check", "unused"])
+            with self.assertRaises(ValueError):
+                scale.verify(row, scale.plan(args))
+        for stage, digest in (("before", pins["baseline"]), ("after", pins["candidate"])):
+            blobs, workers = read(f"blobs-{stage}"), read(f"workers-{stage}")
+            check_blob_reads.verify(read("../blob-reads/before"), blobs, all_browsers=True)
+            check_worker_blobs.verify(read("../worker-blobs/before"), workers)
+            self.assertEqual(blobs["binary_sha256"]["dashdom"], digest)
+            self.assertEqual(workers["binaries"]["dashdom"], digest)
+            for prefix in ("data", "web-api"):
+                report = read(f"{prefix}-{stage}")
+                self.assertEqual(report["dashdom_sha256"], digest)
+                self.assertIs(report["summary"]["all_passed"], True)
         self.assertEqual(read("legacy")["executable_sha256"], pins["candidate"])
         self.assertEqual(read("legacy")["status"], "passed")
         self.assertEqual(read("playwright")["binary_sha256"], pins["candidate"])
