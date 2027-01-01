@@ -32,6 +32,17 @@ class RehearsalTests(unittest.TestCase):
         self.enterContext(patch.object(probe, "clock", side_effect=[t.isoformat() for t in times]))
         self.enterContext(redirect_stdout(io.StringIO()))
 
+    def test_published_runs_preserve_the_failed_reference_attempts_and_all_pins(self):
+        directory = HERE.parents[1] / "docs/results/scripted-preflight"
+        before = r.read(directory / "first.json")
+        after = r.read(directory / "quotes.json")
+        self.assertNotEqual(before["revision"], after["revision"])
+        self.assertEqual(before["engines"], after["engines"])
+        for report, fixed in ((before, False), (after, True)):
+            expected = {name: "pass" if fixed or name == "dashdom" else "failed" for name in r.ENGINES}
+            self.assertEqual(probe.inspect(self.row, report),
+                             dict(ready_for_review=fixed, public_corpus_credit=0, outcomes=expected))
+
     def run_trial(self):
         def attempt(engine, row):
             self.calls.append((engine, row))

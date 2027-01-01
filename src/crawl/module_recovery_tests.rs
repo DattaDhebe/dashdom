@@ -115,6 +115,22 @@ fn recovered(report: &CrawlReport, blocked: usize, failed: usize) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn blob_worker_fallbacks_stay_visible_in_script_issue_counts() {
+    let scripts = r#"<script>
+        const url = URL.createObjectURL(new Blob(["throw Error('sensitive')"],
+            {type: "text/javascript"}));
+        const job = new Worker(url);
+        job.onerror = () => document.querySelector("main").textContent = "Ready";
+        URL.revokeObjectURL(url);
+    </script>"#;
+    for (csp, blocked, failed) in [(true, 1, 0), (false, 0, 1)] {
+        let (report, paths) = read(scripts, true, 8, csp).await;
+        recovered(&report, blocked, failed);
+        assert_eq!(paths, ["/robots.txt", "/"]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn missing_root_is_strict_by_default_and_cached_during_recovery() {
     let scripts = "<script type=module src='/missing.js'></script>".repeat(3) + READY;
     let (strict, paths) = read(&scripts, false, 8, false).await;

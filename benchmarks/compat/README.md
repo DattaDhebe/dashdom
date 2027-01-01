@@ -4,6 +4,9 @@ For the planned 300-workflow study, use the [offline registration
 and scoring guide](ROSTER.md) and [first-attempt collector](COLLECT_ROSTER.md).
 The collector includes offline tests for a single reviewed button. The
 published 100-read baseline and its denominator remain unchanged.
+The [live practice result](../../docs/results/scripted-preflight/) shows
+how to check a scripted task before registration. For the separate local
+worker comparison see [classic Blob workers](../../docs/results/worker-blobs/).
 
 Use the [local web API comparison](WEB_API.md) for MutationObserver and
 Response behavior. These 16 cases have separate before and after reports.

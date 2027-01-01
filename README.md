@@ -60,8 +60,14 @@ enabled. Across 20 local workers, peak sampled working memory reached
 on one Windows machine. A [100-tab test](docs/results/page-startup/scripted-100.json)
 passed all 1,000 sessions across ten rounds.
 
+[Build 745b171](docs/results/worker-blobs/#separate-checks-on-745b171)
+also passed 500 scripted tabs with 952.1 MiB peak sampled working memory
+across 20 processes on Windows. This fixture checks each tab's state.
+
 The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
-stopped after 6 h 52 min when two revisits failed. The full day remains unverified.
+stopped after 6 h 52 min when two revisits failed. A later [v2.1.1 trial](docs/results/v2.1.1/week-interrupted.md)
+recorded 38,900 successful session lifecycles before a host restart.
+Neither trial establishes continuous operation for a day or a week.
 
 ### Opening ten JavaScript sessions together
 
@@ -538,6 +544,11 @@ found **17 clean matches, 48 partial matches and 35 misses or unavailable
 pages** across 100 sites. All 65 matched phrases were present in the
 original HTML. The broader website compatibility target remains unverified.
 
+In a [separate live rehearsal](docs/results/scripted-preflight/), DashDOM,
+Chrome, Edge and Firefox all read the fourth author from a page that
+creates its quotes with JavaScript. No engine found the answer in the
+static control. This practice task adds no points to the 100-site score.
+
 [![Each mark represents a site. Of 100 reads, 17 matched cleanly, 48 matched after a script issue and 35 missed or were unavailable.](assets/public-reads-5a448ef.svg)](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef)
 
 [Explore all 100 sites](https://dattadhebe.github.io/dashdom/compatibility.html?run=5a448ef) ·
@@ -600,6 +611,10 @@ The [dedicated worker test](docs/results/web-api/#dedicated-workers)
 also passed in all four engines. It queues a message during startup and
 checks that later edits on either side leave the posted values intact.
 DashDOM runs one same-origin classic worker at a time per page.
+Development build `745b171` supports [classic workers created from Blob URLs](docs/results/worker-blobs/).
+It passed **4/4** local cases, up from 1/4. Chrome, Edge, Firefox and
+WebKit passed the same four cases. The tests cover a reply, immediate
+URL revocation, two blocked workers and a plain-text control.
 
 In the [WebSocket test](docs/results/web-api/#websocket-text-messages),
 all four engines exchanged two text messages and acknowledged a clean

@@ -219,6 +219,19 @@ outcomes preserves the full denominator and excludes partial matches
 from the headline. A failed comparison leaves the current run visible.
 Opening the dashboard contacts none of the tested sites.
 
+### Rehearsing a JavaScript read
+
+The [single-task preflight](../benchmarks/compat/preflight_scripted.py)
+runs before registration. It validates one direct read, pins the four
+executables and checks isolation before any site request. The reference
+browsers run without external network access. An independent broker
+checks robots rules and fulfills eligible GETs. It preserves a single
+inline disposition on a JavaScript resource with an optional plain
+filename. The reference selector stays in the document tree to match
+DashDOM's class-based selector. The [saved results](results/scripted-preflight/)
+include the static control and answer digest. The rehearsal has no
+write path to the scored study.
+
 ### A single reviewed interaction
 
 The [workflow study](../benchmarks/compat/COLLECT_ROSTER.md) reserves

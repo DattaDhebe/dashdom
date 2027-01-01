@@ -1,0 +1,99 @@
+{
+  "attempts": [
+    {
+      "engine": "dashdom",
+      "finished": "2027-01-01T10:54:47.137578+00:00",
+      "observation": {
+        "answer_sha256": "930cf9e7c367bb802de67e2dd9d8a769402e7f79944ad755cdd1406be3e563e4",
+        "clicks": 0,
+        "documents": 1,
+        "http": 200,
+        "initialized": true,
+        "matches": 1,
+        "result": "observed",
+        "script_issues": 0,
+        "settled": true,
+        "static_match": false,
+        "subrequests": 1
+      },
+      "started": "2027-01-01T10:54:42.698086+00:00"
+    },
+    {
+      "engine": "chrome",
+      "finished": "2027-01-01T10:55:52.860673+00:00",
+      "observation": {
+        "answer_sha256": "930cf9e7c367bb802de67e2dd9d8a769402e7f79944ad755cdd1406be3e563e4",
+        "clicks": 0,
+        "documents": 1,
+        "http": 200,
+        "initialized": true,
+        "matches": 1,
+        "result": "observed",
+        "script_issues": 0,
+        "settled": true,
+        "static_match": false,
+        "subrequests": 1
+      },
+      "started": "2027-01-01T10:55:47.138906+00:00"
+    },
+    {
+      "engine": "edge",
+      "finished": "2027-01-01T10:56:58.959674+00:00",
+      "observation": {
+        "answer_sha256": "930cf9e7c367bb802de67e2dd9d8a769402e7f79944ad755cdd1406be3e563e4",
+        "clicks": 0,
+        "documents": 1,
+        "http": 200,
+        "initialized": true,
+        "matches": 1,
+        "result": "observed",
+        "script_issues": 0,
+        "settled": true,
+        "static_match": false,
+        "subrequests": 1
+      },
+      "started": "2027-01-01T10:56:52.862151+00:00"
+    },
+    {
+      "engine": "firefox",
+      "finished": "2027-01-01T10:58:06.117464+00:00",
+      "observation": {
+        "answer_sha256": "930cf9e7c367bb802de67e2dd9d8a769402e7f79944ad755cdd1406be3e563e4",
+        "clicks": 0,
+        "documents": 1,
+        "http": 200,
+        "initialized": true,
+        "matches": 1,
+        "result": "observed",
+        "script_issues": 0,
+        "settled": true,
+        "static_match": false,
+        "subrequests": 1
+      },
+      "started": "2027-01-01T10:57:58.961186+00:00"
+    }
+  ],
+  "engines": {
+    "chrome": {
+      "binary_sha256": "092687bd554ab5982cee5f63fb2c3b447463591401fa182a7e31b4a130013c99",
+      "version": "159.0.8154.58"
+    },
+    "dashdom": {
+      "binary_sha256": "25b498f09029860be49ce9fe1ca72e51eaaeedefdd2962b08cffcd7943c4b618",
+      "version": "2.1.1"
+    },
+    "edge": {
+      "binary_sha256": "cd3ee4303e5046b9bd42c583d148ec69d36afdbfb7ed45d5f423e2dc930327e0",
+      "version": "159.0.4402.55"
+    },
+    "firefox": {
+      "binary_sha256": "945077b8125203f3b863f5f4e66bcf1e6f5b0e04f125dca773881bb4466bfcec",
+      "version": "162.0.1"
+    }
+  },
+  "format": "dashdom-scripted-preflight-v1",
+  "public_corpus_credit": 0,
+  "revision": "fb31961b5cd1400b20ef3d88b6f7d1c60ad89714",
+  "script_policy": "strict",
+  "task_sha256": "d167aa108ea819f67f273204146c866c2c3403b956bc260a86fae09f5b7fcde1"
+}

@@ -4,6 +4,26 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build 745b171](docs/results/worker-blobs/) passed four local worker
+cases, up from one. Chrome, Edge, Firefox and WebKit agreed on all
+four outputs. The same build passed 64/64 public MCP reads on eight
+URLs and a separate 500-tab run. The latter recorded a combined peak
+working set sample of 952.1 MiB across 20 Windows processes.
+
+[The first JavaScript rehearsal](docs/results/scripted-preflight/)
+found a reference loader issue. After the fix, DashDOM, Chrome, Edge
+and Firefox each found exactly one author on the scripted page and
+none in the static control. The practice run earns zero study credit.
+The [300-workflow plan](benchmarks/compat/ROSTER.md) still needs 200
+reviewed task definitions and fresh first attempts.
+
+The [interrupted v2.1.1 trial](docs/results/v2.1.1/week-interrupted.md)
+recorded 389 rounds with no failed lifecycles before Windows restarted.
+A fresh seven-day trial started on 1 January 2027 at 10:29 UTC. The
+[driver check](benchmarks/compat/week_status.py) distinguishes an
+active Windows process from an abandoned checkpoint. Completed rounds
+from different runs never combine.
+
 [Build 0a3d0ef](docs/results/selection-reads/on-demand/) loads the range
 module on first use. A QuickJS test measured 38,759 heap bytes for
 the module before it created any ranges. The new build used less memory

@@ -68,6 +68,10 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads((deferred / "edits.json").read_bytes())["binary_sha256"]["dashdom"], lazy)
         self.assertEqual(json.loads((deferred / "playwright.json").read_bytes())["binary_sha256"], lazy)
         self.assertEqual(json.loads((deferred / "legacy.json").read_bytes())["executable_sha256"], lazy)
+        workers = reads.RESULTS.parent / "worker-blobs"
+        built = json.loads((workers / "after.json").read_bytes())["binaries"]["dashdom"]
+        self.assertEqual(json.loads((workers / "before.json").read_bytes())["binaries"]["dashdom"], lazy)
+        self.assertEqual(json.loads((workers / "script-500.json").read_bytes())["executable_sha256"], built)
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -85,6 +89,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (media / "mcp.json", "2.1.1", fallback),
             (selections / "mcp.json", "2.1.1", selected),
             (deferred / "mcp.json", "2.1.1", lazy),
+            (workers / "mcp.json", "2.1.1", built),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

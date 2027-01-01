@@ -99,8 +99,8 @@ EXPECTED = {
 
 
 @contextmanager
-def fixture(name):
-    files = {"/": ("text/html; charset=utf-8", PAGES[name])}
+def fixture(name, *, document=None):
+    files = {"/": ("text/html; charset=utf-8", PAGES[name] if document is None else document)}
     if name in DATA:
         path, mime, body = DATA[name]
         files[path] = (mime, body)

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Pages can use a classic worker backed by a JavaScript Blob owned by
+  the current document. Revoking the URL after construction preserves
+  the worker's source. Blocked object URLs deliver independent error
+  events without using the live worker slot. [Four local cases](docs/results/worker-blobs/)
+  passed on the development build and four reference browsers.
+- The [website study](docs/results/scripted-preflight/) can rehearse
+  one scripted read before registration. Reviewers can define bounded
+  class-based selectors. The reference broker preserves an inline
+  disposition on a JavaScript resource while continuing to refuse downloads.
+- The Windows [weekly status check](benchmarks/compat/SEVEN_DAY.md)
+  verifies the driver identity alongside the checkpoint. A host restart
+  ended the [earlier trial](docs/results/v2.1.1/week-interrupted.md).
+
 - Pages now load the range module on first use. [Four 500-tab trials](docs/results/selection-reads/on-demand/)
   recorded lower working memory at initial open in both comparisons.
   Peak memory varied. First use preserves promise callback order.
