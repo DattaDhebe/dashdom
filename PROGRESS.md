@@ -6,7 +6,8 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 [Build a054d0f](docs/results/framework-clients/) passed all five local
 Angular and Lit workflows, up from one on 6b82827. Chrome 159 passed
-all five. The new build also supports [modal dialogs](docs/SPEC.md#html-dialogs).
+all five, as did [Edge, Firefox and WebKit](docs/results/framework-clients/#browser-comparison).
+The new build also supports [modal dialogs](docs/SPEC.md#html-dialogs).
 It retained 64/64 MCP reads, 987/987 URL cases, the v1.0.0 client
 contract and 116/117 operations in both Playwright clients.
 The [platform and packaging checks](https://github.com/DattaDhebe/dashdom/actions/runs/53097294018)

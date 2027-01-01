@@ -49,6 +49,27 @@ These local pages exercise specific framework operations. They add no
 passes to the [100-site study](../web-reads/#development-build-6b82827).
 The [modal dialog tests](../../../tests/mcp_stdio/dialog.rs) run separately.
 
+## Browser comparison
+
+The [additional browser runs](references.json) used the same compiled
+Angular assets and Lit pages as the DashDOM and Chrome checks. The
+[reference runner](../../../scripts/check_framework_references.py)
+verified every expected request count, URL and text change. Repeating
+the three additional browser runs produced identical reports.
+
+| Browser or engine | Angular | Lit | Total |
+| --- | ---: | ---: | ---: |
+| DashDOM 6b82827 | 1/3 | 0/2 | 1/5 |
+| DashDOM a054d0f | 3/3 | 2/2 | 5/5 |
+| Chrome 159.0.8154.112 | 3/3 | 2/2 | 5/5 |
+| Edge 159.0.4402.78 | 3/3 | 2/2 | 5/5 |
+| Firefox 162.0.1 | 3/3 | 2/2 | 5/5 |
+| WebKit 27.2 | 3/3 | 2/2 | 5/5 |
+
+Playwright supplied Firefox and WebKit. The supplemental records
+identify those engines and installed Edge by their reported versions.
+These five tasks measure correctness only.
+
 ## Regression checks
 
 - The [public MCP replay](mcp.json) passed 32 Markdown and 32 CSS
@@ -101,6 +122,8 @@ the Chrome reference and the executable hashes used in the timing run.
 ```sh
 python -B scripts/check_angular_http.py --verify docs/results/framework-clients/angular-before.json docs/results/framework-clients/angular-after.json
 python -B scripts/check_lit.py --verify docs/results/framework-clients/lit-before.json docs/results/framework-clients/lit-after.json
+python -B scripts/check_framework_references.py --verify docs/results/framework-clients/references.json
+python -B scripts/test_framework_references.py
 python -B scripts/render_framework_clients.py --check
 python -B benchmarks/compat/scale.py --sha256 44cc0b8ebac33a8f8af62e1248502999e87ae85b6e93ebbab1ff9fb5c1013d2b --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/framework-clients/script-500.json
 python -B scripts/test_compare_builds.py
@@ -125,3 +148,12 @@ Add `--chrome PATH` to either framework check with Python Playwright
 installed to run a reference browser. Use new output files per build.
 The older worker returns a nonzero exit status for both checks and
 still saves the observations.
+
+To repeat the additional controls, install Edge and Python Playwright
+with its Firefox and WebKit browsers. After building the SPA fixtures,
+use the same archive directory. The runner checks the compiled assets
+against the stored comparison.
+
+```sh
+python -B scripts/check_framework_references.py --archives "$ARCHIVES" --output references.json
+```

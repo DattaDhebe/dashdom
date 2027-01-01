@@ -429,6 +429,9 @@ Lit page only says **Wait**.
 
 [![Five local workflows. DashDOM improved from one pass to five. Chrome 159 passed all five.](assets/framework-clients.svg)](docs/results/framework-clients/)
 
+[Edge, Firefox and WebKit](docs/results/framework-clients/#browser-comparison)
+also passed all five local workflows.
+
 [See the before and after results](docs/results/framework-clients/) ·
 [Repeat the tests](docs/results/framework-clients/#reproduce)
 

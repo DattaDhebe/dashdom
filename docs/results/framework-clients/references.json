@@ -1,0 +1,155 @@
+{
+  "mode": "framework_references_loopback",
+  "public_corpus_credit": 0,
+  "angular_inputs_sha256": {
+    "sources": {
+      "package-lock.json": "982850c11f32dd49617843eeabf950056281e586c302e3a4297ad84375688ddd",
+      "angular/tsconfig.json": "de374926705bce30a44a94317e11c7a0b01aca31f952c780fc7449ccdf73efcf",
+      "angular/bundle.mjs": "3c7e905c08c4e27c764e70ce4039d8e1fd2327a23663cb6a0942ab1a4c59ec01",
+      "angular/index.html": "6a5a4b8fa1cc397bb4b5881ee7505be1dd6621d1674fc247b6e6caca95edc294",
+      "angular-http/main.ts": "b7a14caf3b44032a4298bcb325170f55be17622cac50c8f711e3a285a50a1269",
+      "angular-http/timetable.ts": "a05578eb774a633f79793f7c739fbf14ad1da029608bca850cb45b0b38688c4f"
+    },
+    "assets": {
+      "/app.js": "5eae2b6620927dea6451ea3fca5e2c4d0cd6581592c9ad0ca94921c7e1192e7d",
+      "/chunk-XHNSFIYA.js": "6f7cb421c4303381e2b36aeb8b27d6a3cdece261bdb235e94f1c65ba66022c58",
+      "/timetable-33MJ52ZQ.js": "89b828b48beb1a478ac5380dec6a2b5ed99a854ce2995624542aa3c38b29e020",
+      "/departures/G24.json": "0009505dd56bb51ab879dee7450649a8cf2be6a4cb831cc8697258b1b42ed86d",
+      "plain": "c5784eee63df711fdac05f98b35df1458b45d8e3faadeb2c35ee74cf138d5f5f",
+      "xhr": "7081dc56e20c82f59787bf1a6e7c20c78597b0f59189e62be45f0ca551f53fe3",
+      "fetch": "4eed2fc6eccf7932ac4836f029692ba21fd9ed7a1d1964c2dfd3de6d490b2fb4"
+    }
+  },
+  "lit_inputs_sha256": {
+    "page_sha256": {
+      "render": "d5b20930650d42879579eca2b684e07e4ee5b7aab93e9846c94af2d3c8ae7c28",
+      "click": "c3c72442f913946fd9fb29c1218f1b71c897630150558d10227939c6f05549f8"
+    },
+    "archives_sha256": {
+      "3.3.3": "ae004138a6327c362fee8e48db2a8ee9619a6ca3014c802857395e6ac447a0eb"
+    },
+    "runtime_sha256": "b878e7f95dec8a9b6e9b217faca6b6a11bad82ebc44c0caa77419ed83edd81f2"
+  },
+  "checks": {
+    "edge": {
+      "version": "159.0.4402.78",
+      "angular": {
+        "plain": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        },
+        "xhr": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        },
+        "fetch": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        }
+      },
+      "lit": {
+        "render": {
+          "phase": "complete",
+          "passed": true,
+          "version": "159.0.4402.78",
+          "requests": 3
+        },
+        "click": {
+          "phase": "complete",
+          "passed": true,
+          "version": "159.0.4402.78",
+          "requests": 3
+        }
+      }
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "angular": {
+        "plain": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        },
+        "xhr": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        },
+        "fetch": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        }
+      },
+      "lit": {
+        "render": {
+          "phase": "complete",
+          "passed": true,
+          "version": "162.0.1",
+          "requests": 3
+        },
+        "click": {
+          "phase": "complete",
+          "passed": true,
+          "version": "162.0.1",
+          "requests": 3
+        }
+      }
+    },
+    "webkit": {
+      "version": "27.2",
+      "angular": {
+        "plain": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        },
+        "xhr": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        },
+        "fetch": {
+          "stage": "lookup",
+          "clean": true,
+          "result": "exact",
+          "requests": 5,
+          "passed": true
+        }
+      },
+      "lit": {
+        "render": {
+          "phase": "complete",
+          "passed": true,
+          "version": "27.2",
+          "requests": 3
+        },
+        "click": {
+          "phase": "complete",
+          "passed": true,
+          "version": "27.2",
+          "requests": 3
+        }
+      }
+    }
+  }
+}

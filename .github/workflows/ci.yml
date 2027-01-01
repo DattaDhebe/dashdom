@@ -135,6 +135,8 @@ jobs:
           python -B scripts/test_callback_reports.py
           python -B scripts/test_angular_http.py
           python -B scripts/test_check_lit.py
+          python -B scripts/test_framework_references.py
+          python -B scripts/check_framework_references.py --verify docs/results/framework-clients/references.json
           python -B scripts/check_angular_http.py --verify docs/results/framework-clients/angular-before.json docs/results/framework-clients/angular-after.json
           python -B scripts/check_lit.py --verify docs/results/framework-clients/lit-before.json docs/results/framework-clients/lit-after.json
           python -B scripts/render_framework_clients.py --check
