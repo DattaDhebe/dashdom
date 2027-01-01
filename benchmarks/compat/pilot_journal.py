@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import platform
 import sys
 import tempfile
 
@@ -33,6 +34,23 @@ def publish(path, data):
 
 def encode(record):
     return (json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode()
+
+
+def inspect_host(label, executables):
+    """Check the binaries before querying versions. No browser navigation."""
+    require(sys.platform == "linux" and os.geteuid() != 0 and platform.machine() == "x86_64",
+            "Use an unprivileged Linux x64 account")
+    require(executables and set(executables) == set(pilot.PINS) and all(executables.values()),
+            "Supply all three pinned executables")
+    cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                if line.startswith("model name")), platform.processor())
+    engines = {name: pilot.smoke.identify(name, path, pilot.PINS["chromium"][2])
+               for name, path in executables.items()}
+    record = dict(os=platform.platform(), cpu=cpu, logical_cpus=os.cpu_count(), host=label,
+                  runtime=platform.python_version(), engines=engines, concurrency=1, deadline_s=80,
+                  sample_ms=5, startup="fresh", quiet_ms=300)
+    pilot.host_digest(record)
+    return record
 
 
 def failure(start, end):
@@ -73,7 +91,13 @@ def provisional(entry):
     return dict(key, finish=entry["start"], **failure(entry["start"], entry["start"]))
 
 
-def operate(folder, operation, *, reviews=None, rehearsals=None, response=None, interrupted=None):
+def operate(folder, operation, *, reviews=None, rehearsals=None, response=None, interrupted=None,
+            executables=None, label=None):
+    if operation == "probe":
+        require(not (folder / "registration.json").exists(), "Already registered")
+        host = inspect_host(label, executables)
+        publish(folder / "host.json", encode(host))
+        return dict(host_sha256=digest(host))
     marker, rows, pending = checkpoint(folder)
     raw = folder / "raw.jsonl"
     if operation == "status":
@@ -97,6 +121,8 @@ def operate(folder, operation, *, reviews=None, rehearsals=None, response=None, 
         require(number <= len(plan), "Schedule exhausted")
         require(reviews and rehearsals and pilot.qualify(reviews, rehearsals) == marker["reviews"],
                 "Missing or changed reviews or rehearsals")
+        current = inspect_host(read(folder / "host.json")["host"], executables)
+        require(digest(current) == marker["host_sha256"], "Collector or binaries changed")
         entry = dict(plan[number - 1], registration=digest(marker), previous=digest(rows),
                      start=pilot.probe.clock())
         # Validate the start time and per-origin delay *before* reserving a slot.
@@ -125,11 +151,16 @@ if __name__ == "__main__":
     mode = cli.add_mutually_exclusive_group(required=True)
     for name in ("status", "begin", "export"):
         mode.add_argument("--" + name, action="store_const", dest="operation", const=name)
+    mode.add_argument("--probe-host", metavar="DESCRIPTION", help="Create a private Linux host.json")
     mode.add_argument("--finish", type=Path, help="Private JSON response with the current ticket")
     mode.add_argument("--interrupt", metavar="TICKET", help="Retain a failed or timed-out attempt")
     cli.add_argument("--reviews", type=Path)
     cli.add_argument("--rehearsals", type=Path)
+    for engine in pilot.PINS:
+        cli.add_argument("--" + engine, type=Path)
     args = cli.parse_args()
-    op = args.operation or ("finish" if args.finish else "interrupt")
+    op = args.operation or ("probe" if args.probe_host is not None else "finish" if args.finish else "interrupt")
+    programs = {engine: getattr(args, engine) for engine in pilot.PINS}
     print(json.dumps(operate(args.folder, op, reviews=args.reviews, rehearsals=args.rehearsals,
+                             executables=programs, label=args.probe_host,
                              response=read(args.finish) if args.finish else None, interrupted=args.interrupt)))

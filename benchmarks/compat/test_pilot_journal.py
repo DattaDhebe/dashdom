@@ -25,7 +25,8 @@ class Journal(unittest.TestCase):
         return journal.operate(self.folder, op, **args)
 
     def begin(self, row):
-        with patch.object(p.probe, "clock", return_value=row["start"]), \
+        with patch.object(journal, "inspect_host", return_value=fixture_host()), \
+                patch.object(p.probe, "clock", return_value=row["start"]), \
                 patch.object(p, "qualify", return_value=self.marker["reviews"]):
             return self.command("begin", reviews=self.folder, rehearsals=self.folder)
 
@@ -84,6 +85,30 @@ class Journal(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             journal.publish(self.folder / "slot-01-start.json", b"bad")
         self.assertEqual(self.command("status")["retained"], 1)
+
+    def test_offline_probe_matches_all_three_pins(self):
+        host = p.r.read(p.RESULTS / "launch/pilot-control/offline-host.json")
+        self.assertEqual(p.host_digest(host), "c482d540e181883ade68110cd66bfd4f50e6df475a8a78a02a5939f96c36a242")
+        host["engines"]["lightpanda"]["sha256"] = host["engines"]["chromium"]["sha256"]
+        with self.assertRaisesRegex(ValueError, "Different engine"):
+            p.host_digest(host)
+
+    def test_probe_and_revalidate_actual_collector(self):
+        out = self.folder / "fresh"
+        out.mkdir()
+        with patch.object(journal, "inspect_host", return_value=fixture_host()):
+            probe = journal.operate(out, "probe", label="unit test")
+            self.assertEqual(probe["host_sha256"], self.marker["host_sha256"])
+            self.assertEqual(p.r.read(out / "host.json"), fixture_host())
+            with self.assertRaises(FileExistsError):
+                journal.operate(out, "probe", label="unit test")
+        with self.assertRaisesRegex(ValueError, "registered"):
+            self.command("probe")
+        with patch.object(p, "qualify", return_value=self.marker["reviews"]), \
+                patch.object(journal, "inspect_host", return_value=dict(fixture_host(), cpu="different")), \
+                self.assertRaisesRegex(ValueError, "Collector"):
+            self.command("begin", reviews=self.folder, rehearsals=self.folder)
+        self.assertFalse(list(self.folder.glob("slot-*")))
 
     def test_changed_review_host_or_history_stops_before_dispatch(self):
         with self.assertRaisesRegex(ValueError, "reviews"):

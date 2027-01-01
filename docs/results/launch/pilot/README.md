@@ -111,17 +111,25 @@ python -B benchmarks/compat/preflight_scripted.py ../pilot-drafts/01.json
    target to match after 300 ms of quiet, with no script issues, action
    or network policy failures. Save the sealed review and a digest of a
    host record covering hardware, operating system, engine binaries,
-   protocols and limits. Copy the draft `host.json` into a fresh
-   `../pilot-run/` directory. Fill in the Linux x86_64 platform string,
-   CPU model, logical CPU count, hardware description and runtime version.
-   Verify engine hashes and protocols on the collector. Keep this file
-   beside the new registration. Retain a separate dated copy of both.
+   protocols and limits. Supply a short description of hardware, VM and
+   resource limits in `HOST_DESCRIPTION`. Use the pinned executable paths
+   from the [Linux comparison](../protocol-three/). Run the probe as an
+   unprivileged user. Keep the generated `host.json` and the registration
+   together and retain a separate dated copy of both. The draft is an
+   example of the fields only.
 
 ```sh
 python -B benchmarks/compat/review_tasks.py record ../pilot-reviews ../pilot-drafts/01-review.json
 # After all ten approved preflights, in a fresh study directory
+mkdir -m 700 ../pilot-run
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --probe-host "$HOST_DESCRIPTION" --dashdom "$DASHDOM" --lightpanda "$LIGHTPANDA" --chromium "$CHROME"
 python -B benchmarks/compat/launch_pilot.py --register ../pilot-run/registration.json --reviews ../pilot-reviews --rehearsals ../pilot-rehearsals --host-record ../pilot-run/host.json
 ```
+
+In the loopback-only [offline probe](../pilot-control/offline-host.json),
+all three binaries matched the registered version pins. Substituting the
+Chromium binary for Lightpanda failed before writing a host record. This
+file describes the guest and must never be reused to register a live run.
 
 ## First attempts and remaining dependencies
 
@@ -145,16 +153,17 @@ site authorization separately and run the following from the collector.
 
 ```sh
 python -B benchmarks/compat/pilot_journal.py ../pilot-run --status
-python -B benchmarks/compat/pilot_journal.py ../pilot-run --begin --reviews ../pilot-reviews --rehearsals ../pilot-rehearsals
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --begin --reviews ../pilot-reviews --rehearsals ../pilot-rehearsals --dashdom "$DASHDOM" --lightpanda "$LIGHTPANDA" --chromium "$CHROME"
 ```
 
 A successful `--begin` flushes the slot's start record to disk and returns
 a single-use `ticket`, the engine and the case number. Only dispatch
 after that command succeeds. The journal rechecks the sealed reviews,
-preflights, host record, prior results and timing. It cannot verify that
-a worker ran on the stated host or observed the submitted response bytes.
-The isolated collector must verify binaries, enforce the request rules
-and stop the worker within the deadline.
+preflights, actual executable hashes, versions, system details, prior
+results and timing. This detects a different configuration. It cannot
+prove the identity of a machine or the bytes a worker observed.
+The isolated collector must use the checked executables, enforce the
+request rules and stop the worker within the deadline.
 
 Immediately finish the slot from that collector with a private JSON
 object containing exactly `ticket`, an `observation` in the
