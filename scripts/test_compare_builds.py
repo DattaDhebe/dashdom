@@ -55,6 +55,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("jquery", "ready-paired", "ready-before", "ready-after"),
             ("scheduled-callbacks", "paired", "before", "after"),
             ("service-navigation", "paired", "before", "after"),
+            ("declarative-shadow", "paired", "lit-before", "lit-after"),
             ("framework-clients", "paired", "angular-before", "angular-after"),
             ("framework-clients", "paired", "lit-before", "lit-after"),
             ("blob-reads", "paired", "before", "after"),

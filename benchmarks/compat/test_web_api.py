@@ -44,7 +44,7 @@ class LocalAPI(unittest.TestCase):
 
     def test_fixtures_are_distinct_and_dynamic(self):
         groups = {"web-api": ("mutation", "response"), "components": ("component",),
-                  "definition": ("definition",),
+                  "definition": ("definition",), "declarative": ("declarative",),
                   "data": ("storage", "encoding", "stream"), "history": ("history",),
                   "indexed": ("indexed",), "locale": ("locale",)}
         self.assertEqual(set(web_api.SUITES), set(groups))
@@ -57,7 +57,7 @@ class LocalAPI(unittest.TestCase):
         self.assertEqual(len({html for _, html in plan}), len(plan))
         for group in (group for names in groups.values() for group in names):
             self.assertEqual(sum(row["group"] == group for row, _ in plan),
-                             {"locale": 10, "definition": 4}.get(group, 8))
+                             {"locale": 10, "definition": 4, "declarative": 12}.get(group, 8))
         for row, html in plan:
             self.assertIsInstance(json.loads(row["contains"]), list)
             self.assertLess(len(row["contains"]), 1000)
@@ -68,6 +68,22 @@ class LocalAPI(unittest.TestCase):
             self.assertNotIn(b"src=", html)
             self.assertNotIn(b"http:", html)
             self.assertNotIn(b"https:", html)
+
+    def test_initial_shadow_documents_and_lit_share_the_same_builds(self):
+        directory = Path(__file__).resolve().parents[2] / "docs/results/declarative-shadow"
+        before, after = (json.loads((directory / f"{stage}.json").read_bytes())
+                         for stage in ("before", "after"))
+        delta = web_api.compare(before, after, "declarative")
+        self.assertEqual((delta["selected"], delta["before"], delta["after"]), (12, 2, 12))
+        self.assertEqual(delta["lost"], [])
+        for stage, report in (("before", before), ("after", after)):
+            lit = json.loads((directory / f"lit-{stage}.json").read_bytes())
+            self.assertEqual(lit["binary_sha256"]["dashdom"], report["dashdom_sha256"])
+            self.assertEqual(lit["checks"]["chrome"]["upgrade"]["version"], report["versions"]["chrome"])
+            for case in report["cases"]:
+                control = case["id"] in {"declarative-inner-html", "declarative-invalid-host"}
+                passed = stage == "after" or control
+                self.assertEqual(case["engines"]["dashdom"], "pass" if passed else "content_mismatch")
 
     def test_saved_history_and_database_observations(self):
         directory = Path(__file__).resolve().parents[2] / "docs/results/web-api"

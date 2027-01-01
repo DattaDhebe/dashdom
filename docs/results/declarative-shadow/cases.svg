@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="466" viewBox="0 0 920 466" role="img" aria-labelledby="title desc">
+<title id="title">Declarative Shadow DOM · DashDOM passed 2 of 12 before and 12 after</title>
+<desc id="desc">Each row compares two Windows development builds. A cross marks a mismatch and a check marks a pass. Chrome, Edge and Firefox passed all 12 local cases in both runs.</desc>
+<style>
+svg{--bg:#f4f8f8;--ink:#102d38;--muted:#405d6a;--track:#b8cdd2;--pass:#00694e;--miss:#a7441b;--flow:#007b89}
+@media(prefers-color-scheme:dark){svg{--bg:#102431;--ink:#f2f9fb;--muted:#b8ced7;--track:#416374;--pass:#6be6bb;--miss:#ffaf82;--flow:#5bdded}}
+text{font:21px Arial,sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+.head{font-size:33px;font-weight:bold}.small{font-size:18px;fill:var(--muted)}.score{font-size:38px;font-weight:bold}
+.track{stroke:var(--track);stroke-width:2;fill:none}.flow{opacity:0;fill:var(--flow)}
+@media(prefers-reduced-motion:no-preference){.flow{animation:run 6s ease-in-out infinite;animation-delay:var(--delay)}}
+@keyframes run{0%{opacity:0}4%{opacity:1}20%{transform:translateX(72px);opacity:1}25%,100%{transform:translateX(72px);opacity:0}}
+</style>
+<defs>
+<g id="pass"><circle r="13" fill="var(--pass)"/><path d="M-6 0l4 4 8-9" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="miss" stroke="var(--miss)" stroke-linecap="round" fill="none"><circle r="12" stroke-width="2"/><path d="M-4-4l8 8m0-8l-8 8" stroke-width="2.8"/></g>
+</defs>
+<rect width="920" height="466" rx="18" fill="var(--bg)"/>
+<text x="30" y="50" class="head">Declarative Shadow DOM</text>
+<text x="31" y="81" class="small">Local checks on Windows · 10 more passed</text>
+<text x="638" y="63" class="score" text-anchor="middle">2/12</text>
+<path d="M699 50h55l-9-9m9 9-9 9" fill="none" stroke="var(--muted)" stroke-width="3"/>
+<text x="824" y="63" class="score" text-anchor="middle" style="fill:var(--pass)">12/12</text>
+<path class="track" d="M30 102H890M460 122V389M30 407H890"/>
+<text x="32" y="134" class="small">Test</text>
+<text x="286" y="134" class="small" text-anchor="middle">95a9638</text>
+<text x="398" y="134" class="small" text-anchor="middle">c5110e6</text>
+<g transform="translate(32 168)"><text y="7">Booking button</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:0.00s"/>
+</g>
+<g transform="translate(32 209)"><text y="7">Scoped selectors</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:0.25s"/>
+</g>
+<g transform="translate(32 250)"><text y="7">Slot reassignment</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:0.50s"/>
+</g>
+<g transform="translate(32 291)"><text y="7">Nested roots</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:0.75s"/>
+</g>
+<g transform="translate(32 332)"><text y="7">Closed root</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:1.00s"/>
+</g>
+<g transform="translate(32 373)"><text y="7">Reuse on attach</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:1.25s"/>
+</g>
+<text x="492" y="134" class="small">Test</text>
+<text x="746" y="134" class="small" text-anchor="middle">95a9638</text>
+<text x="858" y="134" class="small" text-anchor="middle">c5110e6</text>
+<g transform="translate(492 168)"><text y="7">First valid template</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:1.50s"/>
+</g>
+<g transform="translate(492 209)"><text y="7">Remove and reinsert</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:1.75s"/>
+</g>
+<g transform="translate(492 250)"><text y="7">Update server data</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:2.00s"/>
+</g>
+<g transform="translate(492 291)"><text y="7">Upgrade a child</text><path d="M274 0H346" class="track"/><use href="#miss" x="254"/><use href="#pass" x="366"/>
+<circle class="flow" cx="274" r="4" style="--delay:2.25s"/>
+</g>
+<g transform="translate(492 332)"><text y="7">Inert innerHTML</text><path d="M274 0H346" class="track"/><use href="#pass" x="254"/><use href="#pass" x="366"/>
+</g>
+<g transform="translate(492 373)"><text y="7">Invalid parent</text><path d="M274 0H346" class="track"/><use href="#pass" x="254"/><use href="#pass" x="366"/>
+</g>
+<text x="30" y="444" class="small">Chrome, Edge and Firefox passed all 12 cases in both runs.</text>
+<use href="#miss" x="696" y="437"/><text x="718" y="444" class="small">Miss</text><use href="#pass" x="809" y="437"/><text x="831" y="444" class="small">Pass</text></svg>

@@ -759,6 +759,29 @@ event keeps the request active for idle checks. The request journal
 records the endpoint and terminal outcome under `EventSource` and
 discards query parameters, event IDs and payloads.
 
+### Shadow roots in initial HTML
+
+After assigning element handles, [the document](../src/document/tree.rs)
+detaches template fragments in tree order. It reuses the first valid
+declaration's fragment as the host's shadow tree. Later fragment parsing
+keeps ordinary template semantics. [Page bindings](../src/web.js) create
+the host and root wrappers on first access, including access from a
+custom element inside a closed root. A matching `attachShadow` clears
+the parsed root through the existing DOM mutation path.
+
+```mermaid
+flowchart LR
+    HTML[Initial HTML] --> Index[Assign element handles]
+    Index --> Valid{First valid declaration on host?}
+    Valid -->|Yes| Shadow[Separate shadow tree]
+    Valid -->|No| Template[Inert template content]
+    Fragment[innerHTML] --> Template
+    Shadow -->|Open root| Page[Page script]
+    Shadow -->|Both modes| Lifecycle[Custom element upgrades]
+    Page -->|Publish result| Light[Light DOM]
+    Light --> Agent[MCP and extraction]
+```
+
 ### Custom element upgrades
 
 Each page owns a [custom element registry](SPEC.md#autonomous-custom-elements).

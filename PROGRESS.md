@@ -4,6 +4,15 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build c5110e6](docs/results/declarative-shadow/) passed 12/12 declarative
+Shadow DOM checks, up from 2/12. Chrome, Edge and Firefox passed all 12
+in both runs. A separate Lit 3.3.3 page updated a seat count through a
+slotted button in DashDOM and Chrome. The build passed 64/64 public MCP
+reads, 987/987 URL cases and 116/117 Playwright checks in both clients.
+The 500-tab trial reached a combined working set sample of 1,001.0 MiB.
+The [20-task comparison](docs/results/declarative-shadow/#timing-and-memory)
+showed no clear speed change. These studies leave the public site score unchanged.
+
 [Build 95a9638](docs/results/service-navigation/) read the desktop menu
 with a single embedded rule and with the full GOV.UK Frontend 6.6.0
 stylesheet embedded. DashDOM improved from 2/4 to 4/4 local checks.

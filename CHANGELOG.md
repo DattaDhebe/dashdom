@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The initial document parser recognizes open and closed declarative
+  shadow roots. A custom element can update its server-rendered content
+  in place or reclaim a matching root with `attachShadow` once. The
+  [local comparison](docs/results/declarative-shadow/) includes 12
+  browser checks and a Lit example with an MCP click.
+
 - Page scripts can read literal custom properties from embedded
   `html` and `:root` rules when the page policy permits the style
   block. Inline priority, slot inheritance and changes to `style.media`

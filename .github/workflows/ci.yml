@@ -188,6 +188,10 @@ jobs:
           python -B benchmarks/compat/web_api.py --suite data --compare docs/results/web-api/data-before.json docs/results/web-api/data-after.json
           python -B benchmarks/compat/web_api.py --suite locale --compare docs/results/web-api/locale-before.json docs/results/web-api/locale-after.json
           python -B benchmarks/compat/web_api.py --suite definition --compare docs/results/web-api/definition-before.json docs/results/web-api/definition-after.json
+          python -B benchmarks/compat/web_api.py --suite declarative --compare docs/results/declarative-shadow/before.json docs/results/declarative-shadow/after.json
+          python -B scripts/check_lit.py --declarative --verify docs/results/declarative-shadow/lit-before.json docs/results/declarative-shadow/lit-after.json
+          python -B integrations/cdp/matrix/results.py docs/results/declarative-shadow/playwright.json --require-target
+          python -B benchmarks/compat/scale.py --sha256 ff7ee9ba3d191da9d76bc0bcdc19c1387a56e9be8cdf1f2d57c6c7b865d819a4 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/declarative-shadow/script-500.json
           python -B benchmarks/compat/test_sessions.py -v
           python -B benchmarks/compat/live_workflows.py
           python -B scripts/test_v1_contract.py -q
@@ -224,6 +228,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         run: |
           python -B scripts/render_runtime.py --check
+          python -B scripts/render_shadow.py --check
           python -B benchmarks/compat/scale.py --sha256 8abd7aa09ac1558f3cc4a215d1ec7192b1fede207492b826786a47e67cb79dcf --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/runtime-pools/script-500.json
       - name: Build the Cargo source archive including embedded JavaScript
         if: matrix.os == 'ubuntu-24.04'
@@ -270,6 +275,7 @@ jobs:
           python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite definition --dashdom target/release/dashdom
+          python -B benchmarks/compat/web_api.py --suite declarative --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
@@ -532,6 +538,7 @@ jobs:
           python -B scripts/check_scheduled_callbacks.py --dashdom target/release/dashdom
           python -B scripts/check_vue_transition.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_lit.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_lit.py target/release/dashdom "$RUNNER_TEMP" --declarative
           python -B scripts/check_service_navigation.py --packages "$RUNNER_TEMP" \
             --dashdom target/release/dashdom --output "$RUNNER_TEMP/service-navigation.json"
           python -B scripts/check_blob_reads.py target/release/dashdom

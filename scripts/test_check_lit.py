@@ -39,6 +39,24 @@ class LitTests(unittest.TestCase):
         after["checks"]["dashdom"] = checks("2.1.2", True)
         return before, after
 
+    def test_declarative_checks_bind_script_off_and_click_to_the_same_shadow_page(self):
+        directory = Path(__file__).resolve().parents[1] / "docs/results/declarative-shadow"
+        before, after = (json.loads((directory / f"lit-{stage}.json").read_bytes())
+                         for stage in ("before", "after"))
+        lit.verify(before, after, declarative=True)
+        with self.assertRaises(ValueError):
+            lit.verify(before, after)
+        with self.assertRaises(ValueError):
+            lit.verify(*self.pair(), declarative=True)
+        self.assertEqual(lit.EXPECTED["upgrade"], {
+            "static": ["Add seat", "Wait"], "scripted": READY["texts"], "click": ANSWER["texts"]})
+        page = lit.SHADOW_PAGES["upgrade"]
+        self.assertIn(b'<template shadowrootmode="open">', page)
+        self.assertNotIn(b'G24 seats: 2', page)
+        after["checks"]["dashdom"]["upgrade"]["phase"] = "scripted"
+        with self.assertRaises(ValueError):
+            lit.verify(before, after, declarative=True)
+
     def test_offline_verify_needs_only_saved_reports(self):
         before, after = self.pair()
         lit.verify(before, after)

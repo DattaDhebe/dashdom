@@ -1,0 +1,34 @@
+{
+  "mode": "lit_shadow_loopback",
+  "public_corpus_credit": 0,
+  "page_sha256": {
+    "upgrade": "4c4b4ef1feea27b83c3f0f674e9e634b4f7c40a103699bdf2c121b1806bd2c33"
+  },
+  "archives_sha256": {
+    "3.3.3": "ae004138a6327c362fee8e48db2a8ee9619a6ca3014c802857395e6ac447a0eb"
+  },
+  "runtime_sha256": "b878e7f95dec8a9b6e9b217faca6b6a11bad82ebc44c0caa77419ed83edd81f2",
+  "binary_sha256": {
+    "dashdom": "ff7ee9ba3d191da9d76bc0bcdc19c1387a56e9be8cdf1f2d57c6c7b865d819a4",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
+  },
+  "checks": {
+    "dashdom": {
+      "upgrade": {
+        "phase": "complete",
+        "passed": true,
+        "version": "2.1.1",
+        "requests": 3
+      }
+    },
+    "chrome": {
+      "upgrade": {
+        "phase": "complete",
+        "passed": true,
+        "version": "159.0.8154.112",
+        "requests": 3
+      }
+    }
+  },
+  "passed": true
+}

@@ -2,9 +2,9 @@
 import json
 
 
-def case(name, expected, program):
+def case(name, expected, program, *, markup="<i></i><b></b>"):
     html = """<!doctype html><meta charset="utf-8"><title>Local API check</title>
-    <main id="root"><i></i><b></b></main><output></output><script>
+    <main id="root">""" + markup + """</main><output></output><script>
     function done(value) {
         const output = document.querySelector("output");
         output.textContent = JSON.stringify(value);

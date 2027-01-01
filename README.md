@@ -510,6 +510,20 @@ Chrome, Edge, Firefox and WebKit passed all three local checks.
 [Repeat the tests](docs/results/blob-reads/#reproduce) ·
 [Blob and object URL limits](docs/SPEC.md#blobs-and-object-urls)
 
+### Updating a server-rendered web component
+
+DashDOM now recognizes shadow trees in the initial HTML. In a local
+Lit example, an agent clicks **Add seat** and reads the updated total
+from the page. The component keeps its original summary element.
+DashDOM went from **2/12 to 12/12** on the separate browser checks.
+Chrome, Edge and Firefox passed all 12 in both runs.
+
+[![Declarative Shadow DOM tests. Ten new passes and two retained passes.](docs/results/declarative-shadow/cases.svg)](docs/results/declarative-shadow/)
+
+[Compare the builds](docs/results/declarative-shadow/) ·
+[Try the Lit workflow](docs/results/declarative-shadow/#reproduce) ·
+[Check supported features](docs/SPEC.md#declarative-shadow-dom)
+
 ### Loading data with Angular and updating a Lit template
 
 In development build `a054d0f`, DashDOM now reads **Platform 4 at 11:34**

@@ -8,6 +8,7 @@ checks the comparison logic using simulated adapters. The second runs all
 python -B benchmarks/compat/test_web_api.py
 python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite components --dashdom target/release/dashdom
+python -B benchmarks/compat/web_api.py --suite declarative --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite data --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite history --dashdom target/release/dashdom
 python -B benchmarks/compat/web_api.py --suite indexed --dashdom target/release/dashdom
@@ -31,6 +32,13 @@ registration, constructors, upgrades, attributes, fragments, shadow roots,
 templates and HTML replacement. Chrome and Edge can report a different
 callback order during replacement. The runner counts that difference
 as a mismatch and exits with an error even if DashDOM passes.
+
+Use `--suite declarative` for [12 initial HTML cases](declarative_shadow_cases.py).
+They exercise nested roots, closed root boundaries, named slots, script
+upgrades and the first matching call to `attachShadow`. The harness
+checks the same bytes with and without JavaScript. A separate
+[Lit workflow](../../docs/results/declarative-shadow/) uses the MCP
+client to click a slotted button and read the component's answer.
 
 Use `--suite definition` for [four separate checks](definition_cases.py)
 of promise ordering when a class is registered. The checks cover a

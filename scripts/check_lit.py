@@ -3,6 +3,7 @@
 Run npm pack --ignore-scripts lit-html@3.3.3 in the archive directory first.
 python -B scripts/check_lit.py BINARY DIRECTORY [--chrome PATH] [--output NEW.json]
 Compare two saved runs offline with --verify BEFORE.json AFTER.json.
+Add --declarative to both commands to exercise a server-provided shadow tree.
 """
 
 import argparse
@@ -59,6 +60,42 @@ EXPECTED = {
     "render": {"static": ["Wait"], "scripted": ["G24 on platform 3"]},
     "click": {"static": ["Wait"], "scripted": [BUTTON, "G24 seats: 1"], "click": [BUTTON, "G24 seats: 2"]},
 }
+
+
+# The control stays in the light DOM. A named slot receives the composed
+# click, and only the component publishes its rendered summary to the agent.
+SHADOW_PAGES = {
+    "upgrade": b"""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
+<main><x-reservation><template shadowrootmode="open"><slot name="action"></slot>
+<b>G24</b><div data-seats="1"></div></template><button type="button" slot="action">Add seat</button>
+<output>Wait</output></x-reservation></main>
+<script type="module">
+import {html, render} from "./lit-html.js";
+customElements.define("x-reservation", class extends HTMLElement {
+    connectedCallback() {
+        const tree = this.shadowRoot;
+        const action = tree.querySelector("slot"), route = tree.querySelector("b");
+        const board = tree.querySelector("div"), output = this.querySelector("output");
+        let seats = Number(board.dataset.seats), original;
+        function draw() {
+            render(html`<strong>${route.textContent} seats: ${seats}</strong>`, board);
+            const line = board.querySelector("strong");
+            if (original && line !== original) throw Error("Replaced summary");
+            original = line;
+            output.textContent = line.textContent;
+        }
+        action.addEventListener("click", event => {
+            if (event.target !== action.assignedElements()[0]) return;
+            seats++;
+            draw();
+        });
+        draw();
+    }
+});
+</script>""",
+}
+EXPECTED["upgrade"] = {"static": [BUTTON, "Wait"], "scripted": [BUTTON, "G24 seats: 1"],
+                       "click": [BUTTON, "G24 seats: 2"]}
 
 
 def runtime(directory):
@@ -130,9 +167,9 @@ def reference(browser, origin, steps, row):
     return not errors
 
 
-def evaluate(script, reader):
+def evaluate(script, reader, pages=PAGES):
     checks = {}
-    for name, page in PAGES.items():
+    for name, page in pages.items():
         row = checks[name] = dict(phase="startup", passed=False)
         with fixture({INDEX: page, SCRIPT: script}) as (origin, trace):
             try:
@@ -148,38 +185,43 @@ def evaluate(script, reader):
     return checks
 
 
-def source_pins():
+def source_pins(pages=PAGES):
     # The pages include the original inline module sources. No build step.
-    return dict(page_sha256={name: sha256(page).hexdigest() for name, page in PAGES.items()},
+    return dict(page_sha256={name: sha256(page).hexdigest() for name, page in pages.items()},
                 archives_sha256={VERSION: ARCHIVE}, runtime_sha256=RUNTIME)
 
 
-def verify(before, after):
+def verify(before, after, declarative=False):
     """Check identical inputs and a Chrome control without running browsers."""
     def require(condition):
         if not condition:
             raise ValueError("invalid Lit comparison")
 
+    pages = SHADOW_PAGES if declarative else PAGES
+    mode = "lit_shadow_loopback" if declarative else "lit_html_loopback"
+    first = next(iter(pages))
     require(before["binary_sha256"]["dashdom"] != after["binary_sha256"]["dashdom"])
     for report, fixed in ((before, False), (after, True)):
+        require(report.get("mode") == mode)
         hashes = report["binary_sha256"]
         engines = set(hashes)
         require(engines == {"dashdom", "chrome"} or (fixed and engines == {"dashdom"}))
         require(all(re.fullmatch(r"[0-9a-f]{64}", value) for value in hashes.values()))
         expected = {}
         for engine in engines:
-            version = report["checks"][engine]["render"]["version"]
+            require(report["checks"][engine].keys() == pages.keys())
+            version = report["checks"][engine][first]["version"]
             if engine == "chrome":
                 require(re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}", version))
-                require(version == before["checks"]["chrome"]["render"]["version"])
+                require(version == before["checks"]["chrome"][first]["version"])
                 require(hashes[engine] == before["binary_sha256"][engine])
             else:
                 require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version))
             passed = fixed or engine == "chrome"
             expected[engine] = {name: dict(version=version, phase="complete" if passed else "scripted",
-                                         passed=passed, requests=3) for name in PAGES}
-        trial = dict(mode="lit_html_loopback", public_corpus_credit=0, binary_sha256=hashes,
-                     checks=expected, passed=fixed, **source_pins())
+                                         passed=passed, requests=3) for name in pages}
+        trial = dict(mode=mode, public_corpus_credit=0, binary_sha256=hashes,
+                     checks=expected, passed=fixed, **source_pins(pages))
         # Compare JSON types too, so 0 cannot substitute for false.
         require(json.dumps(report, sort_keys=True) == json.dumps(trial, sort_keys=True))
 
@@ -189,18 +231,20 @@ def main():
     parser.add_argument("binary", type=Path, nargs="?")
     parser.add_argument("archives", type=Path, nargs="?")
     parser.add_argument("--chrome", type=Path)
+    parser.add_argument("--declarative", action="store_true", help="Exercise Lit inside a parsed shadow root")
     parser.add_argument("--output", type=Path, help="Write a new JSON report instead of stdout")
     parser.add_argument("--verify", type=Path, nargs=2, metavar=("BEFORE", "AFTER"),
                         help="Validate paired reports offline with a Chrome control")
     args = parser.parse_args()
+    pages = SHADOW_PAGES if args.declarative else PAGES
     if args.verify:
         if args.binary or args.archives or args.chrome or args.output:
             parser.error("offline verification accepts only two reports")
         try:
-            verify(*(json.loads(path.read_bytes()) for path in args.verify))
+            verify(*(json.loads(path.read_bytes()) for path in args.verify), declarative=args.declarative)
         except (AttributeError, KeyError, OSError, TypeError, ValueError):
             parser.error("invalid Lit comparison or mismatched inputs")
-        print("Verified identical Lit sources, Chrome control and both candidate tasks.")
+        print("Verified identical Lit sources, Chrome control and all candidate tasks.")
         return 0
     if not args.binary or not args.archives:
         parser.error("provide a DashDOM binary and archive directory or --verify BEFORE AFTER")
@@ -209,7 +253,7 @@ def main():
     script = runtime(args.archives)
     binary = args.binary.resolve(strict=True)
     hashes = {"dashdom": digest(binary)}
-    checks = {"dashdom": evaluate(script, lambda *a: asyncio.run(native(binary, *a)))}
+    checks = {"dashdom": evaluate(script, lambda *a: asyncio.run(native(binary, *a)), pages)}
     if digest(binary) != hashes["dashdom"]:
         parser.error("DashDOM binary changed")
     if args.chrome:
@@ -217,11 +261,12 @@ def main():
         chrome = args.chrome.resolve(strict=True)
         hashes["chrome"] = digest(chrome)
         with sync_playwright() as pw, launch(pw, "chrome", chrome) as browser:
-            checks["chrome"] = evaluate(script, lambda *a: reference(browser, *a))
+            checks["chrome"] = evaluate(script, lambda *a: reference(browser, *a), pages)
         if digest(chrome) != hashes["chrome"]:
             parser.error("Chrome binary changed")
     passed = all(row["passed"] for engine in checks.values() for row in engine.values())
-    report = dict(mode="lit_html_loopback", public_corpus_credit=0, **source_pins(),
+    mode = "lit_shadow_loopback" if args.declarative else "lit_html_loopback"
+    report = dict(mode=mode, public_corpus_credit=0, **source_pins(pages),
                   binary_sha256=hashes, checks=checks, passed=passed)
     output = json.dumps(report, indent=2) + "\n"
     if args.output:

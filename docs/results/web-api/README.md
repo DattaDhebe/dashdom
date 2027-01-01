@@ -106,6 +106,10 @@ The two Windows GNU debug binaries identify the engine sources
 
 ## Custom elements
 
+The [declarative Shadow DOM comparison](../declarative-shadow/) adds 12
+separate checks of server-provided markup and a Lit click workflow.
+It preserves the historical results below.
+
 The [eight lifecycle cases](components.json) ran on the Windows GNU debug
 build from `f5cd8a4` and the same reference browsers. DashDOM and Firefox
 matched all eight expected arrays. Chrome and Edge matched seven.

@@ -1369,9 +1369,27 @@ listeners. Each tree reports its own `activeElement`.
 
 Document selectors, MCP references, snapshots and text extraction stay
 in the light DOM. Page scripts can expose results there for automation.
-Declarative shadow roots, manual assignment,
-`slotchange`, delegated focus and cloning or serializing shadow roots
-remain unsupported. See the [shadow tree tests](../tests/mcp_stdio/shadow.rs).
+Manual assignment, `slotchange`, delegated focus and cloning or serializing
+shadow roots remain unsupported. See the [shadow tree tests](../tests/mcp_stdio/shadow.rs).
+
+### Declarative Shadow DOM
+
+The development build recognizes an eligible host's first valid
+`<template shadowrootmode="open">` or `<template shadowrootmode="closed">`
+in the initial page HTML. The template leaves the light DOM and its
+children become the shadow tree. Nested declarations work. An invalid
+mode, an ineligible parent or a duplicate leaves an ordinary template.
+Setting `innerHTML` or parsing an auxiliary document keeps templates inert.
+
+Page scripts can read an open root during a custom element upgrade.
+Calling `attachShadow` with the same mode clears and returns the parsed
+root once. A mode mismatch or second call throws `NotSupportedError`.
+The page's normal script loader skips scripts inside shadow trees.
+The parser supports named slots and the mode attribute. It does not
+implement the optional focus, cloning or serialization flags.
+See the [browser comparisons](results/declarative-shadow/), the
+[HTML parsing rules](https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead)
+and the [DOM attachment algorithm](https://dom.spec.whatwg.org/#concept-attach-a-shadow-root).
 
 ### Form validation and submission
 
