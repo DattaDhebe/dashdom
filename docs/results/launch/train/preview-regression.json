@@ -1,0 +1,86 @@
+{
+  "inputs": {
+    "path": "/routes.html?features=bike&features=step-free",
+    "fixture_sha256_lf": {
+      "routes.html": "b88147d945e2323015850e931d467d4d893b8dc7b79757daa27318edc16b1b83",
+      "routes.js": "9b92e474f334d9298a8e3e327918a83b0abecff57df050ad035c5b1e966b7054"
+    },
+    "protocol": "2025-06-18",
+    "selector": "#result",
+    "target": "win32-x64"
+  },
+  "captured_at": "2027-01-01T17:13:53+00:00",
+  "host": "Windows-11-10.0.26300-SP0",
+  "versions": {
+    "2.1.0": {
+      "executable_sha256": "4f6000663065b32b16ce29e09d5e0c00f4a2625dba9c03311042db8934dd574d",
+      "runs": {
+        "on": {
+          "extract": [
+            {
+              "tag": "output",
+              "text": "G24 · 08:15 → 08:45 · Platform 3"
+            }
+          ],
+          "mcp": {
+            "version": "2.1.0",
+            "markdown": "# Find your train · DashDOM\n\nHistory challenge · Sample data\n\n## Find your train\n\nFind the earliest weekday train from North Station to Harbor Pier with both bike space and step-free access.\n\nAfter searching, go Back and then Forward. You should get the same selection and result. This page uses a fictional timetable and runs the search locally.\n\nNorth StationHarbor Pier\n\nFirst matching departure\n\n## Steps for your agent\n\n- dashdom\\_select In the Route features listbox, select both values \\[\"bike\", \"step-free\"\\].\n\n\n…\n\n## Controls\n\n- link — DashDOM (g1-e0)\n- link — See the timetable (g1-e1)\n- link — Español (g1-e2)\n- listbox — Route features (g1-e3)\n- button — Find trains (g1-e4)\n- button — Show stops (g1-e5)\n- link — ← Keyboard challenge (g1-e6)\n- link — Developer challenges (g1-e7)\n- link — Tool reference (g1-e8)\n",
+            "texts": [
+              "G24 · 08:15 → 08:45 · Platform 3"
+            ]
+          }
+        },
+        "off": {
+          "extract": [
+            {
+              "tag": "output",
+              "text": "Loading timetable…"
+            }
+          ],
+          "mcp": {
+            "version": "2.1.0",
+            "markdown": "# Find your train · DashDOM\n\nHistory challenge · Sample data\n\n## Find your train\n\nFind the earliest weekday train from North Station to Harbor Pier with both bike space and step-free access.\n\nAfter searching, go Back and then Forward. You should get the same selection and result. This page uses a fictional timetable and runs the search locally.\n\nNorth StationHarbor Pier\n\nFirst matching departure\n\n## Steps for your agent\n\n- dashdom\\_select In the Route features listbox, select both values \\[\"bike\", \"step-free\"\\].\n\n\n…\n\n## Controls\n\n- link — DashDOM (g1-e0)\n- link — See the timetable (g1-e1)\n- link — Español (g1-e2)\n- listbox — Route features (g1-e3)\n- button — Find trains (g1-e4)\n- link — ← Keyboard challenge (g1-e6)\n- link — Developer challenges (g1-e7)\n- link — Tool reference (g1-e8)\n",
+            "texts": [
+              "Loading timetable…"
+            ]
+          }
+        }
+      }
+    },
+    "2.1.1": {
+      "executable_sha256": "2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739",
+      "runs": {
+        "on": {
+          "extract": [
+            {
+              "tag": "output",
+              "text": "G24 · 08:15 → 08:45 · Platform 3"
+            }
+          ],
+          "mcp": {
+            "version": "2.1.1",
+            "markdown": "# Find your train · DashDOM\n\nHistory challenge · Sample data\n\n## Find your train\n\nFind the earliest weekday train from North Station to Harbor Pier with both bike space and step-free access.\n\nAfter searching, go Back and then Forward. You should get the same selection and result. This page uses a fictional timetable and runs the search locally.\n\nNorth StationHarbor Pier\n\nFirst matching departure\n\n## Steps for your agent\n\n- dashdom\\_select In the Route features listbox, select both values \\[\"bike\", \"step-free\"\\].\n\ndashdom\\_click Activate Find trains and note the train and platform.\n\ndashdom\\_go\\_back Check that the list has no selection.\n\ndashdom\\_go\\_forward Verify both features and the same train return.\n\ndashdom\\_click Choose Show stops and wait for the intermediate stop.\n\n\n…\n\n## Results\n\n- G24 · 08:15 → 08:45 · Platform 3\n\n## Controls\n\n- link — DashDOM (g1-e0)\n- link — See the timetable (g1-e1)\n- link — Español (g1-e2)\n- listbox — Route features (g1-e3)\n- button — Find trains (g1-e4)\n- button — Show stops (g1-e5)\n- link — ← Keyboard challenge (g1-e6)\n- link — Developer challenges (g1-e7)\n- link — Tool reference (g1-e8)\n",
+            "texts": [
+              "G24 · 08:15 → 08:45 · Platform 3"
+            ]
+          }
+        },
+        "off": {
+          "extract": [
+            {
+              "tag": "output",
+              "text": "Loading timetable…"
+            }
+          ],
+          "mcp": {
+            "version": "2.1.1",
+            "markdown": "# Find your train · DashDOM\n\nHistory challenge · Sample data\n\n## Find your train\n\nFind the earliest weekday train from North Station to Harbor Pier with both bike space and step-free access.\n\nAfter searching, go Back and then Forward. You should get the same selection and result. This page uses a fictional timetable and runs the search locally.\n\nNorth StationHarbor Pier\n\nFirst matching departure\n\n## Steps for your agent\n\n- dashdom\\_select In the Route features listbox, select both values \\[\"bike\", \"step-free\"\\].\n\ndashdom\\_click Activate Find trains and note the train and platform.\n\ndashdom\\_go\\_back Check that the list has no selection.\n\ndashdom\\_go\\_forward Verify both features and the same train return.\n\ndashdom\\_click Choose Show stops and wait for the intermediate stop.\n\n\n…\n\n## Results\n\n- Loading timetable…\n\n## Controls\n\n- link — DashDOM (g1-e0)\n- link — See the timetable (g1-e1)\n- link — Español (g1-e2)\n- listbox — Route features (g1-e3)\n- button — Find trains (g1-e4)\n- link — ← Keyboard challenge (g1-e6)\n- link — Developer challenges (g1-e7)\n- link — Tool reference (g1-e8)\n",
+            "texts": [
+              "Loading timetable…"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

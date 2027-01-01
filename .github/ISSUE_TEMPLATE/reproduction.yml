@@ -1,0 +1,55 @@
+name: Reproduce a browser problem
+description: Show where a small, public-safe example behaves differently in DashDOM.
+title: "[Browser] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. For security issues or private data, follow [SECURITY.md](https://github.com/DattaDhebe/dashdom/blob/main/SECURITY.md).
+        Use fictional examples. Remove personal details, tokens, private URLs, cookies, headers and storage.
+        See the [offline example](https://github.com/DattaDhebe/dashdom/blob/main/CONTRIBUTING.md) for a small test case.
+  - type: input
+    id: version
+    attributes:
+      label: DashDOM version or commit
+      description: Include the output of dashdom --version or the source revision.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command or MCP calls
+      description: Include flags, tool arguments and client version when relevant. Use sanitized local paths.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Give the exact value and how you verified it.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed result
+      description: Include the shortest safe output or error. For a missing value compare the selector and the Markdown.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: fixture
+    attributes:
+      label: Sanitized minimal HTML
+      description: Paste a standalone example without third-party requests. For CLI-only failures explain why no page is involved.
+      render: html
+    validations:
+      required: true
