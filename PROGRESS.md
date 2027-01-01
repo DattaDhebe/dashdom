@@ -4,6 +4,16 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build a43c3b1](docs/results/media-fallback/) read all three local
+announcements, up from one on 5a448ef. It exposes a page’s fallback
+text when playback is denied. A separate click test confirmed the
+page downloaded only its transcript. The build retained
+[64/64 MCP reads](docs/results/media-fallback/mcp.json) and
+[116/117 Playwright checks](docs/results/media-fallback/playwright.json)
+in both clients. Its highest combined working set sample was 949.6 MiB
+with [500 scripted tabs](docs/results/media-fallback/script-500.json).
+These checks leave the 100-site results below unchanged.
+
 [Build 5a448ef](docs/results/frame-reads/) passed all five local frame
 checks, up from one on b46792e. Parent scripts can write a timetable in
 pieces and copy content to the main page. Child scripts and network

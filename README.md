@@ -421,7 +421,7 @@ the download page changed. After the update, the same binary passed
 new bundle version as the only change to the expected answers.
 Only DashDOM ran again. On 1 January 2027, the
 [v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
-and [development build `5a448ef`](docs/results/frame-reads/mcp.json)
+and [development build `a43c3b1`](docs/results/media-fallback/mcp.json)
 each passed **64/64** on that schedule with the updated link.
 
 [Compare scores by URL](https://dattadhebe.github.io/dashdom/results/mcp-reads/#by-url) ·
@@ -429,6 +429,16 @@ each passed **64/64** on that schedule with the updated link.
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Reading a transcript when playback is unavailable
+
+Development build `a43c3b1` reads **G24 now leaves from platform 7**
+even when the page shows that text only after a playback request fails.
+DashDOM went from **1/3 to 3/3** on the same local pages. Chrome, Edge,
+Firefox and WebKit also returned all three answers.
+
+[Compare the fallback paths](docs/results/media-fallback/) ·
+[How DashDOM keeps playback disabled](docs/SPEC.md#media-fallback-text)
 
 ### Reading an inline frame
 

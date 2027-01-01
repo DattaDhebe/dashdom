@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Pages can now show a text alternative when audio or video cannot
+  play. [Media elements](docs/SPEC.md#media-fallback-text) report
+  unsupported formats and reject playback through a promise without
+  downloading the clip. [Three local tasks](docs/results/media-fallback/)
+  compare the resulting text across five browsers.
 - Page scripts can build a document in a connected [inline frame](docs/SPEC.md#inline-iframe-documents),
   write HTML in pieces and copy the result into the main page. The
   [five local comparisons](docs/results/frame-reads/) include a click

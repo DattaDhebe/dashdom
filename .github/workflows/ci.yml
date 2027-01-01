@@ -139,6 +139,9 @@ jobs:
           python -B scripts/test_date_reads.py
           python -B scripts/test_frame_reads.py
           python -B scripts/test_media_fallback.py
+          python -B scripts/check_media_fallback.py --all-browsers --verify docs/results/media-fallback/before.json docs/results/media-fallback/after.json
+          python -B benchmarks/compat/scale.py --sha256 3b2709d5ae4037687d582e1d0c534f1476c6de3aa79ff9fd03611db0ce408c1c --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/media-fallback/script-500.json
+          python -B integrations/cdp/matrix/results.py docs/results/media-fallback/playwright.json --require-target
           python -B scripts/check_frame_reads.py --all-browsers --verify docs/results/frame-reads/before.json docs/results/frame-reads/after.json
           python -B benchmarks/compat/scale.py --sha256 9dcb53ec4df29d03d66da194930314c67b6fab9dc51a2b197092b56869811f56 --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/frame-reads/script-500.json
           python -B integrations/cdp/matrix/results.py docs/results/frame-reads/playwright.json --require-target
