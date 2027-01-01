@@ -82,7 +82,9 @@ requests. The [URL suite](results/launch/playwright/url.json) covers 987
 cases. These counts describe different tests and should stay separate.
 
 Replay saved measurements offline. Use PyYAML for issue form validation
-and actionlint on PATH for the workflow checks.
+and actionlint on PATH for the workflow checks. The npm test uses the
+TypeScript compiler installed by the [fixture build](../.github/workflows/ci.yml)
+in `target/spa-builds`. Without `DASHDOM_TSC` the type check is skipped.
 
 ```sh
 python -B scripts/compare_windows_releases.py --readme README.md
@@ -92,6 +94,7 @@ python -B scripts/test_compare_windows_releases.py
 python -B scripts/test_launch_install.py -v
 python -B scripts/check_install_reports.py
 python -B scripts/test_install_reports.py -v
+DASHDOM_TSC=target/spa-builds/node_modules/typescript/bin/tsc python -B scripts/test_package_npm.py -v
 python -B scripts/test_prepare_registry.py -v
 python -B scripts/test_registry_listings.py -v
 python -B scripts/check_registry_listings.py --check docs/results/launch/packages/listings-2027-01-01-utc.json
@@ -100,6 +103,8 @@ python -B benchmarks/compat/test_pilot_journal.py -v
 python -B benchmarks/compat/test_lightpanda_control.py -v
 python -B benchmarks/compat/test_pilot_lp_source.py -v
 python -B benchmarks/compat/test_pilot_examples.py -v
+python -B benchmarks/compat/test_pilot_worker.py -v
+python -B benchmarks/compat/pilot_worker.py --check docs/results/launch/pilot-control/workers-diagnostics.jsonl
 python -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot-control/counter.jsonl
 python -B benchmarks/compat/test_preflight_scripted.py -v
 python -B benchmarks/compat/pilot_lp_source.py --check docs/results/launch/pilot-control/selenium.jsonl
@@ -165,7 +170,9 @@ The [CI rerun](https://github.com/DattaDhebe/dashdom/actions/runs/53206960638)
 and [install rerun](https://github.com/DattaDhebe/dashdom/actions/runs/53206960572)
 on `70928cf` also passed. The [next CI run](https://github.com/DattaDhebe/dashdom/actions/runs/53210130931)
 passed all six platform jobs on `fb9a9c1`, including the callback
-regression. The [window ID fix](results/launch/window-ids/) came later.
+regression. The [window ID fix](results/launch/window-ids/) passed
+[all six jobs and the package build](https://github.com/DattaDhebe/dashdom/actions/runs/53211897173)
+on `013cda7`. The public read, signing, release and registry jobs were skipped.
 
 ## Evidence still needed
 
@@ -176,6 +183,8 @@ regression. The [window ID fix](results/launch/window-ids/) came later.
    but denied the private network namespace required for rehearsal.
    A networked, isolated Linux host, independent permissions and a
    Lightpanda worker with equivalent request policy are still needed.
+   The [offline worker tests](results/launch/pilot-control/#measuring-the-worker-separately)
+   verified 12 decisions including nine intentional exclusions.
    Run the [worker check](../benchmarks/compat/COLLECT_ROSTER.md#try-one-scripted-task-before-registering-the-study)
    before attempting an approved rehearsal.
    Use the [first-attempt journal](results/launch/pilot/#recording-a-first-attempt)

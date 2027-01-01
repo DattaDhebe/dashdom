@@ -67,6 +67,11 @@ conditions.
   800 measured task executions. The table compares complete response
   bytes against the fixed baseline within each trial. A byte count alone
   cannot establish a change in tokens, cost or elapsed time.
+- **Offline decision checks.** The [worker rehearsal](results/launch/pilot-control/#measuring-the-worker-separately)
+  has a positive read and three deliberate exclusions per engine. Correct
+  counts decisions, including recognizing the exclusions. Expand the
+  controls to inspect the first generic failure and the subsequent
+  typed diagnosis. Both runs are independent of public-site counts.
 - **Local scripted reads.** The [three-engine Linux VM recording](results/launch/protocol-three/)
   uses one scripted loopback fixture. Expand **Cold and warm** for sample
   sizes, median and nearest-rank p95 wall times, active reads per second,

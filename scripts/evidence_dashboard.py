@@ -222,6 +222,27 @@ def protocol_rows(*, earlier=False):
         yield dict(row, measurements=result)
 
 
+def worker_rows():
+    from compat import pilot_worker as worker
+
+    folder = "launch/pilot-control/"
+    for name, label in (("workers", "First run"), ("workers-diagnostics", "Typed diagnostics")):
+        raw = folder + name + ".jsonl"
+        report = worker.replay(DATA / raw)
+        require(report["public_corpus_credit"] == 0 and report["timing_withheld"], "Expected offline controls")
+        for key, (engine, version, digest) in worker.pilot.PINS.items():
+            cases = [dict(case=item["case"], expected=worker.CASES[item["case"]], actual=item["outcome"])
+                     for item in report["checks"] if item["engine"] == key]
+            matched = sum(c["actual"] == c["expected"] for c in cases)
+            row = record("worker", "Offline decision checks", version,
+                         "release" if key == "dashdom" else "reference", report["started"][:10], "Linux x64",
+                         len(cases), matched, len(cases) - matched, raw,
+                         GITHUB + "tree/main/docs/results/" + folder + "#measuring-the-worker-separately",
+                         engine=engine, binary=digest, note=label + " · 1 positive and 3 negative controls")
+            yield dict(row, decisions=cases, public_corpus_credit=0, timing_withheld=True,
+                       started=report["started"], host_sha256=report["host_sha256"])
+
+
 def pilot_entry(path):
     """Validate privately. Never copy or publish a collector directory."""
     from compat import launch_pilot as pilot
@@ -311,7 +332,7 @@ def comparisons(rows):
 
 def collect():
     return comparisons([*protocol_rows(), *protocol_rows(earlier=True), *web_rows(), *mcp_rows(),
-                        *playwright_rows(), *compact_rows(), *paired_rows(), *pilot_rows()])
+                        *playwright_rows(), *compact_rows(), *paired_rows(), *worker_rows(), *pilot_rows()])
 
 
 INTRO = {
@@ -331,6 +352,17 @@ def styles():
 
 
 def timing(row):
+    if row["study"] == "worker":
+        labels = {"external": "External script", "initial": "Already in HTML",
+                  "denied": "Denied request", "throws": "Script threw"}
+        items = []
+        for case in row["decisions"]:
+            status = escape(case["actual"].replace("_", " "))
+            if case["actual"] != case["expected"]:
+                status += " (expected " + escape(case["expected"].replace("_", " ")) + ")"
+            items.append(f'<li>{labels[case["case"]]} · {status}</li>')
+        return ('<details><summary>Expected decisions</summary><ul>' + "".join(items)
+                + '</ul><p>Offline test only. No public score or speed comparison.</p></details>')
     if row["study"] == "paired" and "measurements" in row:
         data = row["measurements"]
         low, high = row["ci95"]
