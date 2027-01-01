@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Scripted pages now load IndexedDB, WebSocket and localized date
+  formatting on first use. Direct reads preserve constructor identity.
+  The new getters change what property descriptor inspection returns.
+  [Paired Windows runs](docs/results/on-demand-apis/) measured less
+  memory on pages that skipped these APIs.
+
 - Web components receive `slotchange` when scripts edit assigned
   children or visible fallback content. Events follow mutation
   observers and stay inside the shadow tree. The [16 browser

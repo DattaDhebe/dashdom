@@ -131,6 +131,8 @@ jobs:
           python -B benchmarks/compat/test_web_api.py
           python -B benchmarks/compat/test_wpt_encoding.py
           python -B scripts/test_compare_builds.py
+          python -B scripts/render_deferred.py --check
+          python -B integrations/cdp/matrix/results.py docs/results/on-demand-apis/playwright.json --require-target
           python -B scripts/test_check_jquery.py
           python -B scripts/test_check_jquery_ready.py
           python -B scripts/test_scheduled_callbacks.py

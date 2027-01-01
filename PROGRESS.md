@@ -4,6 +4,15 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build ec47cb7](docs/results/on-demand-apis/) defers IndexedDB, WebSocket
+and date formatting until first use. Peak working set samples in the
+two 500-tab trials fell by 35.1 and 54.8 MiB. On standard and large
+pages, median paired private memory savings at the tenth open ranged
+from 0.66 to 1.36 MiB across four trials. Those pages skipped the new
+modules. The earlier startup spike remains unexplained. Both builds
+passed the database, socket and date checks. The newer build retained
+64/64 public MCP reads, 987/987 URL cases and 116/117 Playwright operations.
+
 [Build 3461e04](docs/results/slot-events/) passed 16/16 local slot
 notification cases, up from 0/16. Chrome, Edge and Firefox passed all 16
 in both runs. DashDOM retained all 12 declarative checks, the Lit click,

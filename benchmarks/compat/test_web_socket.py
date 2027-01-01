@@ -42,8 +42,16 @@ QUERIES = masked(1, b"board") + masked(1, b"next")
 class WebSocketFixture(unittest.TestCase):
     def test_saved_pair_checks_the_same_wire_exchange_and_reference_versions(self):
         directory = Path(__file__).resolve().parents[2] / "docs/results/web-api"
-        packed = b"\0".join((ws.HTML, ws.TARGET.encode(), json.dumps(ws.EXCHANGES).encode(), ws.CLOSE))
         baseline = json.loads((directory / "worker-after.json").read_bytes())["dashdom_sha256"]
+        self.check_pair(directory, baseline)
+
+    def test_on_demand_socket_keeps_full_wire_exchange(self):
+        directory = Path(__file__).resolve().parents[2] / "docs/results/on-demand-apis"
+        baseline = json.loads((directory / "indexed-before.json").read_bytes())["dashdom_sha256"]
+        self.check_pair(directory, baseline, already_passed=True)
+
+    def check_pair(self, directory, baseline, already_passed=False):
+        packed = b"\0".join((ws.HTML, ws.TARGET.encode(), json.dumps(ws.EXCHANGES).encode(), ws.CLOSE))
         versions = {}
         for phase in ("before", "after"):
             report = json.loads((directory / f"socket-{phase}.json").read_bytes())
@@ -53,13 +61,13 @@ class WebSocketFixture(unittest.TestCase):
             self.assertEqual(report["expected"], ws.EXPECTED)
             self.assertRegex(report["dashdom_sha256"], r"^[0-9a-f]{64}$")
             self.assertEqual(report["dashdom_sha256"] == baseline, phase == "before")
-            self.assertIs(report["verified_by_all"], phase == "after")
+            self.assertIs(report["verified_by_all"], already_passed or phase == "after")
             self.assertEqual(set(report["engines"]), {"dashdom", "chrome", "edge", "firefox"})
             for name, row in report["engines"].items():
                 self.assertTrue(row["version"])
                 if name != "dashdom":
                     self.assertEqual(versions.setdefault(name, row["version"]), row["version"])
-                passed = name != "dashdom" or phase == "after"
+                passed = already_passed or name != "dashdom" or phase == "after"
                 self.assertIs(row["passed"], passed)
                 self.assertEqual(row["control"], dict(requests=[ws.PAGE], failed=[]))
                 self.assertEqual(row["scripted"], dict(

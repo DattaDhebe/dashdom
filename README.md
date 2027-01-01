@@ -53,16 +53,21 @@ Its median was **69.8 ms** in the first 40 rounds and **67.6 ms**
 in the last 40 rounds.
 [Compare the two schedules](docs/results/v2.1.1/#variation-between-the-two-schedules).
 
-In a [separate test with 500 simultaneous tabs](docs/results/page-startup/#500-simultaneous-tabs),
-development build `6a3a799` verified state in every tab with JavaScript
-enabled. Across 20 local workers, peak sampled working memory reached
-818 MiB with scripts on and 251 MiB with scripts off. Each test ran once
-on one Windows machine. A [100-tab test](docs/results/page-startup/scripted-100.json)
-passed all 1,000 sessions across ten rounds.
+### Memory use with 500 JavaScript tabs
 
-[Build 745b171](docs/results/worker-blobs/#separate-checks-on-745b171)
-also passed 500 scripted tabs with 952.1 MiB peak sampled working memory
-across 20 processes on Windows. This fixture checks each tab's state.
+[Development build ec47cb7](docs/results/on-demand-apis/) loads IndexedDB,
+WebSocket and date formatting when a page first uses them. On pages that
+skipped these APIs, the highest sampled working set fell by **35.1 MiB**
+in one pair of runs and **54.8 MiB** in the other. We reversed the launch
+order for the second pair. Each run checked all 500 tabs through a click,
+a revisit and a fresh session.
+
+[![Seven memory samples from each of four Windows trials. The later build peaked at 912 and 924 MiB.](docs/results/on-demand-apis/tabs.svg)](docs/results/on-demand-apis/)
+
+All four runs stayed under 1,024 MiB. An [earlier attempt](docs/results/slot-events/#500-simultaneous-scripted-tabs)
+on the previous build exceeded that limit at open. The startup spike
+remains unexplained. See the [previous 500-tab checks](docs/results/page-startup/#500-simultaneous-tabs)
+and [100-tab session trial](docs/results/page-startup/scripted-100.json).
 
 The [first 24-hour attempt](docs/results/engine-5c0e7ed/#endurance)
 stopped after 6 h 52 min when two revisits failed. A later [v2.1.1 trial](docs/results/v2.1.1/week-interrupted.md)
@@ -70,6 +75,10 @@ recorded 38,900 successful session lifecycles before a host restart.
 Neither trial establishes continuous operation for a day or a week.
 
 ### Opening ten JavaScript sessions together
+
+Across [120 pairs of fresh processes](docs/results/on-demand-apis/#private-memory-with-ten-tabs),
+ec47cb7 saved **0.66 to 1.36 MiB** in median paired private memory at
+the tenth reply, depending on the trial. Opening times were inconclusive.
 
 [Development build 607fbc0](docs/results/runtime-pools/) used less private
 memory than 0cdcfcc when ten tabs opened together. Median paired savings

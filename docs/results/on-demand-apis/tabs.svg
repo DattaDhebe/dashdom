@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
+<title id="title">Working set across 500 scripted tabs on Windows</title>
+<desc id="desc">Two runs per build on 20 workers. Each line connects seven samples in one run. The highest readings occur when revisiting each page.</desc>
+<style>
+svg{--bg:#f8fafb;--text:#172b38;--muted:#455e6f;--grid:#d1dee4;--old:#8c5093;--new:#006d63}
+@media(prefers-color-scheme:dark){svg{--bg:#101d28;--text:#edf7fb;--muted:#bed0dc;--grid:#344957;--old:#dfa3eb;--new:#55e3c2}}
+text{fill:var(--text);font:22px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.head{font-size:34px;font-weight:650}.label{font-weight:600;fill:currentColor}
+.muted{fill:var(--muted);font-size:20px}.previous{color:var(--old)}.new{color:var(--new)}
+.trace{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round}
+.halo{opacity:0;transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){.halo{animation:track 8s infinite} @keyframes track{0%,16%,100%{opacity:0}4%{opacity:.32;transform:scale(.65)}14%{opacity:0;transform:scale(1.25)}}}
+</style>
+<rect width="960" height="500" rx="18" fill="var(--bg)"/>
+<text x="32" y="49" class="head">500 scripted tabs</text>
+<text x="928" y="46" text-anchor="end" class="muted">Windows x64 · 20 workers · 2 runs per build</text>
+<g class="previous">
+<path class="trace" d="M33 90h40" stroke-dasharray="7 4"/>
+<text x="85" y="97" class="label">Earlier peaks · 959.0–966.5 MiB</text></g>
+<g class="new">
+<path class="trace" d="M469 90h40"/>
+<text x="521" y="97" class="label">On demand peaks · 911.6–924.0 MiB</text></g>
+<path d="M104 418.0H908" stroke="var(--grid)" stroke-width="2"/>
+<text x="86" y="425.0" text-anchor="end" class="muted">0</text>
+<path d="M104 354.0H908" stroke="var(--grid)" stroke-width="2"/>
+<text x="86" y="361.0" text-anchor="end" class="muted">256</text>
+<path d="M104 290.0H908" stroke="var(--grid)" stroke-width="2"/>
+<text x="86" y="297.0" text-anchor="end" class="muted">512</text>
+<path d="M104 226.0H908" stroke="var(--grid)" stroke-width="2"/>
+<text x="86" y="233.0" text-anchor="end" class="muted">768</text>
+<path d="M104 162.0H908" stroke="var(--grid)" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="86" y="169.0" text-anchor="end" class="muted">1,024</text>
+<text x="86" y="139" text-anchor="end" class="muted">MiB</text>
+<text x="908" y="147" text-anchor="end" class="muted">1,024 MiB limit</text>
+<text x="104" y="454" text-anchor="middle">Start</text>
+<text x="238" y="454" text-anchor="middle">Open</text>
+<text x="372" y="454" text-anchor="middle">Click</text>
+<text x="506" y="454" text-anchor="middle">Revisit</text>
+<text x="640" y="454" text-anchor="middle">Close</text>
+<text x="774" y="454" text-anchor="middle">Reopen</text>
+<text x="908" y="454" text-anchor="middle">Release</text>
+<g class="previous">
+<polyline class="trace" points="104,376.72 238,203.09 372,199.15 506,178.24 640,321.90 774,199.08 908,321.24" stroke-dasharray="7 4"/>
+<rect x="99" y="371.72" width="10" height="10" fill="currentColor"/>
+<rect x="233" y="198.09" width="10" height="10" fill="currentColor"/>
+<rect x="367" y="194.15" width="10" height="10" fill="currentColor"/>
+<rect x="501" y="173.24" width="10" height="10" fill="currentColor"/>
+<rect x="635" y="316.90" width="10" height="10" fill="currentColor"/>
+<rect x="769" y="194.08" width="10" height="10" fill="currentColor"/>
+<rect x="903" y="316.24" width="10" height="10" fill="currentColor"/>
+<polyline class="trace" points="104,376.59 238,206.84 372,202.44 506,176.38 640,324.35 774,200.01 908,325.20" stroke-dasharray="7 4"/>
+<rect x="99" y="371.59" width="10" height="10" fill="currentColor"/>
+<rect x="233" y="201.84" width="10" height="10" fill="currentColor"/>
+<rect x="367" y="197.44" width="10" height="10" fill="currentColor"/>
+<rect x="501" y="171.38" width="10" height="10" fill="currentColor"/>
+<rect x="635" y="319.35" width="10" height="10" fill="currentColor"/>
+<rect x="769" y="195.01" width="10" height="10" fill="currentColor"/>
+<rect x="903" y="320.20" width="10" height="10" fill="currentColor"/>
+</g>
+<g class="new">
+<polyline class="trace" points="104,376.77 238,217.04 372,213.72 506,187.01 640,323.04 774,208.99 908,323.28"/>
+<circle cx="104" cy="376.77" r="5" fill="currentColor"/>
+<circle class="halo" cx="104" cy="376.77" r="17" fill="currentColor" style="animation-delay:0s"/>
+<circle cx="238" cy="217.04" r="5" fill="currentColor"/>
+<circle class="halo" cx="238" cy="217.04" r="17" fill="currentColor" style="animation-delay:1s"/>
+<circle cx="372" cy="213.72" r="5" fill="currentColor"/>
+<circle class="halo" cx="372" cy="213.72" r="17" fill="currentColor" style="animation-delay:2s"/>
+<circle cx="506" cy="187.01" r="5" fill="currentColor"/>
+<circle class="halo" cx="506" cy="187.01" r="17" fill="currentColor" style="animation-delay:3s"/>
+<circle cx="640" cy="323.04" r="5" fill="currentColor"/>
+<circle class="halo" cx="640" cy="323.04" r="17" fill="currentColor" style="animation-delay:4s"/>
+<circle cx="774" cy="208.99" r="5" fill="currentColor"/>
+<circle class="halo" cx="774" cy="208.99" r="17" fill="currentColor" style="animation-delay:5s"/>
+<circle cx="908" cy="323.28" r="5" fill="currentColor"/>
+<circle class="halo" cx="908" cy="323.28" r="17" fill="currentColor" style="animation-delay:6s"/>
+<polyline class="trace" points="104,376.87 238,215.37 372,212.01 506,190.09 640,323.14 774,208.92 908,322.43"/>
+<circle cx="104" cy="376.87" r="5" fill="currentColor"/>
+<circle class="halo" cx="104" cy="376.87" r="17" fill="currentColor" style="animation-delay:0s"/>
+<circle cx="238" cy="215.37" r="5" fill="currentColor"/>
+<circle class="halo" cx="238" cy="215.37" r="17" fill="currentColor" style="animation-delay:1s"/>
+<circle cx="372" cy="212.01" r="5" fill="currentColor"/>
+<circle class="halo" cx="372" cy="212.01" r="17" fill="currentColor" style="animation-delay:2s"/>
+<circle cx="506" cy="190.09" r="5" fill="currentColor"/>
+<circle class="halo" cx="506" cy="190.09" r="17" fill="currentColor" style="animation-delay:3s"/>
+<circle cx="640" cy="323.14" r="5" fill="currentColor"/>
+<circle class="halo" cx="640" cy="323.14" r="17" fill="currentColor" style="animation-delay:4s"/>
+<circle cx="774" cy="208.92" r="5" fill="currentColor"/>
+<circle class="halo" cx="774" cy="208.92" r="17" fill="currentColor" style="animation-delay:5s"/>
+<circle cx="908" cy="322.43" r="5" fill="currentColor"/>
+<circle class="halo" cx="908" cy="322.43" r="17" fill="currentColor" style="animation-delay:6s"/>
+</g>
+<text x="480" y="487" text-anchor="middle" class="muted">Each line joins seven samples. Peaks between samples may be higher.</text></svg>

@@ -952,17 +952,28 @@ pixels. Network idle tracks requests independently of scheduled work.
 Scripted pages each get a new QuickJS runtime. The process caches only
 the bytecode for its own [browser bindings](../src/web.js). A temporary
 compiler runs without page data or host bindings. It compiles the core
-installer and the [range module](../src/script/ranges.js) under one
-heap limit and cancellation deadline, removing source and debug
-information from both. No page supplies bytecode.
+installer and five optional modules under one heap limit and cancellation
+deadline. It strips source and debug information. No page supplies bytecode.
 
-QuickJS copies nested functions when loading a module. A page loads
-the core installer first. Reading a range constructor, creating a range
-or requesting a selection loads the second module into that page’s
-runtime. The private loader accepts no path or byte buffer. Both modules
-export functions synchronously. The loader checks completion without
-draining pending promises, so a queued page callback cannot run in
-the middle of the first selection request.
+QuickJS copies nested functions when loading a module. The page loads
+the core installer immediately. It can then initialize each of these
+groups once, independently of the other four.
+
+| Module | First use |
+| --- | --- |
+| [Range and selection](../src/script/ranges.js) | Create a range, request a selection or read a constructor |
+| [Message channels](../src/script/channels.js) | Read `MessageChannel`, `MessagePort` or `structuredClone` |
+| [IndexedDB](../src/script/indexed.js) | Read the factory or a database interface |
+| [WebSocket](../src/script/web_socket.js) | Read `WebSocket` or `CloseEvent` |
+| [Date formatting](../src/script/date_time.js) | Read `Intl.DateTimeFormat` or call a localized `Date` method |
+
+The private loaders accept no path or byte buffer. Each returns a
+synchronous factory without draining pending promises. This keeps the
+first read inside the current callback. The core captures the date,
+JSON and event functions needed at setup before running page code.
+IndexedDB reads the live event-loop turn through a closure so a later
+transaction still follows the current page turn. See the
+[measurements and descriptor behavior](results/on-demand-apis/).
 
 When several tabs start together in one process, the first compiles the
 installer while the others wait for the same immutable bytes. A failed
@@ -982,8 +993,11 @@ time and sampled private memory separately.
 flowchart LR
     Source[Bundled browser APIs] --> Compiler[Temporary compiler]
     Compiler -->|Success| Bytes[Process bytecode cache]
-    Bytes --> A[Fresh QuickJS runtime A]
-    Bytes --> B[Fresh QuickJS runtime B]
+    Bytes -->|Core| A[Fresh QuickJS runtime A]
+    Bytes -->|Core| B[Fresh QuickJS runtime B]
+    Bytes -->|Five separate modules| Optional[Private loaders]
+    Optional -->|First access in A| A
+    Optional -->|First access in B| B
     A --> Tab[Interactive tab]
     Tab --> First[Snapshot at navigation]
     B --> Crawl[Crawl startup checks]

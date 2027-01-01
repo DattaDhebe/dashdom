@@ -101,6 +101,9 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         for filename in ("legacy.json", "first-500.json", "new-first.json", "new-second.json"):
             self.assertEqual(json.loads((events / filename).read_bytes())["executable_sha256"], slots)
         self.assertEqual(json.loads((events / "playwright.json").read_bytes())["binary_sha256"], slots)
+        modules = reads.RESULTS.parent / "on-demand-apis"
+        self.assertEqual(json.loads((modules / "indexed-before.json").read_bytes())["dashdom_sha256"], slots)
+        demand = json.loads((modules / "indexed-after.json").read_bytes())["dashdom_sha256"]
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),
@@ -124,6 +127,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
             (service / "mcp.json", "2.1.1", current),
             (shadows / "mcp.json", "2.1.1", parsed),
             (events / "mcp.json", "2.1.1", slots),
+            (modules / "mcp.json", "2.1.1", demand),
         ):
             with self.subTest(path=path):
                 report = json.loads(path.read_bytes())

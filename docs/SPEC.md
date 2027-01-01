@@ -1516,6 +1516,12 @@ the complete example with different catalogs and both response orders.
 - **JavaScript.** [rquickjs](https://docs.rs/rquickjs/) embeds QuickJS with a
   dedicated thread and fresh runtime per scripted page. The process reuses
   only the bytecode compiled from its own bundled browser API installer.
+  [Source builds](ARCHITECTURE.md#javascript-startup) load ranges, message
+  channels, IndexedDB, WebSocket and date formatting on first use. Reading
+  a constructor returns the same object within a page. The lazy names
+  use accessor descriptors, so code inspecting the descriptor's `value`
+  directly can see `undefined`. Page replacements and deletions persist
+  when related APIs load. The `indexedDB` property remains read-only.
   Inline and same-origin external classic scripts execute in document order
   after parsing. The host drains promise jobs and `queueMicrotask` callbacks
   and services timers, frame callbacks, asynchronous GET/POST fetch and XHR, and

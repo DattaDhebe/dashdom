@@ -1,0 +1,107 @@
+{
+  "format": "dashdom-local-indexed-v1",
+  "started_utc": "2027-01-01T14:15:41.194061+00:00",
+  "suite_sha256": "04bf986656bf25f9b4422352e118845c6b7a03dc95fd961f2679680525920b97",
+  "dashdom_sha256": "a7e4951a6c03c7a887c9870bec884de1de37cb9375cc3f3e87088aebf06d54cf",
+  "versions": {
+    "dashdom": "dashdom 2.1.1",
+    "chrome": "159.0.8154.112",
+    "edge": "159.0.4402.78",
+    "firefox": "162.0.1"
+  },
+  "public_corpus_credit": 0,
+  "summary": {
+    "selected": 8,
+    "results": {
+      "dashdom": {
+        "pass": 8
+      },
+      "chrome": {
+        "pass": 8
+      },
+      "edge": {
+        "pass": 8
+      },
+      "firefox": {
+        "pass": 8
+      }
+    },
+    "all_passed": true,
+    "verified_by_all": 8,
+    "verified_by_all_four": 8
+  },
+  "cases": [
+    {
+      "id": "indexed-upgrade",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-clone",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-modify",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-rollback",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-recover",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-abort",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-blocked",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    },
+    {
+      "id": "indexed-guards",
+      "engines": {
+        "dashdom": "pass",
+        "chrome": "pass",
+        "edge": "pass",
+        "firefox": "pass"
+      }
+    }
+  ]
+}

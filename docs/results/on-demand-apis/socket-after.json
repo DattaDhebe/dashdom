@@ -1,0 +1,114 @@
+{
+  "format": "dashdom-local-web-socket-v1",
+  "public_corpus_credit": 0,
+  "fixture_sha256": "15dad311e64401755a9f805ae72931966c8c71aebbe5b2a5e6a44ec317a8508e",
+  "dashdom_sha256": "a7e4951a6c03c7a887c9870bec884de1de37cb9375cc3f3e87088aebf06d54cf",
+  "expected": {
+    "constants": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "connecting": 0,
+    "open": [
+      "open",
+      1
+    ],
+    "first": [
+      "message",
+      "Caf\u00e9 Central 08:12",
+      1
+    ],
+    "second": [
+      "message",
+      "\u6771\u4eac 08:47"
+    ],
+    "closed": [
+      "close",
+      3,
+      1000,
+      "complete",
+      true
+    ]
+  },
+  "engines": {
+    "dashdom": {
+      "version": "dashdom 2.1.1",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/room"
+        ],
+        "handshake": true,
+        "close_ack": true
+      },
+      "passed": true
+    },
+    "chrome": {
+      "version": "159.0.8154.112",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/room"
+        ],
+        "handshake": true,
+        "close_ack": true
+      },
+      "passed": true
+    },
+    "edge": {
+      "version": "159.0.4402.78",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/room"
+        ],
+        "handshake": true,
+        "close_ack": true
+      },
+      "passed": true
+    },
+    "firefox": {
+      "version": "162.0.1",
+      "control": {
+        "failed": [],
+        "requests": [
+          "/board.html"
+        ]
+      },
+      "scripted": {
+        "failed": [],
+        "requests": [
+          "/board.html",
+          "/room"
+        ],
+        "handshake": true,
+        "close_ack": true
+      },
+      "passed": true
+    }
+  },
+  "verified_by_all": true
+}

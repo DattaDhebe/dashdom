@@ -108,6 +108,13 @@ class LocalAPI(unittest.TestCase):
             for browser in ("chrome", "edge", "firefox"):
                 self.assertEqual(report["summary"]["results"][browser], {"pass": 16})
 
+    def test_deferred_indexeddb_retains_all_eight_observations(self):
+        directory = Path(__file__).resolve().parents[2] / "docs/results/on-demand-apis"
+        before, after = (json.loads((directory / f"indexed-{stage}.json").read_bytes())
+                         for stage in ("before", "after"))
+        delta = web_api.compare(before, after, "indexed")
+        self.assertEqual((delta["selected"], delta["before"], delta["after"]), (8, 8, 8))
+
     def test_saved_history_and_database_observations(self):
         directory = Path(__file__).resolve().parents[2] / "docs/results/web-api"
         for suite in ("history", "indexed"):

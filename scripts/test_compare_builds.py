@@ -57,6 +57,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("service-navigation", "paired", "before", "after"),
             ("declarative-shadow", "paired", "lit-before", "lit-after"),
             ("slot-events", "paired", "before", "after"),
+            ("on-demand-apis", "paired", "dates-before", "dates-after"),
             ("framework-clients", "paired", "angular-before", "angular-after"),
             ("framework-clients", "paired", "lit-before", "lit-after"),
             ("blob-reads", "paired", "before", "after"),
@@ -83,6 +84,32 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
                     self.assertEqual(digest, report["run"]["builds"][side]["sha256"])
                     timing = report["results"][side]
                     self.assertEqual((timing["rounds"], timing["private_samples"]), (80, 1600))
+
+    def test_deferred_apis_share_builds_across_all_workloads(self):
+        from compare_startup import check_saved
+        from render_deferred import FOLDER, HASHES, load_trials
+        import check_date_reads
+
+        def read(name):
+            return json.loads((FOLDER / f"{name}.json").read_bytes())
+
+        pins = dict(baseline=HASHES["previous"], candidate=HASHES["new"])
+        for name in ("standard", "standard-repeat", "dense", "dense-repeat"):
+            trial = check_saved(FOLDER / name, pins, dense=name.startswith("dense"))
+            self.assertEqual(trial["run"]["pairs"], 30)
+            self.assertEqual(trial["run"]["mode"], "paired")
+            self.assertEqual(trial["per_build"]["completed_checks"], 1800)
+        self.assertEqual([len(rows) for rows in load_trials().values()], [2, 2])
+        initial = read("../date-reads/before")
+        for stage, digest in (("before", pins["baseline"]), ("after", pins["candidate"])):
+            dates = read(f"dates-{stage}")
+            check_date_reads.verify(initial, dates, all_browsers=True)
+            self.assertEqual(dates["binary_sha256"]["dashdom"], digest)
+            for prefix in ("indexed", "socket"):
+                self.assertEqual(read(f"{prefix}-{stage}")["dashdom_sha256"], digest)
+        self.assertEqual(read("legacy")["executable_sha256"], pins["candidate"])
+        self.assertEqual(read("legacy")["status"], "passed")
+        self.assertEqual(read("playwright")["binary_sha256"], pins["candidate"])
 
     def test_two_orders_of_the_same_500_tab_workload(self):
         self.check_scale_orders("selection-reads/on-demand", "deferred")
