@@ -1,5 +1,32 @@
 # Native install checks on 1 January 2027
 
+## GitHub Actions
+
+[All five native jobs passed](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666) on fresh GitHub-hosted
+runners. Each downloaded the stable v2.1.1 archive from GitHub Releases,
+checked its archive and executable hashes, ran the JavaScript-off and
+JavaScript-on CLI controls, tested both MCP profiles, exercised four
+expected failures and ran the composite Action. The workflow tested
+[revision c805f08](https://github.com/DattaDhebe/dashdom/commit/c805f087cacbf3f79dc2f3f86791c09275f249d0).
+The [separate consumer job](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759703862) used a
+checkout pinned to `c93d8f22d0503db36e7159f77d63fa19e0a1cd90`.
+
+| Hosted environment | Saved report | Job |
+| --- | --- | --- |
+| Windows Server 2025 x64 | [Windows](hosted/53204738666/native-windows-latest/native.json) | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704065) |
+| Linux 7.0.0 x64 | [Linux x64](hosted/53204738666/native-ubuntu-24.04/native.json) | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704216) |
+| Linux 7.0.0 ARM64 | [Linux ARM64](hosted/53204738666/native-ubuntu-24.04-arm/native.json) | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704119) |
+| macOS 15.8.3 Intel | [macOS x64](hosted/53204738666/native-macos-15-intel/native.json) | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704091) |
+| macOS 15.8.3 Apple silicon | [macOS ARM64](hosted/53204738666/native-macos-15/native.json) | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704169) |
+
+The [verification job](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759874435) downloaded
+and checked all five artifacts together. The saved reports here reproduce
+the JSON printed by the same jobs with log timestamps removed. The
+[manifest](hosted/manifest.json) distinguishes hashes of the saved JSON
+from GitHub's artifact ZIP digests. All timestamps are UTC.
+
+## Earlier offline checks
+
 The [v2.1.1 release](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1)
 is commit `48b2e6520eba4cff2086258fd8ef36a97d53e4e4`. We used cached
 release downloads. The [Windows report](windows-x64.json) records the
@@ -18,9 +45,8 @@ archive **and executable** hashes for all five targets, compared with the
 
 Windows ARM64 has no v2.1.1 native download. The earlier
 [hosted builds](../../v2.1.1/#hosted-process-measurements) used different checks.
-The new [five-runner install workflow](../../../../.github/workflows/installs.yml)
-has not run on GitHub. Its `native-<runner>` artifacts must be checked
-before claiming hosted installs, including a fresh Windows machine.
+The table above records only the local checks. See [GitHub Actions](#github-actions)
+for the separate hosted execution on both Macs and on Windows and Linux.
 
 ## Check the evidence
 
@@ -29,7 +55,7 @@ python -B scripts/check_install_reports.py
 python -B scripts/test_install_reports.py -v
 ```
 
-The default check validates the three recorded environments against the
+The default check validates the five hosted and three local environments against the
 v2.1.1 pins, both tool catalogs, CLI and MCP answers, shutdown counts,
 consumer outputs and four expected failures. The ARM64 record also binds
 the report digest and offline guest settings.
@@ -60,7 +86,7 @@ dashdom --allow-private-network --allow-origin "$ORIGIN" navigate "$ORIGIN/" --n
 dashdom --allow-private-network --allow-origin "$ORIGIN" navigate "$ORIGIN/" --extract="#departure"
 ```
 
-All three targets returned `Loading` and then `G24 on platform 3`. Reader
+All five hosted targets and the three local runs returned `Loading` and then `G24 on platform 3`. Reader
 returned the first value with `dashdom_read`. Browser returned the second
 with `dashdom_navigate` and `dashdom_extract`, then closed the page.
 
@@ -80,7 +106,7 @@ wrong text and stalled loopback socket each failed without exporting an
 installation. The timeout test substitutes the stalled socket for the
 normal fixture server and uses a one-second deadline. Six additional
 offline tests passed on all three systems. The YAML files were parsed locally.
-The GitHub runner, remote action checkout and live workflow remain untested.
+The subsequent hosted run exercised the [remote checkout and the composite action](#github-actions).
 
 ## Repeat the checks
 

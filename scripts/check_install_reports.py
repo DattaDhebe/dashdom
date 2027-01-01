@@ -96,6 +96,24 @@ def check(folder=SAVED, hosted=None, since=None):
         validate(read(path), target, hosted=True, since=since)
 
 
+def check_recorded_hosted(folder=SAVED / "hosted"):
+    """Replay the five captured job outputs, independently of any new workflow run."""
+    manifest = folder / "manifest.json"
+    record = read(manifest)
+    require(hashlib.sha256(manifest.read_bytes()).hexdigest() ==
+            "258f87c7e88d6d5f615c50edbbb87faab9c6380ff0b9934a56a184501bffa4c0",
+            "Recorded workflow manifest changed.")
+    reports = folder / str(record["run_id"])
+    check(hosted=reports, since=utc("2027-01-01T21:48:47Z"))
+    for runner in RUNNERS:
+        job = record["jobs"][f"native ({runner})"]
+        path = reports / f"native-{runner}" / "native.json"
+        require(job["status"] == "success"
+                and hashlib.sha256(path.read_bytes()).hexdigest() == job["report_sha256"]
+                and utc(read(path)["completed_utc"]) >= datetime.fromisoformat(job["started_utc"]),
+                f"{runner}: recorded job and report differ.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hosted", type=Path, help="Also check five extracted native-<runner>/native.json files.")
@@ -104,11 +122,13 @@ if __name__ == "__main__":
     if args.since is not None and args.hosted is None:
         parser.error("--since requires --hosted")
     try:
+        check_recorded_hosted()
         check(hosted=args.hosted, since=utc(args.since) if args.since is not None else None)
     except Failure as error:
         parser.error(str(error))
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         parser.error("Unreadable or malformed install evidence.")
     print(f"Verified v{VERSION} local reports for Windows x64, Linux x64 and emulated Linux ARM64.")
+    print("Verified all five stored GitHub Actions reports from run 53204738666.")
     if args.hosted is not None:
         print("Verified five release-download reports. Confirm the workflow run and artifact origin separately.")
