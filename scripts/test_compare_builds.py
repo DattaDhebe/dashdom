@@ -30,6 +30,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("frame-reads", "paired", "before", "after"),
             ("media-fallback", "paired", "before", "after"),
             ("media-fallback", "repeat", "before", "after"),
+            ("selection-reads", "paired", "before", "after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):

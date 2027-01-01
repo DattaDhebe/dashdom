@@ -421,7 +421,7 @@ the download page changed. After the update, the same binary passed
 new bundle version as the only change to the expected answers.
 Only DashDOM ran again. On 1 January 2027, the
 [v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
-and [development build `a43c3b1`](docs/results/media-fallback/mcp.json)
+and [development build `ac3d891`](docs/results/selection-reads/mcp.json)
 each passed **64/64** on that schedule with the updated link.
 
 [Compare scores by URL](https://dattadhebe.github.io/dashdom/results/mcp-reads/#by-url) ·
@@ -429,6 +429,19 @@ each passed **64/64** on that schedule with the updated link.
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Keeping the right text selected
+
+When a page changes a train’s departure, DashDOM can read **G24 08:25
+Platform 3** from the updated selection. If copying a setup command
+fails, the page can leave both lines selected for manual copying.
+
+Development build `ac3d891` passed **4/4** local workflows, up from
+**1/4**. Across 35 edits, all **560** range positions matched Chrome,
+Edge, Firefox and WebKit. These checks add no public-site credit.
+
+[Compare the five browsers](docs/results/selection-reads/) ·
+[Use ranges and selections](docs/SPEC.md#dom-ranges-and-selections)
 
 ### Reading a transcript when playback is unavailable
 

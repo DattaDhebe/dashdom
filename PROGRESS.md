@@ -4,6 +4,15 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build ac3d891](docs/results/selection-reads/) passed all four local
+selection tasks, up from one on a43c3b1. Chrome, Edge, Firefox and
+WebKit agreed with DashDOM on the position of 16 live ranges after
+each of 35 edits. The build retained [64/64 public MCP reads](docs/results/selection-reads/mcp.json)
+and [116/117 Playwright checks](docs/results/selection-reads/playwright.json)
+in each client. At [500 scripted tabs](docs/results/selection-reads/script-500.json)
+the highest combined working set sample was 1,002.7 MiB. The local
+selection tests leave the 100-site study unchanged.
+
 [Build a43c3b1](docs/results/media-fallback/) read all three local
 announcements, up from one on 5a448ef. It exposes a page’s fallback
 text when playback is denied. A separate click test confirmed the

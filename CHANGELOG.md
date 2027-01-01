@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Page scripts can select text across elements, edit a live range and
+  parse HTML at the insertion point. [Selections](docs/SPEC.md#dom-ranges-and-selections)
+  track character edits and node moves independently in each document.
+  The agent setup page now leaves both command lines selected when a
+  clipboard write fails in a browser without layout. The [comparison](docs/results/selection-reads/)
+  covers four workflows and 560 positions across five browsers.
+- Rejected HTML replacements preserve the previous children, focus and
+  document base. Moving a child before itself now updates live ranges
+  and reports both the removal and insertion to mutation observers.
+
 - Pages can now show a text alternative when audio or video cannot
   play. [Media elements](docs/SPEC.md#media-fallback-text) report
   unsupported formats and reject playback through a promise without
