@@ -54,8 +54,9 @@ def replay():
         (saved / "chrome.json", root / "playwright/chromium.json", 20),
         (saved / "consumer.json", saved / "playwright.json", 20),
         (verification / "components.json", verification / "matrix.json", 20),
+        (root / "launch/imports/components.json", root / "launch/imports/matrix.json", 20),
     ]:
-        name = path.stem
+        name = path.stem if path.parent == saved else path.parent.name
         report = json.loads(path.read_bytes())
         expected = expectations(name == "chrome")
         clients = report["results"]

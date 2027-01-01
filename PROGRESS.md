@@ -17,16 +17,16 @@ a release build and the optional dependencies for the named tests.
 | --- | --- | --- |
 | 1 | Verified [README first run](README.md#try-a-javascript-page) and release figures | `python -B scripts/compare_windows_releases.py --readme README.md` |
 | 2 | Verified [both CLI and MCP modes](docs/results/launch/train/windows-x64.json), narrow screens, sharing and video | `python -B scripts/check_home.py --dashdom target/release/dashdom.exe` |
-| 3 | [Windows and Linux x64](docs/results/launch/installs/) passed. Fresh hosted Windows, ARM64 Linux and both Macs pending | `python -B scripts/check_launch_install.py --output native.json` on each host |
-| 4 | [Read-only comparison](integrations/dashdom/) passed 11 development tests | `python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom.exe --development` |
-| 5 | [Ten public candidates](docs/results/launch/pilot/) planned. Site reviews, controlled live workers and scoring pending | `python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts` |
+| 3 | [Windows x64, Linux x64 and emulated ARM64](docs/results/launch/installs/) passed. Hosted checks including both Macs pending | `python -B scripts/check_launch_install.py --output native.json` on each host |
+| 4 | [Read-only comparison](integrations/dashdom/) passed 14 development tests | `python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom.exe --development` |
+| 5 | [Revised public plan](docs/results/launch/pilot/) and [eight local controls](docs/results/launch/pilot-control/). Site reviews, live workers and scoring pending | `python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts` |
 | 6 | [Issue form, guides](CONTRIBUTING.md) and [train preview](docs/TRAIN_RESULT.md) verified | `python -B scripts/check_contributing.py --form` |
 | 7 | [Packages](docs/results/launch/packages/) tested locally. Owner confirmation and releases reserved for maintainers | `python -B scripts/test_prepare_registry.py` |
 | 8 | [Bridge ZIP](docs/results/launch/playwright/) passed 20/20 additional checks. `read.all` remains protected, 116/117 | `python -B integrations/cdp/test_shadow.py --replay` |
 | 9 | [Hermes, LangChain](integrations/frameworks/SCRIPTED.md) and [agent-browser](integrations/frameworks/AGENT_BROWSER.md) tested | `python -B integrations/frameworks/test_scripted.py --dashdom target/release/dashdom.exe --hermes --langchain` |
-| 10 | [Three evidence pages](docs/EVIDENCE.md), 35 validated rows | `python -B scripts/test_evidence_dashboard.py` |
-| 11 | [Consumer](examples/action-consumer/) and four failure paths passed on two hosts. Hosted Action pending | `python -B scripts/test_launch_install.py -v` then [native workflow](.github/workflows/installs.yml) |
-| 12 | [Linux smoke](docs/results/launch/protocol-three/) and [both byte trials](docs/results/launch/compact/) passed. Public timings await #5 | `python -B benchmarks/compat/test_protocol_smoke.py` |
+| 10 | [Three evidence pages](docs/EVIDENCE.md), 41 validated rows | `python -B scripts/test_evidence_dashboard.py` |
+| 11 | [Consumer](examples/action-consumer/) and four failure paths passed in three environments. Hosted Action pending | `python -B scripts/test_launch_install.py -v` then [native workflow](.github/workflows/installs.yml) |
+| 12 | [Linux smoke](docs/results/launch/protocol-three/), [paired time](docs/results/launch/paired-linux/) and [both byte trials](docs/results/launch/imports/) passed. Public timings await #5 | `python -B benchmarks/compat/test_protocol_smoke.py` |
 
 ## Development after v2.1.1
 

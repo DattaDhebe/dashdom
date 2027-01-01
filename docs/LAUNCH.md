@@ -23,14 +23,18 @@ at checkout. No hosted job has tested these changes yet.
   component fixture passed 4/20 on the release and 20/20 on the development
   package in both Python and Node. The original matrix remains 116/117.
   The bridge still refuses to disclose a protected attribute.
-* Against `88cc799`, [development MCP response bytes](results/launch/verification/)
+* Against `88cc799`, [development MCP response bytes](results/launch/imports/)
   fell 53.80% and 53.83% in the two 40-block trials. Each side returned
   800 correct answers per trial. Byte counts do not measure model tokens,
   billing or elapsed time.
 * DashDOM, Lightpanda and Chromium [each passed 30/30](results/launch/protocol-three/)
   variations of one scripted read in an offline Linux x64 VM. Use the
-  cold and warm numbers only for that workload. No live pilot comparison,
-  general speed advantage or 20% elapsed-time improvement is established.
+  cold and warm numbers only for that workload. The smoke test covers no live
+  sites and establishes no general speed advantage.
+* On the separate [20-task Linux workload](results/launch/paired-linux/),
+  v2.1.1 took 56.4% and 56.8% less time than Lightpanda 1.0.11 by median
+  paired block ratio. Both answered 1,600/1,600 timed tasks correctly.
+  Lightpanda used fewer calls and returned fewer bytes.
 
 ## Build and replay
 
@@ -38,13 +42,14 @@ The Windows 11 x64 host ran build 26300, Rust and Cargo 1.101.0
 (`x86_64-pc-windows-gnu`), Python 3.13.11, Node 24.22.3, npm 11.19.1,
 Git 2.56.1 and Playwright 1.66.1. See [build prerequisites](DEVELOPMENT.md).
 Use the [published ZIP](results/launch/installs/) for the Windows first run.
-The two binaries below both identify as `dashdom 2.1.1`. Check the digest
+The binaries below all identify as `dashdom 2.1.1`. Check the digest
 before interpreting results.
 
 | Binary | Source | Executable SHA-256 |
 | --- | --- | --- |
 | Stable Windows MSVC | `48b2e6520eba4cff2086258fd8ef36a97d53e4e4` | `2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739` |
-| Development Windows GNU | `1527729` | `c769cb05a6c62193e19e6cacb04cb52656ea7a8d2c074d9610d1bb61f1716c6a` |
+| Development Windows GNU | `8d0d28e` | `e843421f86c03cabc8675fe36c70303b247169ab6b81eaf2fb3af6cf19bb14c6` |
+| Earlier Windows GNU | `1527729` | `c769cb05a6c62193e19e6cacb04cb52656ea7a8d2c074d9610d1bb61f1716c6a` |
 
 Run from the checkout root. The Windows checks used one Rust test thread
 to avoid overlapping worker deadlines. With PowerShell, use the following
@@ -65,8 +70,8 @@ python -B scripts/check_home.py --dashdom $env:DASHDOM_TEST_BIN
 python -B integrations/dashdom/test_needs_javascript.py --dashdom $env:DASHDOM_TEST_BIN --development
 ```
 
-The local run passed formatting, Clippy, 699 Rust tests, two documentation
-tests, the CLI/MCP checks and 11 scripted comparison tests. [Legacy
+The local run passed formatting, Clippy, 700 Rust tests, two documentation
+tests, the CLI/MCP checks and 14 scripted comparison tests. [Legacy
 clients](results/launch/playwright/legacy.json) exercise 22 schemas and 11
 requests. The [URL suite](results/launch/playwright/url.json) covers 987
 cases. These counts describe different tests and should stay separate.
@@ -80,16 +85,23 @@ python -B scripts/check_integrations.py
 python -B scripts/check_contributing.py --form
 python -B scripts/test_compare_windows_releases.py
 python -B scripts/test_launch_install.py -v
+python -B scripts/check_install_reports.py
+python -B scripts/test_install_reports.py -v
 python -B scripts/test_prepare_registry.py -v
 python -B benchmarks/compat/test_launch_pilot.py -v
+python -B benchmarks/compat/test_lightpanda_control.py -v
 python -B benchmarks/compat/launch_pilot.py --practice
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot
+python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot/v2
+python -B benchmarks/compat/pilot_source.py --check docs/results/launch/pilot/v2/source.json
 python -B benchmarks/compat/test_protocol_smoke.py -v
+python -B benchmarks/compat/test_launch_pair.py -v
 python -B benchmarks/test_bench.py -v
 python -B scripts/test_measure_replies.py
 python -B scripts/measure_replies.py --replay docs/results/launch/compact
 python -B scripts/measure_replies.py --replay docs/results/launch/verification/compact
-python -B integrations/cdp/matrix/results.py docs/results/launch/verification/matrix.json --require-target
+python -B scripts/measure_replies.py --replay docs/results/launch/imports/compact
+python -B integrations/cdp/matrix/results.py docs/results/launch/imports/matrix.json --require-target
 python -B integrations/cdp/matrix/render.py --check
 python -B integrations/cdp/test_shadow.py --replay
 python -B scripts/evidence_dashboard.py --check
@@ -116,7 +128,7 @@ dependency instructions in each report.
 | Script dependency and preview | [Read-only examples and draft for #7573](../integrations/dashdom/) · [Preview regression](TRAIN_RESULT.md) · [Windows walkthrough](WINDOWS_TRAIN.md) |
 | Package checks | [Registry dry runs and post-install checks](results/launch/packages/) · [Bridge ZIP and both clients](results/launch/playwright/#package-for-a-clean-consumer) |
 | Agent integrations | [Hermes and LangChain](../integrations/frameworks/SCRIPTED.md) · [agent-browser operations and gaps](../integrations/frameworks/AGENT_BROWSER.md) |
-| Performance | [Three-engine Linux procedure](results/launch/protocol-three/) · [20-task paired rerun](results/launch/compact/) · [Final build replay](results/launch/verification/) |
+| Performance | [Three-engine Linux procedure](results/launch/protocol-three/) · [20-task paired rerun](results/launch/compact/) · [Final build replay](results/launch/imports/) |
 | Dashboard and feedback | [Regeneration](EVIDENCE.md) · [Starter issues for review](STARTER_ISSUES.md) |
 
 ## Evidence still needed
@@ -124,7 +136,7 @@ dependency instructions in each report.
 1. Run the [native install workflow](../.github/workflows/installs.yml)
    on clean Windows x64, Linux x64 and ARM64, and both macOS architectures.
    Retain the five reports. Current execution covers Windows x64 temporary
-   projects and a clean offline Debian x64 guest. Run the separate consumer
+   projects and clean offline Debian x64 and emulated ARM64 guests. Run the separate consumer
    with the reviewed Action pinned by commit and retain the failure checks.
 2. Follow the [pilot review and rehearsal steps](results/launch/pilot/).
    All 30 pilot slots remain untested. A networked, isolated Linux host,

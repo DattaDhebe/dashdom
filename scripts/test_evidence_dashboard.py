@@ -47,6 +47,9 @@ class Evidence(unittest.TestCase):
         self.assertEqual((release["correct"], release["failed"], release["untested"]), (4, 16, 0))
         changed, = [r for r in roots if r["change"] and r["change"]["correct"]]
         self.assertEqual((changed["correct"], changed["change"]["correct"]), (20, 16))
+        self.assertEqual(len(roots), 7)
+        latest, = [row for row in roots if row["version"] == "8d0d28e · ZIP"]
+        self.assertEqual((latest["correct"], latest["binary_sha256"]), (20, dashboard.FINAL))
         compact = [r for r in self.rows if r["study"] == "history"]
         self.assertEqual([r["correct"] for r in compact], [800] * 4)
         self.assertTrue(all(r["change"] is None for r in compact))
@@ -194,10 +197,10 @@ def check_ui(executable):
             assert save.value.path().read_bytes() == dashboard.OUTPUT.read_bytes()
             if name == "playwright":
                 panel.locator("select[name=workload]").select_option("Open shadow roots")
-                assert visible.count() == 6
+                assert visible.count() == 7
                 page.locator("#state").select_option("gap")
                 assert page.locator("#operations tr:visible").count() == 1
-                assert visible.count() == 6
+                assert visible.count() == 7
             elif name == "compatibility":
                 page.locator("#sites tr").first.wait_for()
                 assert page.locator("#sites tr").count() == 100

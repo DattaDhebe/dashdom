@@ -233,6 +233,7 @@ jobs:
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
           python -B scripts/measure_replies.py --replay docs/results/launch/compact
           python -B scripts/measure_replies.py --replay docs/results/launch/verification/compact
+          python -B scripts/measure_replies.py --replay docs/results/launch/imports/compact
       - run: cargo fmt --all -- --check
       - name: Avoid overlapping JavaScript worker deadlines on shared Windows and Intel Mac runners
         if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'

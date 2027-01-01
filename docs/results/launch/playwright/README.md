@@ -14,7 +14,7 @@ because the branch has no release. Identify it by its SHA-256 in each file.
 
 A [second development build](../verification/) repeated the 116/117
 matrix and 20/20 ZIP consumer results after the diagnostic changes.
-The v2.1.1 component check uses the released executable with the bridge
+The [dynamic import build](../imports/) repeated both results. The v2.1.1 component check uses the released executable with the bridge
 from its tagged sources and the same 20-observation client harness.
 
 Each cell requires both stock clients. The [fixture](../../../../integrations/cdp/matrix/shadow.html)
