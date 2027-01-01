@@ -20,6 +20,17 @@ pub(super) async fn read_with_limit(
     csp: bool,
     max_scripts: Option<usize>,
 ) -> (CrawlReport, Vec<String>) {
+    read_until(scripts, recover, limit, csp, max_scripts, None).await
+}
+
+async fn read_until(
+    scripts: &str,
+    recover: bool,
+    limit: usize,
+    csp: bool,
+    max_scripts: Option<usize>,
+    wait_for: Option<&str>,
+) -> (CrawlReport, Vec<String>) {
     let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = server.local_addr().unwrap();
     let policy = if csp {
@@ -78,7 +89,7 @@ pub(super) async fn read_with_limit(
             javascript: Some(ScriptOptions {
                 max_subrequests: limit,
                 idle_ms: 5,
-                wait_for: None,
+                wait_for: wait_for.map(str::to_owned),
             }),
             recover_scripts: recover,
             max_scripts,
@@ -120,11 +131,17 @@ async fn blob_worker_fallbacks_stay_visible_in_script_issue_counts() {
         const url = URL.createObjectURL(new Blob(["throw Error('sensitive')"],
             {type: "text/javascript"}));
         const job = new Worker(url);
-        job.onerror = () => document.querySelector("main").textContent = "Ready";
+        job.onerror = () => {
+            const main = document.querySelector("main");
+            main.textContent = "Ready";
+            main.id = "fallback";
+        };
         URL.revokeObjectURL(url);
     </script>"#;
     for (csp, blocked, failed) in [(true, 1, 0), (false, 0, 1)] {
-        let (report, paths) = read(scripts, true, 8, csp).await;
+        // A blocked object URL dispatches a queued local event. Network
+        // quiet alone does not mean its fallback has updated the document.
+        let (report, paths) = read_until(scripts, true, 8, csp, None, Some("main#fallback")).await;
         recovered(&report, blocked, failed);
         assert_eq!(paths, ["/robots.txt", "/"]);
     }

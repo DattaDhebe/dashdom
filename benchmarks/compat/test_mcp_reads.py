@@ -72,6 +72,8 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         built = json.loads((workers / "after.json").read_bytes())["binaries"]["dashdom"]
         self.assertEqual(json.loads((workers / "before.json").read_bytes())["binaries"]["dashdom"], lazy)
         self.assertEqual(json.loads((workers / "script-500.json").read_bytes())["executable_sha256"], built)
+        self.assertEqual(json.loads((workers / "playwright.json").read_bytes())["binary_sha256"], built)
+        self.assertEqual(json.loads((workers / "legacy.json").read_bytes())["executable_sha256"], built)
         for path, bundle, digest in (
             (reads.RESULTS / "v2.1.1.json", None, native),
             (reads.RESULTS / "v2.1.1-updated.json", "2.1.1", native),

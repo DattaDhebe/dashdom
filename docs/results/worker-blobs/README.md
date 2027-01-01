@@ -52,11 +52,41 @@ The third-party page and its scripts are excluded from this repository.
   **952.1 MiB** under the 1,024 MiB budget. The fixture exercises tab
   isolation and lifecycle operations. It does not start 500 Blob workers.
 
+- The [Playwright matrix](playwright.json) passed 116/117 operations
+  in both Python and Node.js. The remaining `read.all` case asks for a
+  protected [data-code attribute](../../../integrations/cdp/matrix/INPUT-STATE.md).
+- The [URL constructor](urls.json) passed 987/987 pinned cases. The
+  [v1.0.0 clients](legacy.json) passed against the new executable,
+  including 22 tool schemas and 11 loopback requests.
+
+## Timing and private memory
+
+On the same shared Windows machine we ran two schedules of 40 paired
+rounds, with 20 local tasks in each round and startup excluded.
+[The summary](paired.json) and [raw events](paired.jsonl.gz) include
+separate private memory measurements from 1,600 task boundaries per
+build. This standard workload measures overhead on existing tasks.
+It does not measure worker throughput.
+
+| Development build | Median per round | P95 | Highest private memory sample |
+| --- | ---: | ---: | ---: |
+| 0a3d0ef | 152.89 ms | 271.35 ms | 9.32 MiB |
+| 745b171 | 153.09 ms | 246.89 ms | 9.06 MiB |
+
+The median paired time ratios for the new build relative to the earlier
+build were 0.9743 and 0.9956. Both 95% bootstrap intervals include 1
+(0.9538–1.0262 and 0.9472–1.0703). This trial showed no clear speed
+change. Background work was running on the host. The samples are
+separate from the combined 500-tab working set above.
+
 ## Reproduce
 
-Check both saved runs and the scale report from the repository root.
+Check both saved runs, the timing records and the scale report from the repository root.
 
 ```sh
+python -B scripts/test_compare_builds.py
+python -B benchmarks/compat/test_mcp_reads.py
+python -B integrations/cdp/matrix/results.py docs/results/worker-blobs/playwright.json --require-target
 python -B scripts/check_worker_blobs.py --verify docs/results/worker-blobs/before.json docs/results/worker-blobs/after.json
 python -B benchmarks/compat/scale.py --sha256 b940f614ba61f83f10d3fb60eb867c91668a98ed494da6b6eb1ad4dea18b100d --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/worker-blobs/script-500.json
 ```

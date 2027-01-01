@@ -32,6 +32,7 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
             ("media-fallback", "repeat", "before", "after"),
             ("selection-reads", "paired", "before", "after"),
             ("selection-reads/on-demand", "paired", "../after", "after"),
+            ("worker-blobs", "paired", "before", "after"),
         ):
             folder = builds.ROOT / "docs/results" / study
             with self.subTest(study=study, comparison=name):
@@ -39,7 +40,8 @@ class PublishedWindowsComparisonTests(unittest.TestCase):
                 self.assertEqual(report, json.loads((folder / f"{name}.json").read_bytes()))
                 for side, result in (("baseline", before), ("candidate", after)):
                     recorded = json.loads((folder / f"{result}.json").read_bytes())
-                    self.assertEqual(recorded["binary_sha256"]["dashdom"], report["run"]["builds"][side]["sha256"])
+                    hashes = recorded["binaries" if study == "worker-blobs" else "binary_sha256"]
+                    self.assertEqual(hashes["dashdom"], report["run"]["builds"][side]["sha256"])
                     timing = report["results"][side]
                     self.assertEqual((timing["rounds"], timing["private_samples"]), (80, 1600))
 

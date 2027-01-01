@@ -140,6 +140,7 @@ jobs:
           python -B scripts/test_check_lit.py
           python -B scripts/test_blob_reads.py
           python -B scripts/check_worker_blobs.py --verify docs/results/worker-blobs/before.json docs/results/worker-blobs/after.json
+          python -B integrations/cdp/matrix/results.py docs/results/worker-blobs/playwright.json --require-target
           python -B benchmarks/compat/scale.py --sha256 b940f614ba61f83f10d3fb60eb867c91668a98ed494da6b6eb1ad4dea18b100d --javascript --sessions 500 --max-rss-mib 1024 --check docs/results/worker-blobs/script-500.json
           python -B scripts/test_date_reads.py
           python -B scripts/test_frame_reads.py
