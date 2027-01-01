@@ -1,10 +1,11 @@
 # DashDOM launch review
 
-**Local review branch, 2 January 2027.** See the [twelve checkpoints and
+**Launch review, 2 January 2027.** See the [twelve checkpoints and
 next commands](../PROGRESS.md#launch-verification-on-worklaunch-evidence).
 The default branch at `86a9d63` had [passing CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886).
 The first commit here includes the open shadow tree work that was in progress
-at checkout. No hosted job has tested these changes yet.
+at checkout. The [public test branch](https://github.com/DattaDhebe/dashdom/tree/codex/launch-native-check)
+has a separate workflow trigger. No release, tag or deployment was requested.
 
 **Proposed GitHub About text** (pending maintainer review)
 
@@ -138,21 +139,36 @@ dependency instructions in each report.
 | Performance | [Three-engine Linux procedure](results/launch/protocol-three/) · [20-task paired rerun](results/launch/compact/) · [Final build replay](results/launch/imports/) |
 | Dashboard and feedback | [Regeneration](EVIDENCE.md) · [Starter issues for review](STARTER_ISSUES.md) |
 
+## Hosted verification
+
+The [five native installs](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666) passed, including
+the CLI, Reader, browser profile, actual composite Action and a separate
+pinned sample consumer. The [recorded reports](results/launch/installs/#github-actions)
+distinguish the v2.1.1 release binaries from builds of the test branch.
+The [initial CI run](https://github.com/DattaDhebe/dashdom/actions/runs/53204738634) exposed a test that assumed
+the only navigator access was a clipboard write. The install page now reads
+the platform to choose its default tab. The [fix](https://github.com/DattaDhebe/dashdom/commit/9c7410d5d788e8f9972bef92c345753c1d6451c2)
+permits that specific read and still rejects extra clipboard calls.
+The [next CI run](https://github.com/DattaDhebe/dashdom/actions/runs/53205371477)
+passed all six platform jobs. Windows ARM64 was a build check. Only the
+five platforms in the installation report have v2.1.1 native downloads.
+
 ## Evidence still needed
 
-1. Run the [native install workflow](../.github/workflows/installs.yml)
-   on clean Windows x64, Linux x64 and ARM64, and both macOS architectures.
-   Retain the five reports. Current execution covers Windows x64 temporary
-   projects and clean offline Debian x64 and emulated ARM64 guests. Run the separate consumer
-   with the reviewed Action pinned by commit and retain the failure checks.
-2. Follow the [pilot review and rehearsal steps](results/launch/pilot/).
-   All 30 pilot slots remain untested. A networked, isolated Linux host,
-   independent site and task reviews and a Lightpanda worker with equivalent
-   request policy, same-response control and quiet-window checks are needed.
+1. Resolve the [source review findings](results/launch/pilot/REVIEW.md)
+   before registration. All 30 pilot slots remain untested. The hosted
+   Linux runner [passed eight offline controls](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666/job/164759704162)
+   but denied the private network namespace required for rehearsal.
+   A networked, isolated Linux host, independent permissions and a
+   Lightpanda worker with equivalent request policy are still needed.
+   Run the [worker check](../benchmarks/compat/COLLECT_ROSTER.md#try-one-scripted-task-before-registering-the-study)
+   before attempting an approved rehearsal.
    Use the [first-attempt journal](results/launch/pilot/#recording-a-first-attempt)
    to retain denied visits, misses and interruptions. Keep the practice run
    and the frozen studies separate.
-3. Verify registry ownership before requesting any upload. The five
+2. Verify the intended first publisher before requesting any upload. The
+   [four public lookups](results/launch/packages/#first-publication-review)
+   found no existing package listing and establish no ownership. The five
    published GitHub wheels failed strict Twine metadata validation.
    The corrected local candidates passed, have different hashes and need
    their own provenance. Do not republish or replace the original files.
