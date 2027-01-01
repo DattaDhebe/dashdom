@@ -97,6 +97,16 @@ python -B scripts/test_evidence_dashboard.py
 actionlint .github/workflows/ci.yml .github/workflows/installs.yml examples/action-consumer/.github/workflows/board.yml
 ```
 
+To repeat the browser checks, install the [Playwright dependencies](results/launch/playwright/#reproduce)
+and run `python -B scripts/check_home.py --chrome "$CHROME"` with the
+executable path in `CHROME`. Chrome for Testing 159.0.8154.112 passed both
+languages, 320 and 1280 pixel widths, keyboard operation, clipboard fallback,
+PNG export, 13 race link combinations and the 2,569,694-byte MP4 here.
+The same test with just the independently updated [race page at 7f4d58f](https://github.com/DattaDhebe/dashdom/blob/7f4d58fba2590f30d3ab711d8ab11a395b7319a0/docs/race.html)
+also exported the 10,665,877-byte three-chapter MP4 from `#video`.
+These sizes identify the local downloads. Encoders can produce different sizes.
+This branch leaves the race page unchanged.
+
 For fresh runs, use new output directories. Follow the exact host and
 dependency instructions in each report.
 

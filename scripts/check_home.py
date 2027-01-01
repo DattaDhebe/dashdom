@@ -241,13 +241,29 @@ def check_race(page, root):
                     and page.locator("#scope").input_value() == task, "race link lost its selection")
             page.locator("#share").press("Enter")
             require(page.evaluate("window.copied") == url, "race share mismatch")
+    # Older snapshots render the current race immediately. Newer ones
+    # also offer a chaptered film and a shareable #video link.
+    choices = page.locator("#filmOptions").count() == 1
+    page.locator("#export").click()
+    if choices:
+        require(page.locator("#allMetrics").is_visible(), "missing film export")
+        page.locator("#oneMetric").press("Enter")
+    check_download(page, "navigation-p95" if choices else None)
+    if choices:
+        page.goto(root + "race.html#video")
+        check_download(page, "Median-P95-Accuracy")
+        require(page.locator("#chapters button:visible").count() == 3, "missing video chapters")
+
+
+def check_download(page, expected_name):
     with page.expect_download(timeout=120000) as pending:
-        page.locator("#export").click()
         page.locator("#save").click(timeout=110000)
+    name = pending.value.suggested_filename
     film = pending.value.path().read_bytes()
+    require(not expected_name or expected_name in name, "wrong race video selection")
     require(len(film) > 1024 and (film[4:8] == b"ftyp" or film.startswith(b"\x1aE\xdf\xa3")),
             "expected nonempty MP4 or WebM download")
-    print(f"Race share links and video verified ({pending.value.suggested_filename}, {len(film)} bytes)")
+    print(f"Race share links and video verified ({name}, {len(film)} bytes)")
 
 
 def browser_checks(executable):
