@@ -4,6 +4,14 @@ Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
 
 ## Development after v2.1.1
 
+[Build b46792e](docs/results/date-reads/) passed five local date checks,
+up from one on 2eb7660. It matched Node on 2,688 UTC formatting cases
+across 28 locales and retained [64/64 public MCP reads](docs/results/date-reads/mcp.json).
+The [500-tab run](docs/results/date-reads/script-500.json) reached
+925.6 MiB at its highest combined working set sample. The local tests
+leave the public website score unchanged. Crawlers now observe a failed
+callback before they can act on a marker it set.
+
 [Build 2eb7660](docs/results/blob-reads/#native-decoder-follow-up)
 moves whole-body UTF-8 decoding into Rust and preserves the byte and
 script limits. It retained all three binary comparison tasks and

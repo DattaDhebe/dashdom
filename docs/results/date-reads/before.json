@@ -1,0 +1,216 @@
+{
+  "mode": "date_reads_loopback",
+  "public_corpus_credit": 0,
+  "page_sha256": {
+    "utc": "8aa8007a2c97d4c5ad20b23d3f66de39d700b2ba54712a79910429653ae253c1",
+    "new_york": "2b2f5b1944734426fc7c6176a99df6f423eee802a485a60639a4d362dc01debd",
+    "tokyo": "08e5f7586b07ed525e0a9bfce758d02bfa615b799eda0b73a14d875540f67b4f",
+    "london": "f04609bb5488b55f1f3b1e5cf16389847f14f7a9e4a60e45e0195bcd3f21d52a",
+    "weekday": "f4462b5c75482417d6d2e0a0101ff4bc6025a1ea286d3191fa88b7862f0872a4"
+  },
+  "expected_sha256": "d449446787b0f8ba71296a37b22267b1762f61b5b2e80e29ce4b5156a495059a",
+  "binary_sha256": {
+    "dashdom": "ccabbd0ddf1cda1e36661c005518f8e4d10b2c12954770de5bdcd7e2e611f169",
+    "chrome": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
+  },
+  "checks": {
+    "dashdom": {
+      "utc": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "2.1.1",
+        "requests": 2
+      },
+      "new_york": {
+        "phase": "scripted",
+        "passed": false,
+        "observations": 2,
+        "version": "2.1.1",
+        "error": "unavailable",
+        "requests": 2
+      },
+      "tokyo": {
+        "phase": "scripted",
+        "passed": false,
+        "observations": 2,
+        "version": "2.1.1",
+        "error": "unavailable",
+        "requests": 2
+      },
+      "london": {
+        "phase": "click",
+        "passed": false,
+        "observations": 3,
+        "version": "2.1.1",
+        "error": "unavailable",
+        "requests": 2
+      },
+      "weekday": {
+        "phase": "scripted",
+        "passed": false,
+        "observations": 2,
+        "version": "2.1.1",
+        "error": "unavailable",
+        "requests": 2
+      }
+    },
+    "chrome": {
+      "utc": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "new_york": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "tokyo": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "london": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.8154.112",
+        "requests": 2
+      },
+      "weekday": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.8154.112",
+        "requests": 2
+      }
+    },
+    "edge": {
+      "utc": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "new_york": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "tokyo": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "london": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "159.0.4402.78",
+        "requests": 2
+      },
+      "weekday": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "159.0.4402.78",
+        "requests": 2
+      }
+    },
+    "firefox": {
+      "utc": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "new_york": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "tokyo": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "london": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "162.0.1",
+        "requests": 2
+      },
+      "weekday": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "162.0.1",
+        "requests": 2
+      }
+    },
+    "webkit": {
+      "utc": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "new_york": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "tokyo": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      },
+      "london": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 3,
+        "version": "27.2",
+        "requests": 2
+      },
+      "weekday": {
+        "phase": "complete",
+        "passed": true,
+        "observations": 2,
+        "version": "27.2",
+        "requests": 2
+      }
+    }
+  },
+  "passed_tasks": {
+    "dashdom": 1,
+    "chrome": 5,
+    "edge": 5,
+    "firefox": 5,
+    "webkit": 5
+  },
+  "tasks": 5,
+  "passed": false
+}

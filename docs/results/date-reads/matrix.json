@@ -1,0 +1,64 @@
+{
+  "mode": "locale_matrix_mcp_loopback",
+  "public_corpus_credit": 0,
+  "time_zone": "UTC",
+  "locales": [
+    "en-US",
+    "en-GB",
+    "en-CA",
+    "en-AU",
+    "en-IN",
+    "ja-JP",
+    "fr-FR",
+    "fr-CA",
+    "es-ES",
+    "es-MX",
+    "pt-BR",
+    "pt-PT",
+    "de-DE",
+    "it-IT",
+    "nl-NL",
+    "sv-SE",
+    "pl-PL",
+    "ru-RU",
+    "tr-TR",
+    "ar-EG",
+    "hi-IN",
+    "mr-IN",
+    "bn-BD",
+    "ko-KR",
+    "zh-CN",
+    "zh-TW",
+    "id-ID",
+    "vi-VN"
+  ],
+  "formats": 32,
+  "instants": [
+    "2024-02-29T00:08:06.027Z",
+    "2031-09-07T12:34:56.789Z",
+    "2001-12-31T23:59:58.309Z"
+  ],
+  "cases": 2688,
+  "pages": 112,
+  "requests": 112,
+  "input_sha256": "3fc21e26e74eb2acc9fb6186f572b563cf1c89bd2c9b2929c7e6d09d521ec9b5",
+  "versions": {
+    "node": "24.22.3",
+    "icu": "78.3",
+    "cldr": "48.0",
+    "dashdom": "2.1.1"
+  },
+  "binary_sha256": {
+    "dashdom": "b245346960454126261ba1fb23be590d79897996958dfbc9e1375a12e29299ab",
+    "node": "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6"
+  },
+  "result_sha256": {
+    "node": "c3e68a49124061962356ef119cda50df110fd165109e73f9943a16487813fc8d",
+    "dashdom": "c3e68a49124061962356ef119cda50df110fd165109e73f9943a16487813fc8d"
+  },
+  "outcomes": {
+    "exact": 2688
+  },
+  "failures_by_locale": {},
+  "passed": true
+}

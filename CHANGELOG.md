@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Page scripts can format [Gregorian dates and times](docs/SPEC.md#localized-dates-and-times)
+  with `Intl.DateTimeFormat` and the three `Date.toLocale*` methods.
+  [Five local checks](docs/results/date-reads/) cover UTC, daylight saving,
+  a calendar rollover and a click that changes the displayed zone.
+- A failed background callback now reports its error before a crawler
+  can read a readiness marker set in the same callback. Errors from user
+  actions still go to the caller and leave the page usable.
+
 - Preserve original bytes for Fetch and XMLHttpRequest reads, including
   embedded zeros and invalid UTF-8. Fetch responses support `bytes()`,
   `arrayBuffer()` and `blob()`. Scripts can use `for await` on readable

@@ -408,7 +408,7 @@ the download page changed. After the update, the same binary passed
 new bundle version as the only change to the expected answers.
 Only DashDOM ran again. On 1 January 2027, the
 [v2.1.1 Windows download](docs/results/mcp-reads/v2.1.1-2027-01-01.json)
-and [development build `077ed44`](docs/results/blob-reads/mcp.json)
+and [development build `b46792e`](docs/results/date-reads/mcp.json)
 each passed **64/64** on that schedule with the updated link.
 
 [Compare scores by URL](https://dattadhebe.github.io/dashdom/results/mcp-reads/#by-url) ·
@@ -416,6 +416,18 @@ each passed **64/64** on that schedule with the updated link.
 [Expected answers](docs/results/mcp-reads/cases.json) ·
 [Earlier runs](docs/results/mcp-reads/observations.csv) ·
 [Repeat the checks](benchmarks/compat/#public-mcp-read-checks)
+
+### Reading a departure in local time
+
+A train leaves at 07:25 UTC on 1 July. A click on **Show London time**
+should display **08:25**. Development build `b46792e` reads that answer
+and handles the New York daylight saving change from 01:59 to 03:00.
+DashDOM went from **1/5 to 5/5** on the same local pages. Chrome, Edge,
+Firefox and WebKit also passed all five.
+
+[Compare the five tasks](docs/results/date-reads/) ·
+[Check 28 locales](docs/results/date-reads/#formatting-across-28-locales) ·
+[Date and time limits](docs/SPEC.md#localized-dates-and-times)
 
 ### Reading a timetable from binary data
 
