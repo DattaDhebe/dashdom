@@ -48,11 +48,14 @@ class Evidence(unittest.TestCase):
         self.assertEqual((release["correct"], release["failed"], release["untested"]), (4, 16, 0))
         changed, = [r for r in roots if r["change"] and r["change"]["correct"]]
         self.assertEqual((changed["correct"], changed["change"]["correct"]), (20, 16))
-        self.assertEqual(len(roots), 7)
-        latest, = [row for row in roots if row["version"] == "8d0d28e · ZIP"]
-        self.assertEqual((latest["correct"], latest["binary_sha256"]), (20, dashboard.FINAL))
+        self.assertEqual(len(roots), 8)
+        for version, digest in (("8d0d28e", dashboard.IMPORTS), ("642782c", dashboard.CALLBACKS)):
+            item, = [row for row in roots if row["version"] == version + " · ZIP"]
+            self.assertEqual((item["correct"], item["binary_sha256"]), (20, digest))
+            candidates = [r for r in self.rows if r["study"] == "history" and r["version"] == version]
+            self.assertEqual([r["binary_sha256"] for r in candidates], [digest, digest])
         compact = [r for r in self.rows if r["study"] == "history"]
-        self.assertEqual([r["correct"] for r in compact], [800] * 4)
+        self.assertEqual([r["correct"] for r in compact], [800] * 8)
         self.assertTrue(all(r["change"] is None for r in compact))
 
     def test_wrong_worker(self):
@@ -277,10 +280,10 @@ def check_ui(executable):
             assert save.value.path().read_bytes() == dashboard.OUTPUT.read_bytes()
             if name == "playwright":
                 panel.locator("select[name=workload]").select_option("Open shadow roots")
-                assert visible.count() == 7
+                assert visible.count() == 8
                 page.locator("#state").select_option("gap")
                 assert page.locator("#operations tr:visible").count() == 1
-                assert visible.count() == 7
+                assert visible.count() == 8
             elif name == "compatibility":
                 page.locator("#sites tr").first.wait_for()
                 assert page.locator("#sites tr").count() == 100
@@ -293,6 +296,7 @@ def check_ui(executable):
                 visible.first.locator("summary").press("Enter")
                 assert "95% interval" in visible.first.locator("details[open]").inner_text()
                 panel.locator("select[name=workload]").select_option("Local replies · trial 1")
+                assert visible.count() == 4
                 panel.locator("select[name=platform]").select_option("Linux x64")
                 assert visible.count() == 0 and "No matching" in panel.locator("#evidence-count").inner_text()
                 page.locator("#releases").press("Enter")

@@ -55,6 +55,7 @@ def replay():
         (saved / "consumer.json", saved / "playwright.json", 20),
         (verification / "components.json", verification / "matrix.json", 20),
         (root / "launch/imports/components.json", root / "launch/imports/matrix.json", 20),
+        (root / "launch/callbacks/components.json", root / "launch/callbacks/matrix.json", 20),
     ]:
         name = path.stem if path.parent == saved else path.parent.name
         report = json.loads(path.read_bytes())
