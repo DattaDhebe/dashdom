@@ -135,6 +135,7 @@ jobs:
           python -B scripts/test_callback_reports.py
           python -B scripts/test_angular_http.py
           python -B scripts/test_check_lit.py
+          python -B scripts/test_blob_reads.py
           python -B scripts/test_framework_references.py
           python -B scripts/check_framework_references.py --verify docs/results/framework-clients/references.json
           python -B scripts/check_angular_http.py --verify docs/results/framework-clients/angular-before.json docs/results/framework-clients/angular-after.json
@@ -478,6 +479,7 @@ jobs:
           python -B scripts/check_scheduled_callbacks.py --dashdom target/release/dashdom
           python -B scripts/check_vue_transition.py target/release/dashdom "$RUNNER_TEMP"
           python -B scripts/check_lit.py target/release/dashdom "$RUNNER_TEMP"
+          python -B scripts/check_blob_reads.py target/release/dashdom
       - name: Build Angular and Next.js fixtures and verify client navigation
         if: matrix.os == 'ubuntu-24.04'
         run: |

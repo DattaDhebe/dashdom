@@ -1,6 +1,7 @@
 //! One QuickJS realm per scripted page. The VM stays on its own thread.
 //! Tokio handles concurrent I/O. A page observes one task and its microtasks
 //! as a single turn, including when inspected by a different MCP request.
+mod body;
 mod dynamic;
 mod import_map;
 mod indexed;
@@ -302,6 +303,20 @@ struct Effects {
     navigation: Option<Request>,
     popup: Option<String>,
 }
+
+// Carry a binary response beside its task, preserving cancellation and the
+// completion order shared with module and classic script loads.
+struct Delivery {
+    event: Value,
+    bytes: Option<Vec<u8>>,
+}
+
+impl From<Value> for Delivery {
+    fn from(event: Value) -> Self {
+        Self { event, bytes: None }
+    }
+}
+
 #[derive(Deserialize)]
 struct Task {
     id: u32,
@@ -311,7 +326,7 @@ struct Task {
     request: Option<Request>,
     classic: Option<String>,
     #[serde(default)]
-    xhr: bool,
+    client: crate::network::ResponseClient,
     #[serde(default, rename = "eventSource")]
     event_source: bool,
     worker: Option<String>,
@@ -560,11 +575,12 @@ impl PageLoop {
                 pending: Vec::new(),
             };
             let mut activated = false;
-            let mut turn = |event: Value,
+            let mut turn = |delivery: Delivery,
                             initial: Vec<Source>,
-                            tasks: &mut JoinSet<Value>,
+                            tasks: &mut JoinSet<Delivery>,
                             callbacks: &mut Callbacks,
                             revision: Option<u64>| {
+                let event = &delivery.event;
                 // Static dependencies of lazy modules may need I/O. Compile
                 // them before locking the document for evaluation.
                 let lazy = (event["type"] == "module").then(|| {
@@ -615,7 +631,7 @@ impl PageLoop {
                 }
                 activated |= event["observeButton"] == true;
                 let mut result = dispatch_turn(
-                    &ctx, &dispatch, initial, event, &deadline, &modules, &mut jobs,
+                    &ctx, &dispatch, initial, delivery, &deadline, &modules, &mut jobs,
                 )?;
                 if !action && (result.navigation.is_some() || result.popup.is_some()) {
                     return Err(String::from("background navigation is unsupported"));
@@ -744,7 +760,7 @@ impl PageLoop {
                             // pending request even if the response races abort.
                             match token.run_until_cancelled(job).await {
                                 Some(result) => result,
-                                None => json!({"type":"task","id":id,"error":"aborted"}),
+                                None => json!({"type":"task","id":id,"error":"aborted"}).into(),
                             }
                         });
                     } else {
@@ -759,7 +775,7 @@ impl PageLoop {
                 })
             };
             let first = turn(
-                json!({"type":"ready"}),
+                json!({"type":"ready"}).into(),
                 sources,
                 &mut work,
                 &mut callbacks,
@@ -777,7 +793,7 @@ impl PageLoop {
                 Callback(Value),
                 Stream(Value, oneshot::Sender<()>),
                 Action(Option<QueuedAction>),
-                Task(Option<Result<Value, tokio::task::JoinError>>),
+                Task(Option<Result<Delivery, tokio::task::JoinError>>),
             }
             loop {
                 let next = handle.block_on(async {
@@ -793,11 +809,11 @@ impl PageLoop {
                 match next {
                     Next::Stop | Next::Action(None) => return Ok(()),
                     Next::Callback(event) => {
-                        turn(event, Vec::new(), &mut work, &mut callbacks, None)?;
+                        turn(event.into(), Vec::new(), &mut work, &mut callbacks, None)?;
                     }
                     Next::Stream(event, ack) => {
                         if !ack.is_closed() {
-                            turn(event, Vec::new(), &mut work, &mut callbacks, None)?;
+                            turn(event.into(), Vec::new(), &mut work, &mut callbacks, None)?;
                             let _ = ack.send(());
                         }
                     }
@@ -808,7 +824,7 @@ impl PageLoop {
                             let result = match action.resolve(&self.state) {
                                 Ok(_) if reply.is_closed() => continue,
                                 Ok((event, revision)) => turn(
-                                    event,
+                                    event.into(),
                                     Vec::new(),
                                     &mut work,
                                     &mut callbacks,
@@ -820,10 +836,11 @@ impl PageLoop {
                             let _ = reply.send(result);
                         }
                     }
-                    Next::Task(Some(Ok(mut message))) => {
+                    Next::Task(Some(Ok(mut delivery))) => {
                         // Only the checked script fetcher can supply executable
                         // source. Evaluate it in the page realm before load.
                         let mut sources = Vec::new();
+                        let message = &mut delivery.event;
                         if message["classic"].is_string() {
                             let Value::String(code) = message["body"].take() else {
                                 return Err("invalid script response".into());
@@ -835,7 +852,7 @@ impl PageLoop {
                                 code,
                             });
                         }
-                        turn(message, sources, &mut work, &mut callbacks, None)?;
+                        turn(delivery, sources, &mut work, &mut callbacks, None)?;
                     }
                     Next::Task(_) => return Err("page task failed".into()),
                 }
@@ -918,6 +935,7 @@ impl PageLoop {
             "now",
             Function::new(ctx.clone(), move || elapsed_ms(time_origin))?,
         )?;
+        body::install(ctx, &host, self.network.content.blob_connect())?;
         let install = browser_installer(ctx, &self.token)?;
         let location = crate::document::location_fields(url);
         install.call((
@@ -953,6 +971,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
             ";\n",
             "const installMedia = ",
             include_str!("script/media.js"),
+            ";\n",
+            "const makeBlobs = ",
+            include_str!("script/blob.js"),
             ";\n",
             "const makeHeaders = ",
             include_str!("script/headers.js"),
@@ -1025,7 +1046,7 @@ fn dispatch_turn<'js>(
     ctx: &Ctx<'js>,
     dispatch: &Function<'js>,
     sources: Vec<Source>,
-    mut event: Value,
+    Delivery { mut event, bytes }: Delivery,
     deadline: &Cell<Instant>,
     modules: &modules::Modules,
     jobs: &mut ModuleJobs<'js>,
@@ -1112,7 +1133,15 @@ fn dispatch_turn<'js>(
         ctx.drain_jobs().map_err(|_| failure())?;
     }
     let deliver = |message: &Value| -> Result<(), String> {
-        match dispatch.call::<_, String>((message.to_string(),)) {
+        let reply = if let Some(bytes) = &bytes {
+            // Charge the backing store to the same QuickJS heap as page code.
+            let buffer = rquickjs::ArrayBuffer::new_copy(ctx.clone(), bytes.as_slice())
+                .map_err(|_| failure())?;
+            dispatch.call::<_, String>((message.to_string(), buffer))
+        } else {
+            dispatch.call::<_, String>((message.to_string(),))
+        };
+        match reply {
             Ok(reply) if !reply.is_empty() => return Err(reply),
             Ok(_) => {}
             Err(error)
@@ -1178,7 +1207,7 @@ impl Task {
         network: Arc<Network>,
         origin: Url,
         transport: Option<Transport>,
-    ) -> Value {
+    ) -> Delivery {
         let id = self.id;
         if let Some(Transport::Socket(socket)) = transport {
             return match socket.run(&network, &origin, &request.url).await {
@@ -1186,7 +1215,8 @@ impl Task {
                     json!({"type":"task","id":id,"status":101,"code":code,"reason":reason})
                 }
                 Err(()) => json!({"type":"task","id":id,"error":"socket unavailable"}),
-            };
+            }
+            .into();
         }
         if let Some(Transport::Worker(port)) = transport {
             return if port
@@ -1202,20 +1232,25 @@ impl Task {
                 json!({"type":"task","id":id,"status":200})
             } else {
                 json!({"type":"task","id":id,"error":"worker unavailable"})
-            };
+            }
+            .into();
         }
         if let Some(Transport::Events(stream)) = transport {
             // An open or message turn keeps the request active. Only
             // this terminal task (or cancellation) retires the request.
             let _ = network.event_source(request, &origin, &stream).await;
-            return json!({"type":"task","id":id,"error":"event stream ended"});
+            return json!({"type":"task","id":id,"error":"event stream ended"}).into();
         }
-        match network.fetch(request, &origin, self.xhr).await {
-            Ok((reply, info)) => json!({
-                "type":"task","id":id,"url":reply.url.as_str(),"status":reply.status,
-                "body":reply.body,"info":info
-            }),
-            Err(error) => json!({"type":"task","id":id,"error":error.to_string()}),
+        match network.fetch(request, &origin, self.client).await {
+            Ok((reply, mut info)) => {
+                let bytes = info.bytes.take();
+                let mut event = json!({
+                    "type":"task","id":id,"url":reply.url.as_str(),"status":reply.status,"info":info
+                });
+                event["body"] = Value::String(reply.body);
+                Delivery { event, bytes }
+            }
+            Err(error) => json!({"type":"task","id":id,"error":error.to_string()}).into(),
         }
     }
 }

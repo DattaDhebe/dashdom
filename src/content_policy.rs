@@ -174,6 +174,15 @@ impl Policy {
             })
     }
 
+    // Object URLs are local to the page. A connect-src (or its default-src
+    // fallback) must explicitly allow blob: in every applicable policy.
+    pub(crate) fn blob_connect(&self) -> bool {
+        self.allows(Destination::Connect, |list| {
+            list.iter()
+                .any(|source| source.eq_ignore_ascii_case("blob:"))
+        })
+    }
+
     pub fn inline(&self, nonce: Option<&str>, handler: bool) -> bool {
         let kind = if handler {
             Destination::Handler

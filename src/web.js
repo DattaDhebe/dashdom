@@ -1881,6 +1881,13 @@
             catch { return null; }
         }
         static canParse(...args) { return URL.parse(...args) !== null; }
+        static createObjectURL(blob) { return blobs.create(blob); }
+        static revokeObjectURL(url) {
+            if (!arguments.length) throw new TypeError("expected an object URL");
+            const text = `${url}`;
+            try { blobs.revoke(invoke("resolveURL", -1, text)); }
+            catch { /* Unparseable URLs have no entry. */ }
+        }
         get origin() { return urls.get(this).fields.origin; }
         get searchParams() {
             const state = urls.get(this);
@@ -2466,6 +2473,9 @@
             let {need = 0, point = 0, low = 0x80, high = 0xbf, seen = false} = state.pending ?? {};
             state.pending = stream ? {seen} : null;
             const parts = [], points = [];
+            // Whole-body decoders additionally enforce the transport's
+            // decoded UTF-8 budget, across replacement characters and chunks.
+            let remaining = state.remaining;
             for (let i = 0; i < bytes.length; ++i) {
                 const byte = bytes[i];
                 if (need) {
@@ -2503,6 +2513,10 @@
                     seen = true;
                     if (!state.ignoreBOM && point === 0xfeff) continue;
                 }
+                if (remaining !== undefined) {
+                    remaining -= point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+                    if (remaining < 0) throw refusal(new RangeError("decoded body too large"));
+                }
                 points.push(point);
                 if (points.length === 256) {
                     parts.push(String.fromCodePoint(...points));
@@ -2513,8 +2527,10 @@
                 state.pending = {need, point, low, high, seen};
             } else if (need) {
                 if (state.fatal) throw new TypeError("incomplete UTF-8");
+                if (remaining < 3) throw refusal(new RangeError("decoded body too large"));
                 points.push(0xfffd);
             }
+            state.remaining = remaining;
             parts.push(String.fromCodePoint(...points));
             return parts.join("");
         }
@@ -2550,15 +2566,42 @@
         id = Number(id);
         if (idleCallbacks.delete(id)) cancelTask(id);
     }
-    // The host already supplies bounded UTF-8 text. A clone shares only
-    // immutable data and cancellation, never the consumed flag.
+    // Keep the existing string path for UTF-8 transport replies. Byte
+    // views for binary replies and Blob slices never escape by reference.
     const headerLists = makeHeaders(refusal);
     const responses = new WeakMap(), streams = new WeakMap(), readers = new WeakMap();
+    const bodyDecode = Function.prototype.call.bind(TextDecoder.prototype.decode);
+    function decodeBody(body) {
+        if (typeof body === "string")
+            return body.startsWith("\uFEFF") ? body.slice(1) : body;
+        // Bound each decoder call exactly like public TextDecoder.decode.
+        // The stream state handles a scalar split across a chunk boundary.
+        const decoder = new TextDecoder(), output = [];
+        const size = body.length;
+        decoderState(decoder).remaining = 8 * 1024 * 1024;
+        for (let offset = 0; offset < size; offset += maxEncodeUnits) {
+            const count = Math.min(maxEncodeUnits, size - offset);
+            const chunk = blobs.view(body, offset, count);
+            const text = bodyDecode(decoder, chunk, {stream:offset + count < size});
+            output.push(text);
+        }
+        return output.join("");
+    }
+    function bodyState(body, signal = null) {
+        return {body, signal, used:false, offset:0, reader:null, error:undefined};
+    }
+    function makeStream(state) {
+        const stream = Object.create(ReadableStream.prototype);
+        streams.set(stream, state);
+        return stream;
+    }
+    const blobs = makeBlobs({host, origin:address.origin, stream:bytes => makeStream(bodyState(bytes)),
+        decode:decodeBody, inputBytes, bufferLength, typedFields, Headers:headerLists.Headers, refusal, DOMException});
     function initResponse(target, meta, body, signal = null) {
         // A null stream means a response without a body. A consumed body
         // still exposes its original stream, even after releasing the text.
         // Stream data never references its own WeakMap key.
-        const data = {body, signal, used:false, offset:0, reader:null, error:undefined};
+        const data = bodyState(body, signal);
         responses.set(target, {meta, data, stream:body === null ? null : undefined});
         return target;
     }
@@ -2597,6 +2640,45 @@
         constructor() { throw new TypeError("only buffered Response streams are available"); }
         get [Symbol.toStringTag]() { return "ReadableStream"; }
         get locked() { return streams.get(this).reader !== null; }
+        values(options = undefined) {
+            const preventCancel = !!codecOptions(options).preventCancel;
+            // Acquire the lock immediately, even if return() runs before
+            // the first next(). Serialize overlapping requests to the reader.
+            let reader = new ReadableStreamDefaultReader(this);
+            let tail = resolved;
+            function enqueuePull(close, value) {
+                const request = tail.then(async () => {
+                    if (!reader) return {value, done:true};
+                    if (close) {
+                        try {
+                            if (!preventCancel) await reader.cancel(value);
+                        } finally {
+                            reader.releaseLock();
+                            reader = null;
+                        }
+                        return {value, done:true};
+                    }
+                    let result;
+                    try { result = await reader.read(); }
+                    finally {
+                        if (!result || result.done) {
+                            reader.releaseLock();
+                            reader = null;
+                        }
+                    }
+                    return result;
+                });
+                // A failed pull releases the lock. Later pulls still finish.
+                tail = request.then(() => {}, () => {});
+                return request;
+            }
+            return {
+                next() { return enqueuePull(false, undefined); },
+                return(value) { return enqueuePull(true, value); },
+                [Symbol.asyncIterator]() { return this; },
+                get [Symbol.toStringTag]() { return "ReadableStreamAsyncIterator"; }
+            };
+        }
         getReader(options) {
             if (options != null && typeof options !== "object" && typeof options !== "function")
                 throw new TypeError("expected reader options");
@@ -2609,6 +2691,8 @@
             cancelBody(state);
         }
     }
+    Object.defineProperty(ReadableStream.prototype, Symbol.asyncIterator,
+        {value:ReadableStream.prototype.values, writable:true, configurable:true});
     class ReadableStreamDefaultReader {
         constructor(stream) {
             const owner = streams.get(stream);
@@ -2652,11 +2736,16 @@
             // Encode at most 4096 code units per pull (12 KiB UTF-8). Keep
             // a trailing high surrogate with the next slice's low surrogate.
             let end = Math.min(offset + 4096, body.length);
-            const last = body.charCodeAt(end - 1);
-            if (end < body.length && last >= 0xd800 && last <= 0xdbff) end--;
             let value;
-            try { value = utf8Encode(body.slice(offset, end)); }
-            catch (error) { finishBody(state, error); throw error; }
+            try {
+                if (typeof body === "string") {
+                    const last = body.charCodeAt(end - 1);
+                    if (end < body.length && last >= 0xd800 && last <= 0xdbff) end--;
+                    value = utf8Encode(body.slice(offset, end));
+                } else {
+                    value = blobs.copy(blobs.view(body, offset, end - offset));
+                }
+            } catch (error) { finishBody(state, error); throw error; }
             state.offset = end;
             if (end === body.length) finishBody(state);
             return {value, done:false};
@@ -2688,7 +2777,11 @@
         checkBody(state);
         const {body} = state;
         finishBody(state);
-        return body.startsWith("\uFEFF") ? body.slice(1) : body;
+        return body;
+    }
+    function responseBytes(target) {
+        const body = readResponse(target);
+        return typeof body === "string" ? blobs.encode(body) : blobs.copy(body);
     }
     function localResponse(target, body, init, type) {
         if (init != null && typeof init !== "object" && typeof init !== "function")
@@ -2701,10 +2794,17 @@
         if (/[\x00-\x08\x0a-\x1f\x7f]/.test(statusText)) throw new TypeError("invalid status text");
         if (body !== null) {
             if (nullBody(status)) throw new TypeError("status cannot have a body");
-            if (body instanceof URLSearchParams) type = "application/x-www-form-urlencoded;charset=UTF-8";
-            else if (typeof body !== "string") throw new TypeError("expected a string or URLSearchParams");
-            else if (!type) type = "text/plain;charset=UTF-8";
-            body = String(body).replace(/[\uD800-\uDFFF]/gu, "\uFFFD");
+            const binary = typeof body === "object" && blobs.source(body);
+            if (binary) {
+                type = binary.type;
+                body = binary.bytes;
+            } else {
+                if (body instanceof URLSearchParams) type = "application/x-www-form-urlencoded;charset=UTF-8";
+                else if (body instanceof FormData || body instanceof ReadableStream)
+                    throw new TypeError("unsupported response body");
+                else if (!type) type = "text/plain;charset=UTF-8";
+                body = `${body}`.replace(/[\uD800-\uDFFF]/gu, "\uFFFD");
+            }
         }
         const headers = headerLists.local(init?.headers, type);
         return initResponse(target, {status, statusText, headers, type:"default", url:"", redirected:false}, body);
@@ -2731,10 +2831,7 @@
         }
         get body() {
             const state = responses.get(this);
-            if (state.stream === undefined) {
-                state.stream = Object.create(ReadableStream.prototype);
-                streams.set(state.stream, state.data);
-            }
+            if (state.stream === undefined) state.stream = makeStream(state.data);
             return state.stream;
         }
         get bodyUsed() { return responses.get(this).data.used; }
@@ -2750,8 +2847,15 @@
             return initResponse(Object.create(Response.prototype),
                 {...meta, headers:headerLists.clone(meta.headers)}, data.body, data.signal);
         }
-        async text() { return readResponse(this); }
-        async json() { return parse(readResponse(this)); }
+        async text() { return decodeBody(readResponse(this)); }
+        async json() { return parse(decodeBody(readResponse(this))); }
+        async bytes() { return responseBytes(this); }
+        async arrayBuffer() { return typedFields.buffer.call(responseBytes(this)); }
+        async blob() {
+            const body = readResponse(this);
+            const type = responses.get(this).meta.headers.get("content-type") ?? "";
+            return blobs.wrap(typeof body === "string" ? blobs.encode(body) : body, type);
+        }
     }
     function fetch(url, options = {}) {
         return requestResource(url, options ?? {}, false);
@@ -2898,10 +3002,15 @@
     function requestResource(url, options, xhr) {
         const promise = new Promise((resolve, reject) => {
             const method = String(options.method || "GET").toUpperCase();
+            const responseType = xhr ? options.responseType : "";
+            const binary = responseType === "blob" || responseType === "arraybuffer";
+            const client = xhr ? (binary ? "xhrBytes" : "xhr") : "fetch";
             if (observing && (method !== "GET" || options.body != null))
                 throw new TypeError("expected an anonymous GET");
             if (!["GET","POST"].includes(method)) throw new TypeError("unsupported method");
             if (options.body instanceof FormData) throw new TypeError("multipart forms unavailable");
+            if (options.body instanceof blobs.Blob || options.body instanceof ArrayBuffer || ArrayBuffer.isView(options.body))
+                throw new TypeError("binary uploads unavailable");
             const encoding = options.body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "";
             // Only Content-Type passes to the existing restricted POST transport.
             const fields = options.headers;
@@ -2911,19 +3020,39 @@
                 content_type:String(contentType || encoding)};
             const signal = signalState(options.signal);
             if (signal?.reason !== undefined) return reject(signal.reason);
+            let id;
             const cancel = reason => {
                 if (observing) rejectObservation();
                 cancelTask(id);
                 reject(reason);
             };
-            const id = enqueue({request, xhr, cancellable:!!signal}, result => {
+            if (request.url.startsWith("blob:")) {
+                if (!xhr && options.body != null) throw new TypeError("unexpected object URL request body");
+                const url = request.url.split("#", 1)[0];
+                const local = blobs.lookup(url, method, fields);
+                // Capture the entry when the request starts. A subsequent
+                // revoke affects future requests but leaves this read intact.
+                const meta = {url, status:local.status, statusText:"OK", type:"basic", redirected:false,
+                    headers:headerLists.received(local.headers)};
+                id = enqueue({delay:0, cancellable:!!signal}, () => {
+                    signal?.algorithms.delete(cancel);
+                    try {
+                        resolve(xhr ? {meta, body:binary ? local.bytes : decodeBody(local.bytes), responseType} :
+                            initResponse(Object.create(Response.prototype), meta, local.bytes, signal));
+                    } catch (error) { reject(error); }
+                });
+                signal?.algorithms.add(cancel);
+                return;
+            }
+            id = enqueue({request, client, cancellable:!!signal}, (result, bytes) => {
                 signal?.algorithms.delete(cancel);
                 if (result.error) return reject(refusal(new TypeError(result.error)));
                 const {url, status, body, info} = result;
                 const meta = {url:url.split("#", 1)[0], status, type:"basic", redirected:info.redirected,
                     statusText:info.statusText, headers:headerLists.received(info.headers)};
-                if (xhr) return resolve({meta, body});
-                resolve(initResponse(Object.create(Response.prototype), meta, nullBody(status) ? null : body, signal));
+                const content = bytes == null ? body : new Utf8Bytes(bytes);
+                if (xhr) return resolve({meta, body:content, responseType});
+                resolve(initResponse(Object.create(Response.prototype), meta, nullBody(status) ? null : content, signal));
             });
             signal?.algorithms.add(cancel);
         });
@@ -2932,7 +3061,7 @@
     }
     // Reopening an XHR silently cancels its previous send. Its queued promise
     // handlers must not report a stale error or overwrite the new response.
-    const xhrRequests = new WeakMap(), xhrResponses = new WeakMap();
+    const xhrRequests = new WeakMap(), xhrResponses = new WeakMap(), xhrText = new WeakMap();
     function resetRequest(xhr) {
         const controller = xhrRequests.get(xhr);
         xhrRequests.delete(xhr);
@@ -2940,10 +3069,10 @@
         controller?.abort();
         xhr.status = 0;
         xhr.response = null;
-        xhr.responseText = "";
+        xhrText.set(xhr, "");
     }
     class XMLHttpRequest extends EventTarget {
-        constructor() { super(); this.readyState = 0; this.headers = {}; resetRequest(this); }
+        constructor() { super(); this.readyState = 0; this.responseType = ""; this.headers = {}; resetRequest(this); }
         open(method, url, async = true) {
             if (!async) throw new Error("synchronous XHR unavailable");
             const target = invoke("resolveURL", -1, url);
@@ -2952,6 +3081,11 @@
             this.dispatchEvent(new Event("readystatechange"));
         }
         setRequestHeader(key, value) { this.headers[key] = value; }
+        get responseText() {
+            if (this.responseType && this.responseType !== "text")
+                throw new DOMException("Response is not text", "InvalidStateError");
+            return xhrText.get(this);
+        }
         get responseURL() { return xhrResponses.get(this)?.url ?? ""; }
         get statusText() { return xhrResponses.get(this)?.statusText ?? ""; }
         getResponseHeader(name) {
@@ -2972,14 +3106,27 @@
                 throw new DOMException("Request is not ready to send.", "InvalidStateError");
             const controller = new AbortController();
             xhrRequests.set(this, controller);
-            const options = {method:this.method, headers:this.headers, body, signal:controller.signal};
+            const options = {method:this.method, headers:this.headers, body, signal:controller.signal,
+                responseType:this.responseType};
             requestResource(this.url, options, true).then(response => {
                 if (xhrRequests.get(this) !== controller) return;
                 xhrRequests.delete(this);
-                this.responseText = response.body;
-                this.response = response.body;
-                if (this.responseType === "json") {
-                    try { this.response = parse(response.body); } catch { this.response = null; }
+                const {body, responseType} = response;
+                if (responseType === "blob" || responseType === "arraybuffer") {
+                    try {
+                        const bytes = typeof body === "string" ? blobs.encode(body) : body;
+                        this.response = responseType === "blob" ?
+                            blobs.wrap(bytes, response.meta.headers.get("content-type") ?? "") :
+                            typedFields.buffer.call(blobs.copy(bytes));
+                    } catch {
+                        this.finish("error");
+                        return;
+                    }
+                } else if (responseType === "json") {
+                    try { this.response = parse(body); } catch { this.response = null; }
+                } else {
+                    xhrText.set(this, body);
+                    this.response = body;
                 }
                 xhrResponses.set(this, response.meta);
                 this.status = response.meta.status;
@@ -3321,7 +3468,7 @@
         removeEventListener:windowEvents.removeEventListener.bind(windowEvents),
         dispatchEvent:windowEvents.dispatchEvent.bind(windowEvents),
         scroll(){}, scrollTo(){}, scrollBy(){}, getComputedStyle,
-        Storage, fetch, Headers:headerLists.Headers, Response, XMLHttpRequest, FormData, URL, URLSearchParams,
+        Storage, fetch, Headers:headerLists.Headers, Response, Blob:blobs.Blob, XMLHttpRequest, FormData, URL, URLSearchParams,
         setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask, requestIdleCallback, cancelIdleCallback,
         requestAnimationFrame, cancelAnimationFrame, Performance, performance,
         IdleDeadline, PageTransitionEvent,
@@ -3336,7 +3483,7 @@
     });
     Object.assign(globalThis, {ReadableStream, ReadableStreamDefaultReader, EventSource,
         MessageEvent, Worker, WebSocket, CloseEvent});
-    const dispatch = message => {
+    const dispatch = (message, bytes) => {
         const event = parse(message);
         if (event.type === "ready") {
             setReadiness("interactive");
@@ -3358,7 +3505,7 @@
         } else if (event.type === "task") {
             const task = pending.get(event.id);
             pending.delete(event.id);
-            task?.callback(event);
+            task?.callback(event, bytes);
         } else if (event.type === "interact") {
             return interact(node(event.index), event.action, event.text);
         } else if (event.type === "fill" || event.type === "select" || event.type === "click" || event.type === "press") {

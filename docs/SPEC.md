@@ -273,7 +273,8 @@ The result contains `url`, `revision` and `texts` in document order.
 ### Network completions
 
 Call `dashdom_network` with no arguments for up to 64 recent same-origin
-fetch and XHR completions. Continue with the returned `document_id` and
+HTTP(S) fetch and XHR completions. Local [object URL](#blobs-and-object-urls)
+reads produce no network event. Continue with the returned `document_id` and
 `cursor` as `after`. A replacement document invalidates that cursor.
 The result reports `truncated` when older records have rolled off and
 `scheduled` while the page still has queued JavaScript tasks, including
@@ -1295,7 +1296,7 @@ the complete example with different catalogs and both response orders.
   history navigation use current tab settings. HTML decoding checks the BOM,
   HTTP charset and direct head meta declarations within the first 1,024 bytes,
   then defaults to UTF-8. [encoding_rs](https://docs.rs/encoding_rs/) supports
-  legacy encodings. Script, fetch and XHR bodies use UTF-8. Explicit non-HTML
+  legacy encodings. Scripts and text reads from fetch and XHR use UTF-8. Explicit non-HTML
   media types open as inert text. Missing content type defaults to HTML.
 - **Document.** Scraper, html5ever and ego-tree provide HTML parsing, CSS
   matching and tree storage. Rust owns the live nodes. Scripts can query,
@@ -1318,28 +1319,34 @@ the complete example with different catalogs and both response orders.
   internal event and default-action code.
 - **Fetch responses.** Page `fetch` resolves to a buffered `Response` with
   read-only `url`, `status`, `ok` and `bodyUsed`. Call `clone()` before
-  `text()` or `json()` for an independent reader of the same response.
-  A read claims the non-null body immediately, even if parsing fails.
-  Reading or cloning it again raises `TypeError`. A null body, including
-  HTTP 204, stays reusable. An empty text body is consumed normally.
-  Page code can construct local responses with `new Response(body, {status})`
-  using text, `URLSearchParams` or null, and `Response.json(value, {status})`
-  serializes a local JSON value. The existing same-origin, cancellation,
-  size and execution limits still apply.
-- **Response streams.** A null response body exposes `body === null`.
-  An empty text body exposes a stream whose first read finishes immediately.
-  Use `response.body.getReader()` to pull `Uint8Array` chunks of at most
-  12 KiB. Each pull encodes up to 4,096 UTF-16 code units, keeping surrogate
-  pairs together. DashDOM first buffers and decodes the response as UTF-8.
-  The resulting bytes can differ from the wire data for malformed UTF-8.
-  Network limits and the ordinary script budget still apply.
+  reading for an independent copy. A whole-body read claims a non-null
+  body immediately, even if `json()` fails to parse it. Further reads
+  reject with `TypeError` and `clone()` throws synchronously. A null body,
+  including HTTP 204, stays reusable. An empty body is consumed normally.
+  `new Response(body, init)` accepts text, `URLSearchParams` or null.
+  `Response.json(value, init)` serializes a local JSON value.
+- **Binary bodies in development builds.** `bytes()`, `arrayBuffer()` and
+  `blob()` preserve the buffered bytes, including NULs and malformed UTF-8.
+  `text()` and `json()` decode UTF-8 and discard a leading byte order mark.
+  Ordinary scalar values convert to text. Local responses also accept a
+  [Blob](#blobs-and-object-urls), `ArrayBuffer`,
+  typed array or `DataView`. DashDOM copies only the supplied view's
+  byte range. A Blob's type supplies the default `Content-Type`.
+- **Response streams.** A null body exposes `body === null`. An empty body
+  exposes a stream whose first read finishes immediately. Use
+  `response.body.getReader()` to pull `Uint8Array` chunks. Each pull copies
+  up to 4 KiB from a byte buffer or encodes up to 4,096 UTF-16 code units
+  from a string, keeping surrogate pairs together (up to 12 KiB of UTF-8).
   An active reader locks the stream. Before any read, `releaseLock()` allows
   cloning or whole-body reads again. A read or cancellation sets `bodyUsed`.
   After a partial read, a new reader can continue from the same cursor.
   `reader.closed`, `reader.cancel()` and unlocked `stream.cancel()` are
   supported. Cancellation discards only the remaining buffered data for
-  that response. User-defined sources, BYOB readers, piping, async iteration,
-  streaming network delivery and raw binary readers remain unavailable.
+  that response. Development builds also support `for await (const chunk of stream)`
+  on response bodies and Blob streams. Exiting early cancels the stream.
+  Iterate over `stream.values({preventCancel: true})` to release the lock on
+  exit and leave unread bytes for another reader. User-defined sources, BYOB
+  readers, piping and streaming network delivery remain unavailable.
 - **Response metadata in development builds.** `Response.headers` is an
   iterable `Headers` list. Use `get`, `has`, `keys`, `values`, `entries` or
   `forEach`. Lookups ignore case. Network lists are immutable. Use
@@ -1351,7 +1358,7 @@ the complete example with different catalogs and both response orders.
   response. `redirected` reports whether the transport followed a redirect.
   HTTP/1 uses the conventional phrase for the status code. HTTP/2 supplies
   no reason phrase. Custom wire phrases are unavailable.
-- **Network header limits.** Fetch and XHR expose only the final response's
+- **Network header limits.** HTTP fetch and XHR expose only the final response's
   `Cache-Control`, `Content-Language`, `Content-Length`, `Content-Type`,
   `Expires`, `Last-Modified` and `Pragma`. DashDOM uses the seven default
   [Fetch safelisted names](https://fetch.spec.whatwg.org/#cors-safelisted-response-header-name)
@@ -1359,9 +1366,13 @@ the complete example with different catalogs and both response orders.
   of names and values combined, counting repetitions. Excess data fails
   the operation. Arbitrary request headers remain unsupported. For POST
   requests only the existing restricted content types can be selected.
-  Buffered XHR exposes `responseURL`, `statusText`, `getResponseHeader()`
+- **Buffered XHR.** XHR exposes `responseURL`, `statusText`, `getResponseHeader()`
   and [`getAllResponseHeaders()`](https://xhr.spec.whatwg.org/#the-getallresponseheaders()-method)
   at completion. Reopening or aborting clears response metadata.
+  In development builds, set `responseType` to `"blob"` or `"arraybuffer"`
+  before `send()` to read binary data from `xhr.response`. Text remains the
+  default and `"json"` parses the text as JSON. Accessing `responseText`
+  with a non-text response type throws `InvalidStateError`.
 - **Document lifecycle.** `document.readyState` starts at `loading` and
   changes to `interactive` before `DOMContentLoaded`. Each state change
   dispatches `readystatechange`. After microtasks and pending dynamic
@@ -1430,6 +1441,30 @@ the complete example with different catalogs and both response orders.
   select state, timers and web storage. Large frameworks and pages that
   require unsupported script APIs can fail. Use an explicit scripts-off load
   for server-rendered content. There is no automatic fallback.
+
+### Blobs and object URLs
+
+Development builds support the [File API's Blob](https://w3c.github.io/FileAPI/#blob-section)
+for immutable data in page memory. `new Blob(parts, {type, endings})` accepts
+strings, buffers, views and other blobs. Strings use UTF-8. The default
+`"transparent"` preserves line endings and `"native"` normalizes them for
+the host. `size` and `slice(start, end, type)` use byte offsets. Each call
+to `bytes()` or `arrayBuffer()` returns a fresh copy. `text()` decodes UTF-8
+and `stream()` creates a new stream with its own reader and cursor.
+
+`URL.createObjectURL(blob)` registers the bytes in the current document.
+Page `fetch` and asynchronous XHR can read that URL by GET without a
+network request. The response includes `Content-Type` and `Content-Length`.
+A single valid `Range` such as `bytes=2-5` returns status 206 and
+`Content-Range`. Invalid or unsatisfiable ranges fail the
+read. See [Fetch scheme handling](https://fetch.spec.whatwg.org/#concept-scheme-fetch)
+and the [local implementation](../src/script/blob.js).
+
+`URL.revokeObjectURL(url)` prevents future reads. A read already started
+keeps its bytes. Replacing the document or closing the tab drops its URLs.
+Other pages cannot use them, even at the same origin. Script loading,
+workers and navigation cannot use object URLs. Binary uploads remain
+unsupported for both fetch and XHR.
 
 ### Web Storage
 
@@ -1747,6 +1782,11 @@ document loads replace the previous policy.
 | Form submission | `form-action` |
 | Document base URL | `base-uri` |
 
+For [object URL](#blobs-and-object-urls) reads, each applicable `connect-src`
+list must explicitly include `blob:`. If a policy omits `connect-src`, its
+`default-src` list applies when present. Neither `'self'` nor `*` grants
+access to these URLs.
+
 DashDOM checks HTTP(S) destinations at each network hop. It recognizes
 `'self'`, `*`, HTTP(S) schemes and explicit HTTP(S) origins. Unknown source
 expressions grant no access. Inline script elements may use a matching
@@ -1816,6 +1856,7 @@ cache DNS answers independently. IP literals need no resolver lookup.
 | Network | HTTP(S) only, no URL credentials, no proxy, validate DNS answers and pin each origin. Private, local and special-use addresses blocked by default |
 | Redirects and subrequests | Recheck each redirect. Classic scripts, fetch, XHR and form navigation require same origin, including redirects. Modules can opt into anonymous CORS. Normal links may change origin |
 | HTTP limits | 10 redirects, 10 s connection timeout, 30 s per request including DNS and body, 30 s per navigation including external scripts, 8 MiB body and decoded text limit, 256 KiB request body |
+| Binary bodies in development builds | 8 MiB per Blob or binary body, 4,096 parts per Blob, 128 live object URLs per document. The page heap and task limits also apply |
 | Sessions | 32 named tabs, 32 cached origin clients per tab, 256 cookie writes per tab lifetime, 4 KiB each including replacements |
 | Storage | Per origin per tab, in memory. Up to 256 keys and 128 KiB per storage area. Closing the tab clears both storage areas |
 | DOM and JS | 100,000 initial nodes, 4 MiB mutation accounting budget, 64 script slots per document by default (1–256 for scripted crawls), 8 MiB total source including inline maps and module dependencies, 32 MiB QuickJS heap, 512 KiB JS stack |

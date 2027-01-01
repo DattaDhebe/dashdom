@@ -471,12 +471,6 @@ and method calls to the same Rust store. The session supplies the origin
 and maintains separate local and session areas. Each write must fit the
 area's byte and key limits before it replaces a value.
 
-Fetch passes decoded text into QuickJS. A default reader pulls UTF-8
-chunks from that buffer through the same encoder as
-[`TextEncoder`](SPEC.md#utf-8-text-codecs). Clones have independent cursors
-and locks. Releasing a lock preserves the cursor. No reader starts another
-network request.
-
 The [IndexedDB binding](../src/script/indexed.js) runs request callbacks
 on the page task queue. It edits a private transaction snapshot. The
 [native store](../src/script/indexed.rs) checks the original origin,
@@ -664,9 +658,33 @@ Removing `open` or detaching a modal removes it from the stack. Closed
 dialogs stay in the DOM but drop out of visible text and snapshot controls.
 See the [dialog behavior and limits](SPEC.md#html-dialogs).
 
+### Buffered responses and object URLs
+
+In development builds the [transport](../src/network.rs) buffers up to
+8 MiB for fetch and binary XHR. [Body handling](../src/network/response_headers.rs)
+keeps valid UTF-8 without NULs on the string path. For other bodies the
+[page loop](../src/script.rs) carries the bytes alongside the completion
+event and copies them into a QuickJS `ArrayBuffer`. This preserves invalid
+UTF-8 and embedded NULs without expanding the bytes into JSON numbers.
+Rust still decodes ordinary HTTP text and JSON XHR responses.
+
+The [page bindings](../src/web.js) give each response clone an independent
+cursor and reader lock over the buffered data. Default readers return
+copies of byte ranges or UTF-8 chunks encoded from strings. Releasing
+a lock preserves the cursor. No read starts another network request.
+
+The [Blob registry](../src/script/blob.js) belongs to one document.
+[Native helpers](../src/script/body.rs) supply random identifiers and
+bounded UTF-8 encoding. [Content policy](../src/content_policy.rs) checks
+for explicit `blob:` permission in each applicable connection directive.
+A local GET captures the bytes before queuing a page task. Revocation
+removes the entry for future reads. Text XHR decodes these local bytes
+in QuickJS. Only fetch and XHR can read the registry. These reads generate
+no network events. See [Blob API limits](SPEC.md#blobs-and-object-urls).
+
 ### Response metadata
 
-For a page fetch or XHR the [transport](../src/network.rs) follows
+For an HTTP fetch or XHR the [transport](../src/network.rs) follows
 approved requests and [filters the final headers](../src/network/response_headers.rs)
 before serializing any metadata to QuickJS. Seven names pass the filter.
 The worker checks the field count and total bytes before delivering

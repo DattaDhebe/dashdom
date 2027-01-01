@@ -18,6 +18,10 @@ pub(crate) struct FetchInfo {
     headers: Vec<(&'static str, String)>,
     status_text: &'static str,
     redirected: bool,
+    // Non-text Fetch bodies travel separately from the JSON event. Never
+    // serialize a payload as an array of numbers or expose it as a header.
+    #[serde(skip)]
+    pub(crate) bytes: Option<Vec<u8>>,
 }
 
 impl FetchInfo {
@@ -34,7 +38,22 @@ impl FetchInfo {
             headers: exposed(response.headers())?,
             status_text,
             redirected,
+            bytes: None,
         })
+    }
+
+    pub(super) fn fetch_body(&mut self, bytes: Vec<u8>) -> String {
+        // A NUL or invalid UTF-8 must survive the trip to response.bytes().
+        // Ordinary UTF-8 needs no second buffer or QuickJS allocation here.
+        self.bytes = match String::from_utf8(bytes) {
+            Ok(text) if !text.as_bytes().contains(&0) => {
+                self.bytes = None;
+                return text;
+            }
+            Ok(text) => Some(text.into_bytes()),
+            Err(error) => Some(error.into_bytes()),
+        };
+        String::new()
     }
 }
 
@@ -63,6 +82,24 @@ fn exposed(headers: &HeaderMap) -> Result<Vec<(&'static str, String)>, BrowserEr
 mod tests {
     use super::*;
     use reqwest::header::HeaderValue;
+
+    #[test]
+    fn fetch_keeps_lossless_text_and_binary_bodies_separate() {
+        for text in ["", "hello", "\u{feff}café 🚆"] {
+            let mut info = FetchInfo::default();
+            assert_eq!(info.fetch_body(text.as_bytes().to_vec()), text);
+            assert!(info.bytes.is_none());
+        }
+        for bytes in [vec![0xff, 0x80], b"a\0b".to_vec(), vec![0xf0, 0x9f]] {
+            let mut info = FetchInfo::default();
+            assert!(info.fetch_body(bytes.clone()).is_empty());
+            assert_eq!(info.bytes.as_ref(), Some(&bytes));
+            assert_eq!(
+                serde_json::to_value(info).unwrap(),
+                serde_json::json!({"headers": [], "statusText": "", "redirected": false})
+            );
+        }
+    }
 
     #[test]
     fn filter_before_counting_and_preserve_repeated_field_bytes() {

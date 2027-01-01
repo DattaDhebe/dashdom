@@ -239,6 +239,16 @@ pub(crate) struct Network {
     pub language: String,
 }
 
+// Both XHR modes retain the XHR request label in network observations.
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum ResponseClient {
+    #[default]
+    Fetch,
+    Xhr,
+    XhrBytes,
+}
+
 pub(crate) struct ResponseBody {
     pub url: Url,
     pub status: u16,
@@ -372,9 +382,13 @@ impl Network {
         &self,
         request: Request,
         source: &Url,
-        xhr: bool,
+        client: ResponseClient,
     ) -> Result<(ResponseBody, FetchInfo), BrowserError> {
-        let mut event = self.events.start(&request, Some(source), xhr);
+        let mut event = self.events.start(
+            &request,
+            Some(source),
+            !matches!(client, ResponseClient::Fetch),
+        );
         let mut info = FetchInfo::default();
         let response = tokio::time::timeout(
             REQUEST_TIMEOUT,
@@ -384,7 +398,7 @@ impl Network {
                 Destination::Connect,
                 None,
                 None,
-                Some(&mut info),
+                Some((&mut info, client)),
             ),
         )
         .await
@@ -504,7 +518,7 @@ impl Network {
         kind: Destination,
         mut validation: Option<&mut Option<Box<StoredDocument>>>,
         stream: Option<&EventStream>,
-        metadata: Option<&mut FetchInfo>,
+        metadata: Option<(&mut FetchInfo, ResponseClient)>,
     ) -> Result<ResponseBody, BrowserError> {
         let module = matches!(kind, Destination::Module);
         let worker = matches!(kind, Destination::Worker);
@@ -761,10 +775,15 @@ impl Network {
             }
             // Only page fetch and XHR request metadata. Do not forward any
             // intermediate redirect headers, documents or script sources.
-            if let Some(info) = metadata {
+            let body = if let Some((info, client)) = metadata {
                 *info = FetchInfo::read(&response, redirects > 0)?;
-            }
-            let body = if let Some(stream) = stream {
+                if matches!(client, ResponseClient::Xhr) {
+                    read_bounded_body(response, false).await?
+                } else {
+                    let mut response = response;
+                    info.fetch_body(read_bounded_bytes(&mut response).await?)
+                }
+            } else if let Some(stream) = stream {
                 stream.consume(response, &target).await?;
                 String::new()
             } else if worker {
@@ -943,7 +962,7 @@ fn decode_body(
     content_type: &str,
     document: bool,
 ) -> Result<String, BrowserError> {
-    // Script sources, fetch and XHR all receive raw UTF-8 strings.
+    // Script sources and text XHR receive UTF-8 strings.
     if !document {
         return decode_bounded(body, UTF_8, MAX_RESPONSE_BYTES);
     }

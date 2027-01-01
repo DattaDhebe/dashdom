@@ -2,8 +2,8 @@
 //! static imports and dynamic imports. Only Network fetches external code.
 
 use super::{
-    import_map::ImportMap, BrowserError, CancellationToken, Cell, Ctx, HashMap, Instant, JoinSet,
-    Module, Network, Rc, Request, Runtime, Url, Value,
+    import_map::ImportMap, BrowserError, CancellationToken, Cell, Ctx, Delivery, HashMap, Instant,
+    JoinSet, Module, Network, Rc, Request, Runtime, Url, Value,
 };
 use crate::{content_policy::Destination, network::MAX_RESPONSE_BYTES};
 use rquickjs::{
@@ -344,7 +344,7 @@ impl Modules {
 
     // A script element executes once per insertion candidate, independent
     // of the module cache. Keep both kinds on the same page-wide budgets.
-    pub(super) fn schedule_classic(&self, id: u32, src: String, tasks: &mut JoinSet<Value>) {
+    pub(super) fn schedule_classic(&self, id: u32, src: String, tasks: &mut JoinSet<Delivery>) {
         let graph = &self.0;
         let mut failed =
             serde_json::json!({"type":"task","id":id,"classic":null,"error":"script load failed"});
@@ -352,7 +352,7 @@ impl Modules {
             || src.is_empty()
             || src.len() > MAX_SPECIFIER_BYTES
         {
-            tasks.spawn(async move { failed });
+            tasks.spawn(async move { failed.into() });
             return;
         }
         graph.count.set(graph.count.get() + 1);
@@ -364,33 +364,33 @@ impl Modules {
                 .await
             {
                 Ok(response) if (200..300).contains(&response.status) => response,
-                Ok(_) => return failed,
+                Ok(_) => return failed.into(),
                 Err(error) => {
                     if matches!(SourceIssue::classify(&error), Some(SourceIssue::Blocked)) {
                         failed["blocked"] = Value::Bool(true);
                     }
-                    return failed;
+                    return failed.into();
                 }
             };
             if charge(&bytes, response.body.len()).is_err() {
-                return failed;
+                return failed.into();
             }
             let mut event = serde_json::json!({
                 "type":"task","id":id,"status":response.status,"classic":response.url.as_str()
             });
             event["body"] = Value::String(response.body);
-            event
+            event.into()
         });
     }
 
     // Each root is fetched on Tokio. A static dependency encountered while
     // linking another root can consume this very same in-flight response.
-    pub(super) fn schedule(&self, name: String, tasks: &mut JoinSet<Value>) {
+    pub(super) fn schedule(&self, name: String, tasks: &mut JoinSet<Delivery>) {
         let graph = &self.0;
         if graph.entries.borrow().contains_key(&name)
             || graph.count.get() >= graph.network.script_limit()
         {
-            tasks.spawn(async move { serde_json::json!({"type":"module", "name":name}) });
+            tasks.spawn(async move { serde_json::json!({"type":"module", "name":name}).into() });
             return;
         }
         graph.count.set(graph.count.get() + 1);
@@ -404,7 +404,7 @@ impl Modules {
         tasks.spawn(async move {
             let result = fetch(&network, &source, &name, &bytes).await;
             let _ = tx.send(result);
-            serde_json::json!({"type":"module", "name":name})
+            serde_json::json!({"type":"module", "name":name}).into()
         });
     }
 
