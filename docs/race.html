@@ -186,6 +186,16 @@ caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
 #movie .body{display:grid;gap:.9rem;padding:1rem 1.3rem 1.3rem}
 #movie .dialog-top{padding:.7rem 1.3rem}
 #movie p{margin:0;text-align:center}
+#filmOptions{display:grid;gap:.75rem}
+#filmOptions button{display:grid;gap:.25rem;white-space:normal;padding:.9rem}
+#filmOptions small{font-size:.875rem;font-weight:500}
+#filmOptions .primary{color:#201305}
+#movie .body>*{min-width:0}
+#chapters{display:flex;gap:.4rem;justify-content:center}
+#chapters button{flex:1;min-height:2.15rem;font-size:.87rem;background:var(--surface);border:1px solid var(--line);padding:.38rem}
+#chapters button:hover{border-color:var(--orange)}
+#movie .body:has(#chapters:not([hidden])){gap:.65rem}
+#movie .body:has(#chapters:not([hidden])) #preview{max-height:clamp(12rem,calc(93dvh - 18rem),56dvh)}
 #preview{display:block;max-height:55dvh;max-width:100%;width:auto;border-radius:.75rem;margin:auto;background:#0c1420}
 #save,#save:hover{background:var(--button);color:#201305;font-size:1rem}
 @media(max-width:960px){.lead{flex-wrap:wrap}}
@@ -251,7 +261,7 @@ caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
       </div>
     </div>
     <div class="go" id="playback">
-      <button class="secondary" id="export"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save video</button>
+      <button class="secondary" id="export" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Save video</button>
       <button id="reset" class="secondary" hidden><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg>Chart</button>
       <button id="play" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play race</button>
     </div>
@@ -360,7 +370,16 @@ caption{text-align:left;color:var(--sub);margin-bottom:.5rem}
 <dialog id="movie" aria-labelledby="movieTitle">
   <div class="dialog-top"><h2 id="movieTitle">Save race video</h2><button class="square" aria-label="Close" data-close><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="body">
+    <div id="filmOptions">
+      <button id="allMetrics" class="primary">All three metrics<small>Median, P95 and accuracy · 20 local tasks · 27 s</small></button>
+      <button id="oneMetric" class="secondary">Current race<small id="chosenRace"></small></button>
+    </div>
     <video id="preview" playsinline controls muted hidden aria-label="Race video preview"></video>
+    <div id="chapters" role="group" aria-label="Jump to a video chapter" hidden>
+      <button data-seek="3.8">Median</button>
+      <button data-seek="10.55">P95</button>
+      <button data-seek="18.05">Accuracy</button>
+    </div>
     <p id="progress" role="status"></p>
     <a id="save" class="primary btn" hidden download>Download</a>
   </div>
@@ -606,7 +625,7 @@ function draw(){
   const desc=barLabels[scope];
   $('scopeBox').hidden=acc;
   $('score').hidden=!acc;
-  $('playback').hidden=acc;
+  $('play').hidden=acc;
   $('reset').hidden=true;
   $('play').innerHTML=icon('play')+'Play race';
   $('trackLabel').textContent=acc?'Correct answers':'Time per '+(full?'round':'task')+' · Lower is better';
@@ -729,8 +748,8 @@ async function raceLogo(key) {
   const symbol = $('logo-'+key);
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox',symbol.getAttribute('viewBox'));
-  svg.setAttribute('width', '180');
-  svg.setAttribute('height','180');
+  svg.setAttribute('width',key==='dashdom'?'480':'180');
+  svg.setAttribute('height',key==='dashdom'?'480':'180');
   if(symbol.hasAttribute('fill'))svg.setAttribute('fill',symbol.getAttribute('fill'));
   svg.append(...Array.from(symbol.children,child=>child.cloneNode(true)));
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
@@ -808,6 +827,213 @@ async function raceFilm(){
   return {canvas,frame,duration:Math.ceil(last+5900),filename:'DashDOM-'+task+'-'+metric+'-v2.1.1'};
 }
 
+
+// The full film always uses the published 20-task rounds, independently of
+// the current chart filters. Times are in milliseconds until formatted.
+async function benchmarkFilm(){
+  const width=1080, height=1350, duration=27000, attempts=1600;
+  const canvas=document.createElement('canvas');
+  canvas.width=width;
+  canvas.height=height;
+  const c=canvas.getContext('2d',{alpha:false});
+  const keys=Object.keys(names);
+  const marks=Object.fromEntries(await Promise.all(keys.map(async key=>[key,await raceLogo(key)])));
+  const ink='#f7f9ff', dim='#b5c7de', amber='#ffac5c', mint='#67efc0', blue='#75caff';
+  const clamp=x=>Math.min(1,Math.max(0,x));
+  const ease=x=>1-(1-clamp(x))**3;
+  const roundTime=(key,stat)=>results[key].block[stat+'_ms'];
+  const ms=(key,stat)=>fmt(roundTime(key,stat),1)+' ms';
+  const score=key=>fmt(100*results[key].correct/attempts,0)+'%';
+  const median=ms('dashdom','median'), tail=ms('dashdom','p95');
+  const ratio=fmt(roundTime('chrome','median')/roundTime('dashdom','median'),1);
+  const rows=keys.map(key=>{
+    const style=$('row-'+key).style;
+    const paint=c.createLinearGradient(88,0,955,0);
+    paint.addColorStop(0,style.getPropertyValue('--start'));
+    paint.addColorStop(1,style.getPropertyValue('--end'));
+    return {key,paint,light:style.getPropertyValue('--end')};
+  });
+  const sorted=stat=>rows.slice().sort((a,b)=>roundTime(a.key,stat)-roundTime(b.key,stat));
+  const running={median:sorted('median'),p95:sorted('p95')};
+  function box(x,y,w,h,r,color){
+    if(w<=0||h<=0)return;
+    c.fillStyle=color;
+    if(!r){c.fillRect(x,y,w,h);return}
+    c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
+  }
+  function label(str,x,y,size,weight=700,color=ink,align='left',limit=956){
+    c.font=weight+' '+size+'px "Segoe UI", Arial, sans-serif';
+    c.textAlign=align;c.fillStyle=color;
+    c.fillText(str,x,y,limit);
+  }
+  function logo(key,x,y,w){
+    c.drawImage(marks[key],x-w/2,y-w/2,w,w);
+  }
+  function fade(opacity,dy,draw){
+    c.save();c.globalAlpha*=clamp(opacity);c.translate(0,dy);draw();c.restore();
+  }
+  function backdrop(tint){
+    const bg=document.createElement('canvas');
+    bg.width=width;bg.height=height;
+    const b=bg.getContext('2d');
+    const sweep=b.createLinearGradient(0,0,650,height);
+    sweep.addColorStop(0,'#15263c');sweep.addColorStop(.52,'#0c1827');sweep.addColorStop(1,'#060c15');
+    b.fillStyle=sweep;b.fillRect(0,0,width,height);
+    const halo=b.createRadialGradient(990,60,1,990,60,680);
+    halo.addColorStop(0,tint+'32');halo.addColorStop(1,tint+'00');
+    b.fillStyle=halo;b.fillRect(0,0,width,height);
+    b.fillStyle='#bcdcff09';
+    for(let y=0;y<height;y+=75)b.fillRect(0,y,width,1);
+    for(let x=15;x<width;x+=75)b.fillRect(x,0,1,height);
+    return bg;
+  }
+  const warm=backdrop(amber),cool=backdrop(blue),green=backdrop(mint);
+  function header(right,color){
+    logo('dashdom',92,86,80);
+    label('DashDOM',147,102,48);
+    label('v2.1.1',400,101,32,600,dim);
+    label(right,1018,99,32,700,color,'right');
+    box(62,145,956,2,0,'#ffffff29');
+  }
+  // A swift crosses a trail of moving lines on the cover and closing card.
+  function fly(t,y){
+    const x=670+115*ease(t/860)+t*.021;
+    c.save();c.translate(x,y-20*Math.sin(t/690));c.rotate(-.12);
+    const streak=c.createLinearGradient(-950,0,-50,0);
+    streak.addColorStop(0,'#ef701400');streak.addColorStop(1,'#ff962dbc');
+    for(let i=0;i<11;i++){
+      const w=200+((i*283+t*.62)%680);
+      box(-122-w,14*(i-5),w,i===5?6:2,0,streak);
+    }
+    for(let i=0;i<36;i++){
+      const pos=(t*(.48+(i%5)*.11)+i*139)%1380;
+      box(-1040+pos,(i*43%324)-162,10+(i*67%115),2,0,'#b6d8ff32');
+    }
+    logo('dashdom',0,0,305);c.restore();
+  }
+  function intro(t){
+    c.drawImage(warm,0,0);
+    header('BROWSER RACE',amber);
+    label('20 local tasks.',57,308,108);
+    const move=ease(t/720);
+    label(median,51,501+12*(1-move),198,800,amber);
+    label('Median time per round',64,578,50,500,ink);
+    fly(t,784);
+    keys.forEach((key,i)=>{
+      const p=ease((t-i*80)/490);
+      logo(key,130+i*164,1031+25*(1-p),82+p*12);
+    });
+    label('6 browsers   /   80 rounds   /   Windows 11',540,1181,44,700,ink,'center');
+    label('Sessions already open. Startup excluded.',540,1254,37,500,dim,'center');
+  }
+
+  function timing(t,stat){
+    const first=stat==='median', color=first?amber:blue;
+    c.drawImage(first?warm:cool,0,0);
+    header(first?'01  /  03':'02  /  03',color);
+    const up=ease(t/400);
+    label(first?'Median time':'P95 time',57,250+16*(1-up),88);
+    label(first?'Middle time per 20-task round':'95% of rounds finished within this time',62,316,41,500,dim);
+    const elapsed=Math.max(0,t-545)/5;
+    running[stat].forEach(({key,paint,light},i)=>{
+      const y=352+132*i;
+      const value=roundTime(key,stat), p=clamp(elapsed/value);
+      const done=p===1, gold=key==='dashdom';
+      if(gold){
+        box(40,y,1000,130,20,'#ff963819');
+        box(40,y+16,6,98,3,amber);
+      }else if(i>1)box(68,y,944,2,0,'#ffffff15');
+      label(names[key],72,y+50,42,650,gold?amber:ink,'left',490);
+      label(ms(key,stat),1008,y+50,46,700,gold?amber:done?ink:dim,'right',325);
+      const x=94+p*850,cy=y+93;
+      box(94,cy-6,850,12,6,'#31445a');
+      for(let j=1;j<10;j++)box(94+j*85,cy-5,2,10,0,'#62758b');
+      box(94,cy-6,x-94,12,6,paint);
+      for(let a=0;a<3;a++)for(let b=0;b<4;b++){
+        if((a+b)%2===0)box(982+a*9,cy-18+b*9,9,9,0,'#a1b4c7');
+      }
+      if(done){
+        const hit=ease((elapsed-value)*5/370);
+        fade(hit,0,()=>label(ranks[i],618,y+48,34,700,gold?amber:light,'center'));
+        c.save();c.globalAlpha=1-hit;
+        c.beginPath();c.arc(x,cy,28+30*hit,0,2*Math.PI);
+        c.lineWidth=4;c.strokeStyle=light;c.stroke();c.restore();
+      }
+      logo(key,x,cy,60);
+    });
+    const reveal=ease((t-3550)/380);
+    fade(1-reveal,0,()=>label('Race replay   /   5× slower than measured',540,1210,41,650,color,'center'));
+    fade(reveal,10*(1-reveal),()=>label(first?'Chrome for Testing took '+ratio+'× as long as DashDOM.':'DashDOM’s 95th percentile was '+tail+'.',540,1210,41,700,color,'center'));
+    label('DashDOM via MCP (no rendering)   /   Others via Playwright',540,1281,34,500,dim,'center');
+  }
+  function accuracy(t){
+    c.drawImage(green,0,0);
+    header('03  /  03',mint);
+    label('Accuracy',57,250,88);
+    label('Correct answers across 80 rounds',62,316,41,500,dim);
+    const n=Math.floor(80*ease((t-280)/1950));
+    rows.forEach(({key},i)=>{
+      const y=350+i*130;
+      logo(key,96,y+56,65);
+      label(names[key],152,y+49,40,650,ink,'left',445);
+      label(fmt(results[key].correct,0)+' / '+fmt(attempts,0),863,y+49,37,600,dim,'right',246);
+      label(score(key),1013,y+49,42,700,mint,'right',136);
+      // One square per round of 20 correct answers.
+      for(let j=0;j<80;j++){
+        box(154+j*10.75,y+77,8,20,2,j<n?mint:'#30465a');
+      }
+    });
+    label('All six browsers scored 100%.',540,1207,54,700,mint,'center');
+    label('20 local tasks × 80 rounds per browser',540,1280,38,500,dim,'center');
+  }
+  function outro(t){
+    c.drawImage(warm,0,0);
+    header('OPEN SOURCE',amber);
+    fly(t,349);
+    label('Try DashDOM',57,603,122,800);
+    label('A free browser for AI agents',63,681,55,500,dim);
+    const summary=[['MEDIAN',median],['P95',tail],['ACCURACY',score('dashdom')]];
+    summary.forEach(([title,value],i)=>{
+      const p=ease((t-80-i*100)/445);
+      const x=62+i*335;
+      fade(p,24*(1-p),()=>{
+        label(title,x,830,32,700,dim);
+        label(value,x-2,912,61,700,i===2?mint:amber,'left',285);
+      });
+    });
+    box(62,975,956,2,0,'#ffffff29');
+    label('Explore the code and run the benchmark',540,1071,43,600,ink,'center');
+    label('github.com/DattaDhebe/dashdom',540,1164,57,700,amber,'center');
+    label('Rust    /    MCP    /    MIT license',540,1261,37,500,dim,'center');
+  }
+  const chapters=[
+    [0,intro],[3500,t=>timing(t,'median')],[10250,t=>timing(t,'p95')],
+    [17750,accuracy],[22500,outro]
+  ];
+  function frame(t){
+    const index=chapters.findLastIndex(([start])=>t>=start);
+    const [start,paint]=chapters[index];
+    paint(t-start);
+    // Short diagonal wipes conceal the cut without washing out the text.
+    for(const [at] of chapters.slice(1)){
+      const offset=t-at;
+      if(Math.abs(offset)>240)continue;
+      const x=(offset/240)*1290;
+      c.save();c.transform(1,0,-.15,1,x,0);
+      box(0,0,1284,height,0,'#172739');
+      box(0,0,29,height,0,amber);
+      box(1242,0,42,height,0,amber);
+      c.restore();
+    }
+    for(let i=0;i<chapters.length;i++){
+      const start=chapters[i][0],end=chapters[i+1]?.[0]??duration;
+      const x=width*start/duration,w=width*(end-start)/duration-5;
+      box(x,0,w,7,0,'#33485d');box(x,0,w*clamp((t-start)/(end-start)),7,0,i===3?mint:amber);
+    }
+  }
+  return {canvas,frame,duration,filename:'DashDOM-Median-P95-Accuracy-v2.1.1'};
+}
+
 // One AVC track with a constant frame rate, no audio and no frame reordering.
 function muxRaceMP4(chunks,avcc,width,height,fps){
   const cat=(...parts)=>{
@@ -840,7 +1066,14 @@ function muxRaceMP4(chunks,avcc,width,height,fps){
 // Prefer a deterministic MP4 export. Fall back to real-time recording on browsers
 // without an AVC encoder. No screen capture permission or network access is needed.
 const movieDialog=$('movie'), progress=$('progress'), preview=$('preview'), save=$('save');
-let movieURL='';
+let movieURL='',rendering=false;
+const optionsPanel=$('filmOptions'), chaptersBar=$('chapters');
+chaptersBar.querySelectorAll('button').forEach(button=>{
+  button.addEventListener('click',()=>{
+    preview.currentTime=Number(button.dataset.seek);
+    preview.play().catch(()=>{});
+  });
+});
 function exporting(){
   if(!movieDialog.open)throw new Error('Export cancelled');
 }
@@ -911,16 +1144,28 @@ movieDialog.addEventListener('close',()=>{
   preview.pause();preview.removeAttribute('src');preview.load();
   if(movieURL)URL.revokeObjectURL(movieURL);
   movieURL='';save.removeAttribute('href');
+  if(location.hash==='#video')history.replaceState(null,'',location.pathname+location.search);
 });
-$('export').addEventListener('click',async()=>{
-  if(mode==='accuracy')return;
+function openExporter(){
+  if(rendering||movieDialog.open)return;
   pauseRace();
-  $('export').disabled=true;
-  preview.hidden=save.hidden=true;
-  progress.textContent='Preparing video in your browser…';
+  $('movieTitle').textContent='Save race video';
+  progress.textContent='1080 × 1350 · Created on your device';
+  preview.hidden=save.hidden=chaptersBar.hidden=true;
+  optionsPanel.hidden=false;
+  $('oneMetric').hidden=mode==='accuracy';
+  $('chosenRace').textContent=(mode==='median'?'Median':'P95')+' · '+$('scope').selectedOptions[0].textContent;
   movieDialog.showModal();
+}
+async function prepareVideo(combined){
+  if(rendering||!movieDialog.open)return;
+  rendering=true;
+  $('export').disabled=true;
+  optionsPanel.hidden=true;
+  $('movieTitle').textContent=combined?'Median, P95 and accuracy':'Race video';
+  progress.textContent='Preparing video in your browser…';
   try{
-    const film=await raceFilm();
+    const film=combined?await benchmarkFilm():await raceFilm();
     exporting();
     let blob;
     try{blob=await encodeFilm(film)}catch{blob=await recordFilm(film)}
@@ -933,11 +1178,25 @@ $('export').addEventListener('click',async()=>{
     save.textContent='Download '+ext.toUpperCase();
     progress.textContent='1080 × 1350 · '+(film.duration/1000).toFixed(1)+' seconds · '+Math.ceil(blob.size/1024)+' KB';
     preview.hidden=save.hidden=false;
+    chaptersBar.hidden=!combined;
+    save.focus({preventScroll:true});
   }catch{
     progress.textContent='Could not save the race. Try a current desktop browser and keep this tab visible until the video is ready.';
-  }finally{$('export').disabled=false}
-});
+    optionsPanel.hidden=false;
+  }finally{rendering=false;$('export').disabled=false}
+}
+$('export').addEventListener('click',openExporter);
+$('oneMetric').addEventListener('click',()=>prepareVideo(false));
+$('allMetrics').addEventListener('click',()=>prepareVideo(true));
 draw();
+function videoLink(){
+  if(location.hash==='#video'&&!rendering&&!movieDialog.open){
+    openExporter();
+    prepareVideo(true);
+  }
+}
+window.addEventListener('hashchange',videoLink);
+videoLink();
 </script>
 </body>
 </html>
