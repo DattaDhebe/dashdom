@@ -88,6 +88,7 @@ python -B benchmarks/compat/launch_pilot.py --practice
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot/v2
 python -B benchmarks/compat/test_launch_pilot.py
+python -B benchmarks/compat/test_pilot_journal.py
 python -B benchmarks/compat/launch_pilot.py --drafts ../pilot-drafts
 python -B benchmarks/compat/preflight_scripted.py ../pilot-drafts/01.json
 ```
@@ -131,11 +132,31 @@ between requests and at least 60 seconds before reusing an origin.
 Each engine must run both modes on the same response. Retain an
 interruption or a denied request, never silently rerun it.
 
-For a registered log, keep each schedule key and replace `status` and
-`reason` with the registration digest, UTC `start`, UTC `finish` and an
-`observation` in the [roster schema](../../../../benchmarks/compat/ROSTER.md#first-attempt-evidence).
-Store the digest under `registration` and record `metrics` for the attempt
-in that same JSON line. Save all 30 rows as `raw.jsonl` in the new directory.
+### Recording a first attempt
+
+The [offline journal](../../../../benchmarks/compat/pilot_journal.py)
+coordinates a single collector. It never contacts a website. Use one
+private directory on a local Linux filesystem with hard links. Keep the
+same directory after a crash. Before scheduling each worker, check the
+site authorization separately and run the following from the collector.
+
+```sh
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --status
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --begin --reviews ../pilot-reviews --rehearsals ../pilot-rehearsals
+```
+
+A successful `--begin` flushes the slot's start record to disk and returns
+a single-use `ticket`, the engine and the case number. Only dispatch
+after that command succeeds. The journal rechecks the sealed reviews,
+preflights, host record, prior results and timing. It cannot verify that
+a worker ran on the stated host or observed the submitted response bytes.
+The isolated collector must verify binaries, enforce the request rules
+and stop the worker within the deadline.
+
+Immediately finish the slot from that collector with a private JSON
+object containing exactly `ticket`, an `observation` in the
+[roster schema](../../../../benchmarks/compat/ROSTER.md#first-attempt-evidence),
+`inputs` and `metrics`. Never include response text or URLs.
 
 * Use `null` for missing measurements. Keep the observation, including
   a refusal, timeout or interruption. Do not fill gaps with other runs.
@@ -145,10 +166,25 @@ in that same JSON line. Save all 30 rows as `raw.jsonl` in the new directory.
   sampling, `response_bytes` for the task replies and `mcp_calls`
   (null for CDP). Keep the same startup and response boundaries as the
   [loopback procedure](../protocol-three/).
-* Include `input_sha256` in each complete measurement. Use the roster's
-  canonical JSON digest of an ordered list of response body SHA-256
-  strings, document first, followed by scripts in request order. Hash
-  the bytes supplied to the worker. Keep raw page content private.
+* Set `inputs.static_sha256` to the SHA-256 of the document used by the
+  script-free control. Set `inputs.responses` to the ordered list of
+  SHA-256 hashes of response bodies delivered to the scripted worker,
+  document first, then each subrequest. Use `inputs: null` if unavailable.
+  The scorer derives its own digest from that list. A missing trace,
+  mismatched control or wrong body count cannot earn a correct answer.
+
+```sh
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --finish ../worker-reply.json
+```
+
+After an interruption, ensure the worker has stopped. Use `--status` to
+retrieve the pending ticket. If the reply was lost, retain the slot with
+`--interrupt "$TICKET"` instead of `--finish`. This records a failure,
+or a timeout after 80 seconds. Subsequent starts require the previous
+slot to be closed. No journal operation retries a request or overwrites
+a slot. Both the status and export commands validate the ordered history.
+Keep an independent private copy for review. Only export once all 30
+slots have closed.
 
 The report retains each miss and its reason. It withholds **all** timing
 comparisons if any input varies across engines, any answer fails or any
@@ -158,6 +194,8 @@ allows one cold attempt per task. Warm measurements stay in the local
 suite to avoid repeat visits outside the review.
 
 ```sh
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --export
+python -B benchmarks/compat/pilot_journal.py ../pilot-run --status
 python -B benchmarks/compat/launch_pilot.py --summarize ../pilot-run
 python -B benchmarks/compat/launch_pilot.py --check ../pilot-run
 ```

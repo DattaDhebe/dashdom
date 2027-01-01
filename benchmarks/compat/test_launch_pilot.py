@@ -31,10 +31,12 @@ def trial():
         obs = dict(result="observed", http=200, documents=1, subrequests=task["subrequests"],
                    static_match=False, initialized=True, settled=True, script_issues=0, matches=1,
                    clicks=0, answer_sha256=p.r.text_digest(task["after"]))
-        sample = dict(input_sha256=p.r.digest(["fixture", task]), wall_ns=key["case"] * 10**8,
+        responses = [p.r.digest(["fixture", task, i]) for i in range(1 + task["subrequests"])]
+        trace = dict(static_sha256=responses[0], responses=responses)
+        sample = dict(wall_ns=key["case"] * 10**8,
                       peak_tree_rss_bytes=1048576, memory_samples=10, response_bytes=100,
                       mcp_calls=None if key["engine"] == "chromium" else 2, clean=True)
-        rows.append(dict(key, registration=p.r.digest(registration), start=now.isoformat(), metrics=sample,
+        rows.append(dict(key, registration=p.r.digest(registration), start=now.isoformat(), metrics=sample, inputs=trace,
                          finish=(now + timedelta(seconds=3)).isoformat(), observation=obs))
         now += timedelta(seconds=8)
     return registration, rows
@@ -112,7 +114,7 @@ class Pilot(unittest.TestCase):
                          tasks_per_active_s=10000 / 5500, mcp_calls=20, response_bytes=1000,
                          peak_tree_rss_bytes=1048576))
         self.assertIsNone(report["cold"]["chromium"]["mcp_calls"])
-        records[1]["metrics"]["input_sha256"] = p.r.digest("updated document")
+        records[1]["inputs"]["responses"][1] = p.r.digest("updated script")
         self.assertNotIn("cold", p.classify(records, registration))
         records[2]["observation"] = {"result": "denied"}
         records[2]["metrics"] = None
@@ -127,6 +129,26 @@ class Pilot(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.classify(rows, marker)
 
+    def test_independent_same_response_control_is_required_for_correctness(self):
+        marker, rows = trial()
+        rows[0]["inputs"] = None
+        rows[1]["inputs"]["static_sha256"] = p.r.digest("other document")
+        rows[2]["inputs"]["responses"].pop()
+        rows[3]["metrics"] = None
+        result = p.classify(rows, marker)
+        self.assertEqual([m["reason"] for m in result["misses"]],
+                         ["missing_inputs", "changed_control", "incomplete_inputs"])
+        self.assertEqual(result["rows"][0]["correct"], 7)
+        self.assertNotIn("cold", result)
+        for trace in [[], ["invalid"], [p.r.digest(1)] * 10]:
+            rows[1]["inputs"]["responses"] = trace
+            with self.assertRaises(ValueError):
+                p.classify(rows, marker)
+        marker, rows = trial()
+        rows[0]["metrics"]["input_sha256"] = p.r.digest([])
+        with self.assertRaises(ValueError):
+            p.classify(rows, marker)
+
     def test_registered_host_and_metric_replay(self):
         marker, rows = trial()
         with tempfile.TemporaryDirectory() as folder:
@@ -136,6 +158,11 @@ class Pilot(unittest.TestCase):
             (out / "raw.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
             p.write(out / "report.json", p.derive(out))
             self.assertEqual(len(p.verify(out)["cold"]), 3)
+            report = p.verify(out)
+            report["rows"][0]["failed"] = False
+            (out / "report.json").write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "differs"):
+                p.verify(out)
             host = fixture_host()
             host["cpu"] = "changed"
             (out / "host.json").write_text(json.dumps(host))

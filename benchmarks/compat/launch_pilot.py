@@ -124,15 +124,33 @@ def host_digest(host):
     return r.digest(host)
 
 
+def input_identity(item, outcome):
+    # A static-control match flag is insufficient unless both modes saw
+    # the same document. Recompute the fingerprint from ordered body hashes.
+    trace = item["inputs"]
+    if trace is None:
+        return None, "missing_inputs" if outcome == "pass" else outcome
+    r.fields(trace, ["static_sha256", "responses"])
+    r.pin(trace["static_sha256"])
+    bodies = trace["responses"]
+    r.require(isinstance(bodies, list) and 1 <= len(bodies) <= 9, "Invalid response trace")
+    for body in bodies:
+        r.pin(body)
+    if outcome == "pass":
+        if trace["static_sha256"] != bodies[0]:
+            outcome = "changed_control"
+        elif len(bodies) != 1 + item["observation"]["subrequests"]:
+            outcome = "incomplete_inputs"
+    return r.digest(bodies), outcome
+
+
 def metrics(item, duration):
-    # The input digest covers document and script responses. Never store page
-    # contents here. A failed or incomplete measurement cannot earn a timing.
+    # A failed or incomplete measurement cannot earn a timing.
     sample = item["metrics"]
     if sample is None:
         return False
-    r.fields(sample, ["input_sha256", "wall_ns", "peak_tree_rss_bytes", "memory_samples",
+    r.fields(sample, ["wall_ns", "peak_tree_rss_bytes", "memory_samples",
                       "response_bytes", "mcp_calls", "clean"])
-    r.pin(sample["input_sha256"])
     r.require(all(smoke.integer(sample[k]) for k in
                   ("peak_tree_rss_bytes", "memory_samples", "response_bytes"))
               and type(sample["clean"]) is bool and smoke.integer(sample["wall_ns"], 1)
@@ -146,9 +164,21 @@ def metrics(item, duration):
 
 
 def classify(attempts, registration=None, *, archived=False):
+    return _inspect(attempts, registration, archived=archived, prefix=False)
+
+
+def validate_prefix(attempts, registration):
+    """Validate a journal before dispatch, without scoring partial data."""
+    r.require(registration is not None, "Missing registration")
+    _inspect(attempts, registration, archived=False, prefix=True)
+
+
+def _inspect(attempts, registration, *, archived, prefix):
     r.require(not archived or registration is None, "The superseded plan cannot be scored")
     scheduled = list(schedule(archived))
     tasks = candidates(archived)
+    if prefix:
+        scheduled = scheduled[:len(attempts)]
     r.require(len(attempts) == len(scheduled), "Every first attempt or pending slot is required")
     counts = {e: Counter() for e in PINS}
     last = None
@@ -173,7 +203,8 @@ def classify(attempts, registration=None, *, archived=False):
         for key in ("review_sha256", "rehearsal_sha256"):
             r.require(len({check[key] for check in registration["reviews"]}) == 10, "Repeated evidence")
     for expected, item in zip(scheduled, attempts, strict=True):
-        r.require(type(item.get("case")) is int and all(item.get(k) == v for k, v in expected.items()),
+        r.require(isinstance(item, dict) and type(item.get("case")) is int
+                  and all(item.get(k) == v for k, v in expected.items()),
                   "Duplicated, reordered or different task")
         e = expected["engine"]
         if registration is None:
@@ -181,7 +212,7 @@ def classify(attempts, registration=None, *, archived=False):
                       "An unregistered plan cannot claim outcomes")
             counts[e]["untested"] += 1
             continue
-        r.fields(item, [*expected, "registration", "start", "finish", "observation", "metrics"])
+        r.fields(item, [*expected, "registration", "start", "finish", "observation", "inputs", "metrics"])
         r.require(item["registration"] == r.digest(registration), "Different registration")
         begin, end = timepoint(item["start"]), timepoint(item["finish"])
         case = expected["case"]
@@ -190,6 +221,9 @@ def classify(attempts, registration=None, *, archived=False):
         visit[case] = last = end
         outcome = r.outcome("scripted", tasks[case - 1], item["observation"])
         r.require((end - begin).total_seconds() <= 80 or outcome == "timeout", "Deadline exceeded")
+        fingerprint, outcome = input_identity(item, outcome)
+        if fingerprint and inputs.setdefault(case, fingerprint) != fingerprint:
+            withheld.add("different_inputs")
         state = {"pass": "correct", "denied": "unavailable", "unavailable": "unavailable",
                  "partial": "partial"}.get(outcome, "failed")
         counts[e][state] += 1
@@ -199,10 +233,9 @@ def classify(attempts, registration=None, *, archived=False):
         if not metrics(item, (end - begin).total_seconds()):
             withheld.add("incomplete_measurements")
         else:
-            sample = item["metrics"]
-            if inputs.setdefault(case, sample["input_sha256"]) != sample["input_sha256"]:
-                withheld.add("different_inputs")
-            measured[e].append(sample)
+            measured[e].append(item["metrics"])
+    if prefix:
+        return
     rows = []
     for engine, (label, version, _) in PINS.items():
         totals = {k: counts[engine][k] for k in ("correct", "partial", "failed", "unavailable", "untested")}
@@ -222,7 +255,8 @@ def classify(attempts, registration=None, *, archived=False):
 
 
 def derive(folder):
-    raw = (folder / "raw.jsonl").read_bytes()
+    with (folder / "raw.jsonl").open("rb") as stream:
+        raw = stream.read(r.BOUND + 1)
     r.require(len(raw) <= r.BOUND, "Oversize evidence")
     records = [json.loads(line, object_pairs_hook=r.unique) for line in raw.splitlines()]
     registration = folder / "registration.json"
@@ -239,7 +273,8 @@ def derive(folder):
 
 def verify(folder):
     result = derive(folder)
-    r.require(result == r.read(folder / "report.json"), "Pilot report differs from first attempts")
+    r.require(r.digest(result) == r.digest(r.read(folder / "report.json")),
+              "Pilot report differs from first attempts")
     return result
 
 

@@ -89,6 +89,7 @@ python -B scripts/check_install_reports.py
 python -B scripts/test_install_reports.py -v
 python -B scripts/test_prepare_registry.py -v
 python -B benchmarks/compat/test_launch_pilot.py -v
+python -B benchmarks/compat/test_pilot_journal.py -v
 python -B benchmarks/compat/test_lightpanda_control.py -v
 python -B benchmarks/compat/launch_pilot.py --practice
 python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot
@@ -142,7 +143,8 @@ dependency instructions in each report.
    All 30 pilot slots remain untested. A networked, isolated Linux host,
    independent site and task reviews and a Lightpanda worker with equivalent
    request policy, same-response control and quiet-window checks are needed.
-   Preserve denied visits, misses and interruptions. Keep the practice run
+   Use the [first-attempt journal](results/launch/pilot/#recording-a-first-attempt)
+   to retain denied visits, misses and interruptions. Keep the practice run
    and the frozen studies separate.
 3. Verify registry ownership before requesting any upload. The five
    published GitHub wheels failed strict Twine metadata validation.
