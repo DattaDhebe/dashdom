@@ -3,7 +3,7 @@
 import argparse
 import asyncio
 from datetime import datetime, timezone
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
@@ -18,6 +18,54 @@ from check_endurance import number, require, unique
 import soak
 
 STATIC_PHASES = ("open", "snapshot", "revisit", "close", "reopen", "release")
+NAVIGATIONS = ("open", "revisit", "reopen")
+ACTIVE_SCHEMA = "dashdom-active-apis-scale-v1"
+READY_SELECTOR = "output#ready"
+READY_TIMEOUT_MS = 5000
+
+# Install the original lifecycle script only after observing the cancelled
+# socket, UTC date formatting, and the per-session IndexedDB transaction.
+ACTIVE_GUARD = """
+const w=new WebSocket('/cancelled');
+let closed=false;
+w.onclose=e=>{closed=e instanceof CloseEvent && e.code===1006;};
+w.close();
+const formatter = new Intl.DateTimeFormat("en-GB",{timeZone:"UTC"});
+const clock=formatter.format(new Date(0));
+const request = indexedDB.open('markers',1);
+request.onupgradeneeded=()=>{
+  let items=request.result.createObjectStore('items');
+  if ('@phase'==='open')items.put('@owner',1);
+};
+request.onsuccess=()=>{
+  let db=request.result;
+  const tx=db.transaction('items'), read=tx.objectStore('items').get(1);
+  tx.oncomplete=()=>{
+    db.close();
+    if(!closed || clock!=='01/01/1970' || read.result !== ('@phase'==='reopen'?undefined:'@owner')) {
+        document.querySelector('output').textContent='unexpected';
+        return;
+    }
+    @continuation
+    document.querySelector('output').id='ready';
+  };
+};
+"""
+
+
+def active_page(phase, who):
+    before, script = soak.page(phase, who).split("<script>")
+    body, after = script.split("</script>")
+    guard = ACTIVE_GUARD.replace("@phase", phase).replace("@owner", who)
+    return before + "<script>" + guard.replace("@continuation", body) + "</script>" + after
+
+
+def fixture_digest(n):
+    digest = sha256()
+    for phase in NAVIGATIONS:
+        for slot in range(n):
+            digest.update(active_page(phase, soak.owner(1, slot)).encode())
+    return digest.hexdigest()
 
 
 def phases(javascript):
@@ -32,6 +80,8 @@ def options(argv=None):
     parser.add_argument("--sessions", type=int, default=4)
     parser.add_argument("--javascript", action="store_true",
                         help="use a live script and check each tab's own state with a button click")
+    parser.add_argument("--active-apis", action="store_true",
+                        help="also require IndexedDB, WebSocket cancellation and Intl with --javascript")
     parser.add_argument("--tabs-per-worker", type=int, default=25)
     parser.add_argument("--max-rss-mib", type=int, default=512)
     parser.add_argument("--timeout-seconds", type=int, default=30)
@@ -39,6 +89,8 @@ def options(argv=None):
     mode.add_argument("--run", action="store_true", help="launch the planned trial")
     mode.add_argument("--check", type=Path, help="verify a saved summary without launching workers")
     args = parser.parse_args(argv)
+    if args.active_apis and not args.javascript:
+        parser.error("--active-apis requires --javascript")
     if args.sha256 is not None and (not args.check or not re.fullmatch("[0-9a-f]{64}", args.sha256)):
         parser.error("--sha256 requires --check and a lowercase SHA-256 digest")
     if not (1 <= args.sessions <= 500 and 1 <= args.tabs_per_worker <= 25
@@ -58,10 +110,15 @@ def plan(args):
     n, size = args.sessions, args.tabs_per_worker
     layout = [min(size, n - offset) for offset in range(0, n, size)]
     schema = "dashdom-scripted-scale-v1" if args.javascript else "dashdom-static-scale-v1"
-    return dict(schema=schema, executable_sha256=args.sha256 or digest(args.dashdom),
-                origin="loopback", javascript=args.javascript, sessions=n, processes=len(layout),
-                sessions_per_worker=layout, expected_gets=n * 3, expected_tool_calls=n * len(phases(args.javascript)),
-                rss_limit_mib=args.max_rss_mib, timeout_seconds=args.timeout_seconds)
+    result = dict(schema=schema, executable_sha256=args.sha256 or digest(args.dashdom),
+                  origin="loopback", javascript=args.javascript, sessions=n, processes=len(layout),
+                  sessions_per_worker=layout, expected_gets=n * 3, expected_tool_calls=n * len(phases(args.javascript)),
+                  rss_limit_mib=args.max_rss_mib, timeout_seconds=args.timeout_seconds)
+    if args.active_apis:
+        result.update(schema=ACTIVE_SCHEMA, fixture_sha256=fixture_digest(n),
+                      ready_selector=READY_SELECTOR, ready_timeout_ms=READY_TIMEOUT_MS)
+        result["expected_tool_calls"] += n * len(NAVIGATIONS)
+    return result
 
 
 def verify(report, expected):
@@ -85,6 +142,15 @@ def verify(report, expected):
     require(set(report["checks"]) == set(steps), "Incorrect phases")
     for phase in steps:
         number(report["checks"][phase], n, n)
+    if expected["schema"] == ACTIVE_SCHEMA:
+        calls = expected["expected_tool_calls"]
+        number(report["tool_calls"], calls, calls)
+        require(set(report["ready_waits"]) == set(NAVIGATIONS), "Incorrect readiness phases")
+        for phase in NAVIGATIONS:
+            number(report["ready_waits"][phase], n, n)
+        require("failure" not in report, "Active API failure")
+    else:
+        require("ready_waits" not in report, "Unexpected readiness phases")
     memory = report["sampled_worker_rss_bytes"]
     require(set(memory) == {"startup", "peak", "samples", "unavailable", *steps}, "Incorrect memory phases")
     number(memory["unavailable"], 0, 0)
@@ -94,27 +160,57 @@ def verify(report, expected):
             "Inconsistent memory samples")
 
 
-async def batch(worker, site, phase, checks, javascript):
+class ActiveAPIError(ValueError):
+    def __init__(self, tool, details):
+        super().__init__("Active API check failed")
+        self.failure = dict(operation=tool, **details)
+
+
+async def exchange(worker, site, phase, javascript, active, wait=False):
     pending = {}
     for slot in worker.slots:
         who, session = soak.owner(1, slot), f"tab-{slot}"
-        if phase == "snapshot":
+        if wait:
+            tool, arguments = "dashdom_wait", dict(selector=READY_SELECTOR, timeout_ms=READY_TIMEOUT_MS)
+        elif phase == "snapshot":
             tool, arguments = "dashdom_snapshot", {}
         else:
             tool, arguments = soak.operation(phase, site.origin, who)
             if tool == "dashdom_navigate":
                 arguments["javascript"] = javascript
         key = worker.send("tools/call", dict(name=tool, arguments=dict(arguments, session_id=session)))
+        if active is not None:
+            active["tool_calls"] += 1
         pending[key] = who, session
     await worker.proc.stdin.drain()
     while pending:
         reply = await worker.receive()
         who, session = pending.pop(reply["id"])
         result = reply.get("result", {})
-        require("error" not in reply and not result.get("isError"), "MCP failure")
-        value = result["structuredContent"]
+        if "error" in reply or result.get("isError"):
+            if active is not None:
+                raise ActiveAPIError(tool, soak.failure(reply))
+            raise ValueError("MCP failure")
+        yield who, session, result["structuredContent"]
+
+
+async def batch(worker, site, phase, checks, javascript, active=None):
+    wait = active is not None and phase in NAVIGATIONS
+    if wait:
+        # Dispatch all navigations on this worker before issuing any waits.
+        # The document text may still be empty when navigation returns.
+        async for who, _, value in exchange(worker, site, phase, javascript, active):
+            if value.get("url") != f"{site.origin}/{phase}/{who}" or value.get("status") != 200:
+                raise ActiveAPIError("dashdom_navigate", dict(reason="state"))
+    async for who, session, value in exchange(worker, site, phase, javascript, active, wait):
+        if wait:
+            active["ready_waits"][phase] += 1
         if javascript or phase in ("close", "release"):
-            require(soak.valid(value, phase, site.origin, who, session), "Incorrect session state")
+            if not soak.valid(value, phase, site.origin, who, session):
+                if active is not None:
+                    tool = "dashdom_wait" if wait else soak.operation(phase, site.origin, who)[0]
+                    raise ActiveAPIError(tool, dict(reason="state"))
+                raise ValueError("Incorrect session state")
         else:
             route = "open" if phase == "snapshot" else phase
             require(value["url"] == f"{site.origin}/{route}/{who}" and value["status"] == 200
@@ -123,13 +219,15 @@ async def batch(worker, site, phase, checks, javascript):
 
 
 async def run(args, expected):
-    workers, site, server = [], soak.Site(), None
+    workers, site, server = [], soak.Site(active_page if args.active_apis else None), None
     site.begin(1, args.sessions)
     steps = phases(args.javascript)
     report = dict(expected, status="failed", phase="startup", checks=dict.fromkeys(steps, 0),
                   started_utc=datetime.now(timezone.utc).isoformat(), system=platform.system(),
                   architecture=platform.machine(), verified_live_sessions=0,
                   sampled_worker_rss_bytes=dict(samples=0, unavailable=0))
+    if args.active_apis:
+        report.update(tool_calls=0, ready_waits=dict.fromkeys(NAVIGATIONS, 0))
     start = monotonic()
     try:
         async with asyncio.timeout(args.timeout_seconds):
@@ -159,7 +257,8 @@ async def run(args, expected):
                 # have been checked by snapshot or by running their handlers.
                 async with asyncio.TaskGroup() as group:
                     for worker in workers:
-                        group.create_task(batch(worker, site, phase, report["checks"], args.javascript))
+                        group.create_task(batch(worker, site, phase, report["checks"], args.javascript,
+                                                report if args.active_apis else None))
                 soak.memory(workers, report, phase, args.max_rss_mib)
                 require(not site.invalid, "Unexpected request")
                 if phase == "open":
@@ -171,6 +270,8 @@ async def run(args, expected):
         while isinstance(exc, ExceptionGroup):
             exc = exc.exceptions[0]
         report["reason"] = type(exc).__name__
+        if isinstance(exc, ActiveAPIError):
+            report["failure"] = exc.failure
     finally:
         report["trial_ms"] = soak.millis(start)
         site.gate.set()

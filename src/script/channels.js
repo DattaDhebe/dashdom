@@ -1,5 +1,5 @@
 // Page-local channels. No script, event target or byte view crosses a realm.
-({EventTarget, DOMException, enqueue, cancelTask, refusal, message, Blob,
+({EventTarget, DOMException, enqueue, cancelTask, refusal, message, blobType,
   typedName, typedFields, dataFields, bufferLength, detachBuffer}) => {
     const ports = new WeakMap(), token = {};
     const maxQueue = 128;
@@ -106,6 +106,7 @@
             if (copies.has(item)) return copies.get(item);
             if (ports.has(item)) invalid();
             let out;
+            const Blob = blobType();
             if (item instanceof ArrayBuffer) return buffer(item);
             if (ArrayBuffer.isView(item)) {
                 const name = typedName.call(item);
@@ -120,7 +121,7 @@
             } else if (item instanceof RegExp) {
                 charge(item.source.length);
                 out = new RegExp(item.source, item.flags);
-            } else if (item instanceof Blob) {
+            } else if (Blob && item instanceof Blob) {
                 out = Blob.prototype.slice.call(item, 0, item.size, item.type);
             } else if (item instanceof Map) {
                 out = new Map();

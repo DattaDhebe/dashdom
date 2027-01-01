@@ -1,7 +1,6 @@
 // One bounded header list per object. Only the network layer decides
 // which response fields are exposed to the realm.
-refusal => {
-    "use strict";
+(refusal, {WeakMap, Symbol, define}) => {
     const lists = new WeakMap();
     function state(owner) {
         const list = lists.get(owner);
@@ -139,7 +138,7 @@ refusal => {
             for (const [name, value] of iterate(state(this), 2)) fn.call(thisArg, value, name, this);
         }
     }
-    Object.defineProperty(Headers.prototype, Symbol.iterator,
+    define(Headers.prototype, Symbol.iterator,
         {value:Headers.prototype.entries, configurable:true, writable:true});
 
     function local(init, type) {

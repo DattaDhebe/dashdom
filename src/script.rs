@@ -1012,7 +1012,7 @@ impl PageLoop {
 
 struct Installer {
     web: Vec<u8>,
-    deferred: [(&'static str, Vec<u8>); 5],
+    deferred: [(&'static str, Vec<u8>); 6],
 }
 
 // Compile the bundled modules under the same limits. The short-lived
@@ -1037,12 +1037,6 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
             "const installMedia = ",
             include_str!("script/media.js"),
             ";\n",
-            "const makeBlobs = ",
-            include_str!("script/blob.js"),
-            ";\n",
-            "const makeHeaders = ",
-            include_str!("script/headers.js"),
-            ";\n",
             "const makeTraversal = ",
             include_str!("script/traversal.js"),
             ";\n",
@@ -1064,6 +1058,20 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Installer> {
         Ok(Installer {
             web: compile("dashdom:web", source)?,
             deferred: [
+                (
+                    "loadRequests",
+                    compile(
+                        "dashdom:requests",
+                        concat!(
+                            "const makeBlobs = ",
+                            include_str!("script/blob.js"),
+                            ";\nconst makeHeaders = ",
+                            include_str!("script/headers.js"),
+                            ";\nexport default ",
+                            include_str!("script/requests.js")
+                        ),
+                    )?,
+                ),
                 (
                     "loadRanges",
                     compile(
@@ -1391,8 +1399,9 @@ mod tests {
     }
 
     #[test]
-    fn deferred_storage_socket_and_date_modules_load_separately() {
+    fn deferred_browser_modules_load_separately() {
         for (loader, name) in [
+            ("loadRequests", "Requests"),
             ("loadIndexedDB", "IndexedDB"),
             ("loadWebSocket", "WebSocket"),
             ("loadDateTime", "DateTimeFormat"),
@@ -1418,13 +1427,15 @@ mod tests {
             let log: String = ctx.eval(r#"
                 const loads = [];
                 testHost.now = () => 0;
-                for (const key of ["loadIndexedDB", "loadWebSocket", "loadDateTime", "loadChannels", "loadRanges"]) {
+                for (const key of ["loadIndexedDB", "loadWebSocket", "loadDateTime", "loadChannels", "loadRanges", "loadRequests"]) {
                     const load = testHost[key];
                     testHost[key] = () => { loads.push(key); return load(); };
                 }
                 testCore(testHost, testLocation, "en-US", true, false);
                 Object.keys(globalThis);
                 Object.getOwnPropertyNames(Intl);
+                if (Object.getOwnPropertyDescriptor(globalThis, "fetch").value !== fetch)
+                    throw Error("expected a normal fetch function");
                 loads.push("ready");
                 void IDBRequest; void indexedDB; void IDBDatabase;
                 loads.push("database");
@@ -1433,10 +1444,20 @@ mod tests {
                 new Date(NaN).toLocaleString(); void Intl.DateTimeFormat;
                 loads.push("date");
                 void MessagePort; void MessageChannel;
+                structuredClone({a:1});
                 void Range; void Selection;
+                loads.push("other");
+                const iterate = Array.prototype[Symbol.iterator];
+                try {
+                    Array.prototype[Symbol.iterator] = () => { throw Error("page iterator called"); };
+                    if (XMLHttpRequest.DONE !== 4 || EventSource.CLOSED !== 2)
+                        throw Error("missing constants");
+                } finally { Array.prototype[Symbol.iterator] = iterate; }
+                void Response; void fetch; void Headers; void Blob; void XMLHttpRequest;
+                void ReadableStream; void ReadableStreamDefaultReader; void EventSource; void Worker;
                 loads.join(",")
             "#).unwrap();
-            assert_eq!(log, "ready,loadIndexedDB,database,loadWebSocket,socket,loadDateTime,date,loadChannels,loadRanges");
+            assert_eq!(log, "ready,loadIndexedDB,database,loadWebSocket,socket,loadDateTime,date,loadChannels,loadRanges,other,loadRequests");
         });
     }
 

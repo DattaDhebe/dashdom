@@ -1,12 +1,8 @@
 // Private to a document. Streams and consumers never receive a stored
 // byte view. Only the checked worker loader can snapshot script bytes.
-({host, origin, stream, decode, inputBytes, bufferLength, typedFields, Headers, refusal, DOMException}) => {
-    const Bytes = Uint8Array, isView = ArrayBuffer.isView;
+({host, origin, stream, decode, inputBytes, bufferLength, typedFields, Headers, refusal, DOMException},
+    {Bytes, isView, WeakMap, Map, Symbol, setBytes:set, mapGet, mapSet, mapDelete}) => {
     const blobs = new WeakMap(), urls = new Map();
-    const set = Function.prototype.call.bind(Bytes.prototype.set);
-    const lookupURL = Map.prototype.get.bind(urls);
-    const registerURL = Map.prototype.set.bind(urls);
-    const removeURL = Map.prototype.delete.bind(urls);
     const limit = 8 * 1024 * 1024;
     function quota() {
         return refusal(new DOMException("Blob limit exceeded", "QuotaExceededError"));
@@ -120,20 +116,20 @@
         const item = data(blob);
         if (urls.size >= 128) throw quota();
         const url = "blob:" + origin + "/" + host.blobId();
-        registerURL(url, item);
+        mapSet(urls, url, item);
         return url;
     }
     function revoke(url) {
         // Unknown and previously revoked URLs are harmless.
-        removeURL(url);
+        mapDelete(urls, url);
     }
     function stageWorker(id, url) {
-        const item = lookupURL(url);
+        const item = mapGet(urls, url);
         return host.stageWorker(id, url, item?.type ?? "", item?.bytes ?? null);
     }
     function invalid() { return refusal(new TypeError("object URL unavailable")); }
     function lookup(url, method, fields) {
-        const item = lookupURL(url);
+        const item = mapGet(urls, url);
         if (method !== "GET" || !host.blobAllowed || !item) throw invalid();
         const range = fields == null ? null : new Headers(fields).get("range");
         const headers = [["content-type", item.type]];

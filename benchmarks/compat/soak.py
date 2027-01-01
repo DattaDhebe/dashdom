@@ -86,7 +86,8 @@ def page(phase, who):
 
 
 class Site:
-    def __init__(self):
+    def __init__(self, page_builder=None):
+        self.page_builder = page_builder
         self.handlers = set()
         self.requests = self.peak = 0
         self.invalid = Counter()
@@ -133,7 +134,8 @@ class Site:
                     finally:
                         self.pending -= 1
                 step = "response"
-                body = ("<!doctype html><body>" + page(phase, who)).encode()
+                render = self.page_builder or page
+                body = ("<!doctype html><body>" + render(phase, who)).encode()
                 cookie = f"Set-Cookie: owner={who}; Path=/\r\n" if phase == "open" else ""
                 writer.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                               f"Content-Length: {len(body)}\r\n{cookie}Connection: close\r\n\r\n").encode() + body)

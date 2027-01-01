@@ -17,6 +17,13 @@ const DATA: &str = concat!(
 );
 
 async fn run(script: &str, requests: &'static [&'static str]) -> Value {
+    let mut client = Client::start(true);
+    let actual = visit(&mut client, script, requests).await;
+    client.finish();
+    actual
+}
+
+async fn visit(client: &mut Client, script: &str, requests: &'static [&'static str]) -> Value {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let html = format!(
@@ -59,7 +66,6 @@ async fn run(script: &str, requests: &'static [&'static str]) -> Value {
                 .unwrap();
         }
     });
-    let mut client = Client::start(true);
     client.call("dashdom_navigate", json!({"url":url}));
     client.call(
         "dashdom_wait",
@@ -69,7 +75,6 @@ async fn run(script: &str, requests: &'static [&'static str]) -> Value {
         "dashdom_extract",
         json!({"selector":"#done","text_only":true}),
     );
-    client.finish();
     let actual: Value = serde_json::from_str(output["texts"][0].as_str().unwrap()).unwrap();
     assert!(actual.get("error").is_none(), "{actual}");
     tokio::time::timeout(super::DEADLINE, server)
@@ -77,6 +82,104 @@ async fn run(script: &str, requests: &'static [&'static str]) -> Value {
         .unwrap()
         .unwrap();
     actual
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fetch_keeps_page_overrides_and_uses_its_own_response_types() {
+    let actual = run(
+        r#"
+        const names = ["fetch", "Headers", "Response", "ReadableStream",
+            "ReadableStreamDefaultReader", "XMLHttpRequest"];
+        const visible = names.every(name => {
+            const d = Object.getOwnPropertyDescriptor(window, name);
+            return d?.configurable && d.enumerable;
+        });
+        const replacement = function PageType() {};
+        window.Response = replacement;
+        window.XMLHttpRequest = replacement;
+        delete window.Headers;
+        delete window.ReadableStream;
+        const response = await fetch("/data"), copy = response.clone();
+        const reader = copy.body.getReader(), chunk = await reader.read();
+        return {
+            visible,
+            replaced: Response === replacement && XMLHttpRequest === replacement,
+            deleted: !("Headers" in window) && !("ReadableStream" in window),
+            internal: response.constructor !== replacement && response.constructor === copy.constructor,
+            reader: reader instanceof ReadableStreamDefaultReader,
+            data: [response.headers.get("content-type"), new TextDecoder().decode(chunk.value), await response.text()]
+        };
+        "#,
+        &["/data"],
+    )
+    .await;
+    assert_eq!(
+        actual,
+        json!({
+            "visible":true, "replaced":true, "deleted":true, "internal":true, "reader":true,
+            "data":["text/plain", "Hello!", "Hello!"]
+        })
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn first_request_reads_in_a_promise_preserve_order_and_identity() {
+    let actual = run(
+        r#"
+        const order = [];
+        const first = Promise.resolve().then(() => {
+            order.push("enter");
+            const {parse, stringify} = JSON;
+            let calls = 0;
+            JSON.parse = (...args) => { calls++; return parse(...args); };
+            JSON.stringify = (...args) => { calls++; return stringify(...args); };
+            const types = [XMLHttpRequest, Response, Headers, ReadableStream, fetch];
+            JSON.parse = parse;
+            JSON.stringify = stringify;
+            const xhr = new XMLHttpRequest(), response = Response.json({value:42});
+            order.push("leave");
+            return {types, xhr, response, calls:() => calls};
+        });
+        queueMicrotask(() => order.push("next"));
+        const {types, xhr, response, calls} = await first;
+        const data = await response.json();
+        order.push("done");
+        const current = [XMLHttpRequest, Response, Headers, ReadableStream, fetch];
+        return [order, calls(), types.every((type, i) => type === current[i]),
+            xhr instanceof XMLHttpRequest && xhr.readyState === XMLHttpRequest.UNSENT,
+            response instanceof Response && response.headers instanceof Headers &&
+                response.body instanceof ReadableStream, data.value];
+        "#,
+        &[],
+    )
+    .await;
+    assert_eq!(
+        actual,
+        json!([["enter", "leave", "next", "done"], 0, true, true, true, 42])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_functions_and_prototypes_are_fresh_on_navigation() {
+    let mut client = Client::start(true);
+    for _ in 0..2 {
+        let actual = visit(
+            &mut client,
+            r#"
+            const targets = [fetch, Response.prototype, Headers.prototype,
+                ReadableStream.prototype, XMLHttpRequest.prototype];
+            const fresh = targets.every(target => !("pageMarker" in target));
+            for (const target of targets) target.pageMarker = 1;
+            const response = new Response("test");
+            return [fresh, fetch.pageMarker, response.pageMarker, response.headers.pageMarker,
+                response.body.pageMarker, new XMLHttpRequest().pageMarker];
+            "#,
+            &[],
+        )
+        .await;
+        assert_eq!(actual, json!([true, 1, 1, 1, 1, 1]));
+    }
+    client.finish();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
