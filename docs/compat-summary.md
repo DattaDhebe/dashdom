@@ -6,7 +6,7 @@ These historical runs used different builds and tasks. The broader 90% website t
 
 The [v1.0.0 static replay](results/v1.0.0/first.json) obtained 74 of 100 pages. All four engines passed the same 63 original checks and 73 reviewed checks. Both counts keep unavailable pages in the denominator. JavaScript was disabled.
 
-All six DashDOM runs fetched separate responses for the same 100 sites. Each HTML control used the response from its own scripted read.
+Each DashDOM run fetched fresh responses for the same 100 sites. Each HTML control used the response from its own scripted read.
 
 | Build and policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |
 | --- | ---: | ---: | ---: | ---: |

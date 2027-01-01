@@ -36,15 +36,17 @@ class ReportTests(unittest.TestCase):
             self.assertEqual((row["selected"], row["clean"], row["partial"]), (100, clean, partial))
             self.assertEqual(row["clean_only_after_scripts"], 0)
         self.assertEqual(result["scripted"]["ac42533"]["controls"], 86)
-        self.assertEqual(tuple(result["scripted"]), ("strict", "recover", "ac42533", "988061b"))
+        self.assertEqual(tuple(study[0] for study in compat.PUBLIC_RUNS.values()),
+                         tuple(compat.check_read_dashboard.RUNS))
         for name, row in result["scripted"].items():
             key, policy, _ = compat.PUBLIC_RUNS[name]
             self.assertEqual(row["version"], compat.check_read_dashboard.RUNS[key].version)
             self.assertEqual(row["policy"], policy)
-        latest = result["scripted"]["988061b"]
-        self.assertEqual((latest["controls"], latest["clean"], latest["partial"],
-                          latest["clean_only_after_scripts"], latest["selected"]),
-                         (86, 16, 48, 0, 100))
+        for key, counts in {"988061b": (86, 16, 48), "256471c": (84, 18, 45),
+                            "bbfa588": (82, 16, 43)}.items():
+            row = result["scripted"][key]
+            self.assertEqual((row["controls"], row["clean"], row["partial"]), counts)
+            self.assertEqual((row["clean_only_after_scripts"], row["selected"]), (0, 100))
         self.assertEqual(result["local"]["definition"]["shared"], 4)
         self.assertEqual(result["local"]["interactions"]["shared"], 57)
         self.assertEqual(result["local"]["encoding"]["shared"], 17)
@@ -103,6 +105,7 @@ class ReportTests(unittest.TestCase):
         text = compat.markdown(report)
         self.assertIn("116/117", text)
         self.assertIn("[v2.0.1 recovery](results/web-reads/988061b.json)", text)
+        self.assertIn("[Development bbfa588](results/web-reads/bbfa588.json)", text)
         self.assertIn("wider diagnostics", text)
         self.assertIn("Chrome and Edge differed", text)
         self.assertIn("90% website target remains unverified", text)

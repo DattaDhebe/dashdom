@@ -67,6 +67,8 @@ PUBLIC_RUNS = {
     "recover": ("recovery", "recover", "v1.0.0 recovery"),
     "ac42533": ("ac42533", "recover", "v2 preview recovery"),
     "988061b": ("988061b", "recover", "v2.0.1 recovery"),
+    **{name: (name, run.policy, f"Development {name}")
+       for name, run in check_read_dashboard.RUNS.items() if run.development},
 }
 
 
@@ -194,7 +196,7 @@ def markdown(data):
         f"{audit['selected']} pages. All four engines passed the same {audit['original']['shared']} "
         f"original checks and {audit['reviewed']['shared']} reviewed checks. Both counts keep unavailable "
         "pages in the denominator. JavaScript was disabled.", "",
-        "All four DashDOM runs fetched separate responses for the same 100 sites. "
+        "Each DashDOM run fetched fresh responses for the same 100 sites. "
         "Each HTML control used the response from its own scripted read.", "",
         "| Build and policy | HTML controls | Clean matches | Partial matches | Clean matches absent from HTML |",
         "| --- | ---: | ---: | ---: | ---: |",
