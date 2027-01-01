@@ -1,6 +1,6 @@
 // Keep locale records private to this realm. Only a tag and primitive
 // override values cross into the bounded, data-only ICU4X operation.
-(invoke, stringify) => {
+(invoke, stringify, language) => {
     "use strict";
     const records = new WeakMap();
     const define = Object.defineProperty;
@@ -93,5 +93,6 @@
     define(intl, Symbol.toStringTag, {value:"Intl", configurable:true});
     define(intl, "getCanonicalLocales", {enumerable:false});
     define(intl, "Locale", {value:Locale, writable:true, configurable:true});
+    installDateTime(intl, invoke, resolve, language);
     define(globalThis, "Intl", {value:intl, writable:true, configurable:true});
 }

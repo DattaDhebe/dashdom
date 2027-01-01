@@ -7,6 +7,7 @@ mod import_map;
 mod indexed;
 mod locale;
 mod modules;
+mod time_zone;
 mod worker;
 pub(crate) use modules::{ClassicElement, Kind, Source, SourceIssue};
 
@@ -243,6 +244,36 @@ impl State {
         self.read_activity(|dom, _| f(dom))
     }
 
+    fn fail(&self, error: String) {
+        let mut failure = self.error.lock().unwrap();
+        if failure.is_none() {
+            *failure = Some(error);
+            self.changed.notify_waiters();
+        }
+    }
+
+    fn run_turn<T>(
+        &self,
+        revision: Option<u64>,
+        run: impl FnOnce(&mut Activity) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut activity = self.turn.lock().unwrap();
+        // Queued actions can go stale while a timer changes the document.
+        if revision.is_some_and(|v| v != self.dom.lock().unwrap().revision) {
+            return Err(BrowserError::UnknownRevision.to_string());
+        }
+        let result = run(&mut activity);
+        // A callback can set a readiness marker and then fail. Publish the
+        // failure before unlocking, even if VM teardown takes a long time.
+        // An action error goes only to the caller and leaves the page usable.
+        match &result {
+            Ok(_) => self.changed.notify_waiters(),
+            Err(error) if revision.is_none() => self.fail(error.clone()),
+            Err(_) => {}
+        }
+        result
+    }
+
     /// Read inside State::read to sample at the same turn boundary as the DOM.
     pub(crate) fn console_snapshot(&self) -> Value {
         json!(&*self.console.lock().unwrap())
@@ -417,8 +448,8 @@ impl Script {
                     token,
                 };
                 if let Err(error) = page.run(handle, sources, ready) {
-                    *state.error.lock().unwrap() = Some(error);
-                    state.changed.notify_waiters();
+                    // Also cover failures outside a JavaScript turn.
+                    state.fail(error);
                 }
             })
             .map_err(|_| BrowserError::Script("could not start page worker".into()))?;
@@ -575,26 +606,15 @@ impl PageLoop {
                 pending: Vec::new(),
             };
             let mut activated = false;
-            let mut turn = |delivery: Delivery,
-                            initial: Vec<Source>,
-                            tasks: &mut JoinSet<Delivery>,
-                            callbacks: &mut Callbacks,
-                            revision: Option<u64>| {
+            let mut apply = |delivery: Delivery,
+                             initial: Vec<Source>,
+                             tasks: &mut JoinSet<Delivery>,
+                             callbacks: &mut Callbacks,
+                             lazy: Option<bool>,
+                             activity: &mut Activity| {
                 let event = &delivery.event;
-                // Static dependencies of lazy modules may need I/O. Compile
-                // them before locking the document for evaluation.
-                let lazy = (event["type"] == "module").then(|| {
+                if let Some(linked) = lazy {
                     let name = event["name"].as_str().unwrap_or_default();
-                    deadline.set(Instant::now() + TURN_BUDGET);
-                    (name, modules.prepare(&ctx, name))
-                });
-                let mut activity = self.state.turn.lock().unwrap();
-                // A timer may have changed the name, state or uniqueness of a
-                // previously resolved control while the action was queued.
-                if revision.is_some_and(|v| v != self.state.dom.lock().unwrap().revision) {
-                    return Err(BrowserError::UnknownRevision.to_string());
-                }
-                if let Some((name, linked)) = lazy {
                     if !linked {
                         self.network.observation_rejected();
                     }
@@ -768,10 +788,25 @@ impl PageLoop {
                     }
                 }
                 activity.scheduled = !tasks.is_empty() || callbacks.len() != 0;
-                self.state.changed.notify_waiters();
                 Ok(ActionResult {
                     navigation: result.navigation,
                     popup: result.popup,
+                })
+            };
+            let mut turn = |delivery: Delivery,
+                            initial: Vec<Source>,
+                            tasks: &mut JoinSet<Delivery>,
+                            callbacks: &mut Callbacks,
+                            revision: Option<u64>| {
+                // Static dependencies of lazy modules may need I/O. Compile
+                // them before locking the document for evaluation.
+                let lazy = (delivery.event["type"] == "module").then(|| {
+                    let name = delivery.event["name"].as_str().unwrap_or_default();
+                    deadline.set(Instant::now() + TURN_BUDGET);
+                    modules.prepare(&ctx, name)
+                });
+                self.state.run_turn(revision, |activity| {
+                    apply(delivery, initial, tasks, callbacks, lazy, activity)
                 })
             };
             let first = turn(
@@ -878,6 +913,8 @@ impl PageLoop {
             move |op: String, index: i32, key: String, value: String| {
                 let result = match op.as_str() {
                     "locale" => locale::access(index, &key, &value),
+                    "timeZone" => time_zone::access(&key, &value),
+                    "datePattern" => Ok(locale::date_pattern(&key)),
                     "idbLoad" | "idbCommit" | "idbDelete" => stores
                         .lock()
                         .unwrap()
@@ -965,6 +1002,9 @@ fn compile_installer(stop: CancellationToken) -> rquickjs::Result<Vec<u8>> {
         let source = concat!(
             "const makeCopyRecord = ",
             include_str!("script/copy_record.js"),
+            ";\n",
+            "const installDateTime = ",
+            include_str!("script/date_time.js"),
             ";\n",
             "const installLocale = ",
             include_str!("script/locale.js"),
@@ -1258,6 +1298,35 @@ impl Task {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_callback_cannot_publish_its_readiness_marker() {
+        let url = Url::parse("https://example.org/").unwrap();
+        let dom = Dom::new(url, 200, "<button>Wait</button>", 1).unwrap();
+        let button = dom.resolve_control("button", "Wait", false).unwrap() as i32;
+        let revision = dom.revision;
+        let state = State::new(dom);
+        let done = crate::document::selector("#done").unwrap();
+
+        let action = state.run_turn(Some(revision), |_| Err::<(), _>("action failed".into()));
+        assert_eq!(action.unwrap_err(), "action failed");
+        assert!(!state.read(|dom| dom.matches(&done, None)).unwrap());
+
+        let callback = state.run_turn(None, |_| {
+            state
+                .dom
+                .lock()
+                .unwrap()
+                .call("set", button, "id", "done")?;
+            Err::<(), _>("callback failed".into())
+        });
+        assert_eq!(callback.unwrap_err(), "callback failed");
+        // Read at the first turn boundary, before the worker exit handler.
+        assert!(matches!(
+            state.read_activity(|dom, _| dom.matches(&done, None)),
+            Err(BrowserError::Script(message)) if message == "callback failed"
+        ));
+    }
 
     #[tokio::test]
     async fn queued_button_resolves_once_on_the_current_route() {

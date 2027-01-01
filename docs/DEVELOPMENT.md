@@ -173,6 +173,8 @@ python -B scripts/check_spa_builds.py target/release/dashdom --build
 python -B scripts/check_angular_http.py target/release/dashdom
 python -B scripts/check_lit.py target/release/dashdom target/framework-lab
 python -B scripts/check_blob_reads.py target/release/dashdom
+python -B scripts/check_date_reads.py target/release/dashdom
+python -B scripts/check_locale_matrix.py target/release/dashdom
 ```
 
 The [React and Vue check](../scripts/check_frameworks.py) tests mount,
@@ -182,6 +184,17 @@ test a client-side update and history change. All four apps check event
 order, a failed dynamic import and successful recovery. They return
 a failure when an app fails to mount or navigate. The [Preact fixture](../scripts/check_preact.py)
 also covers lazy imports. Each is a small app, with no graphical rendering.
+
+The [date checks](../scripts/check_date_reads.py) test a UTC control,
+a daylight saving transition, Tokyo dates and a click that changes the
+displayed zone. Use the same browser flags as the binary checks below.
+The [locale matrix](../scripts/check_locale_matrix.py) uses full-ICU
+Node.js to compare strings and parts from real page scripts. The
+reference uses Node 24.22.3, ICU 78.3 and CLDR 48.0. Run
+`node scripts/generate_date_patterns.mjs --check` with that version
+to verify the checked-in patterns. Omit `--check` to regenerate.
+Keep the [CLDR license](../src/script/CLDR-LICENSE.txt) with the data.
+Normal builds and the installed browser require no Node.js runtime.
 
 The [binary read checks](results/blob-reads/) use a local server and
 require no npm packages. They compare the same timetable in text and

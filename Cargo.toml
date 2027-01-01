@@ -14,6 +14,9 @@ include = [
     "/src/web.js",
     "/src/script/blob.js",
     "/src/script/copy_record.js",
+    "/src/script/date_time.js",
+    "/src/script/date_patterns.tsv",
+    "/src/script/CLDR-LICENSE.txt",
     "/src/script/dialog.js",
     "/src/script/headers.js",
     "/src/script/indexed.js",
@@ -64,6 +67,7 @@ encoding_rs = "0.8"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 html5ever = "0.39"
 icu_locale = "2.4"
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 once_cell = "1"
 reqwest = { version = "0.12", default-features = false, features = ["cookies", "rustls-tls", "stream"] }
 rquickjs = { version = "0.15", features = ["array-buffer", "loader"] }

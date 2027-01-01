@@ -1660,9 +1660,40 @@ tags may lack likely-subtag mappings or differ across ICU versions.
 The parser accepts two- and three-letter language subtags. The limits
 are 255 ASCII characters per input or canonical identifier and 256
 array-like positions per call. Unsupported or over-limit tags raise `RangeError`.
-Use feature checks for individual APIs. Date, number and list formatting,
-language-sensitive comparison, segmentation, locale week information and
-the full set of locale options remain outside this subset.
+Number and list formatting, language-sensitive comparison, segmentation,
+locale week information and the full set of locale options remain outside
+this subset.
+
+### Localized dates and times
+
+Use `Intl.DateTimeFormat` with or without `new`. The bound `format`
+function returns a string. Use `formatToParts()` to read individual fields
+without splitting a localized string on punctuation.
+
+```js
+const clock = Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", hour: "2-digit", minute: "2-digit"
+});
+clock.format(Date.UTC(2026, 6, 1, 7, 25)); // "08:25"
+clock.format(Date.UTC(2026, 0, 1, 7, 25)); // "07:25"
+```
+
+`Date.prototype.toLocaleString`, `toLocaleDateString` and
+`toLocaleTimeString` share this formatter. The default zone is UTC.
+Specify a named IANA zone to apply daylight saving at the instant being
+formatted or a fixed numeric offset such as `+05:30`. Unknown zones
+throw `RangeError`. Named zones have a narrower date range than
+JavaScript's `Date` (roughly years −9999 through 9999).
+
+The [ECMA-402 date formatter](https://tc39.es/ecma402/#datetimeformat-objects)
+subset supports Gregorian fields, styles, hour cycles and up to three
+fractional second digits. It matches 28 regional patterns, then falls
+back by language, page preference and finally `en-US`. Check
+`Intl.DateTimeFormat.supportedLocalesOf()` for language support and
+`resolvedOptions()` for the selected settings. Field widths, uncommon
+combinations and localized zone names can differ from a full ICU
+implementation. Most zone labels fall back to a localized GMT offset.
+Other calendars, flexible day periods and range formatting are unsupported.
 
 ### IndexedDB in a browser session
 

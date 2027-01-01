@@ -484,6 +484,27 @@ parses identifiers and calls ICU4X using compiled locale data. This path
 requires no network service or machine locale files. It operates on the
 supplied tags and leaves the session's request language unchanged.
 
+### Date and time formatting
+
+The [page formatter](../src/script/date_time.js) caches only the requested
+locale records in each realm. Rust selects a row of the embedded
+[Gregorian patterns](../src/script/date_patterns.tsv). A named zone
+uses [Jiff's bundled time zone database](https://docs.rs/jiff/latest/jiff/tz/struct.TimeZoneDatabase.html#method.bundled)
+to [look up the offset](../src/script/time_zone.rs) for each instant.
+The formatter never reads the host's zone settings or a page-supplied path.
+
+```mermaid
+flowchart LR
+    A[Locale and options] --> B[Gregorian pattern]
+    C[Date in UTC] --> D{Time zone}
+    D -->|Named| E[IANA rules at this instant]
+    D -->|UTC or fixed| F[Local date fields]
+    E --> F
+    B --> G[Ordered parts]
+    F --> G
+    G --> H[Formatted text]
+```
+
 ### WebSocket text messages
 
 The [socket task](../src/network/web_socket.rs) checks the original

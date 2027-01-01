@@ -1,4 +1,4 @@
-//! Locale identifiers only. ICU4X uses baked CLDR data, independent of the
+//! Locale identifiers and date patterns use baked CLDR data, independent of the
 //! machine's language settings and without filesystem or network lookups.
 use icu_locale::{
     extensions::unicode::{Key, Value as Keyword},
@@ -93,6 +93,22 @@ pub(super) fn access(mode: i32, tag: &str, options: &str) -> Result<Value, Strin
         result[key.as_str()] = Value::String(value.to_string());
     }
     Ok(result)
+}
+
+/// Look up one bundled CLDR record. The first row per language is its
+/// regional default. Never treat a language tag as a resource path.
+pub(super) fn date_pattern(tag: &str) -> Value {
+    if tag.is_empty() || tag.len() > LIMIT {
+        return Value::Null;
+    }
+    for row in include_str!("date_patterns.tsv").lines() {
+        if let Some((name, data)) = row.split_once('\t') {
+            if name == tag || name.split_once('-').is_some_and(|(lang, _)| lang == tag) {
+                return Value::String(data.to_owned());
+            }
+        }
+    }
+    Value::Null
 }
 
 #[cfg(test)]

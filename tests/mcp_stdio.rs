@@ -11,6 +11,8 @@ mod content;
 mod cors;
 #[path = "mcp_stdio/custom_elements.rs"]
 mod custom_elements;
+#[path = "mcp_stdio/date_time.rs"]
+mod date_time;
 #[path = "mcp_stdio/dialog.rs"]
 mod dialog;
 #[path = "mcp_stdio/dom_traversal.rs"]

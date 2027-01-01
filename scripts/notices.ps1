@@ -17,6 +17,9 @@ $report = [Text.StringBuilder]::new()
 [void]$report.AppendLine("Dashdom third-party notices for $Target")
 [void]$report.AppendLine('Locked crates, including build dependencies. The numbers identify exact texts below.')
 [void]$report.AppendLine('The source links provide the corresponding crate archives.')
+[void]$report.AppendLine()
+[void]$report.AppendLine("Gregorian date patterns and names derived from Unicode CLDR 48 via ICU 78.3")
+[void]$report.AppendLine([IO.File]::ReadAllText((Join-Path $PSScriptRoot '../src/script/CLDR-LICENSE.txt')))
 foreach ($pkg in $packages) {
     $name = $pkg.name
     $version = $pkg.version
