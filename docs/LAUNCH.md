@@ -24,7 +24,7 @@ has a separate workflow trigger. No release, tag or deployment was requested.
   component fixture passed 4/20 on the release and 20/20 on the development
   package in both Python and Node. The original matrix remains 116/117.
   The bridge still refuses to disclose a protected attribute.
-* Against `88cc799`, [development MCP response bytes](results/launch/callbacks/)
+* Against `88cc799`, [development MCP response bytes](results/launch/window-ids/)
   fell 53.80% and 53.83% in the two 40-block trials. Each side returned
   800 correct answers per trial. Byte counts do not measure model tokens,
   billing or elapsed time.
@@ -49,7 +49,8 @@ before interpreting results.
 | Binary | Source | Executable SHA-256 |
 | --- | --- | --- |
 | Stable Windows MSVC | `48b2e6520eba4cff2086258fd8ef36a97d53e4e4` | `2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739` |
-| Development Windows GNU | `642782c` | `12c02607142412e63c27d27bd00bca6924da068cba25858a94b0576e66ff2804` |
+| Development Windows GNU | `6f7a1ef` | `4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897` |
+| Earlier Windows GNU | `642782c` | `12c02607142412e63c27d27bd00bca6924da068cba25858a94b0576e66ff2804` |
 | Earlier Windows GNU | `8d0d28e` | `e843421f86c03cabc8675fe36c70303b247169ab6b81eaf2fb3af6cf19bb14c6` |
 | Earlier Windows GNU | `1527729` | `c769cb05a6c62193e19e6cacb04cb52656ea7a8d2c074d9610d1bb61f1716c6a` |
 
@@ -72,9 +73,9 @@ python -B scripts/check_home.py --dashdom $env:DASHDOM_TEST_BIN
 python -B integrations/dashdom/test_needs_javascript.py --dashdom $env:DASHDOM_TEST_BIN --development
 ```
 
-The [local run](results/launch/callbacks/) passed formatting, Clippy,
-702 Rust tests, two documentation tests, the CLI/MCP checks and 15
-scripted comparison tests. Stable v2.1.1 passed 14 of these checks and
+The [local run](results/launch/window-ids/) passed formatting, Clippy,
+705 Rust tests, two documentation tests, the CLI/MCP checks and 16
+scripted comparison tests. Stable v2.1.1 passed 15 of these checks and
 skipped one development-only test. [Legacy
 clients](results/launch/playwright/legacy.json) exercise 22 schemas and 11
 requests. The [URL suite](results/launch/playwright/url.json) covers 987
@@ -99,6 +100,7 @@ python -B benchmarks/compat/test_pilot_journal.py -v
 python -B benchmarks/compat/test_lightpanda_control.py -v
 python -B benchmarks/compat/test_pilot_lp_source.py -v
 python -B benchmarks/compat/test_pilot_examples.py -v
+python -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot-control/counter.jsonl
 python -B benchmarks/compat/test_preflight_scripted.py -v
 python -B benchmarks/compat/pilot_lp_source.py --check docs/results/launch/pilot-control/selenium.jsonl
 python -B benchmarks/compat/launch_pilot.py --practice
@@ -115,6 +117,8 @@ python -B scripts/measure_replies.py --replay docs/results/launch/imports/compac
 python -B integrations/cdp/matrix/results.py docs/results/launch/imports/matrix.json --require-target
 python -B scripts/measure_replies.py --replay docs/results/launch/callbacks/compact
 python -B integrations/cdp/matrix/results.py docs/results/launch/callbacks/matrix.json --require-target
+python -B scripts/measure_replies.py --replay docs/results/launch/window-ids/compact
+python -B integrations/cdp/matrix/results.py docs/results/launch/window-ids/matrix.json --require-target
 python -B integrations/cdp/matrix/render.py --check
 python -B integrations/cdp/test_shadow.py --replay
 python -B scripts/evidence_dashboard.py --check
@@ -141,7 +145,7 @@ dependency instructions in each report.
 | Script dependency and preview | [Read-only examples and draft for #7573](../integrations/dashdom/) · [Preview regression](TRAIN_RESULT.md) · [Windows walkthrough](WINDOWS_TRAIN.md) |
 | Package checks | [Registry dry runs and post-install checks](results/launch/packages/) · [Bridge ZIP and both clients](results/launch/playwright/#package-for-a-clean-consumer) |
 | Agent integrations | [Hermes and LangChain](../integrations/frameworks/SCRIPTED.md) · [agent-browser operations and gaps](../integrations/frameworks/AGENT_BROWSER.md) |
-| Performance | [Three-engine Linux procedure](results/launch/protocol-three/) · [20-task paired rerun](results/launch/compact/) · [Callback build replay](results/launch/callbacks/) |
+| Performance | [Three-engine Linux procedure](results/launch/protocol-three/) · [20-task paired rerun](results/launch/compact/) · [Window ID build replay](results/launch/window-ids/) |
 | Dashboard and feedback | [Regeneration](EVIDENCE.md) · [Starter issues for review](STARTER_ISSUES.md) |
 
 ## Hosted verification
@@ -159,7 +163,9 @@ passed all six platform jobs. Windows ARM64 was a build check. Only the
 five platforms in the installation report have v2.1.1 native downloads.
 The [CI rerun](https://github.com/DattaDhebe/dashdom/actions/runs/53206960638)
 and [install rerun](https://github.com/DattaDhebe/dashdom/actions/runs/53206960572)
-on `70928cf` also passed. These runs predate the callback changes.
+on `70928cf` also passed. The [next CI run](https://github.com/DattaDhebe/dashdom/actions/runs/53210130931)
+passed all six platform jobs on `fb9a9c1`, including the callback
+regression. The [window ID fix](results/launch/window-ids/) came later.
 
 ## Evidence still needed
 

@@ -1,0 +1,38 @@
+{
+  "source_sha256": "cd1b6b2b4cac21bf36b8e9d490ade5bfe4527e215fb8395fdf222d8ba7ad80e5",
+  "selector": "body #spanTarget:not(title)",
+  "platform": "Windows x64",
+  "workers": [
+    {
+      "sha256": "2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739",
+      "before": [
+        ""
+      ],
+      "after": [
+        ""
+      ],
+      "issues": {
+        "blocked_sources": 0,
+        "failed_sources": 0,
+        "exceptions": 0
+      },
+      "mcp_outcome": "absent_in_both"
+    },
+    {
+      "sha256": "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897",
+      "before": [
+        ""
+      ],
+      "after": [
+        "0"
+      ],
+      "issues": {
+        "blocked_sources": 0,
+        "failed_sources": 0,
+        "exceptions": 0
+      },
+      "mcp_outcome": "observed_only_after_scripts"
+    }
+  ],
+  "public_corpus_credit": 0
+}

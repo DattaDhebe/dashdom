@@ -60,10 +60,10 @@ conditions.
   all 20. The earlier Chrome matrix uses the UTC archive date because
   its JSON omits a timestamp. Dates for the additional cases refer to
   the fixture study.
-- **Local replies.** The [import](results/launch/imports/) and
-  [callback](results/launch/callbacks/) builds each have two Windows x64
-  trials with 20 tasks in 40 paired blocks. Use the baseline from the
-  same date as the development build. Each side has
+- **Local replies.** The [import](results/launch/imports/),
+  [callback](results/launch/callbacks/) and [window ID](results/launch/window-ids/)
+  builds each have two Windows x64 trials with 20 tasks in 40 paired
+  blocks. Each baseline row names the build it was paired with. Each side has
   800 measured task executions. The table compares complete response
   bytes against the fixed baseline within each trial. A byte count alone
   cannot establish a change in tokens, cost or elapsed time.
