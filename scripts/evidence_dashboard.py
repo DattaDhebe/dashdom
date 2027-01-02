@@ -42,6 +42,8 @@ RECHECKS = (
     ("imports", "8d0d28e", DEV_DATE, IMPORTS, "study"),
     ("callbacks", "642782c", "2027-01-02", CALLBACKS, "study_ist"),
     ("window-ids", "6f7a1ef", "2027-01-02", WINDOW_IDS, "study_ist"),
+    ("background-reads", "a24e164", "2027-01-02",
+     "caa48bef4c5a19642a4c90036f57ec7fdc4aa4ed94ac5a48a22412ae402fdcaa", "study_ist"),
 )
 START = "b5a7aed7d394b1870bae9d2a94f2529af33d7a137e322796d0b56a1916ba906b"
 CHROME = "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
