@@ -113,6 +113,43 @@ All five platform tags passed `twine check --strict` in a simulated
 also check that staging preserves the wheel bytes. These fixtures test
 packaging only. Native installs still need verification for each release.
 
+## Install the reviewed candidates in a disposable project
+
+The [consumer check](../../../../scripts/check_registry_consumer.py) uses
+two original GitHub wheels and two npm archives for the running platform.
+It checks the release hashes before rebuilding the v2.1.1 review wheel,
+then checks the resulting bytes against [the candidate record](candidates.json).
+An exact digest mismatch stops the test before installation.
+
+Use Python 3.11+ with venv and pip, Node 20+ and npm. Run from the
+repository root. For an offline rerun, reuse the four original files in
+`target/review-inputs` and skip the download command. The optional
+download uses curl against fixed GitHub release URLs. Choose a new folder
+for a fresh download.
+
+```sh
+python -B scripts/test_registry_consumer.py -v
+python -B scripts/check_registry_consumer.py --download target/review-inputs
+python -B scripts/check_registry_consumer.py --verify target/review-inputs
+```
+
+The verification step uses two isolated projects. One installs the
+reviewed pair directly. The other starts with v2.1.0, verifies both
+workers and upgrades in place. Both check the CLI version, the npm
+command, each native executable's SHA-256 and both MCP profiles through
+the installed Python and Node clients. The pages run on loopback.
+Both projects uninstall the packages and check for leftover commands,
+modules and package metadata. No registry account is required.
+
+On Windows x64, Python 3.13.11 with `--uv` pointing to uv 0.14.0
+passed both paths on 2 January 2027 using the cached GitHub files.
+The [CI workflow](../../../../.github/workflows/ci.yml) runs the five
+native consumer checks with pip on pushes to `codex/launch-native-check`.
+Each successful job prints `DASHDOM_CANDIDATE_OK` followed by JSON
+containing the platform, versions, three digests and check results.
+These are local review packages. No candidate receives the original
+wheel's attestation or gets uploaded to a registry.
+
 ## npm archive replay
 
 On 2 January 2027, the [npm builder](../../../../scripts/package_npm.py)

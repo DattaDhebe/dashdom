@@ -35,14 +35,15 @@ def record_digest(data):
     return "sha256=" + urlsafe_b64encode(sha256(data).digest()).rstrip(b"=").decode()
 
 
-def python_candidate(wheel, path):
+def python_candidate(wheel, path, *, version=None):
     """Copy verified wheels intact. Only v2.1.1 needs an unsigned metadata repair."""
-    record = f"{DIST}.dist-info/RECORD"
-    metadata = f"{DIST}.dist-info/METADATA"
+    version = VERSION if version is None else version
+    record = f"dashdom-{version}.dist-info/RECORD"
+    metadata = f"dashdom-{version}.dist-info/METADATA"
     header, separator, text = wheel.read(metadata).partition(b"\n\n")
     require(separator and text.strip(), "Missing wheel description")
     types = BytesParser().parsebytes(header).get_all("Description-Content-Type", [])
-    if types or VERSION != "2.1.1":
+    if types or version != "2.1.1":
         require(types == ["text/plain"], "Expected exactly one text/plain wheel description type")
         with open(wheel.filename, "rb") as source, path.open("xb") as output:
             shutil.copyfileobj(source, output)
