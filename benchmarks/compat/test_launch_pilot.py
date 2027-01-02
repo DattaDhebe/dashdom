@@ -25,7 +25,8 @@ def trial():
     for task in tasks:
         registration["reviews"].append(dict(task_sha256=p.r.digest(task),
                                             review_sha256=p.r.digest(["review", task]),
-                                            rehearsal_sha256=p.r.digest(["practice", task])))
+                                            rehearsal_sha256=p.r.digest(["practice", task]),
+                                            rehearsal_finished=(now - timedelta(seconds=60)).isoformat()))
     rows = []
     for key in p.schedule():
         task = tasks[key["case"] - 1]
@@ -178,6 +179,24 @@ class Pilot(unittest.TestCase):
                 p.validate_prefix(rows[:1], marker)
             with self.assertRaisesRegex(ValueError, "Attempt is in the future"):
                 p.classify(rows, marker)
+
+    def test_rehearsal_to_first_visit_obeys_each_origins_delay(self):
+        marker, rows = trial()
+        # Only case 2 needs a further 20 seconds. Case 1 can start now.
+        start = p.timepoint(rows[0]["start"])
+        for seconds, expected in ((-40, None), (-39, "pacing"), (1, "after registration")):
+            marker["reviews"][1]["rehearsal_finished"] = (start + timedelta(seconds=seconds)).isoformat()
+            for row in rows:
+                row["registration"] = p.r.digest(marker)
+            if expected:
+                if seconds < 0:
+                    p.validate_prefix(rows[:1], marker)
+                with self.assertRaisesRegex(ValueError, expected):
+                    p.validate_prefix(rows[:2], marker)
+                with self.assertRaisesRegex(ValueError, expected):
+                    p.classify(rows, marker)
+            else:
+                self.assertIn("cold", p.classify(rows, marker))
 
     def test_rss_sample_count_bounded_by_measured_wall_time(self):
         marker, rows = trial()
@@ -369,11 +388,14 @@ class Pilot(unittest.TestCase):
                                         control="Synthetic control", request_basis="Test input")
                 path.write_text(json.dumps(review), encoding="utf8")
                 sealed = p.review_tasks.record(notes, path)
-                for attempt in fixture["attempts"]:
+                for index, attempt in enumerate(fixture["attempts"]):
+                    start = datetime(2026, 12, i, tzinfo=timezone.utc) + timedelta(seconds=index * 80)
+                    attempt.update(started=start.isoformat(), finished=(start + timedelta(seconds=20)).isoformat())
                     attempt["observation"] = attempts[i - 1]["observation"]
                 fixture["task_sha256"] = p.r.digest(row)
                 p.write(runs / f"{i:02}.json", fixture)
             checked = p.qualify(notes, runs)
+            self.assertEqual(checked[-1]["rehearsal_finished"], fixture["attempts"][-1]["finished"])
             self.assertEqual([x["task_sha256"] for x in checked],
                              [p.r.digest(row) for row in p.candidates()])
             # A valid seal for a revised question cannot qualify the original.

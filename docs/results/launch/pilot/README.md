@@ -170,6 +170,15 @@ prove the identity of a machine or the bytes a worker observed.
 The isolated collector must use the checked executables, enforce the
 request rules and stop the worker within the deadline.
 
+Registration records the UTC finish of each site's final rehearsal as
+`rehearsal_finished` alongside its digest. The rehearsal must finish
+before or at registration. The first start on that site must be at least
+60 seconds later than that finish, even after restarting the journal.
+A start just before the boundary leaves the slot unused. The same check
+applies to replayed results. Successful rehearsals must fit the 80-second
+deadline and allow at least two seconds for each document and secondary
+GET plus 300 ms of quiet. Denials can be immediate. Keep failed reports.
+
 Immediately finish the slot from that collector with a private JSON
 object containing exactly `ticket`, an `observation` in the
 [roster schema](../../../../benchmarks/compat/ROSTER.md#first-attempt-evidence),
