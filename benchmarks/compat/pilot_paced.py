@@ -34,11 +34,12 @@ class Fixture(reference.RequestPolicy):
     def __init__(self, case, deadline):
         self.case, self.deadline = case, deadline
         self.gaps, self.responses, self.denials = [], [], 0
-        row = dict(id="fixture.invalid", url=ORIGIN + "/page", language="en")
         self.previous = time.monotonic_ns()  # The rules are already in memory.
         # Allow one attempted GET in the denial case so the robots decision
         # is exercised. The denied resource must never reach load().
-        super().__init__(row, 200, "text/plain", RULES, limit=int(case in ("external", "denied")))
+        row = dict(id="fixture.invalid", url=ORIGIN + "/page", language="en", documents=1,
+                   subrequests=int(case in ("external", "denied")))
+        super().__init__(row, 200, "text/plain", RULES)
 
     def load(self, path, kind):
         start = time.monotonic_ns()

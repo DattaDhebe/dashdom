@@ -149,6 +149,50 @@ class Collector(unittest.TestCase):
                                       ([SECRET] * 100, answer, "partial"), ([], ["x" * 1000], "partial")):
             self.assertEqual(c.observation(row, before, after, 200, 1, 2), {"result": reason})
 
+    def test_all_frozen_legacy_limits_stay_unchanged(self):
+        for row in self.cohorts["legacy"]:
+            with self.subTest(site=row["id"]):
+                self.assertEqual(c.native_options(row), c.live.OPTIONS)
+                self.assertEqual(ref.request_limit(row), 8)
+
+    def test_scripted_request_caps_apply_before_each_browser_read(self):
+        original = list(c.live.OPTIONS)
+        for limit in (0, 1, 6, 8):
+            row = dict(self.scripted, documents=1, subrequests=limit)
+            with self.subTest(limit=limit), patch.object(c.live, "command", return_value=Mock(returncode=1)) as run, \
+                    patch.object(ref.collect, "resolve", return_value="192.0.2.1"), \
+                    patch.object(ref.collect, "get", return_value=(404, "", b"")), \
+                    patch.object(ref, "request", return_value={"headers": {"content-type": "text/html"}}) as get, \
+                    patch.object(ref.time, "sleep") as wait:
+                c.native("browser", "1.5.0", row)
+                args = run.call_args.args[1]
+                for option, value in (("--max-pages", "1"), ("--max-subrequests", str(limit))):
+                    self.assertEqual(args.count(option), 1)
+                    self.assertEqual(args[args.index(option) + 1], value)
+                broker = ref.Transport(row)
+                item = dict(url="https://" + row["id"] + "/app.js", method="GET", resource="script")
+                for _ in range(limit):
+                    broker.resource(item)
+                with self.assertRaisesRegex(ValueError, "budget"):
+                    broker.resource(item)
+                self.assertEqual(get.call_count, 1 + limit)
+                self.assertEqual(wait.call_count, 1 + limit)
+        self.assertEqual(c.live.OPTIONS, original)
+
+    def test_invalid_scripted_budget_stops_before_worker_or_dns(self):
+        with patch.object(c.live, "command") as run, patch.object(ref.collect, "resolve") as resolve:
+            for change in (dict(documents=0), dict(documents=True), dict(subrequests=-1),
+                           dict(subrequests=9), dict(subrequests=False), dict(subrequests=1.0),
+                           dict(contains="legacy")):
+                row = dict(self.scripted, **change)
+                with self.subTest(change=change):
+                    with self.assertRaises(ValueError):
+                        c.native("browser", "1.5.0", row)
+                    with self.assertRaises(ValueError):
+                        ref.Transport(row)
+            run.assert_not_called()
+            resolve.assert_not_called()
+
     def test_scripted_class_target_requires_real_scripts_and_exact_result(self):
         row = dict(self.scripted, target_css="div.quote:nth-child(4) small.author")
         del row["target_id"]
@@ -317,7 +361,8 @@ class Collector(unittest.TestCase):
 
     def test_offline_policy_paces_document_and_each_allowed_kind_before_delivery(self):
         events = []
-        row = dict(id="fixture.invalid", language="en", url="https://fixture.invalid/page")
+        row = dict(id="fixture.invalid", language="en", url="https://fixture.invalid/page",
+                   documents=1, subrequests=3)
         rules = b"User-agent: *\nCrawl-delay: 2.5\nDisallow: /blocked\n"
 
         class Fixture(ref.RequestPolicy):
@@ -350,7 +395,7 @@ class Collector(unittest.TestCase):
         action = dict(self.scripted, button="Show", documents=1, subrequests=2)
         with patch.object(ref.RequestPolicy, "load", return_value={"headers": {"content-type": "text/html"}}) as load, \
                 patch.object(ref.time, "sleep") as wait:
-            for row, maximum in ((self.scripted, 8), (action, 2)):
+            for row, maximum in ((self.scripted, 2), (action, 2), (self.row, 8)):
                 for invalid in (maximum + 1, True, 1.0, -1):
                     with self.subTest(limit=invalid), self.assertRaises(ValueError):
                         ref.RequestPolicy(row, 404, "", b"", limit=invalid)

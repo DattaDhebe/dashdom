@@ -71,6 +71,16 @@ def number(value, limit):
     return value
 
 
+def request_budget(row):
+    """Use the original ceilings only for the frozen substring tasks."""
+    if "contains" in row:
+        require(not {"after", "button", "documents", "subrequests"}.intersection(row), "Mixed task types")
+        return 3, 8
+    documents = number(row.get("documents"), 3)
+    require(documents >= 1, "Missing document request")
+    return documents, number(row.get("subrequests"), 8)
+
+
 def legacy():
     rows = live.plan()
     require(live.PLAN_SHA256 == live.digest(rows) == LEGACY and len(rows) == 100,
@@ -182,8 +192,7 @@ def candidate(row, cohort):
     string(row["group"], r"[a-z][a-z0-9-]{1,39}")
     target_selector(row)
     string(row["after"])
-    require(number(row["documents"], 3) >= 1, "Missing document request")
-    number(row["subrequests"], 8)
+    request_budget(row)
     if cohort == "interaction":
         string(row["button"])
         if row["before"] is not None:

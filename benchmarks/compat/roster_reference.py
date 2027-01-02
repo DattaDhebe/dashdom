@@ -66,10 +66,10 @@ def request(host, address, path, language, *, script=False):
 
 
 def request_limit(row):
-    if "button" not in row:
-        return 8
-    r.require(r.number(row["documents"], 3) == 1, "Interaction requires one document")
-    return r.number(row["subrequests"], 8)
+    documents, subrequests = r.request_budget(row)
+    if "button" in row:
+        r.require(documents == 1, "Interaction requires one document")
+    return subrequests
 
 
 class RequestPolicy:
@@ -124,7 +124,7 @@ class RequestPolicy:
 
 class Transport(RequestPolicy):
     def __init__(self, row):
-        request_limit(row)  # Reject invalid interaction plans before DNS or robots.
+        request_limit(row)  # Reject invalid request counts before DNS or robots.
         host, language = row["id"], row["language"]
         self.address = collect.resolve(host)
         robots = collect.get(host, self.address, "/robots.txt", language, collect.ROBOTS_LIMIT)

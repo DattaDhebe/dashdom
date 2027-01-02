@@ -320,6 +320,7 @@ jobs:
           python -B integrations/cdp/matrix/results.py docs/results/scheduled-callbacks/playwright.json --require-target
           python -B benchmarks/compat/test_seven_day.py --dashdom target/release/dashdom --version "$(target/release/dashdom --version | cut -d' ' -f2)" -v
           python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/test_scripted_budget.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
