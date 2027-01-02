@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dashdom-reader",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Read public HTML pages without JavaScript or sign-in. Requires Node.js 20+ and system tar for setup.",
   "author": {
     "name": "Datta Dhebe",
@@ -17,7 +17,7 @@
       "interface": {
         "displayName": "DashDOM Reader",
         "shortDescription": "Read articles, search text and compare rows in HTML tables.",
-        "longDescription": "Open public URLs, read headings and source links, find phrases or extract table rows with column labels. Each read loads fresh HTML without page scripts or a saved session. The local server requires Node.js 20+. If needed, it downloads and verifies DashDOM v2.1.1 on the first read and uses system tar to unpack it into your user cache.",
+        "longDescription": "Open public URLs, read headings and source links, find phrases or extract table rows with column labels. Each read loads fresh HTML without page scripts or a saved session. The local server requires Node.js 20+. If needed, it downloads and verifies DashDOM v2.2.0 on the first read and uses system tar to unpack it into your user cache.",
         "developerName": "Datta Dhebe",
         "brandColor": "#0B6159",
         "defaultPrompt": ["Open https://example.com/ and tell me the page title and where its links lead."]

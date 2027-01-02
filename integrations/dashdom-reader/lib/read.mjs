@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline';
 
-export const readerVersion = '2.1.1';
+export const readerVersion = '2.2.0';
 
 export const tool = {
   name: 'dashdom_read',
