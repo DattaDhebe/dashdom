@@ -3,7 +3,7 @@
 import argparse
 from collections import Counter
 import csv
-from datetime import date
+from datetime import date, datetime, timedelta
 from hashlib import sha256
 from html import escape
 import json
@@ -24,6 +24,13 @@ from compat.protocol_smoke import unique_fields
 
 GITHUB = "https://github.com/DattaDhebe/dashdom/"
 COUNTS = ("correct", "partial", "failed", "unavailable", "untested")
+DATE_BASES = {
+    "start_utc": "Run start (UTC)",
+    "archive_utc": "Archive date (UTC)",
+    "study": "Study date",
+    "study_ist": "Study date (UTC+05:30)",
+    "plan": "Plan date",
+}
 WINDOWS = "Windows x64"
 DEV_DATE = "2027-01-01"  # See results/launch/{compact,playwright}/README.md.
 DEV = "3905adc43967d91170205f461a787dcdf7bf54dc068f27a7a11406df77ad4fbd"
@@ -32,9 +39,9 @@ CALLBACKS = "12c02607142412e63c27d27bd00bca6924da068cba25858a94b0576e66ff2804"
 WINDOW_IDS = "4df953a7b058b08ab58bceb1006484030af6bc05bcec048dd2a054db3f253897"
 IMPORTS = "e843421f86c03cabc8675fe36c70303b247169ab6b81eaf2fb3af6cf19bb14c6"
 RECHECKS = (
-    ("imports", "8d0d28e", DEV_DATE, IMPORTS),
-    ("callbacks", "642782c", "2027-01-02", CALLBACKS),
-    ("window-ids", "6f7a1ef", "2027-01-02", WINDOW_IDS),
+    ("imports", "8d0d28e", DEV_DATE, IMPORTS, "study"),
+    ("callbacks", "642782c", "2027-01-02", CALLBACKS, "study_ist"),
+    ("window-ids", "6f7a1ef", "2027-01-02", WINDOW_IDS, "study_ist"),
 )
 START = "b5a7aed7d394b1870bae9d2a94f2529af33d7a137e322796d0b56a1916ba906b"
 CHROME = "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521"
@@ -50,8 +57,14 @@ def read(name):
     return json.loads((DATA / name).read_bytes(), object_pairs_hook=unique_fields)
 
 
+def start_day(stamp):
+    started = datetime.fromisoformat(stamp)
+    require(started.utcoffset() == timedelta(0), "Expected a UTC run start")
+    return started.date().isoformat()
+
+
 def record(study, workload, version, channel, day, platform, total, correct, failed, raw, reproduce,
-           *, partial=0, unavailable=0, untested=0, engine="DashDOM", series=None, note="", binary=None):
+           *, date_basis, partial=0, unavailable=0, untested=0, engine="DashDOM", series=None, note="", binary=None):
     counts = (correct, partial, failed, unavailable, untested)
     require(all(type(value) is int and value >= 0 for value in (*counts, total))
             and total > 0 and sum(counts) == total, f"{workload}: incorrect denominator")
@@ -59,8 +72,9 @@ def record(study, workload, version, channel, day, platform, total, correct, fai
             and all(isinstance(v, str) and v.strip() for v in (workload, engine, version, platform)),
             f"{workload}: incomplete build information")
     require((DATA / raw).is_file(), f"missing download {raw}")
+    require(date_basis in DATE_BASES, f"{workload}: unknown date source")
     return dict(study=study, workload=workload, engine=engine, version=version, channel=channel,
-                date=day, platform=platform, total=total, **dict(zip(COUNTS, counts)), series=series,
+                date=day, date_basis=date_basis, platform=platform, total=total, **dict(zip(COUNTS, counts)), series=series,
                 raw="results/" + raw, reproduce=reproduce, note=note, binary_sha256=binary)
 
 
@@ -76,11 +90,11 @@ def web_rows():
         require(outcomes.keys() <= unavailable | failures | {"matched", "partial_match"}, "unknown site outcome")
         policy = "strict" if config.policy == "strict" else "wider recovery" if config.wider else "recovery"
         yield record("compatibility", "100 public sites", config.version.replace("dashdom ", "v") + " · "
-                     + config.commit[:7], "development", report["started"][:10], "Linux x64",
+                     + config.commit[:7], "development", start_day(report["started"]), "Linux x64",
                      report["summary"]["planned"], outcomes["matched"], sum(outcomes[k] for k in failures),
                      raw, GITHUB + "tree/main/benchmarks/compat#public-reads-with-javascript",
                      partial=outcomes["partial_match"], unavailable=sum(outcomes[k] for k in unavailable),
-                     series=policy, note=policy.capitalize(), binary=report["binary_sha256"])
+                     date_basis="start_utc", series=policy, note=policy.capitalize(), binary=report["binary_sha256"])
 
 
 def mcp_rows():
@@ -97,10 +111,10 @@ def mcp_rows():
         ("2.1.1", release["start"], release["sha256"], "mcp-reads/v2.1.1.json",
          [r["result"] for r in release["observations"]]),
     ):
-        yield record("compatibility", "Eight URLs via MCP", "v" + version, "release", stamp[:10], WINDOWS,
+        yield record("compatibility", "Eight URLs via MCP", "v" + version, "release", start_day(stamp), WINDOWS,
                      len(states), states.count("pass"), sum(state != "pass" for state in states), raw,
                      GITHUB + "tree/main/benchmarks/compat#public-mcp-read-checks",
-                     series="original answers", note="Two modes × four rounds", binary=digest)
+                     date_basis="start_utc", series="original answers", note="Two modes × four rounds", binary=digest)
 
 
 def playwright_rows():
@@ -112,22 +126,22 @@ def playwright_rows():
     release = "v2.1.1"
     native = read(release + "/packages.json")["executables"]["win32-x64"]
     # The locked matrix and the additional fixture have different operation lists.
-    for case, file, version, channel, day, digest in [
-        ("locked", f"release-windows/{release}/playwright.json", release, "release", "2026-12-31", native),
-        ("locked", "mixed-tabs/playwright.json", "86a9d63", "development", DEV_DATE, START),
-        ("locked", "launch/playwright/playwright.json", "75edc50", "development", DEV_DATE, DEV),
-        ("locked", "launch/verification/matrix.json", "1527729", "development", DEV_DATE, PROMISE),
-        *(("locked", f"launch/{folder}/matrix.json", commit, "development", day, digest)
-          for folder, commit, day, digest in RECHECKS),
-        ("locked", "playwright/chromium.json", "159.0.8154.112", "reference", "2026-12-29", CHROME),
-        ("roots", "launch/playwright/release.json", release, "release", DEV_DATE, native),
-        ("roots", "launch/playwright/before.json", "86a9d63", "development", DEV_DATE, START),
-        ("roots", "launch/playwright/after.json", "75edc50", "development", DEV_DATE, DEV),
-        ("roots", "launch/playwright/consumer.json", "75edc50 · ZIP", "development", DEV_DATE, DEV),
-        ("roots", "launch/verification/components.json", "1527729 · ZIP", "development", DEV_DATE, PROMISE),
-        *(("roots", f"launch/{folder}/components.json", commit + " · ZIP", "development", day, digest)
-          for folder, commit, day, digest in RECHECKS),
-        ("roots", "launch/playwright/chrome.json", "159.0.8154.112", "reference", DEV_DATE, CHROME),
+    for case, file, version, channel, day, digest, basis in [
+        ("locked", f"release-windows/{release}/playwright.json", release, "release", "2026-12-31", native, "archive_utc"),
+        ("locked", "mixed-tabs/playwright.json", "86a9d63", "development", DEV_DATE, START, "archive_utc"),
+        ("locked", "launch/playwright/playwright.json", "75edc50", "development", DEV_DATE, DEV, "study"),
+        ("locked", "launch/verification/matrix.json", "1527729", "development", DEV_DATE, PROMISE, "study"),
+        *(("locked", f"launch/{folder}/matrix.json", commit, "development", day, digest, basis)
+          for folder, commit, day, digest, basis in RECHECKS),
+        ("locked", "playwright/chromium.json", "159.0.8154.112", "reference", "2026-12-29", CHROME, "archive_utc"),
+        ("roots", "launch/playwright/release.json", release, "release", DEV_DATE, native, "study"),
+        ("roots", "launch/playwright/before.json", "86a9d63", "development", DEV_DATE, START, "study"),
+        ("roots", "launch/playwright/after.json", "75edc50", "development", DEV_DATE, DEV, "study"),
+        ("roots", "launch/playwright/consumer.json", "75edc50 · ZIP", "development", DEV_DATE, DEV, "study"),
+        ("roots", "launch/verification/components.json", "1527729 · ZIP", "development", DEV_DATE, PROMISE, "study"),
+        *(("roots", f"launch/{folder}/components.json", commit + " · ZIP", "development", day, digest, basis)
+          for folder, commit, day, digest, basis in RECHECKS),
+        ("roots", "launch/playwright/chrome.json", "159.0.8154.112", "reference", DEV_DATE, CHROME, "study"),
     ]:
         locked = case == "locked"
         chromium = channel == "reference"
@@ -135,7 +149,7 @@ def playwright_rows():
         require(report["binary_sha256"] == digest, "unexpected Playwright executable")
         total, passed = report["defined"], report["passed_in_both"]
         yield record("playwright", "Locked operations" if locked else "Open shadow roots", version, channel,
-                     day, WINDOWS, total, passed, total - passed, file, method,
+                     day, WINDOWS, total, passed, total - passed, file, method, date_basis=basis,
                      series=case if "ZIP" not in version and not chromium else None,
                      engine="Chrome" if chromium else "DashDOM", binary=digest,
                      note=("Archived · " if locked and chromium else "Two clients · ") + report["playwright"])
@@ -146,7 +160,7 @@ def compact_rows():
         yield from compact_trial_rows(*check)
 
 
-def compact_trial_rows(name, candidate, day, digest):
+def compact_trial_rows(name, candidate, day, digest, basis):
     folder = f"launch/{name}/compact/"
     # Both benchmark packages use a top-level module named run. Keep their imports separate.
     report = json.loads(subprocess.check_output(
@@ -163,7 +177,7 @@ def compact_trial_rows(name, candidate, day, digest):
                 note += f" · Paired with {candidate}"
             row = record("history", f'Local replies · trial {trial["trial"]}', version, "development",
                          day, WINDOWS, 800, result["tasks"], 0, folder + "raw.jsonl",
-                         GITHUB + "tree/main/docs/results/launch/" + name, note=note,
+                         GITHUB + "tree/main/docs/results/launch/" + name, date_basis=basis, note=note,
                          binary=report["binaries"][side]["sha256"])
             yield dict(row, measurements=result)
 
@@ -185,7 +199,7 @@ def paired_rows():
                          DEV_DATE, "Linux x64", measures["samples"], measures["successes"],
                          measures["samples"] - measures["successes"], folder + "paired/raw.jsonl",
                          GITHUB + "tree/main/docs/results/launch/paired-linux", engine=engine,
-                         note=note, binary=binary["sha256"])
+                         date_basis="study", note=note, binary=binary["sha256"])
             if report["accepted"]:
                 row.update(measurements=measures, median_ratio=trial["median_ratio"], ci95=trial["ci95"])
             yield row
@@ -215,10 +229,10 @@ def protocol_rows(*, earlier=False):
         counts = Counter(result["counts"])
         version = identity["version"].removeprefix("dashdom ").removeprefix("Chromium ")
         row = record("protocol", "Earlier local pair" if earlier else "Local scripted reads", version,
-                     "release" if engine == "dashdom" else "reference", schedule["started"][:10], "Linux x64",
+                     "release" if engine == "dashdom" else "reference", start_day(schedule["started"]), "Linux x64",
                      result["total"], counts["correct"], counts["miss"] + counts["timeout"] + counts["failed"],
                      raw, GITHUB + "tree/main/docs/results/" + folder, unavailable=counts["unavailable"],
-                     engine=name, binary=identity["sha256"], note=identity["protocol"] + " · VM")
+                     date_basis="start_utc", engine=name, binary=identity["sha256"], note=identity["protocol"] + " · VM")
         yield dict(row, measurements=result)
 
 
@@ -235,10 +249,11 @@ def worker_rows():
                      for item in report["checks"] if item["engine"] == key]
             matched = sum(c["actual"] == c["expected"] for c in cases)
             row = record("worker", "Offline decision checks", version,
-                         "release" if key == "dashdom" else "reference", report["started"][:10], "Linux x64",
+                         "release" if key == "dashdom" else "reference", start_day(report["started"]), "Linux x64",
                          len(cases), matched, len(cases) - matched, raw,
                          GITHUB + "tree/main/docs/results/" + folder + "#measuring-the-worker-separately",
-                         engine=engine, binary=digest, note=label + " · 1 positive and 3 negative controls")
+                         date_basis="start_utc", engine=engine, binary=digest,
+                         note=label + " · 1 positive and 3 negative controls")
             yield dict(row, decisions=cases, public_corpus_credit=0, timing_withheld=True,
                        started=report["started"], host_sha256=report["host_sha256"])
 
@@ -304,6 +319,7 @@ def pilot_builds(folder, entry, report):
         item = record("pilot", row["workload"], row["version"], row["channel"], row["date"],
                       row["platform"], row["total"], raw=folder + "raw.jsonl",
                       reproduce=GITHUB + "tree/main/docs/results/launch/pilot", engine=row["engine"],
+                      date_basis="start_utc" if entry else "plan",
                       **{key: row[key] for key in COUNTS}, note=note, binary=digest)
         if entry:
             item.update(entry, misses=[miss for miss in report["misses"] if miss["engine"] == engine],
@@ -406,7 +422,7 @@ def timing(row):
 
 
 def render_row(row):
-    attrs = " ".join(f'data-{field}="{escape(row[field])}"' for field in ("workload", "channel", "platform"))
+    attrs = " ".join(f'data-{field}="{escape(row[field])}"' for field in ("workload", "channel", "platform", "date_basis"))
     change = row["change"]
     delta = '—'
     if change:
@@ -418,7 +434,8 @@ def render_row(row):
     counts = "".join(f'<td data-label="{key.title()}">{row[key]}</td>' for key in ("total", *COUNTS))
     return (f'<tr {attrs}><th scope="row"><span class="{row["channel"]}">{row["channel"].title()}</span><br>'
             f'{escape(row["engine"])} {escape(row["version"])}'
-            f'<small>{row["date"]} · {escape(row["platform"])}</small></th>'
+            f'<small>{escape(row["platform"])}</small>'
+            f'<small>{row["date"]} · {DATE_BASES[row["date_basis"]]}</small></th>'
             f'<td>{escape(row["workload"])}<small>{escape(row["note"])}</small>{timing(row)}</td>'
             f'{counts}<td data-label="Change">{delta}</td>'
             f'<td>{links}<a href="{row["reproduce"]}">{"Review" if planned else "Rerun"}</a></td></tr>')
@@ -434,9 +451,12 @@ def panel(page, rows):
     rows.sort(key=lambda row: row["untested"] == row["total"])
     require(rows, "empty dashboard")
     filters = []
-    for name, label in (("workload", "Workload"), ("channel", "Build"), ("platform", "Platform")):
-        options = "".join(f'<option value="{escape(value)}">{escape(value.title() if name == "channel" else value)}</option>'
-                          for value in sorted({row[name] for row in rows}))
+    for name, label in (("workload", "Workload"), ("channel", "Build"), ("platform", "Platform"),
+                        ("date_basis", "Date source")):
+        options = ""
+        for value in sorted({row[name] for row in rows}):
+            text = DATE_BASES[value] if name == "date_basis" else value.title() if name == "channel" else value
+            options += f'<option value="{escape(value)}">{escape(text)}</option>'
         filters.append(f'<label>{label}<select name="{name}"><option value="">All {label.lower()}s</option>'
                        + options + "</select></label>")
     links = " ".join(f'<a href="{key}.html#evidence">{text}</a>' for key, text in PAGES.items() if key != page)
