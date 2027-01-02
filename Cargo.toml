@@ -1,6 +1,6 @@
 [package]
 name = "dashdom"
-version = "2.1.1"
+version = "2.2.0"
 edition = "2021"
 description = "Run JavaScript with QuickJS in a Rust browser engine and extract the live DOM from the CLI or a local MCP server."
 license = "MIT"

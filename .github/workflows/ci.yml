@@ -868,17 +868,16 @@ jobs:
           cat > notes.md <<'NOTES'
           A fast, lightweight browser engine for automation, crawling and AI agents. JavaScript execution, no graphical rendering.
 
-          ## New in 2.1.1
+          ## New in 2.2.0
 
-          * Blocking classic scripts can insert complete HTML fragments with [document.write() and document.writeln()](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/docs/SPEC.md#writing-html-from-a-classic-script). Classic scripts can read document.currentScript.
-          * CLI and MCP Markdown previews now include more records and reserve space for form results, alerts and live status messages.
-          * Existing CLI commands and MCP configurations keep working. See the [upgrade guide](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/docs/MIGRATION.md#upgrade-to-211) and the [eight-URL comparison](https://dattadhebe.github.io/dashdom/results/mcp-reads/).
+          * JavaScript pages load DOM, worker, stream, media, form, selection and network support on first use. The new checks cover framework navigation, workers, cross-document ranges, shadow roots, message channels and mixed-tab workloads.
+          * CLI and MCP reads retain completed observations across worker failures. Agent workflows include a read-only JavaScript need check, expanded Playwright locators and a framework adapter.
+          * Request limits, pacing, replay identity and rehearsal cooldowns are checked before a public pilot. The pilot remains offline; all 30 public slots are untested.
 
           ## Remaining limitations
 
-          * The parser handles one complete fragment per write. Embedded scripts remain inert. Markdown remains a bounded preview.
-          * The [public read study](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/web-reads) covers 100 read tasks. Success on 95% of 2,000 independent website workflows remains unverified.
-          * Playwright coverage and operating system isolation are partial. The [independent review](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/integrations/isolation/REVIEW.md) and seven-day endurance check are pending.
+          * The broader 90% website compatibility target remains unverified. The 100-page study is a limited observation set, not a representative success-rate claim.
+          * Full Playwright compatibility and comprehensive operating-system sandboxing remain unfinished. The independent security review, an approved isolated Linux collector and matching Lightpanda request controls are still needed for the public pilot.
 
           ## Install
 

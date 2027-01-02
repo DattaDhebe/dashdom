@@ -1,6 +1,6 @@
 # DashDOM releases
 
-## Unreleased
+## [2.2.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.2.0) · 2027-01-02
 
 - Load optional DOM wrappers, style and media APIs, forms, keyboard
   controls, abort signals and network clients on first use. The
@@ -163,6 +163,8 @@
 - The endurance verifier rejects incomplete rounds, fixture errors
   and inconsistent sample counts. Earlier startup studies replay only
   when their recorded bytes match the archived digests.
+
+## Unreleased
 
 ## [2.1.1](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1) · 2026-12-31
 
