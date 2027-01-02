@@ -8,15 +8,15 @@ No Chrome installation, API key or model account required.
 
 ## Install
 
-**Native Windows x64** · [Download v2.1.1 ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/dashdom-2.1.1-x86_64-pc-windows-msvc.zip) · [Linux](docs/INSTALL.md) · [macOS](docs/INSTALL.md) · [All packages](docs/DISTRIBUTION.md)
+**Native Windows x64** · [Download v2.2.0 ZIP](https://github.com/DattaDhebe/dashdom/releases/download/v2.2.0/dashdom-2.2.0-x86_64-pc-windows-msvc.zip) · [Linux](docs/INSTALL.md) · [macOS](docs/INSTALL.md) · [All packages](docs/DISTRIBUTION.md)
 
-In PowerShell, open the download folder and verify the [published checksum](https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/SHA256SUMS) before extracting.
+In PowerShell, open the download folder and verify the [published checksum](https://github.com/DattaDhebe/dashdom/releases/download/v2.2.0/SHA256SUMS) before extracting.
 
 ```powershell
-$zip = "dashdom-2.1.1-x86_64-pc-windows-msvc.zip"
-if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "23afd7fb3541a8b17a802e44cbde14914d7634f8bdd7d8ca31201cc9029d0fe5") { throw "Unexpected ZIP" }
-Expand-Archive $zip -DestinationPath dashdom-2.1.1
-Set-Location dashdom-2.1.1
+$zip = "dashdom-2.2.0-x86_64-pc-windows-msvc.zip"
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "6f78b4f1ee16738f1e27e7c9e26bbe1ca0e27ccc56f336cee7769fba4a534354") { throw "Unexpected ZIP" }
+Expand-Archive $zip -DestinationPath dashdom-2.2.0
+Set-Location dashdom-2.2.0
 .\dashdom.exe --version
 ```
 
@@ -72,7 +72,7 @@ Read each `href` from `elements`. Omit `--no-js` for links added by scripts.
 ### Does this page need JavaScript?
 
 The [optional workflow](integrations/dashdom/README.md) compares one approved
-page with its original HTML. Run from this checkout with v2.1.1 on PATH.
+page with its original HTML. Run from this checkout with v2.2.0 on PATH.
 
 ```sh
 python -B integrations/dashdom/needs_javascript.py --approved-example train
@@ -102,7 +102,7 @@ for the recorded checks and remaining gates.
 ## Stable CLI and MCP
 
 The [2.x contract](docs/STABILITY.md) covers the core CLI and MCP interfaces.
-Use the [matching release source](https://github.com/DattaDhebe/dashdom/tree/v2.1.1)
+Use the [matching release source](https://github.com/DattaDhebe/dashdom/tree/v2.2.0)
 for optional helpers. [Development results](PROGRESS.md) can describe changes made after v2.1.1.
 
 ## Benchmarks

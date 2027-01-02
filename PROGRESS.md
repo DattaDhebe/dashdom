@@ -10,8 +10,8 @@ This was a development merge, not a release. Review [the implementation,
 evidence and remaining gates](docs/LAUNCH.md).
 The starting revision [86a9d63](https://github.com/DattaDhebe/dashdom/commit/86a9d63afb7a7bdb8a311c83e1be743de7230d8d)
 had [green main CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886)
-and in-progress open-root changes. Stable [v2.1.1](docs/results/v2.1.1/)
-is `48b2e65`. The [public CI branch](https://github.com/DattaDhebe/dashdom/tree/codex/launch-native-check)
+and in-progress open-root changes. Stable [v2.2.0](https://github.com/DattaDhebe/dashdom/releases/tag/v2.2.0)
+is `f16a1f7`. The [public CI branch](https://github.com/DattaDhebe/dashdom/tree/codex/launch-native-check)
 ran [five hosted install checks](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666) without tagging,
 deploying or releasing. [Six platform jobs passed](https://github.com/DattaDhebe/dashdom/actions/runs/53205371477)
 after the clipboard fixture fix.

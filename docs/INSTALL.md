@@ -1,15 +1,17 @@
 # Install DashDOM
 
 Read a value computed by page JavaScript with one local executable.
-**DashDOM v2.1.1** includes a JSON CLI, QuickJS and a Model Context
+**DashDOM v2.2.0** includes a JSON CLI, QuickJS and a Model Context
 Protocol (MCP) server. It runs without Chrome, a model account, an API
 key or a language runtime. It does not draw the page.
 
 Choose a download for your platform from the
-[v2.1.1 release](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1).
-The [hosted install checks](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666) verified
-the download, CLI and both MCP modes on Windows x64, Linux x64 and ARM64,
-and Intel and Apple silicon Macs. See [the recorded results](results/launch/installs/).
+[v2.2.0 release](https://github.com/DattaDhebe/dashdom/releases/tag/v2.2.0).
+The release run built and attested the native archives, MCP bundle and npm
+archive. The [v2.2.0 installer workflow](https://github.com/DattaDhebe/dashdom/actions/runs/53285836976)
+also verified native wheel installs on all five supported platforms and
+published the wheel, Linux packages and WinGet archive. See the
+[release assets](https://github.com/DattaDhebe/dashdom/releases/tag/v2.2.0).
 Windows ARM64 has no native release ZIP.
 
 ## Verify the download
@@ -20,18 +22,18 @@ file listed below for your package.
 
 | Package | Checksum file |
 | --- | --- |
-| Native ZIP or tar.gz | Matching `.sha256` file or [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/SHA256SUMS) |
-| [MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/dashdom-2.1.1.mcpb) or [Node.js archive](https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/dashdom-2.1.1.tgz) | `SHA256SUMS` |
-| Python wheel, Debian, RPM or local WinGet manifest archive | [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v2.1.1/SHA256SUMS-installers) |
+| Native ZIP or tar.gz | Matching `.sha256` file or [SHA256SUMS](https://github.com/DattaDhebe/dashdom/releases/download/v2.2.0/SHA256SUMS) |
+| [MCP bundle](https://github.com/DattaDhebe/dashdom/releases/download/v2.2.0/dashdom-2.2.0.mcpb) or [Node.js archive](https://github.com/DattaDhebe/dashdom/releases/download/v2.2.0/dashdom-2.2.0.tgz) | `SHA256SUMS` |
+| Python wheel, Debian, RPM or local WinGet manifest archive | [SHA256SUMS-installers](https://github.com/DattaDhebe/dashdom/releases/download/v2.2.0/SHA256SUMS-installers) |
 | Docker archive | Matching `.sha256` file |
 
 The release includes a CycloneDX inventory of locked Rust sources.
-Check the [signed build provenance](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/docs/DEVELOPMENT.md#source-inventory-and-signed-provenance)
+Check the [signed build provenance](https://github.com/DattaDhebe/dashdom/blob/v2.2.0/docs/DEVELOPMENT.md#source-inventory-and-signed-provenance)
 for a primary download before using it.
 Compare the SHA-256 of your download with the entry for that filename.
 Use `Get-FileHash -Algorithm SHA256 FILE` on Windows, `sha256sum FILE` on
 Linux or `shasum -a 256 FILE` on macOS. After verification, import the
-bundle in your MCP host or run `npm install -g --ignore-scripts ./dashdom-2.1.1.tgz`.
+bundle in your MCP host or run `npm install -g --ignore-scripts ./dashdom-2.2.0.tgz`.
 See the [package manager guide](https://github.com/DattaDhebe/dashdom/blob/main/docs/DISTRIBUTION.md)
 for the currently published versions.
 
@@ -54,7 +56,7 @@ fails. The checksum verifies file integrity. Obtain it from a trusted source.
 
 Extract the verified archive into a new directory you control. Open a terminal
 **inside the extracted folder**, alongside `dashdom.exe` or `dashdom`.
-The version check works offline and should print `dashdom 2.1.1`.
+The version check works offline and should print `dashdom 2.2.0`.
 The second command reads the public DashDOM timetable.
 
 **Windows PowerShell**
@@ -127,7 +129,7 @@ If the client has its own configuration format, use its server registration
 screen or CLI with the same command and argument. Start a fresh session
 and check `tools/list`. Reader should list just `dashdom_read`.
 For the following interactive examples change `reader` to `browser`.
-The full v2.1.1 server exposes
+The full v2.2.0 server exposes
 [22 tools](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#mcp-contract), including `dashdom_navigate` and
 `dashdom_interact`. A host can limit the tools it shows. Try this request.
 
@@ -168,7 +170,7 @@ arrows or Enter. Enter can submit a form.
 ## Optional Python integrations
 
 The Python adapters are separate from the native executable. Use your
-matching checkout or the [v2.1.1 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v2.1.1.zip).
+matching checkout or the [v2.2.0 source archive](https://github.com/DattaDhebe/dashdom/archive/refs/tags/v2.2.0.zip).
 The Python wheel includes the CLI and Python SDK. The npm archive
 includes the Node client and TypeScript declarations. See the
 [SDK guide](https://github.com/DattaDhebe/dashdom/blob/main/integrations/clients/README.md)
