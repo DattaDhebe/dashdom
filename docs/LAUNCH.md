@@ -170,8 +170,9 @@ the only navigator access was a clipboard write. The install page now reads
 the platform to choose its default tab. The [fix](https://github.com/DattaDhebe/dashdom/commit/9c7410d5d788e8f9972bef92c345753c1d6451c2)
 permits that specific read and still rejects extra clipboard calls.
 The [next CI run](https://github.com/DattaDhebe/dashdom/actions/runs/53205371477)
-passed all six platform jobs. Windows ARM64 was a build check. Only the
-five platforms in the installation report have v2.1.1 native downloads.
+passed all six platform jobs. [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/53205371477/job/164761727314)
+built and ran the development executable, including 20/20 smoke tasks.
+Only the five platforms in the installation report have v2.1.1 native downloads.
 The [CI rerun](https://github.com/DattaDhebe/dashdom/actions/runs/53206960638)
 and [install rerun](https://github.com/DattaDhebe/dashdom/actions/runs/53206960572)
 on `70928cf` also passed. The [next CI run](https://github.com/DattaDhebe/dashdom/actions/runs/53210130931)
@@ -183,8 +184,17 @@ The [offline worker and npm replay](https://github.com/DattaDhebe/dashdom/action
 also passed all six platform checks and the package build on `4fc1d1f`.
 For the [background read fix](results/launch/background-reads/),
 [all six platforms and the bundle passed](https://github.com/DattaDhebe/dashdom/actions/runs/53243786763)
-on `4c63935`. The five runtime jobs each returned 20/20 correct
-smoke results. Windows ARM64 remained a build check.
+on `4c63935`. All six jobs, including [Windows ARM64](https://github.com/DattaDhebe/dashdom/actions/runs/53243786763/job/164884925038),
+each returned 20/20 correct smoke results.
+
+On 2 January 2027 [CI for `03061df`](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114)
+passed six native jobs and the bundle build. The six executables each
+completed 20/20 smoke tasks with no timeouts. The five platforms that
+have v2.1.1 downloads also passed [fresh installs, upgrades and removal](results/launch/packages/#hosted-package-checks)
+using the reviewed wheel and npm archive. The first macOS Intel job
+failed during DNS resolution before installation. The retry passed on
+the same commit. The public read, signing, release and registry jobs
+were skipped.
 
 ## Evidence still needed
 

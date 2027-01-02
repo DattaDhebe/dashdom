@@ -151,6 +151,30 @@ containing the platform, versions, three digests and check results.
 These are local review packages. No candidate receives the original
 wheel's attestation or gets uploaded to a registry.
 
+### Hosted package checks
+
+On 2 January 2027, [five native runners](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114)
+checked the Python wheel and npm archive using the code at `03061df`.
+Each passed the fresh v2.1.1 install, upgrade from v2.1.0 and uninstall.
+Both clients exercised Reader and the opt-in browser. The four GitHub
+asset downloads per target were automated and can affect download counts.
+
+| Target | Job log |
+| --- | --- |
+| Linux x64 | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114/job/164896908149) |
+| Linux ARM64 | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114/job/164896908312) |
+| Windows x64 | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114/job/164896908253) |
+| macOS Apple silicon | [Passed](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114/job/164896908251) |
+| macOS Intel | [Download failed](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114/job/164896908198) · [Retry passed](https://github.com/DattaDhebe/dashdom/actions/runs/53247512114/job/164900624347) |
+
+The first Intel job could not resolve `github.com` for the first download.
+It ended before installing either package. The retry used the same commit.
+The [saved results](hosted-consumers.json) preserve that failure and
+the five successful `DASHDOM_CANDIDATE_OK` records. Run
+`python -B scripts/test_registry_consumer.py -v` offline to check the
+target list, versions, profiles and hashes against [the candidates](candidates.json).
+Windows ARM64 has a development runtime check and no v2.1.1 SDK package.
+
 ## npm archive replay
 
 On 2 January 2027, the [npm builder](../../../../scripts/package_npm.py)
