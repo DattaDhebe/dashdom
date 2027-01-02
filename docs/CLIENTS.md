@@ -397,18 +397,18 @@ After publication of a stable release starting with v1.7.0, place its
 matching platform wheel and `dashdom-VERSION.tgz` in `downloads`. Use a
 trusted copy of the same release's `packages.json` from the repository or
 the output of the [full release check](../scripts/check_release.py).
-For v2.1.1, run
+For v2.2.0, run
 
 ```sh
-python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v2.1.1/packages.json
+python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v2.2.0/packages.json
 ```
 
 To test an upgrade, place the previous version's host wheel and npm
 tarball in the same directory and add `--previous-record`. The earliest
-supported starting release is v1.6.0. To upgrade from v2.1.0 to v2.1.1, run
+supported starting release is v1.6.0. To upgrade from v2.1.1 to v2.2.0, run
 
 ```sh
-python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v2.1.1/packages.json --previous-record docs/results/v2.1.0/packages.json
+python -B scripts/check_installed_sdk.py --published downloads --record docs/results/v2.2.0/packages.json --previous-record docs/results/v2.1.1/packages.json
 ```
 
 The reports select the versions. Every archive must match its SHA-256
