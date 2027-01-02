@@ -59,7 +59,9 @@ class OfflineWorker(unittest.TestCase):
             self.assertEqual(len(row["inputs"]["responses"]), 2)
             self.assertEqual(row["inputs"]["responses"][0], row["inputs"]["static_sha256"])
             self.assertEqual(row["metrics"]["mcp_calls"], None if index == 2 else 2)
-            for key in ("wall_ns", "peak_tree_rss_bytes", "memory_samples", "response_bytes"):
+            self.assertEqual(row["metrics"]["calls"], scripted["calls"])
+            for key in ("wall_ns", "startup_ns", "quiet_ns", "handshake_bytes",
+                        "peak_tree_rss_bytes", "memory_samples", "response_bytes"):
                 self.assertEqual(row["metrics"][key], scripted[key])
                 self.assertGreater(row["metrics"][key], 0)
             self.assertGreater(scripted["wall_ns"], scripted["startup_ns"])

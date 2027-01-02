@@ -24,11 +24,6 @@ pilot = journal.pilot
 KIND = "offline-pilot-worker-v1"
 CASES = {"external": "pass", "initial": "control", "denied": "requests", "throws": "script_error"}
 EXPECTED = "G24"
-COMMANDS = {
-    "dashdom": [["dashdom_navigate", "dashdom_extract"]] * 2,
-    "lightpanda": [["goto", "evaluate"]] * 2,
-    "chromium": [["Runtime.evaluate"], ["Page.navigate", "Runtime.evaluate"]],
-}
 CONTROL = ["/control", smoke.digest(b"<!doctype html><body></body>")]
 SCRIPT = ["/task.js", smoke.digest(lp.SET.encode())]
 DENIED = ["denied", smoke.digest(b"")]
@@ -72,7 +67,7 @@ class Chromium(smoke.Chrome):
 def read(worker, engine, base, body, scripted):
     url = base + "/page"
     if engine == "dashdom":
-        options = {"idle_ms": 300} if scripted else {}
+        options = {"idle_ms": pilot.QUIET_MS} if scripted else {}
         reply = worker.call("dashdom_navigate", url=url, view="text", javascript=scripted, **options)
         require(reply["url"] == url, "Unexpected destination")
         reply = worker.call("dashdom_extract", selector="body output.departure", text_only=True, limit=2)
@@ -199,15 +194,13 @@ def verify_phase(row, case, engine, phase, since):
         require(type(entry) is list and len(entry) == 2 and entry[0] in ("/control", "/page", "/task.js", "denied")
                 and (entry[0] != "denied" or entry == DENIED), "Invalid resource trace")
         pin(entry[1])
-    data = {k: row[k] for k in ("wall_ns", "response_bytes", "clean", "memory_samples", "peak_tree_rss_bytes")}
+    data = {k: row[k] for k in ("wall_ns", "startup_ns", "quiet_ns", "handshake_bytes", "calls",
+                                "response_bytes", "clean", "memory_samples", "peak_tree_rss_bytes")}
     data["mcp_calls"] = None if engine == "chromium" else len(row["calls"])
     complete = pilot.metrics(dict(engine=engine, metrics=data), (end - begin).total_seconds())
-    require(smoke.integer(row["startup_ns"]) and smoke.integer(row["handshake_bytes"])
-            and smoke.integer(row["quiet_ns"]) and row["startup_ns"] <= row["wall_ns"]
-            and row["quiet_ns"] <= row["wall_ns"] - row["startup_ns"], "Inconsistent phase counters")
     if row["status"] == "read":
         require(row["startup_ns"] and row["handshake_bytes"]
-                and row["calls"] == COMMANDS[engine][int(phase == "scripted")],
+                and row["calls"] == pilot.COMMANDS[engine][int(phase == "scripted")],
                 "Missing or mixed commands")
     return end, data if complete else None
 
@@ -230,10 +223,8 @@ def classify(case, engine, static, scripted, measurements):
         issue = "requests"
     if not issue and static["texts"] != [lp.CASES[case][0]]:
         issue = "wrong_initial_state"
-    if not issue and scripted["quiet_ns"] < 300_000_000:
-        issue = "unsettled"
-    if not issue and not measurements:
-        issue = "incomplete"
+    if not issue:
+        issue = pilot.scripted_issue(engine, measurements) if measurements else "incomplete"
     task = dict(after=EXPECTED, documents=1, subrequests=len(wanted) - 1)
     if issue:
         observation = {"result": issue if issue in pilot.r.FAILED else "partial"}

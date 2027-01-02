@@ -34,7 +34,9 @@ def trial():
                    clicks=0, answer_sha256=p.r.text_digest(task["after"]))
         responses = [p.r.digest(["fixture", task, i]) for i in range(1 + task["subrequests"])]
         trace = dict(static_sha256=responses[0], responses=responses)
-        sample = dict(wall_ns=key["case"] * 10**8,
+        sample = dict(wall_ns=400_000_000 + key["case"] * 10**8,
+                      startup_ns=5_000_000, quiet_ns=300_000_000, handshake_bytes=1000,
+                      calls=list(p.COMMANDS[key["engine"]][1]),
                       peak_tree_rss_bytes=1048576, memory_samples=10, response_bytes=100,
                       mcp_calls=None if key["engine"] == "chromium" else 2, clean=True)
         rows.append(dict(key, registration=p.r.digest(registration), start=now.isoformat(), metrics=sample, inputs=trace,
@@ -111,8 +113,8 @@ class Pilot(unittest.TestCase):
         registration, records = trial()
         report = p.classify(records, registration)
         self.assertEqual(report["misses"], [])
-        self.assertEqual(report["cold"]["dashdom"], dict(n=10, median_ms=550, p95_ms=1000,
-                         tasks_per_active_s=10000 / 5500, mcp_calls=20, response_bytes=1000,
+        self.assertEqual(report["cold"]["dashdom"], dict(n=10, median_ms=950, p95_ms=1400,
+                         tasks_per_active_s=10000 / 9500, mcp_calls=20, response_bytes=1000,
                          peak_tree_rss_bytes=1048576))
         self.assertIsNone(report["cold"]["chromium"]["mcp_calls"])
         records[1]["inputs"]["responses"][1] = p.r.digest("updated script")
@@ -175,17 +177,55 @@ class Pilot(unittest.TestCase):
     def test_rss_sample_count_bounded_by_measured_wall_time(self):
         marker, rows = trial()
         metrics = rows[0]["metrics"]
-        metrics.update(wall_ns=5_000_000, memory_samples=2)
+        metrics.update(wall_ns=310_000_000, memory_samples=63)
         self.assertIn("cold", p.classify(rows, marker))
         metrics["wall_ns"] -= 1
         with self.assertRaisesRegex(ValueError, "Too many memory samples"):
             p.validate_prefix(rows[:1], marker)
         with self.assertRaisesRegex(ValueError, "Too many memory samples"):
             p.classify(rows, marker)
-        metrics["memory_samples"] = 1
+        metrics["memory_samples"] = 62
         self.assertIn("cold", p.classify(rows, marker))
         metrics["memory_samples"] = 0
         self.assertEqual(p.classify(rows, marker)["timing_withheld"], ["incomplete_measurements"])
+
+    def test_quiet_window_must_follow_startup_even_when_settled_is_true(self):
+        marker, rows = trial()
+        for row in rows[::10]:
+            row["metrics"].update(startup_ns=5_000_000, wall_ns=305_000_000)
+        self.assertIn("cold", p.classify(rows, marker))
+        for row in rows[::10]:
+            row["metrics"]["quiet_ns"] -= 1
+        result = p.classify(rows, marker)
+        self.assertEqual(result["misses"], [dict(engine=e, case=1, reason="unsettled") for e in p.PINS])
+        self.assertNotIn("cold", result)
+        rows[0]["metrics"].update(wall_ns=5_000_000, startup_ns=1_000_000, quiet_ns=4_000_000, memory_samples=2)
+        self.assertEqual(p.classify(rows, marker)["misses"][0]["reason"], "unsettled")
+        rows[0]["metrics"]["quiet_ns"] += 1
+        with self.assertRaisesRegex(ValueError, "Quiet interval"):
+            p.validate_prefix(rows[:1], marker)
+        with self.assertRaisesRegex(ValueError, "Quiet interval"):
+            p.classify(rows, marker)
+
+    def test_incomplete_worker_cannot_earn_a_correct_read(self):
+        marker, rows = trial()
+        rows[0]["metrics"].update(calls=["dashdom_extract"], mcp_calls=1)
+        rows[10]["metrics"].update(calls=["evaluate", "goto"])
+        rows[20]["metrics"].update(calls=["Runtime.evaluate"])
+        rows[21]["metrics"].update(handshake_bytes=0)
+        rows[22]["metrics"].update(startup_ns=0)
+        result = p.classify(rows, marker)
+        self.assertEqual([m["reason"] for m in result["misses"]], ["incomplete_worker"] * 5)
+        self.assertNotIn("cold", result)
+        for key, value in (("quiet_ns", True), ("startup_ns", -1), ("handshake_bytes", 0.0),
+                           ("calls", ["other"]), ("calls", None), ("mcp_calls", 2)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                p.validate_prefix([dict(rows[0], metrics=dict(rows[0]["metrics"], **{key: value}))], marker)
+        for key in ("quiet_ns", "startup_ns", "handshake_bytes", "calls"):
+            metrics = rows[0]["metrics"].copy()
+            del metrics[key]
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                p.validate_prefix([dict(rows[0], metrics=metrics)], marker)
 
     def test_independent_same_response_control_is_required_for_correctness(self):
         marker, rows = trial()
@@ -195,8 +235,8 @@ class Pilot(unittest.TestCase):
         rows[3]["metrics"] = None
         result = p.classify(rows, marker)
         self.assertEqual([m["reason"] for m in result["misses"]],
-                         ["missing_inputs", "changed_control", "incomplete_inputs"])
-        self.assertEqual(result["rows"][0]["correct"], 7)
+                         ["missing_inputs", "changed_control", "incomplete_inputs", "missing_worker_evidence"])
+        self.assertEqual(result["rows"][0]["correct"], 6)
         self.assertNotIn("cold", result)
         for trace in [[], ["invalid"], [p.r.digest(1)] * 10]:
             rows[1]["inputs"]["responses"] = trace

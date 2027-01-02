@@ -48,7 +48,7 @@ def inspect_host(label, executables):
                for name, path in executables.items()}
     record = dict(os=platform.platform(), cpu=cpu, logical_cpus=os.cpu_count(), host=label,
                   runtime=platform.python_version(), engines=engines, concurrency=1, deadline_s=80,
-                  sample_ms=5, startup="fresh", quiet_ms=300)
+                  sample_ms=pilot.SAMPLE_MS, startup="fresh", quiet_ms=pilot.QUIET_MS)
     pilot.host_digest(record)
     return record
 

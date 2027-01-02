@@ -176,13 +176,26 @@ object containing exactly `ticket`, an `observation` in the
 `inputs` and `metrics`. Never include response text or URLs.
 
 * Use `null` for missing measurements. Keep the observation, including
-  a refusal, timeout or interruption. Do not fill gaps with other runs.
+  a refusal, timeout or interruption. An otherwise correct answer without
+  worker evidence is recorded as `missing_worker_evidence`. Do not fill
+  gaps with other runs.
 * A complete measurement contains a Boolean `clean` shutdown flag,
   `wall_ns` from before process creation through the answer,
   `peak_tree_rss_bytes` and `memory_samples` from 5 ms process tree
-  sampling, `response_bytes` for the task replies and `mcp_calls`
-  (null for CDP). Keep the same startup and response boundaries as the
-  [loopback procedure](../protocol-three/).
+  sampling, `response_bytes` for the task replies, `mcp_calls` (null for
+  CDP), `calls`, `startup_ns`, `handshake_bytes` and `quiet_ns`.
+  Keep the [loopback procedure](../protocol-three/) boundaries. Measure
+  startup through initialization and count its response bytes separately.
+  Record only the scripted task commands in order. DashDOM calls
+  `dashdom_navigate` then `dashdom_extract`. Lightpanda calls `goto` then
+  `evaluate`. Chromium calls `Page.navigate` then `Runtime.evaluate`.
+  An incomplete sequence or missing initialization cannot earn a pass.
+* Measure `quiet_ns` from the last resource activity to the answer.
+  A late request resets it to zero. Require 300 ms after initialization,
+  within the measured wall time. A shorter interval is an `unsettled`
+  miss even with the right answer and a reported settled state. The
+  [offline worker](../pilot-control/#measuring-the-worker-separately)
+  retains these fields for replay without using a study slot.
 * Set `inputs.static_sha256` to the SHA-256 of the document used by the
   script-free control. Set `inputs.responses` to the ordered list of
   SHA-256 hashes of response bodies delivered to the scripted worker,
