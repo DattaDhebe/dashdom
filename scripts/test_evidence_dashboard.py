@@ -36,9 +36,9 @@ class Evidence(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "UTC run start"):
                 dashboard.start_day(stamp)
         local = [r for r in self.rows if r["date_basis"] == "study_ist"]
-        self.assertEqual(len(local), 12)
+        self.assertEqual(len(local), 18)
         for row in local:
-            self.assertIn(row["raw"].split("/")[2], ("callbacks", "window-ids"))
+            self.assertIn(row["raw"].split("/")[2], ("callbacks", "window-ids", "background-reads"))
             self.assertIn("2027-01-02 · Study date (UTC+05:30)", dashboard.render_row(row))
         for row in self.rows:
             if row["study"] in ("compatibility", "protocol", "worker"):
@@ -82,14 +82,14 @@ class Evidence(unittest.TestCase):
         self.assertEqual((release["correct"], release["failed"], release["untested"]), (4, 16, 0))
         changed, = [r for r in roots if r["change"] and r["change"]["correct"]]
         self.assertEqual((changed["correct"], changed["change"]["correct"]), (20, 16))
-        self.assertEqual(len(roots), 9)
+        self.assertEqual(len(roots), 10)
         for _, version, _, digest, _ in dashboard.RECHECKS:
             item, = [row for row in roots if row["version"] == version + " · ZIP"]
             self.assertEqual((item["correct"], item["binary_sha256"]), (20, digest))
             candidates = [r for r in self.rows if r["study"] == "history" and r["version"] == version]
             self.assertEqual([r["binary_sha256"] for r in candidates], [digest, digest])
         compact = [r for r in self.rows if r["study"] == "history"]
-        self.assertEqual([r["correct"] for r in compact], [800] * 12)
+        self.assertEqual([r["correct"] for r in compact], [800] * 16)
         self.assertTrue(all(r["change"] is None for r in compact))
 
     def test_wrong_worker(self):
@@ -324,10 +324,11 @@ def check_ui(executable):
             assert save.value.path().read_bytes() == dashboard.OUTPUT.read_bytes()
             if name == "playwright":
                 panel.locator("select[name=workload]").select_option("Open shadow roots")
-                assert visible.count() == 9
+                assert visible.count() == 10
+                assert visible.filter(has_text="a24e164 · ZIP").count() == 1
                 page.locator("#state").select_option("gap")
                 assert page.locator("#operations tr:visible").count() == 1
-                assert visible.count() == 9
+                assert visible.count() == 10
             elif name == "compatibility":
                 page.locator("#sites tr").first.wait_for()
                 assert page.locator("#sites tr").count() == 100
@@ -344,8 +345,9 @@ def check_ui(executable):
                 visible.first.locator("summary").press("Enter")
                 assert "95% interval" in visible.first.locator("details[open]").inner_text()
                 panel.locator("select[name=workload]").select_option("Local replies · trial 1")
-                assert visible.count() == 6
+                assert visible.count() == 8
                 assert visible.filter(has_text="Paired with 6f7a1ef").count() == 1
+                assert visible.filter(has_text="Paired with a24e164").count() == 1
                 panel.locator("select[name=platform]").select_option("Linux x64")
                 assert visible.count() == 0 and "No matching" in panel.locator("#evidence-count").inner_text()
                 page.locator("#releases").press("Enter")

@@ -1,0 +1,88 @@
+{
+  "started": "2027-01-02T03:37:52.948103+00:00",
+  "fixture": "loopback",
+  "selector": "#result",
+  "expected": "answer",
+  "builds": [
+    {
+      "version": "v2.1.1",
+      "sha256": "2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739",
+      "cases": [
+        {
+          "client": "Worker",
+          "document_sha256": "3435756b51fac5c4c3ea30c3c45de1bdd9bc3acb4402227793ab42cdd9c6b984",
+          "initial": [
+            "answer"
+          ],
+          "updated": [
+            "answer"
+          ],
+          "script_issues": {
+            "blocked_sources": 0,
+            "failed_sources": 0,
+            "exceptions": 0
+          },
+          "verdict": "present_initially",
+          "recommendation": "static"
+        },
+        {
+          "client": "EventSource",
+          "document_sha256": "fdb606ae53ba6b6b17497d3129c7e23faeaf8286a1451cd9dd537b9307c3618a",
+          "initial": [
+            "answer"
+          ],
+          "updated": [
+            "answer"
+          ],
+          "script_issues": {
+            "blocked_sources": 0,
+            "failed_sources": 0,
+            "exceptions": 0
+          },
+          "verdict": "present_initially",
+          "recommendation": "static"
+        }
+      ]
+    },
+    {
+      "version": "a24e164",
+      "sha256": "caa48bef4c5a19642a4c90036f57ec7fdc4aa4ed94ac5a48a22412ae402fdcaa",
+      "cases": [
+        {
+          "client": "Worker",
+          "document_sha256": "3435756b51fac5c4c3ea30c3c45de1bdd9bc3acb4402227793ab42cdd9c6b984",
+          "initial": [
+            "answer"
+          ],
+          "updated": [
+            "answer"
+          ],
+          "script_issues": {
+            "blocked_sources": 0,
+            "failed_sources": 1,
+            "exceptions": 0
+          },
+          "verdict": "inconclusive",
+          "recommendation": null
+        },
+        {
+          "client": "EventSource",
+          "document_sha256": "fdb606ae53ba6b6b17497d3129c7e23faeaf8286a1451cd9dd537b9307c3618a",
+          "initial": [
+            "answer"
+          ],
+          "updated": [
+            "answer"
+          ],
+          "script_issues": {
+            "blocked_sources": 0,
+            "failed_sources": 1,
+            "exceptions": 0
+          },
+          "verdict": "inconclusive",
+          "recommendation": null
+        }
+      ]
+    }
+  ]
+}

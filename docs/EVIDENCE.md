@@ -24,7 +24,7 @@ download includes the same label as a `date_basis` code.
 | Run start (UTC) | `start_utc` | The recording includes a UTC start timestamp. A registered pilot uses the first start per engine. |
 | Archive date (UTC) | `archive_utc` | The original Playwright record has no timestamp. This is the day the file entered the repository. |
 | Study date | `study` | The study notes give a day without a time zone. |
-| Study date (UTC+05:30) | `study_ist` | The [callback](results/launch/callbacks/) and [window ID](results/launch/window-ids/) notes give the date in India Standard Time. |
+| Study date (UTC+05:30) | `study_ist` | The [callback](results/launch/callbacks/), [window ID](results/launch/window-ids/) and [background read](results/launch/background-reads/) notes give the date in India Standard Time. |
 | Plan date | `plan` | The proposed tasks have no attempts. |
 
 Archive and study dates cannot establish when a particular task ran.
@@ -77,7 +77,8 @@ conditions.
   dates because their JSON omits timestamps. Dates for the additional cases refer to
   the fixture study.
 - **Local replies.** The [import](results/launch/imports/),
-  [callback](results/launch/callbacks/) and [window ID](results/launch/window-ids/)
+  [callback](results/launch/callbacks/), [window ID](results/launch/window-ids/)
+  and [background read](results/launch/background-reads/)
   builds each have two Windows x64 trials with 20 tasks in 40 paired
   blocks. Each baseline row names the build it was paired with. Each side has
   800 measured task executions. The table compares complete response
