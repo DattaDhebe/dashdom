@@ -202,13 +202,39 @@ def install(root, env, pip, npm_cli, wheel, tarball, *, upgrade=False):
                    cwd=root, env=env, check=True, timeout=120)
 
 
+def remove_packages(root, env, npm_cli, python, uv):
+    """Check removal only inside the disposable SDK consumer."""
+    site = root / 'python'
+    modules = root / 'node_modules'
+    shim = modules / '.bin' / ('dashdom.cmd' if os.name == 'nt' else 'dashdom')
+    require(shim.is_file() and (modules / 'dashdom').is_dir(), 'Missing installed npm command')
+    if uv:
+        uninstall = [str(uv), 'pip', 'uninstall', '--offline', '--python', python, '--target', str(site)]
+    else:
+        require(Path(python).parent.parent == site and (site / 'pyvenv.cfg').is_file(),
+                'Expected the disposable Python environment')
+        uninstall = [python, '-I', '-m', 'pip', 'uninstall', '--yes', '--disable-pip-version-check']
+    subprocess.run([*uninstall, 'dashdom'], cwd=root, env=env, check=True, timeout=60)
+    subprocess.run([npm_cli, 'uninstall', '--offline', '--ignore-scripts', '--no-audit',
+                    '--no-fund', '--no-package-lock', '--prefix', '.', 'dashdom'],
+                   cwd=root, env=env, check=True, timeout=60)
+    require(not any(site.rglob('dashdom')) and not any(site.rglob('dashdom.exe'))
+            and not any(site.rglob('dashdom-*.dist-info')), 'Python package left installed files')
+    require(not (modules / 'dashdom').exists() and not any((modules / '.bin').glob('dashdom*')),
+            'npm package left installed files')
+
+
+def native_host():
+    machine = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}
+    return sys.platform + '-' + machine.get(platform.machine().lower(), 'unknown')
+
+
 def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published=None, record=None,
-          previous_record=None):
+          previous_record=None, verify_uninstall=False):
     require((binary is not None) != (published is not None), 'Choose a binary or --published')
     require((published is None) == (record is None), 'Use --published and --record together')
     require(previous_record is None or published is not None, '--previous-record requires --published')
-    machine = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}
-    host = sys.platform + '-' + machine.get(platform.machine().lower(), 'unknown')
+    host = native_host()
     npm_cli = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
     node = shutil.which('node')
     if not npm_cli or not node or host not in wheels.TAGS:
@@ -251,6 +277,13 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
             print(f'Checked v{old_version} on {host} before upgrade with native SHA-256 {old_worker}.', flush=True)
         install(root, env, pip, npm_cli, wheel, tarball, upgrade=previous_record is not None)
         verify_workers(root, host, worker, native_version)
+        installer_env = env.copy()
+        if verify_uninstall:
+            # Exercise the npm-generated command shim separately from native worker checks.
+            result = subprocess.run([npm_cli, 'exec', '--offline', '--ignore-scripts', '--prefix', '.',
+                                     '--', 'dashdom', '--version'], cwd=root, env=installer_env,
+                                    capture_output=True, text=True, check=True, timeout=30)
+            require(result.stdout.strip() == f'dashdom {native_version}', 'Unexpected npm command version')
         # Neither package may fall back to a development checkout or a global CLI.
         env.update(PATH=str(root), PYTHONPATH='', NODE_PATH='')
         with LoopbackServer(Fixture) as server:
@@ -278,6 +311,8 @@ def check(binary, uv, python_frameworks=None, node_frameworks=None, *, published
             subprocess.run([python, '-I', '-B', str(adapters / 'test_adapters.py'),
                             '--installed', str(root / 'python'), '--libs', str(python_frameworks)],
                            cwd=root, env=env, check=True, timeout=750)
+        if verify_uninstall:
+            remove_packages(root, installer_env, npm_cli, python, uv)
         if published is not None:
             print(f'Checked v{version} on {host} against {record} with native SHA-256 {worker}.')
 

@@ -57,6 +57,7 @@ jobs:
           python -B benchmarks/compat/test_protocol_smoke.py -v
           python -B benchmarks/compat/test_launch_pair.py -v
           python -B scripts/test_prepare_registry.py -v
+          python -B scripts/test_registry_consumer.py -v
           python -B scripts/test_registry_listings.py -v
           python -B scripts/test_install_reports.py -v
           python -B scripts/test_evidence_dashboard.py
@@ -243,6 +244,12 @@ jobs:
           python -B scripts/measure_replies.py --replay docs/results/launch/compact
           python -B scripts/measure_replies.py --replay docs/results/launch/verification/compact
           python -B scripts/measure_replies.py --replay docs/results/launch/imports/compact
+      - name: Download and verify pinned GitHub SDK assets for this host
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/launch-native-check'
+        run: python -B scripts/check_registry_consumer.py --download target/review-inputs
+      - name: Install, upgrade and remove the reviewed wheel and npm package offline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/launch-native-check'
+        run: python -B scripts/check_registry_consumer.py --verify target/review-inputs
       - run: cargo fmt --all -- --check
       - name: Avoid overlapping JavaScript worker deadlines on shared Windows and Intel Mac runners
         if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'
