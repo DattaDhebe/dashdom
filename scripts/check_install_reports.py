@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_launch_install import ANSWER, SELECTOR
-from launch_install import Failure, PINS, ROOT, TARGETS, VERSION, archive_name, require
+from launch_install import Failure, PINS, ROOT, TARGETS, VERSION, require
 
 SAVED = ROOT / "docs/results/launch/installs"
 LOCAL = {"windows-x64.json": "win32-x64", "linux-x64.json": "linux-x64", "linux-arm64.json": "linux-arm64"}
@@ -17,6 +17,13 @@ RUNNERS = {"ubuntu-24.04": "linux-x64", "ubuntu-24.04-arm": "linux-arm64", "wind
            "macos-15": "darwin-arm64", "macos-15-intel": "darwin-x64"}
 GUEST = "linux-arm64-guest.json"
 TOOLS = len(json.loads((ROOT / "scripts/v1_contract.json").read_bytes()))
+HISTORIC_PINS = json.loads((ROOT / "docs/results/v2.1.1/packages.json").read_bytes())
+HISTORIC_VERSION = HISTORIC_PINS["version"]
+
+
+def release_archive_name(version, target):
+    from launch_install import TARGETS as extensions
+    return f"dashdom-{version}-{extensions[target]}"
 
 
 def unique(pairs):
@@ -39,7 +46,7 @@ def utc(value):
     return datetime.fromisoformat(value)
 
 
-def validate(row, target, hosted=False, since=None):
+def validate(row, target, hosted=False, since=None, pins=HISTORIC_PINS, version=HISTORIC_VERSION):
     system, cpu = target.split("-")
     os_name, arch, python = row.get("os"), row.get("architecture"), row.get("python")
     prefix = {"linux": "Linux-", "darwin": "macOS-", "win32": "Windows-"}[system]
@@ -59,15 +66,15 @@ def validate(row, target, hosted=False, since=None):
     # Those hashes cannot stand in for an execution on the other machines.
     archives = {}
     for key in (TARGETS if target == "win32-x64" and not hosted else [target]):
-        name = archive_name(key)
-        archives[key] = dict(file=name, sha256=PINS["assets"][name], executable_sha256=PINS["executables"][key])
+        name = release_archive_name(version, key)
+        archives[key] = dict(file=name, sha256=pins["assets"][name], executable_sha256=pins["executables"][key])
     expected = dict(
-        version=VERSION, release_commit=PINS["commit"], os=os_name, architecture=arch, python=python,
+        version=version, release_commit=pins["commit"], os=os_name, architecture=arch, python=python,
         executed_target=target, archives_verified=archives, source="GitHub Releases" if hosted else "local archives",
         completed_utc=row["completed_utc"], cli=dict(selector=SELECTOR, scripts_off="Loading", scripts_on=ANSWER),
         reader=dict(preview_applied=True, tools=1, extraction="Loading", protocol="2025-11-25", clean_exits=2),
         browser=dict(preview_applied=True, tools=TOOLS, extraction=ANSWER, protocol="2025-11-25", clean_exits=2),
-        consumer=dict(workspace="disposable", outputs=[f"version={VERSION}", "matches=1"], verified_path=True,
+        consumer=dict(workspace="disposable", outputs=[f"version={version}", "matches=1"], verified_path=True,
                       expected_failures=["checksum mismatch", "Selector not found", "did not match", "timed out"]))
     require(row.keys() == expected.keys(), f"{target}: unexpected or missing fields.")
     for field, value in expected.items():
@@ -76,9 +83,10 @@ def validate(row, target, hosted=False, since=None):
                 f"{target}: unexpected {field}.")
 
 
-def check(folder=SAVED, hosted=None, since=None):
-    require(PINS["version"] == VERSION and PINS["commit"] == "48b2e6520eba4cff2086258fd8ef36a97d53e4e4"
-            and set(RUNNERS.values()) == set(TARGETS) == set(PINS["executables"]), "Release identity changed.")
+def check(folder=SAVED, hosted=None, since=None, hosted_pins=None, hosted_version=None):
+    require(HISTORIC_PINS["version"] == HISTORIC_VERSION
+            and HISTORIC_PINS["commit"] == "48b2e6520eba4cff2086258fd8ef36a97d53e4e4"
+            and set(RUNNERS.values()) == set(TARGETS) == set(HISTORIC_PINS["executables"]), "Release identity changed.")
     require({p.name for p in folder.glob("*.json")} == {*LOCAL, GUEST}, "Missing or extra local install report.")
     for filename, target in LOCAL.items():
         validate(read(folder / filename), target)
@@ -93,7 +101,8 @@ def check(folder=SAVED, hosted=None, since=None):
     paths = {hosted / f"native-{runner}/native.json": target for runner, target in RUNNERS.items()}
     require(set(hosted.rglob("*.json")) == set(paths), "Expected one native.json per runner in five artifact folders.")
     for path, target in paths.items():
-        validate(read(path), target, hosted=True, since=since)
+        validate(read(path), target, hosted=True, since=since,
+                 pins=hosted_pins or PINS, version=hosted_version or VERSION)
 
 
 def check_recorded_hosted(folder=SAVED / "hosted"):
@@ -104,7 +113,8 @@ def check_recorded_hosted(folder=SAVED / "hosted"):
             "258f87c7e88d6d5f615c50edbbb87faab9c6380ff0b9934a56a184501bffa4c0",
             "Recorded workflow manifest changed.")
     reports = folder / str(record["run_id"])
-    check(hosted=reports, since=utc("2027-01-01T21:48:47Z"))
+    check(hosted=reports, since=utc("2027-01-01T21:48:47Z"),
+          hosted_pins=HISTORIC_PINS, hosted_version=HISTORIC_VERSION)
     for runner in RUNNERS:
         job = record["jobs"][f"native ({runner})"]
         path = reports / f"native-{runner}" / "native.json"
@@ -128,7 +138,7 @@ if __name__ == "__main__":
         parser.error(str(error))
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         parser.error("Unreadable or malformed install evidence.")
-    print(f"Verified v{VERSION} local reports for Windows x64, Linux x64 and emulated Linux ARM64.")
-    print("Verified all five stored GitHub Actions reports from run 53204738666.")
+    print(f"Verified v{HISTORIC_VERSION} saved reports for Windows x64, Linux x64 and emulated Linux ARM64.")
+    print(f"Verified all five stored v{HISTORIC_VERSION} GitHub Actions reports from run 53204738666.")
     if args.hosted is not None:
-        print("Verified five release-download reports. Confirm the workflow run and artifact origin separately.")
+        print(f"Verified five v{VERSION} release-download reports. Confirm the workflow run and artifact origin separately.")

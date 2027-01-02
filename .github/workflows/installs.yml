@@ -110,6 +110,7 @@ jobs:
           {"jsonrpc":"2.0","method":"notifications/initialized"}
           {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
           MCP
+          cat replies.jsonl
           jq -se 'any(.[]; .id == 2 and (.result.tools | any(.name == "dashdom_navigate")))' replies.jsonl
 
   homebrew:

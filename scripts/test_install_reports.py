@@ -96,7 +96,12 @@ class InstallReports(unittest.TestCase):
                 row = dict(windows, os=system, architecture=cpu, executed_target=target)
             else:
                 row = reports.read(reports.SAVED / ("windows-x64.json" if target == "win32-x64" else target + ".json"))
-            row.update(archives_verified={target: windows["archives_verified"][target]}, source="GitHub Releases",
+            name = reports.release_archive_name(reports.VERSION, target)
+            row.update(version=reports.VERSION, release_commit=reports.PINS["commit"],
+                       archives_verified={target: {"file": name, "sha256": reports.PINS["assets"][name],
+                                                   "executable_sha256": reports.PINS["executables"][target]}},
+                       consumer={**row["consumer"], "outputs": [f"version={reports.VERSION}", "matches=1"]},
+                       source="GitHub Releases",
                        completed_utc="2027-01-01T18:00:00Z")
             path.write_text(json.dumps(row), encoding="utf8")
 

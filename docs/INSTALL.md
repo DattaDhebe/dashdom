@@ -12,6 +12,8 @@ archive. The [v2.2.0 installer workflow](https://github.com/DattaDhebe/dashdom/a
 also verified native wheel installs on all five supported platforms and
 published the wheel, Linux packages and WinGet archive. See the
 [release assets](https://github.com/DattaDhebe/dashdom/releases/tag/v2.2.0).
+Earlier native installation checks and their saved reports are documented in
+[the install verification record](results/launch/installs/README.md).
 Windows ARM64 has no native release ZIP.
 
 ## Verify the download
