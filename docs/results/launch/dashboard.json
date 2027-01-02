@@ -2314,6 +2314,285 @@
       "change": null
     },
     {
+      "study": "worker",
+      "workload": "Paced offline checks",
+      "engine": "DashDOM",
+      "version": "2.1.1",
+      "channel": "release",
+      "date": "2027-01-02",
+      "date_basis": "start_utc",
+      "platform": "Linux x64",
+      "total": 4,
+      "correct": 4,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/pilot-control/paced.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot-control/#replaying-request-delays",
+      "note": "2.5 s minimum delay · 1 positive and 3 negative controls",
+      "binary_sha256": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8",
+      "decisions": [
+        {
+          "case": "external",
+          "expected": "pass",
+          "actual": "pass",
+          "matched": true,
+          "decision": "pass",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2501348700
+            },
+            {
+              "kind": "script",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2561002300
+            }
+          ],
+          "input_sha256": "436f818b2fa8b05271ed927131c9283ab5294cf6eab449a3baf1f2d6cf9f82bb"
+        },
+        {
+          "case": "initial",
+          "expected": "control",
+          "actual": "control",
+          "matched": true,
+          "decision": "control",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500263000
+            }
+          ],
+          "input_sha256": "0cf8aaea56b4e33f9bfe389c782ce5eea6053d8dc53f85eb3cebb357dd3e680d"
+        },
+        {
+          "case": "denied",
+          "expected": "denied",
+          "actual": "denied",
+          "matched": true,
+          "decision": "requests",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500295100
+            }
+          ],
+          "input_sha256": "f914bbc20b8b71e6d2426f297212c491550f69ee82cf1d81bcf69c5d8baec6c2"
+        },
+        {
+          "case": "throws",
+          "expected": "partial",
+          "actual": "partial",
+          "matched": true,
+          "decision": "script_error",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500244800
+            }
+          ],
+          "input_sha256": "c7e8ac8f1b357648cdb42d2fd357bc0449b7527aeb45bb7690003c2442f8311b"
+        }
+      ],
+      "public_corpus_credit": 0,
+      "timing_withheld": true,
+      "started": "2027-01-02T04:03:55.265297+00:00",
+      "host_sha256": "c482d540e181883ade68110cd66bfd4f50e6df475a8a78a02a5939f96c36a242",
+      "change": null
+    },
+    {
+      "study": "worker",
+      "workload": "Paced offline checks",
+      "engine": "Lightpanda",
+      "version": "1.0.11",
+      "channel": "reference",
+      "date": "2027-01-02",
+      "date_basis": "start_utc",
+      "platform": "Linux x64",
+      "total": 4,
+      "correct": 4,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/pilot-control/paced.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot-control/#replaying-request-delays",
+      "note": "2.5 s minimum delay · 1 positive and 3 negative controls",
+      "binary_sha256": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
+      "decisions": [
+        {
+          "case": "external",
+          "expected": "pass",
+          "actual": "pass",
+          "matched": true,
+          "decision": "pass",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500266900
+            },
+            {
+              "kind": "script",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2571614900
+            }
+          ],
+          "input_sha256": "436f818b2fa8b05271ed927131c9283ab5294cf6eab449a3baf1f2d6cf9f82bb"
+        },
+        {
+          "case": "initial",
+          "expected": "control",
+          "actual": "control",
+          "matched": true,
+          "decision": "control",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500304600
+            }
+          ],
+          "input_sha256": "0cf8aaea56b4e33f9bfe389c782ce5eea6053d8dc53f85eb3cebb357dd3e680d"
+        },
+        {
+          "case": "denied",
+          "expected": "denied",
+          "actual": "denied",
+          "matched": true,
+          "decision": "requests",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500259000
+            }
+          ],
+          "input_sha256": "f914bbc20b8b71e6d2426f297212c491550f69ee82cf1d81bcf69c5d8baec6c2"
+        },
+        {
+          "case": "throws",
+          "expected": "partial",
+          "actual": "partial",
+          "matched": true,
+          "decision": "script_error",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500350600
+            }
+          ],
+          "input_sha256": "c7e8ac8f1b357648cdb42d2fd357bc0449b7527aeb45bb7690003c2442f8311b"
+        }
+      ],
+      "public_corpus_credit": 0,
+      "timing_withheld": true,
+      "started": "2027-01-02T04:03:55.265297+00:00",
+      "host_sha256": "c482d540e181883ade68110cd66bfd4f50e6df475a8a78a02a5939f96c36a242",
+      "change": null
+    },
+    {
+      "study": "worker",
+      "workload": "Paced offline checks",
+      "engine": "Chromium",
+      "version": "156.0.8078.79",
+      "channel": "reference",
+      "date": "2027-01-02",
+      "date_basis": "start_utc",
+      "platform": "Linux x64",
+      "total": 4,
+      "correct": 4,
+      "partial": 0,
+      "failed": 0,
+      "unavailable": 0,
+      "untested": 0,
+      "series": null,
+      "raw": "results/launch/pilot-control/paced.jsonl",
+      "reproduce": "https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/pilot-control/#replaying-request-delays",
+      "note": "2.5 s minimum delay · 1 positive and 3 negative controls",
+      "binary_sha256": "b1e32173f639e0eee91aae2fef4c370c623e3a26a7c9ba68a20349657ff41933",
+      "decisions": [
+        {
+          "case": "external",
+          "expected": "pass",
+          "actual": "pass",
+          "matched": true,
+          "decision": "pass",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500287100
+            },
+            {
+              "kind": "script",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2922260000
+            }
+          ],
+          "input_sha256": "436f818b2fa8b05271ed927131c9283ab5294cf6eab449a3baf1f2d6cf9f82bb"
+        },
+        {
+          "case": "initial",
+          "expected": "control",
+          "actual": "control",
+          "matched": true,
+          "decision": "control",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500314400
+            }
+          ],
+          "input_sha256": "0cf8aaea56b4e33f9bfe389c782ce5eea6053d8dc53f85eb3cebb357dd3e680d"
+        },
+        {
+          "case": "denied",
+          "expected": "denied",
+          "actual": "denied",
+          "matched": true,
+          "decision": "requests",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500332400
+            }
+          ],
+          "input_sha256": "f914bbc20b8b71e6d2426f297212c491550f69ee82cf1d81bcf69c5d8baec6c2"
+        },
+        {
+          "case": "throws",
+          "expected": "partial",
+          "actual": "partial",
+          "matched": true,
+          "decision": "script_error",
+          "gaps": [
+            {
+              "kind": "document",
+              "minimum_ns": 2500000000,
+              "waited_ns": 2500339900
+            }
+          ],
+          "input_sha256": "c7e8ac8f1b357648cdb42d2fd357bc0449b7527aeb45bb7690003c2442f8311b"
+        }
+      ],
+      "public_corpus_credit": 0,
+      "timing_withheld": true,
+      "started": "2027-01-02T04:03:55.265297+00:00",
+      "host_sha256": "c482d540e181883ade68110cd66bfd4f50e6df475a8a78a02a5939f96c36a242",
+      "change": null
+    },
+    {
       "study": "pilot",
       "workload": "Scripted public pilot",
       "engine": "DashDOM",

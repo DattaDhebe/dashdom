@@ -89,6 +89,11 @@ conditions.
   counts decisions, including recognizing the exclusions. Expand the
   controls to inspect the first generic failure and the subsequent
   typed diagnosis. Both runs are independent of public-site counts.
+- **Paced offline checks.** The [broker rehearsal](results/launch/pilot-control/#replaying-request-delays)
+  checks the same four decisions for each engine with a 2.5-second
+  delay. Expand each row to inspect the document and script waits.
+  Only one read per engine qualifies. The three other cases deliberately
+  test exclusions, so the dashboard withholds performance comparisons.
 - **Local scripted reads.** The [three-engine Linux VM recording](results/launch/protocol-three/)
   uses one scripted loopback fixture. Expand **Cold and warm** for sample
   sizes, median and nearest-rank p95 wall times, active reads per second,
