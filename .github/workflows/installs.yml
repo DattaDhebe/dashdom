@@ -104,7 +104,10 @@ jobs:
         shell: bash
         run: |
           docker build -t dashdom .
-          test "$(docker run --rm dashdom --version)" = "dashdom $(jq -r .version server.json)"
+          actual="$(docker run --rm dashdom --version)"
+          expected="dashdom $(jq -r .version server.json)"
+          printf 'Container version: %s (expected %s)\n' "$actual" "$expected"
+          test "$actual" = "$expected"
           docker run --rm -i dashdom > replies.jsonl <<'MCP'
           {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"container-check","version":"1"}}}
           {"jsonrpc":"2.0","method":"notifications/initialized"}

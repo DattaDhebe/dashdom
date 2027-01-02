@@ -113,10 +113,12 @@ class InstallReports(unittest.TestCase):
             with self.assertRaisesRegex(reports.Failure, "stale"):
                 reports.check(hosted=self.root, since=reports.utc("2027-01-01T18:00:01Z"))
             path = self.root / "native-ubuntu-24.04-arm/native.json"
+            current = json.loads(path.read_bytes())
             path.unlink()
             with self.assertRaisesRegex(reports.Failure, "five artifact folders"):
                 reports.check(hosted=self.root)
-            shutil.copyfile(reports.SAVED / "linux-arm64.json", path)
+            current["source"] = "local archives"
+            path.write_text(json.dumps(current), encoding="utf8")
             with self.assertRaisesRegex(reports.Failure, "source"):
                 reports.check(hosted=self.root)
             shutil.copyfile(self.root / "native-macos-15/native.json", path)
