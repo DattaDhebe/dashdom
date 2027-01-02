@@ -86,6 +86,22 @@ class Journal(unittest.TestCase):
             journal.publish(self.folder / "slot-01-start.json", b"bad")
         self.assertEqual(self.command("status")["retained"], 1)
 
+    def test_short_quiet_interval_retained_but_never_scored_as_success(self):
+        row = self.rows[0]
+        ticket = self.begin(row)["ticket"]
+        row["metrics"]["quiet_ns"] = row["metrics"]["wall_ns"]
+        with self.assertRaisesRegex(ValueError, "Quiet interval"):
+            self.submit(row, ticket)
+        self.assertEqual(self.command("status")["pending"], ticket)
+        row["metrics"]["quiet_ns"] = 299_999_999
+        self.submit(row, ticket)
+        marker, stored, pending = journal.checkpoint(self.folder)
+        self.assertIsNone(pending)
+        self.assertEqual(stored, [row])
+        report = p.classify(stored + self.rows[1:], marker)
+        self.assertEqual(report["misses"], [dict(engine="dashdom", case=1, reason="unsettled")])
+        self.assertNotIn("cold", report)
+
     def test_offline_probe_matches_all_three_pins(self):
         host = p.r.read(p.RESULTS / "launch/pilot-control/offline-host.json")
         self.assertEqual(p.host_digest(host), "c482d540e181883ade68110cd66bfd4f50e6df475a8a78a02a5939f96c36a242")

@@ -24,6 +24,14 @@ ORIGINAL = "0c286ab6c5e8574a480745adbe31297cc51b3b296e2c524380931f311f91f7fa"
 HOST = "Linux x64"
 DATE = "2027-01-01"
 SAMPLE_MS = 5
+QUIET_MS = 300
+# The task begins after initialization. Only the scripted phase earns a
+# cold measurement. Keep handshake traffic outside the task byte count.
+COMMANDS = {
+    "dashdom": [["dashdom_navigate", "dashdom_extract"]] * 2,
+    "lightpanda": [["goto", "evaluate"]] * 2,
+    "chromium": [["Runtime.evaluate"], ["Page.navigate", "Runtime.evaluate"]],
+}
 PINS = {
     "dashdom": ("DashDOM", "2.1.1", "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8"),
     "lightpanda": ("Lightpanda", "1.0.11", "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120"),
@@ -71,7 +79,7 @@ def drafts(folder):
     engines = r.read(RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
     write(folder / "host.json", dict(os=None, cpu=None, logical_cpus=None, host=None, runtime=None,
                                     engines=engines, concurrency=1, deadline_s=80, sample_ms=SAMPLE_MS,
-                                    startup="fresh", quiet_ms=300))
+                                    startup="fresh", quiet_ms=QUIET_MS))
     for i, row in enumerate(rows, 1):
         task = {k: v for k, v in row.items() if k != "id"}
         draft = review_tasks.template("scripted", "id" if "target_id" in task else "css")
@@ -116,7 +124,7 @@ def host_digest(host):
     r.require(host["os"].startswith("Linux-") and "x86_64" in host["os"]
               and smoke.integer(host["logical_cpus"], 1) and host["startup"] == "fresh",
               "Expected a Linux x64 host with fresh workers")
-    for key, value in (("concurrency", 1), ("deadline_s", 80), ("sample_ms", SAMPLE_MS), ("quiet_ms", 300)):
+    for key, value in (("concurrency", 1), ("deadline_s", 80), ("sample_ms", SAMPLE_MS), ("quiet_ms", QUIET_MS)):
         r.require(r.number(host[key], value) == value, "Mixed pilot policy")
     expected = r.read(RESULTS / "launch/protocol-three/report.json")["schedule"]["engines"]
     r.require(host["engines"] == expected and set(expected) == set(PINS)
@@ -150,21 +158,40 @@ def metrics(item, duration):
     sample = item["metrics"]
     if sample is None:
         return False
-    r.fields(sample, ["wall_ns", "peak_tree_rss_bytes", "memory_samples",
-                      "response_bytes", "mcp_calls", "clean"])
+    r.fields(sample, ["wall_ns", "startup_ns", "quiet_ns", "handshake_bytes", "calls",
+                      "peak_tree_rss_bytes", "memory_samples", "response_bytes", "mcp_calls", "clean"])
     r.require(all(smoke.integer(sample[k]) for k in
                   ("peak_tree_rss_bytes", "memory_samples", "response_bytes"))
               and type(sample["clean"]) is bool and smoke.integer(sample["wall_ns"], 1)
               and sample["wall_ns"] <= round(duration * 1e9) + 1000,
               "Invalid counters or wall time outside attempt")
+    r.require(all(smoke.integer(sample[k]) for k in ("startup_ns", "quiet_ns", "handshake_bytes"))
+              and sample["startup_ns"] + sample["quiet_ns"] <= sample["wall_ns"],
+              "Quiet interval overlaps startup or falls outside the read")
     # The sampler can read immediately, then waits a full interval between reads.
     r.require(sample["memory_samples"] <= 1 + sample["wall_ns"] // (SAMPLE_MS * 1_000_000),
               "Too many memory samples for measured wall time")
     calls = sample["mcp_calls"]
-    r.require(calls is None if item["engine"] == "chromium" else smoke.integer(calls),
+    engine = item["engine"]
+    names = sample["calls"]
+    r.require(type(names) is list and len(names) <= 2
+              and all(name in COMMANDS[engine][1] for name in names), "Unexpected task commands")
+    r.require(calls is None if engine == "chromium" else smoke.integer(calls) and calls == len(names),
               "Wrong protocol counters")
     return bool(sample["clean"] and sample["memory_samples"] and sample["peak_tree_rss_bytes"]
                 and sample["response_bytes"] and calls != 0 and sample["wall_ns"] <= 80 * 10**9)
+
+
+def scripted_issue(engine, sample):
+    # An observation's settled flag alone does not establish the quiet window.
+    # Preserve incomplete first attempts even when a worker obtained an answer.
+    if sample is None:
+        return "missing_worker_evidence"
+    if not sample["startup_ns"] or not sample["handshake_bytes"] or sample["calls"] != COMMANDS[engine][1]:
+        return "incomplete_worker"
+    if sample["quiet_ns"] < QUIET_MS * 1_000_000:
+        return "unsettled"
+    return None
 
 
 def classify(attempts, registration=None, *, archived=False):
@@ -233,6 +260,9 @@ def _inspect(attempts, registration, *, archived, prefix):
         outcome = r.outcome("scripted", tasks[case - 1], item["observation"])
         r.require((end - begin).total_seconds() <= 80 or outcome == "timeout", "Deadline exceeded")
         fingerprint, outcome = input_identity(item, outcome)
+        complete = metrics(item, (end - begin).total_seconds())
+        if outcome == "pass":
+            outcome = scripted_issue(e, item["metrics"]) or outcome
         if fingerprint and inputs.setdefault(case, fingerprint) != fingerprint:
             withheld.add("different_inputs")
         state = {"pass": "correct", "denied": "unavailable", "unavailable": "unavailable",
@@ -241,7 +271,7 @@ def _inspect(attempts, registration, *, archived, prefix):
         if outcome != "pass":
             misses.append(dict(engine=e, case=case, reason=outcome))
             withheld.add("incorrect_or_unavailable")
-        if not metrics(item, (end - begin).total_seconds()):
+        if not complete:
             withheld.add("incomplete_measurements")
         else:
             measured[e].append(item["metrics"])
