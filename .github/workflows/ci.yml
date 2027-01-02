@@ -427,7 +427,7 @@ jobs:
       - name: Test the extracted package with the Rust client and official MCP SDK
         shell: pwsh
         run: ./scripts/package.ps1 -SkipBuild -CheckMcpSdk
-      - name: Check Codex compatibility with the packaged browser
+      - name: Check AI agent compatibility with the packaged browser
         shell: pwsh
         env:
           CODEX_OS: ${{ runner.os == 'Windows' && 'win32' || runner.os == 'macOS' && 'darwin' || 'linux' }}
@@ -435,7 +435,7 @@ jobs:
         run: |
           $client = Join-Path $env:RUNNER_TEMP 'dashdom-codex.tgz'
           $package = "codex-0.177.4-$env:CODEX_OS-$env:CODEX_ARCH.tgz"
-          curl --fail --silent --show-error --location --retry 3 "https://registry.npmjs.org/@openai/codex/-/$package" -o $client
+          curl --fail --silent --show-error --location --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 120 "https://registry.npmjs.org/@openai/codex/-/$package" -o $client
           if ($LASTEXITCODE) { throw 'Could not download the Codex test client' }
           # Keep this host-specific probe separate from the portable SDK checks.
           $install = Join-Path $env:RUNNER_TEMP 'dashdom-codex-install'
