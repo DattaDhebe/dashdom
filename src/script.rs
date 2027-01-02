@@ -340,11 +340,17 @@ struct Effects {
 struct Delivery {
     event: Value,
     bytes: Option<Vec<u8>>,
+    // Private transport outcome, distinct from the page's error event.
+    issue: Option<SourceIssue>,
 }
 
 impl From<Value> for Delivery {
     fn from(event: Value) -> Self {
-        Self { event, bytes: None }
+        Self {
+            event,
+            bytes: None,
+            issue: None,
+        }
     }
 }
 
@@ -653,14 +659,17 @@ impl PageLoop {
                         };
                         issue.record(&self.network);
                     }
-                    if event["failedBlobWorker"] == true {
-                        SourceIssue::Failed.record(&self.network);
-                    }
                     if event.get("error").is_some() {
                         self.network.observation_rejected();
                     }
                     if let Some(id) = event["id"].as_u64() {
-                        cancellations.remove(&(id as u32));
+                        // close() or terminate() can win a race with an already
+                        // queued transport result. Only count delivered errors.
+                        if let (Some(_), Some(issue)) =
+                            (cancellations.remove(&(id as u32)), delivery.issue)
+                        {
+                            issue.record(&self.network);
+                        }
                         workers.remove(&(id as u32));
                         sockets.remove(&(id as u32));
                     }
@@ -1201,7 +1210,9 @@ fn dispatch_turn<'js>(
     ctx: &Ctx<'js>,
     dispatch: &Function<'js>,
     sources: Vec<Source>,
-    Delivery { mut event, bytes }: Delivery,
+    Delivery {
+        mut event, bytes, ..
+    }: Delivery,
     deadline: &Cell<Instant>,
     modules: &modules::Modules,
     jobs: &mut ModuleJobs<'js>,
@@ -1375,27 +1386,36 @@ impl Task {
         }
         if let Some(Transport::Worker(port)) = transport {
             let local = request.url.starts_with("blob:");
-            return if port
+            let result = port
                 .run(
-                    network,
+                    &network,
                     origin,
                     request.url,
                     self.worker.unwrap_or_default(),
                 )
-                .await
-                .is_ok()
-            {
-                json!({"type":"task","id":id,"status":200})
-            } else {
-                json!({"type":"task","id":id,"error":"worker unavailable","failedBlobWorker":local})
-            }
-            .into();
+                .await;
+            return match result {
+                Ok(()) => json!({"type":"task","id":id,"status":200}).into(),
+                Err(issue) => Delivery {
+                    event: json!({"type":"task","id":id,"error":"worker unavailable"}),
+                    bytes: None,
+                    issue: (local || network.comparison_diagnostics()).then_some(issue),
+                },
+            };
         }
         if let Some(Transport::Events(stream)) = transport {
             // An open or message turn keeps the request active. Only
             // this terminal task (or cancellation) retires the request.
-            let _ = network.event_source(request, &origin, &stream).await;
-            return json!({"type":"task","id":id,"error":"event stream ended"}).into();
+            // Clean EOF also fires onerror, but is not a failed read.
+            let result = network.event_source(request, &origin, &stream).await;
+            return Delivery {
+                event: json!({"type":"task","id":id,"error":"event stream ended"}),
+                bytes: None,
+                issue: result
+                    .err()
+                    .filter(|_| network.comparison_diagnostics())
+                    .map(|error| SourceIssue::classify(&error).unwrap_or(SourceIssue::Failed)),
+            };
         }
         match network.fetch(request, &origin, self.client).await {
             Ok((reply, mut info)) => {
@@ -1404,7 +1424,11 @@ impl Task {
                     "type":"task","id":id,"url":reply.url.as_str(),"status":reply.status,"info":info
                 });
                 event["body"] = Value::String(reply.body);
-                Delivery { event, bytes }
+                Delivery {
+                    event,
+                    bytes,
+                    issue: None,
+                }
             }
             Err(error) => json!({"type":"task","id":id,"error":error.to_string()}).into(),
         }

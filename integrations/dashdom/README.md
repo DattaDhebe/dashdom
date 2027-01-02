@@ -69,12 +69,15 @@ Approve scripts and the associated reads before running it.
 Reported blocks, missing counters, script issues (even recoverable ones),
 timeouts, a different URL, multiple matches and truncated text are inconclusive.
 The observed DOM can still change after the quiet interval. v2.1.1's
-crawl report can miss failed fetches, XHR or dynamic imports handled
-by page code, as well as exceptions inside isolated callbacks. The development build counts rejected fetches and
+crawl report can miss failures handled by page code in Fetch, XHR,
+dynamic imports, dedicated workers and EventSource, as well as exceptions
+inside isolated callbacks. The development build counts rejected fetches and
 XHR, denied or failed dynamic imports (including evaluation errors),
 HTTP errors and script exclusions by document policy, plus unhandled page promise
 rejections outstanding at extraction, in [comparison mode](../../docs/CRAWLING.md).
-An observer, custom element or IndexedDB handler can write the answer and
+The comparison also records worker and event stream failures delivered
+to the page. A clean stream ending or an intentional cancellation alone
+does not count as a failure. An observer, custom element or IndexedDB handler can write the answer and
 then throw. The development comparison records the exception and returns
 **inconclusive** even if the selector still finds the expected text.
 If other evidence shows a blocked request or script failure,
@@ -131,7 +134,9 @@ answer in the ninth output after the Markdown preview's eight results.
 The selector still finds it. Failure cases include a throwing script,
 blocked sources, a page attempting to submit a form and a simulated
 process timeout. The development check also tests a script that catches
-a failed import while the expected answer remains visible. It verifies
+a failed import while the expected answer remains visible. The CLI and
+MCP comparisons both reject an apparent match when a worker or event
+stream returns HTTP 404 and the page handles the error. The suite verifies
 three callback failures with initial or newly written matches and checks
 that ordinary crawls still deliver the answer.
 

@@ -127,6 +127,13 @@ one flag at a time for separate environments. The fixture serves the
 train HTML and JavaScript on loopback. Only the harness replaces the
 public origin with this fixture and grants the native process loopback access.
 
+With a current development executable, add `--development` to either
+command. The additional cases return HTTP 404 to a dedicated worker and
+an EventSource. Even though the page handles each error and leaves a
+matching element in place, the tool must return `script_failed`.
+The v2.1.1 crawler can miss those failures. Its checks below cover an
+exception thrown directly by the page.
+
 On Windows x64 with Python 3.13.11 and DashDOM v2.1.1 all five tests passed.
 
 | Evidence | Coverage |
