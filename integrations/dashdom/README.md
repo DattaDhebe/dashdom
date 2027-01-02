@@ -2,7 +2,7 @@
 
 Check one expected value before choosing a reader for a recurring task.
 The optional workflow in this checkout uses the
-[DashDOM v2.1.1 executable](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1)
+[DashDOM v2.2.0 executable](https://github.com/DattaDhebe/dashdom/releases/tag/v2.2.0)
 and Python 3.11+ with no additional packages. Run these commands from the
 repository root. Replace `python` with `python3` if needed. Use
 `--dashdom /path/to/dashdom` to specify a trusted executable outside PATH.
@@ -22,7 +22,7 @@ python integrations/dashdom/needs_javascript.py --approved-example install
 | [Installation guide](https://dattadhebe.github.io/dashdom/install.html) · `h1` | Install DashDOM | Yes | Yes | Static |
 
 These results were reproduced using the public URLs on Windows x64 with
-DashDOM v2.1.1. The train's initial text is `Loading timetable…`. Query
+DashDOM v2.2.0. The train's initial text is `Loading timetable…`. Query
 parameters select the two filters when the scripts start. No form is
 submitted. The documentation heading is already in the response.
 
@@ -68,7 +68,7 @@ Approve scripts and the associated reads before running it.
 
 Reported blocks, missing counters, script issues (even recoverable ones),
 timeouts, a different URL, multiple matches and truncated text are inconclusive.
-The observed DOM can still change after the quiet interval. v2.1.1's
+The observed DOM can still change after the quiet interval. v2.2.0's
 crawl report can miss failures handled by page code in Fetch, XHR,
 dynamic imports, dedicated workers and EventSource, as well as exceptions
 inside isolated callbacks. The development build counts rejected fetches and
@@ -145,7 +145,7 @@ that ordinary crawls still deliver the answer.
 For review only. See [feedback on #7573](https://github.com/github/awesome-copilot/issues/7573#issuecomment-8172398100).
 
 > The plugin now includes a repeatable decision before choosing an
-> extraction mode. Run the two example commands above with DashDOM v2.1.1.
+> extraction mode. Run the two example commands above with DashDOM v2.2.0.
 > One document GET supplies the control and the scripted DOM, so a changing
 > page between requests cannot explain the result. The train needs scripts
 > for the departure. The install heading works without them. The local

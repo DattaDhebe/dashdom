@@ -1,6 +1,6 @@
 {
   "name": "dashdom",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Check whether a page needs JavaScript, extract text and work with controls using local DashDOM.",
   "author": {
     "name": "Datta Dhebe",

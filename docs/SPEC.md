@@ -1,4 +1,4 @@
-# DashDOM v2.1.1 reference
+# DashDOM v2.2.0 reference
 
 DashDOM is a Rust browser engine for automation, crawling and AI agents.
 QuickJS executes page scripts. The engine exposes the live DOM without
@@ -8,7 +8,7 @@ See the [1.x and 2.x stability policy](STABILITY.md) for the CLI and MCP guarant
 and the [architecture](ARCHITECTURE.md)
 for the boundaries between the engine, clients and optional workers.
 
-This reference describes the [v2.1.1 release](INSTALL.md). Use `dashdom --version`
+This reference describes the [v2.2.0 release](INSTALL.md). Use `dashdom --version`
 and `dashdom crawl --help` to check a local installation. See the
 [upgrade guide](MIGRATION.md#upgrade-to-210) for the new script count
 option and changes to module recovery. The [conditional static reads](#conditional-static-navigation-source-build),
