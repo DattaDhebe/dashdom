@@ -202,6 +202,31 @@ object containing exactly `ticket`, an `observation` in the
   document first, then each subrequest. Use `inputs: null` if unavailable.
   The scorer derives its own digest from that list. A missing trace,
   mismatched control or wrong body count cannot earn a correct answer.
+* For each response include one entry in `inputs.gaps`. Start with
+  `document` after robots.txt, then use `script`, `fetch` or `xhr` in
+  delivery order. Retain only `kind`, `minimum_ns` and `waited_ns`.
+  Measure from the preceding response's completion to the next request
+  start using the collector's monotonic clock. Apply the stricter of
+  two seconds and the site's rules before each GET. If timing is
+  unavailable, set `gaps` to `null`. The attempt stays in the record.
+
+For an offline example, reduce two timestamps using the same robots
+parser as the reference collector. Run from `benchmarks/compat`.
+
+```python
+from launch_pilot import request_gap
+
+rules = b"User-agent: *\nCrawl-delay: 2.5\n"
+gap = request_gap("script", rules, "/task.js", 500_000_000, 3_000_000_000)
+assert gap == {"kind": "script", "minimum_ns": 2_500_000_000, "waited_ns": 2_500_000_000}
+```
+
+The scorer excludes a short wait or a sequence that cannot fit in the
+attempt together with its final quiet interval. It compares resource
+kinds and required delays between engines. Small differences in actual
+waits are expected. These records help detect inconsistent measurements.
+The approved collector still has to enforce site permission, isolation,
+robots rules and request limits at runtime.
 
 ```sh
 python -B benchmarks/compat/pilot_journal.py ../pilot-run --finish ../worker-reply.json

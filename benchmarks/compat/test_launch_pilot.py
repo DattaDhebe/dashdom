@@ -33,15 +33,17 @@ def trial():
                    static_match=False, initialized=True, settled=True, script_issues=0, matches=1,
                    clicks=0, answer_sha256=p.r.text_digest(task["after"]))
         responses = [p.r.digest(["fixture", task, i]) for i in range(1 + task["subrequests"])]
-        trace = dict(static_sha256=responses[0], responses=responses)
+        trace = dict(static_sha256=responses[0], responses=responses,
+                     gaps=[p.request_gap("script" if i else "document", b"", "/", 0, 2_000_000_000)
+                           for i in range(len(responses))])
         sample = dict(wall_ns=400_000_000 + key["case"] * 10**8,
                       startup_ns=5_000_000, quiet_ns=300_000_000, handshake_bytes=1000,
                       calls=list(p.COMMANDS[key["engine"]][1]),
                       peak_tree_rss_bytes=1048576, memory_samples=10, response_bytes=100,
                       mcp_calls=None if key["engine"] == "chromium" else 2, clean=True)
         rows.append(dict(key, registration=p.r.digest(registration), start=now.isoformat(), metrics=sample, inputs=trace,
-                         finish=(now + timedelta(seconds=3)).isoformat(), observation=obs))
-        now += timedelta(seconds=8)
+                         finish=(now + timedelta(seconds=16)).isoformat(), observation=obs))
+        now += timedelta(seconds=20)
     return registration, rows
 
 
@@ -126,7 +128,7 @@ class Pilot(unittest.TestCase):
         self.assertEqual(report["timing_withheld"], ["different_inputs", "incomplete_measurements",
                                                      "incorrect_or_unavailable"])
         self.assertNotIn("cold", report)
-        for field, value in (("response_bytes", True), ("mcp_calls", None), ("wall_ns", 4 * 10**9)):
+        for field, value in (("response_bytes", True), ("mcp_calls", None), ("wall_ns", 17 * 10**9)):
             marker, rows = trial()
             rows[0]["metrics"][field] = value
             with self.assertRaises(ValueError):
@@ -150,8 +152,8 @@ class Pilot(unittest.TestCase):
         # Each engine's first attempt crosses midnight, long after registration.
         for i, row in enumerate(rows):
             start = datetime(2027, 1, 2 + i // 10, 23, 59, 59, tzinfo=timezone.utc)
-            start += timedelta(seconds=8 * (i % 10))
-            row.update(start=start.isoformat(), finish=(start + timedelta(seconds=3)).isoformat())
+            start += timedelta(seconds=20 * (i % 10))
+            row.update(start=start.isoformat(), finish=(start + timedelta(seconds=16)).isoformat())
         with patch.object(p, "datetime", wraps=datetime) as clock:
             clock.now.return_value = p.timepoint(rows[-1]["finish"])
             report = p.classify(rows, marker)
@@ -246,6 +248,43 @@ class Pilot(unittest.TestCase):
         rows[0]["metrics"]["input_sha256"] = p.r.digest([])
         with self.assertRaises(ValueError):
             p.classify(rows, marker)
+
+    def test_robots_policy_and_actual_wait_are_distinct(self):
+        rules = b"User-agent: *\nCrawl-delay: 2.5\nDisallow: /denied\n"
+        with self.assertRaises(p.collect.Unavailable):
+            p.request_gap("script", rules, "/denied", 0, 3_000_000_000)
+        gap = p.request_gap("script", rules, "/accepted", 500_000_000, 3_000_000_000)
+        self.assertEqual(gap, dict(kind="script", minimum_ns=2_500_000_000, waited_ns=2_500_000_000))
+        marker, rows = trial()
+        for i, row in enumerate(rows[::10]):
+            row["inputs"]["gaps"][1] = dict(gap, waited_ns=gap["waited_ns"] + i)
+        self.assertIn("cold", p.classify(rows, marker))
+        for key, value in (("kind", "xhr"), ("minimum_ns", 2_000_000_000)):
+            rows[0]["inputs"]["gaps"][1] = dict(gap, **{key: value})
+            report = p.classify(rows, marker)
+            self.assertEqual(report["timing_withheld"], ["different_inputs"])
+            self.assertEqual(report["misses"], [])
+        rows[0]["inputs"]["gaps"][1] = dict(gap, waited_ns=2_499_999_999)
+        report = p.classify(rows, marker)
+        self.assertEqual(report["misses"], [dict(engine="dashdom", case=1, reason="request_pacing")])
+        self.assertNotIn("cold", report)
+
+    def test_missing_impossible_and_malformed_request_gaps(self):
+        marker, rows = trial()
+        rows[0]["inputs"]["gaps"] = None
+        rows[1]["inputs"]["gaps"].pop()
+        # The seventh wait and subsequent quiet interval cannot fit in the slot.
+        rows[7]["inputs"]["gaps"][-1]["waited_ns"] = 4_000_000_000
+        report = p.classify(rows, marker)
+        self.assertEqual([m["reason"] for m in report["misses"]],
+                         ["missing_pacing", "missing_pacing", "request_pacing"])
+        self.assertNotIn("cold", report)
+        for key, value in (("kind", "script"), ("minimum_ns", 1_999_999_999), ("minimum_ns", 30_000_000_001),
+                           ("waited_ns", True), ("waited_ns", -1), ("url", "private")):
+            marker, rows = trial()
+            rows[0]["inputs"]["gaps"][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                p.validate_prefix(rows[:1], marker)
 
     def test_registered_host_and_metric_replay(self):
         marker, rows = trial()

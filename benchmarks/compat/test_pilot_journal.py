@@ -54,12 +54,6 @@ class Journal(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Every first"):
             self.command("export")
         for i, row in enumerate(self.rows[1:], 2):
-            if i <= 10:
-                begin = p.timepoint(first["start"]) + timedelta(seconds=(i - 1) * 6)
-                row.update(start=begin.isoformat(), finish=(begin + timedelta(seconds=3)).isoformat())
-            if i == 11:
-                with self.assertRaisesRegex(ValueError, "pacing"):
-                    self.begin(dict(row, start=self.rows[9]["finish"]))
             start = self.begin(row)
             self.assertEqual(self.submit(row, start["ticket"])["retained"], i)
         with self.assertRaisesRegex(ValueError, "exhausted"):
@@ -73,6 +67,17 @@ class Journal(unittest.TestCase):
         (self.folder / "raw.jsonl").write_bytes(b"")
         with self.assertRaisesRegex(ValueError, "differs"):
             self.command("status")
+
+    def test_fast_denials_cannot_bypass_origin_pacing(self):
+        first = p.timepoint(self.rows[0]["start"])
+        for i, row in enumerate(self.rows[:10]):
+            begin = first + timedelta(seconds=i * 5)
+            row.update(start=begin.isoformat(), finish=(begin + timedelta(seconds=1)).isoformat(),
+                       observation={"result": "denied"}, metrics=None, inputs=None)
+            self.submit(row, self.begin(row)["ticket"])
+        with self.assertRaisesRegex(ValueError, "pacing"):
+            self.begin(dict(self.rows[10], start=self.rows[9]["finish"]))
+        self.assertEqual(self.command("status")["retained"], 10)
 
     def test_failed_write_and_late_recovery(self):
         row = self.rows[0]
