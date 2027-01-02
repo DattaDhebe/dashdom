@@ -1,0 +1,102 @@
+[
+  {
+    "site": "toscrape.com",
+    "url": "https://quotes.toscrape.com/js/page/2/",
+    "language": "en",
+    "group": "quotes",
+    "target_css": "div.quote:nth-child(4) small.author",
+    "after": "Marilyn Monroe",
+    "documents": 1,
+    "subrequests": 1
+  },
+  {
+    "site": "playwright.dev",
+    "url": "https://demo.playwright.dev/todomvc/",
+    "language": "en",
+    "group": "tasks",
+    "target_css": "header.header",
+    "after": "todos",
+    "documents": 1,
+    "subrequests": 1
+  },
+  {
+    "site": "orangehrmlive.com",
+    "url": "https://opensource-demo.orangehrmlive.com/web/index.php/auth/login",
+    "language": "en",
+    "group": "demo",
+    "target_css": "h5.orangehrm-login-title",
+    "after": "Login",
+    "documents": 1,
+    "subrequests": 3
+  },
+  {
+    "site": "todomvc.com",
+    "url": "https://todomvc.com/examples/react/dist/",
+    "language": "en",
+    "group": "tasks",
+    "target_css": ".todoapp .header",
+    "after": "todos",
+    "documents": 1,
+    "subrequests": 1
+  },
+  {
+    "site": "saucedemo.com",
+    "url": "https://www.saucedemo.com/",
+    "language": "en",
+    "group": "storefront",
+    "target_css": "div.login_logo",
+    "after": "Swag Labs",
+    "documents": 1,
+    "subrequests": 2
+  },
+  {
+    "site": "scrapingcourse.com",
+    "url": "https://www.scrapingcourse.com/javascript-rendering/",
+    "language": "en",
+    "group": "storefront",
+    "target_css": ".product-item:first-child .product-name",
+    "after": "Chaz Kangeroo Hoodie",
+    "documents": 1,
+    "subrequests": 2
+  },
+  {
+    "site": "demoqa.com",
+    "url": "https://demoqa.com/",
+    "language": "en",
+    "group": "catalog",
+    "target_css": ".category-cards .card:first-child .card-body",
+    "after": "Elements",
+    "documents": 1,
+    "subrequests": 2
+  },
+  {
+    "site": "globalsqa.com",
+    "url": "https://www.globalsqa.com/angularJs-protractor/BankingProject/",
+    "language": "en",
+    "group": "demo",
+    "target_css": "strong.mainHeading",
+    "after": "XYZ Bank",
+    "documents": 1,
+    "subrequests": 6
+  },
+  {
+    "site": "demoblaze.com",
+    "url": "https://www.demoblaze.com/",
+    "language": "en",
+    "group": "storefront",
+    "target_css": ".col-lg-4:first-child .card-title",
+    "after": "Samsung galaxy s6",
+    "documents": 1,
+    "subrequests": 5
+  },
+  {
+    "site": "realworld.io",
+    "url": "https://angular.realworld.io/",
+    "language": "en",
+    "group": "publishing",
+    "target_css": ".banner .logo-font",
+    "after": "conduit",
+    "documents": 1,
+    "subrequests": 3
+  }
+]

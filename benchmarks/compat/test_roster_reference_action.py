@@ -82,12 +82,12 @@ class Broker(unittest.TestCase):
             transport.resource(RESOURCE)
         self.assertEqual(self.read.call_count, 2)
 
-    def test_only_script_routes_can_admit_an_inline_filename(self):
+    def test_resource_kind_reaches_policy(self):
         transport = ref.Transport(dict(ROW, subrequests=3))
         self.read.assert_called_once_with(ROW["url"])
         for kind in ("script", "fetch", "xhr"):
             transport.resource(dict(RESOURCE, resource=kind))
-            self.read.assert_called_with(RESOURCE["url"], script=kind == "script")
+            self.read.assert_called_with(RESOURCE["url"], kind=kind)
 
     def test_worker_cannot_report_success_before_seal_or_reopen_transport(self):
         record = dict(result="observed", documents=1, subrequests=0, http=200, clicks=1)
@@ -171,6 +171,16 @@ class Replay:
 
 
 class Action(unittest.TestCase):
+    def test_scripted_routes_stop_at_the_reviewed_count_before_contacting_broker(self):
+        for limit in (0, 1, 6):
+            replay = Replay(subrequests=limit)
+            del replay.row["button"], replay.row["before"]
+            replay.texts.pop(1)
+            replay.loads = (["script", "fetch", "xhr"] * 3)[:limit + 1]
+            with self.subTest(limit=limit):
+                self.assertEqual(replay.run(), {"result": "partial"})
+                self.assertEqual(replay.send.call_count, limit)
+
     def test_class_targets_use_the_same_light_dom_selector_in_both_contexts(self):
         for action in (False, True):
             replay = Replay(target_css="div.quote:nth-child(4) small.author")

@@ -1,18 +1,21 @@
 # Install DashDOM
 
-DashDOM is a fast, lightweight browser engine for automation, crawling and
-AI agents. It executes JavaScript without graphical rendering. The executable
-includes QuickJS, a JSON CLI and a Model Context Protocol (MCP) server.
-The native executable works without a separate browser, language runtime
-or API key. This guide covers **DashDOM v2.1.1**.
+Read a value computed by page JavaScript with one local executable.
+**DashDOM v2.1.1** includes a JSON CLI, QuickJS and a Model Context
+Protocol (MCP) server. It runs without Chrome, a model account, an API
+key or a language runtime. It does not draw the page.
 
 Choose a download for your platform from the
 [v2.1.1 release](https://github.com/DattaDhebe/dashdom/releases/tag/v2.1.1).
+The [hosted install checks](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666) verified
+the download, CLI and both MCP modes on Windows x64, Linux x64 and ARM64,
+and Intel and Apple silicon Macs. See [the recorded results](results/launch/installs/).
+Windows ARM64 has no native release ZIP.
 
 ## Verify the download
 
 Choose `x86_64` for Intel or AMD x64 and `aarch64` for ARM64.
-Linux builds use glibc. Windows builds target x64. Download the checksum
+Linux builds require glibc 2.35 or later. Windows builds target x64. Download the checksum
 file listed below for your package.
 
 | Package | Checksum file |
@@ -49,39 +52,62 @@ fails. The checksum verifies file integrity. Obtain it from a trusted source.
 
 ## Run the executable
 
-Extract the archive into a permanent directory you control. Open a terminal
-in that directory. The version check works offline and should print
-`dashdom 2.1.1`. The second command requests a public page and prints its
-title as JSON.
+Extract the verified archive into a new directory you control. Open a terminal
+**inside the extracted folder**, alongside `dashdom.exe` or `dashdom`.
+The version check works offline and should print `dashdom 2.1.1`.
+The second command reads the public DashDOM timetable.
 
 **Windows PowerShell**
 
 ```powershell
-$binary = (Resolve-Path -LiteralPath .\dashdom.exe).Path
-& $binary --version
-& $binary navigate https://example.com/ --no-js --extract title
+.\dashdom.exe --version
+.\dashdom.exe navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&features=step-free" --extract "#result"
 ```
 
 **Linux and macOS**
 
 ```sh
-binary="$PWD/dashdom"
-"$binary" --version
-"$binary" navigate https://example.com/ --no-js --extract title
+./dashdom --version
+./dashdom navigate "https://dattadhebe.github.io/dashdom/routes.html?features=bike&features=step-free" --extract "#result"
 ```
+
+Look for `G24 · 08:15 → 08:45 · Platform 3` in `elements[0].text`.
+Add `--no-js` to see the initial `Loading timetable…` instead.
+For an offline test with a local HTML fixture and a previously downloaded
+archive, use the [verification script](https://github.com/DattaDhebe/dashdom/tree/main/docs/results/launch/installs/#repeat-the-checks).
 
 ## Connect your agent
 
-Run `dashdom setup --agent all` in a trusted project to preview five
-configurations. To write one, use a specific agent name and `--apply`,
-for example `dashdom setup --agent codex --apply`. Existing files are
-preserved. The default enables one static read tool. Request
-`--access browser` for JavaScript, tab management and form actions.
-Your host still controls approval. See the [setup guide](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md#project-setup).
+Keep the verified executable in a permanent location. Add its directory
+to PATH or replace `dashdom` below with the absolute path. Run setup from
+**your trusted project**. In PowerShell, prefix a quoted executable path
+with `&`. Choose one profile per project.
+
+**Reader, the setup default.** Preview `.codex/config.toml` without
+writing anything. Expect `["mcp","--access","reader"]`. Reader exposes
+only `dashdom_read`, which fetches the original HTML without running scripts.
+
+```sh
+dashdom setup --agent codex --current-exe
+```
+
+If the preview is correct, run `dashdom setup --agent codex --current-exe --apply`.
+
+**Browser, opt in for JavaScript and actions.** In a fresh project, preview
+the broader profile. Expect `["mcp","--access","browser"]`.
+
+```sh
+dashdom setup --agent codex --current-exe --access browser
+```
+
+After review, run `dashdom setup --agent codex --current-exe --access browser --apply`.
+Existing configurations are preserved. Review any conflicts manually.
+Your host controls approval. See the [other clients](https://github.com/DattaDhebe/dashdom/blob/main/docs/CLIENTS.md#project-setup).
 
 Choose **stdio** in a host that supports local MCP servers. Use the absolute
-path in `$binary` from the version check as the command. Supply one argument,
-`mcp`. The host starts and manages the process. No URL, API key or
+executable path as the command. Supply `mcp --access reader` for static
+reads or `mcp --access browser` for full access. Bare `dashdom mcp` also
+opens the full server. The host manages the process. No URL, API key or
 particular AI provider is required. Hosts limited to remote URLs cannot
 connect directly.
 
@@ -92,14 +118,16 @@ Escape Windows backslashes in JSON, for example `"C:\\Tools\\dashdom.exe"`.
 ```json
 {
   "mcpServers": {
-    "dashdom": { "command": "dashdom", "args": ["mcp"] }
+    "dashdom": { "command": "dashdom", "args": ["mcp", "--access", "reader"] }
   }
 }
 ```
 
 If the client has its own configuration format, use its server registration
 screen or CLI with the same command and argument. Start a fresh session
-and check `tools/list`. The full v2.1.1 server exposes
+and check `tools/list`. Reader should list just `dashdom_read`.
+For the following interactive examples change `reader` to `browser`.
+The full v2.1.1 server exposes
 [22 tools](https://github.com/DattaDhebe/dashdom/blob/main/docs/SPEC.md#mcp-contract), including `dashdom_navigate` and
 `dashdom_interact`. A host can limit the tools it shows. Try this request.
 

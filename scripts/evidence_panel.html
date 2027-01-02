@@ -1,0 +1,51 @@
+<section id="evidence" aria-labelledby="evidence-title">
+<div class="studies">
+  <h2 id="evidence-title">Compare results by build</h2>
+  @@links@@
+</div>
+<p>@@intro@@</p>
+<p class="rule">Change shows the gain or loss in correct answers on a comparable run. Each sample keeps its own denominator.</p>
+<div id="evidence-controls" hidden>
+  @@filters@@
+  <button type="button" id="evidence-reset">Clear filters</button>
+</div>
+<div class="studies">
+  <span id="evidence-count" role="status">@@count@@ records</span>
+  <a href="results/launch/dashboard.json" download>Download all studies (JSON)</a>
+  <a href="https://github.com/DattaDhebe/dashdom/blob/main/docs/EVIDENCE.md">Scoring and reproduction</a>
+</div>
+<div class="window" tabindex="0" role="region" aria-label="Scrollable results by build">
+<table>
+<caption>@@caption@@ · Dates follow the source shown for each build.</caption>
+<thead><tr><th scope="col">Build and platform</th><th scope="col">Workload</th><th scope="col">Sample</th><th scope="col">Correct</th><th scope="col">Partial</th><th scope="col">Failed</th><th scope="col">Unavailable</th><th scope="col">Untested</th><th scope="col">Change</th><th scope="col">Evidence</th></tr></thead>
+<tbody>
+@@records@@
+</tbody>
+</table>
+</div>
+</section>
+<script>
+(() => {
+  const panel = document.getElementById('evidence');
+  const controls = panel.querySelector('#evidence-controls');
+  const selects = [...controls.querySelectorAll('select')];
+  const rows = [...panel.querySelectorAll('tbody tr')];
+  function filter() {
+    let n = 0;
+    for (const row of rows) {
+      row.hidden = !selects.every(s => !s.value || row.dataset[s.name] === s.value);
+      if (!row.hidden) n++;
+    }
+    panel.querySelector('#evidence-count').textContent = n
+      ? n + ' of ' + rows.length + ' records' : 'No matching records. Clear the filters to see all builds.';
+    panel.querySelector('.window').scrollTop = 0;
+  }
+  controls.addEventListener('change', filter);
+  controls.querySelector('button').addEventListener('click', () => {
+    for (const s of selects) s.value = '';
+    filter();
+  });
+  controls.hidden = false;
+  filter();
+})();
+</script>

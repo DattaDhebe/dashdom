@@ -5,14 +5,21 @@ use std::collections::HashSet;
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum ParsedMode {
+pub(super) enum ShadowMode {
     Open,
     Closed,
 }
 
+#[derive(Clone, Copy)]
+enum FragmentKind {
+    Template,
+    Declarative(ShadowMode),
+    Attached(ShadowMode),
+}
+
 struct Host {
     id: NodeId,
-    parsed_mode: Option<ParsedMode>,
+    kind: FragmentKind,
 }
 
 #[derive(Default)]
@@ -22,24 +29,21 @@ pub(super) struct HostFragments {
 }
 
 impl HostFragments {
-    fn associate(&mut self, host: NodeId, fragment: NodeId, parsed_mode: Option<ParsedMode>) {
+    fn associate(&mut self, host: NodeId, fragment: NodeId, kind: FragmentKind) {
         self.contents.insert(host, fragment);
-        self.hosts.insert(
-            fragment,
-            Host {
-                id: host,
-                parsed_mode,
-            },
-        );
+        self.hosts.insert(fragment, Host { id: host, kind });
     }
 
     pub(super) fn host(&self, fragment: NodeId) -> Option<NodeId> {
         self.hosts.get(&fragment).map(|host| host.id)
     }
 
-    pub(super) fn parsed_shadow(&self, host: NodeId) -> Option<(NodeId, ParsedMode)> {
+    pub(super) fn parsed_shadow(&self, host: NodeId) -> Option<(NodeId, ShadowMode)> {
         let root = *self.contents.get(&host)?;
-        Some((root, self.hosts.get(&root)?.parsed_mode?))
+        match self.hosts.get(&root)?.kind {
+            FragmentKind::Declarative(mode) => Some((root, mode)),
+            _ => None,
+        }
     }
 
     pub(super) fn root_for(&self, host: NodeId) -> Option<NodeId> {
@@ -158,9 +162,29 @@ impl Dom {
         Ok(json!(handles))
     }
 
+    // Resolve one boundary at a time. A host keeps its own root across
+    // moves, so callers must start at the live document and walk inward.
+    pub(crate) fn open_shadow_root(&self, host: NodeId) -> Option<NodeId> {
+        let root = self.shadows.root_for(host)?;
+        match self.shadows.hosts.get(&root)?.kind {
+            FragmentKind::Declarative(ShadowMode::Open)
+            | FragmentKind::Attached(ShadowMode::Open) => Some(root),
+            _ => None,
+        }
+    }
+
     // Detached roots keep ordinary ancestry, selectors and serialization
-    // scoped to each tree. Only connectivity crosses the shadow host link.
-    pub(super) fn attach_shadow(&mut self, host: NodeId) -> Result<Option<NodeId>, String> {
+    // scoped to each tree. Existing internal callers omit the mode.
+    pub(super) fn attach_shadow(
+        &mut self,
+        host: NodeId,
+        mode: &str,
+    ) -> Result<Option<NodeId>, String> {
+        let mode = match mode {
+            "open" => ShadowMode::Open,
+            "closed" | "" => ShadowMode::Closed,
+            _ => return Err("invalid shadow mode".into()),
+        };
         if !self
             .html
             .tree
@@ -173,7 +197,8 @@ impl Dom {
         }
         self.charge(0)?;
         let root = self.html.tree.orphan(Node::Fragment).id();
-        self.shadows.associate(host, root, None);
+        self.shadows
+            .associate(host, root, FragmentKind::Attached(mode));
         Ok(Some(root))
     }
 
@@ -204,7 +229,7 @@ impl Dom {
         self.detach_templates(self.html.tree.root().id(), true);
     }
 
-    fn declaration(&self, id: NodeId) -> Option<(NodeId, ParsedMode)> {
+    fn declaration(&self, id: NodeId) -> Option<(NodeId, ShadowMode)> {
         let template = ElementRef::wrap(self.html.tree.get(id)?)?;
         if template.value().name.ns != html5ever::ns!(html) || template.value().name() != "template"
         {
@@ -212,9 +237,9 @@ impl Dom {
         }
         let mode = template.attr("shadowrootmode")?;
         let mode = if mode.eq_ignore_ascii_case("open") {
-            ParsedMode::Open
+            ShadowMode::Open
         } else if mode.eq_ignore_ascii_case("closed") {
-            ParsedMode::Closed
+            ShadowMode::Closed
         } else {
             return None;
         };
@@ -243,12 +268,14 @@ impl Dom {
                     // Reuse the parsed fragment and its children in place.
                     // Shadow contents never enter the document query scope.
                     self.html.tree.get_mut(template).unwrap().detach();
-                    self.shadows.associate(host, fragment, Some(mode));
+                    self.shadows
+                        .associate(host, fragment, FragmentKind::Declarative(mode));
                     self.node_handle(fragment);
                     continue;
                 }
             }
-            self.templates.associate(template, fragment, None);
+            self.templates
+                .associate(template, fragment, FragmentKind::Template);
         }
     }
 
@@ -268,7 +295,8 @@ impl Dom {
         // Newly created and shallow-cloned templates start with an empty
         // content fragment. Its allocation is part of the host's charge.
         let fragment = self.html.tree.orphan(Node::Fragment).id();
-        self.templates.associate(id, fragment, None);
+        self.templates
+            .associate(id, fragment, FragmentKind::Template);
         Ok(fragment)
     }
 
@@ -337,6 +365,69 @@ impl Dom {
             PRECEDING
         };
         Ok(DISCONNECTED | IMPLEMENTATION_SPECIFIC | direction)
+    }
+
+    // Window named access covers only unambiguous HTML IDs in the main
+    // document. Detached fragments, template contents and shadow trees
+    // are outside this traversal. Never publish a partial list that could
+    // turn a duplicate near the end of a large document into a unique ID.
+    pub(crate) fn window_ids(&self) -> Vec<(&str, usize)> {
+        let mut seen = HashSet::new();
+        let mut duplicates = HashSet::new();
+        let mut ids = Vec::new();
+        let mut bytes = 0;
+        for node in self.html.tree.root().descendants() {
+            let Some(el) = node.value().as_element() else {
+                continue;
+            };
+            let Some(id) = el.attr("id").filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            if el.name.ns != html5ever::ns!(html) {
+                continue;
+            }
+            if !seen.insert(id) {
+                duplicates.insert(id);
+                continue;
+            }
+            bytes += id.len();
+            if ids.len() == 4096 || bytes > 256 * 1024 {
+                return Vec::new();
+            }
+            ids.push((id, self.indices[&node.id()]));
+        }
+        ids.retain(|(id, _)| !duplicates.contains(id));
+        ids
+    }
+
+    // Inspect only potentially moved or removed branches before an edit.
+    // Ordinary text, style and class updates do not rebuild the window.
+    pub(crate) fn edits_window_ids(&self, op: &str, index: i32, key: &str, value: &str) -> bool {
+        let contains = |index: usize, skip: usize| {
+            self.nodes
+                .get(index)
+                .and_then(|id| self.html.tree.get(*id))
+                .is_some_and(|root| {
+                    root.descendants().skip(skip).any(|node| {
+                        node.value()
+                            .as_element()
+                            .is_some_and(|el| el.attr("id").is_some())
+                    })
+                })
+        };
+        match op {
+            "set" | "unset" => key.eq_ignore_ascii_case("id"),
+            "setText" => contains(index as usize, 1),
+            "remove" => contains(index as usize, 0),
+            "setHtml" | "adjacent" => true,
+            "editChildren" | "append" | "prepend" | "before" | "replaceChild" => {
+                (op == "editChildren" && key == "replace" && contains(index as usize, 1))
+                    || (op == "replaceChild" && value.parse().is_ok_and(|id| contains(id, 0)))
+                    || child_indices(op, key, value)
+                        .is_ok_and(|ids| ids.into_iter().any(|id| contains(id, 0)))
+            }
+            _ => false,
+        }
     }
 
     pub(super) fn query_nodes(&self, index: i32, op: &str, key: &str) -> Result<Value, String> {
@@ -517,7 +608,8 @@ impl Dom {
             let copy = self.html.tree.orphan(value).id();
             if let Some(parent) = parent {
                 if fragment {
-                    self.templates.associate(copies[parent], copy, None);
+                    self.templates
+                        .associate(copies[parent], copy, FragmentKind::Template);
                 } else {
                     self.html
                         .tree
@@ -681,5 +773,98 @@ impl Dom {
             self.refresh_base(None);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(html: &str) -> Dom {
+        Dom::new(Url::parse("https://example.org/").unwrap(), 200, html, 1).unwrap()
+    }
+
+    fn query(dom: &mut Dom, css: &str) -> i32 {
+        dom.call("query", -1, css, "").unwrap().as_i64().unwrap() as i32
+    }
+
+    #[test]
+    fn window_ids_never_expose_a_truncated_or_ambiguous_list() {
+        let mut html = String::new();
+        for i in 0..4096 {
+            html.push_str(&format!("<b id='item{i}'></b>"));
+        }
+        let full = page(&html);
+        assert_eq!(full.window_ids().len(), 4096);
+        html.push_str("<b id='item0'></b>");
+        let duplicate = page(&html);
+        assert_eq!(duplicate.window_ids().len(), 4095);
+        assert!(!duplicate
+            .window_ids()
+            .iter()
+            .any(|(key, _)| *key == "item0"));
+        html.push_str("<b id='overflow'></b>");
+        assert!(page(&html).window_ids().is_empty());
+        let long = "a".repeat(256 * 1024);
+        assert!(page(&format!("<i id='x'></i><b id='{long}'></b>"))
+            .window_ids()
+            .is_empty());
+    }
+
+    #[test]
+    fn open_root_lookup_preserves_declarative_mode_and_ignores_templates() {
+        let mut dom = page(
+            "<main><template shadowrootmode=OPEN><b>Inside</b></template></main>\
+             <aside><template shadowrootmode=closed>Private</template></aside>\
+             <div><template>Inert</template></div>",
+        );
+        let open = query(&mut dom, "main");
+        let closed = query(&mut dom, "aside");
+        let inert = query(&mut dom, "template");
+        let host = dom.nodes[open as usize];
+        let root = dom.open_shadow_root(host).unwrap();
+        assert_eq!(
+            dom.call("tagInfo", open, "", "").unwrap(),
+            json!(["main", dom.indices[&root], "open"])
+        );
+        assert!(dom.open_shadow_root(dom.nodes[closed as usize]).is_none());
+        assert!(dom.open_shadow_root(dom.nodes[inert as usize]).is_none());
+        assert!(dom
+            .call("attachShadow", closed, "open", "")
+            .unwrap()
+            .is_null());
+        assert!(dom.open_shadow_root(dom.nodes[closed as usize]).is_none());
+        assert!(dom.extract("b", 10).unwrap().is_empty());
+        let copy = dom.clone_node(host, true).unwrap();
+        assert!(dom.open_shadow_root(copy).is_none());
+    }
+
+    #[test]
+    fn script_roots_keep_their_mode_across_moves_and_refuse_reattachment() {
+        for mode in ["open", "closed", ""] {
+            let mut dom = page("<main><x-panel></x-panel></main>");
+            let parent = query(&mut dom, "main");
+            let index = query(&mut dom, "x-panel");
+            let host = dom.nodes[index as usize];
+            let revision = dom.revision;
+            assert!(dom.call("attachShadow", index, "OPEN", "").is_err());
+            assert_eq!(dom.revision, revision);
+            let handle = dom.call("attachShadow", index, mode, "").unwrap();
+            let root = dom.nodes[handle.as_u64().unwrap() as usize];
+            let expected = (mode == "open").then_some(root);
+            assert_eq!(dom.open_shadow_root(host), expected);
+            // Only initial HTML declarations may be reclaimed by page code.
+            assert_eq!(dom.call("tagInfo", index, "", "").unwrap(), "x-panel");
+            assert!(dom
+                .call("attachShadow", index, "open", "")
+                .unwrap()
+                .is_null());
+            assert_eq!(dom.revision, revision + 1);
+            dom.call("remove", index, "", "").unwrap();
+            assert!(!dom.is_connected(root));
+            dom.call("append", parent, &index.to_string(), "").unwrap();
+            assert!(dom.is_connected(root));
+            assert_eq!(dom.open_shadow_root(host), expected);
+        }
     }
 }

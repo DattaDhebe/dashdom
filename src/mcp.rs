@@ -224,6 +224,12 @@ struct ExtractArgs {
     /// Include a filtered inner_html fragment up to 32 KiB per locator.
     #[serde(default)]
     locator_markup: bool,
+    /// Also match elements inside connected open shadow roots in locator mode.
+    #[serde(default)]
+    locator_shadow: bool,
+    /// Request just the focused element reference for a keyboard action.
+    #[serde(default)]
+    locator_focus: bool,
     /// For an iframe locator scan, list eligible same-origin child sources.
     #[serde(default)]
     frame_sources: bool,
@@ -523,12 +529,31 @@ impl Action {
             }
             Self::Changes(since) => return browser.changes(since),
             Self::Extract(args) => {
+                if args.locator_focus {
+                    if !args.locator
+                        || args.selector != "*"
+                        || args.text_only
+                        || args.locator_attribute.is_some()
+                        || args.locator_markup
+                        || args.frame_sources
+                        || args.limit.is_some()
+                        || args.offset.is_some()
+                    {
+                        return Err(BrowserError::Document(
+                            "expected a focus locator scan".into(),
+                        ));
+                    }
+                    return browser.read_page(0, args.revision, |dom| {
+                        dom.locator_focus(args.locator_shadow)
+                    });
+                }
                 if args.frame_sources {
                     if !args.locator
                         || args.selector != "iframe"
                         || args.text_only
                         || args.locator_attribute.is_some()
                         || args.locator_markup
+                        || args.locator_shadow
                         || args.limit.is_some()
                         || args.offset.is_some()
                     {
@@ -552,8 +577,14 @@ impl Action {
                             args.limit.unwrap_or(100),
                             args.locator_attribute.as_deref(),
                             args.locator_markup,
+                            args.locator_shadow,
                         )
                     });
+                }
+                if args.locator_shadow {
+                    return Err(BrowserError::Document(
+                        "locator_shadow requires locator".into(),
+                    ));
                 }
                 if args.locator_markup {
                     return Err(BrowserError::Document(

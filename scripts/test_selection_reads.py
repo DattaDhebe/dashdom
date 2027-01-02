@@ -47,6 +47,8 @@ class SelectionReads(unittest.TestCase):
             self.assertNotIn(reads.COMMANDS[name], markup)
             self.assertNotIn(reads.TIP, markup)
             for updated in (source + "<script></script>",
+                            source.replace("<script>", "<script>navigator.userAgent;"),
+                            source.replace("<script>", "<script>navigator.platform;"),
                             source.replace("await navigator.", "await window.navigator.")):
                 with self.assertRaises(ValueError):
                     reads.instrument(name, updated)

@@ -411,7 +411,17 @@ The adapter follows the [native MCP interface](https://lightpanda.io/docs/refere
 and [browser tools](https://lightpanda.io/docs/reference/browser-tools).
 The exact binary reported version 1.0.11 and negotiated MCP 2025-06-18.
 
-### Linux measurements on 2026-12-27
+### Linux release comparison on 2027-01-01
+
+In the [v2.1.1 comparison](results/launch/paired-linux/), both DashDOM
+and Lightpanda 1.0.11 answered 1,600/1,600 timed tasks correctly. The
+median paired block ratios were 0.4361 and 0.4318. Lightpanda used fewer
+calls and returned fewer bytes. See [all five group p95 checks](results/launch/paired-linux/table.md)
+and the [raw event stream](results/launch/paired-linux/paired/raw.jsonl).
+These loopback measurements used a shared QEMU guest. They establish no
+speed ratio on public websites.
+
+## Linux measurements on 2026-12-27
 
 **The packaged Linux build passed both trials.** On the frozen suite,
 DashDOM took 64.0% and 60.3% less time by the median paired block ratio.

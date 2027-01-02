@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Route controls</title>
+<output id="departure">Loading</output>
+<label for="from">Station</label>
+<input id="from">
+<input id="to" list="stations">
+<datalist id="stations"><option value="North"></option></datalist>
+<p id="output"></p>
+<p id="label"></p>
+<p id="options"></p>
+<script>
+const departure = document.getElementById('departure');
+departure.value = 'G24';
+document.getElementById('output').textContent =
+  [departure.textContent, departure.defaultValue, departure.hasAttribute('value')].join('|');
+
+const label = document.querySelector('label');
+const before = label.htmlFor;
+label.htmlFor = 'to';
+document.getElementById('label').textContent = [before, label.getAttribute('for')].join('|');
+
+const stations = document.getElementById('stations');
+const options = stations.options;
+const count = options?.length;
+const option = document.createElement('option');
+option.value = 'Harbor';
+stations.appendChild(option);
+document.getElementById('options').textContent = options
+  ? [count, options.length, options.item(1)?.value].join('|')
+  : 'missing';
+</script>

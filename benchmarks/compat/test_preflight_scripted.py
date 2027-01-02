@@ -3,6 +3,7 @@ from contextlib import redirect_stdout
 import copy
 from datetime import datetime, timedelta, timezone
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -27,8 +28,8 @@ class RehearsalTests(unittest.TestCase):
         self.observed = collector.observation(self.row, [], [self.row["after"]], 200, 1, 1)
         self.calls, self.saves = [], []
         self.sleep = self.enterContext(patch.object(probe.time, "sleep"))
-        times = [datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=i*61 + n)
-                 for i in range(4) for n in (0, 1)]
+        times = [datetime(2027, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=i*65 + n)
+                 for i in range(4) for n in (0, 5)]
         self.enterContext(patch.object(probe, "clock", side_effect=[t.isoformat() for t in times]))
         self.enterContext(redirect_stdout(io.StringIO()))
 
@@ -60,6 +61,34 @@ class RehearsalTests(unittest.TestCase):
                        dict(url="http://quotes.toscrape.com/js/"), dict(target_css=".a, .b")):
             self.assertRaises(ValueError, probe.candidate, dict(self.raw, **update))
 
+    def test_host_check_never_passes_a_task_or_writes_a_trial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = {engine: Path(tmp) / engine for engine in r.ENGINES}
+            for name, path in paths.items():
+                path.write_bytes(json.dumps(name).encode())
+            args = ["--check-host"] + [arg for name in paths for arg in ("--" + name, str(paths[name]))]
+            self.enterContext(patch.object(probe.sys, "platform", "linux"))
+            self.enterContext(patch.object(probe.os, "geteuid", create=True, return_value=1000))
+            self.enterContext(patch.object(probe, "identify", return_value=ENGINES))
+            live = self.enterContext(patch.object(probe, "live", side_effect=AssertionError))
+            invoke = self.enterContext(patch.object(collector, "invoke", return_value={"ready": True}))
+            with redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(probe.main(args), 0)
+            self.assertEqual(json.loads(out.getvalue()),
+                             dict(workers=ENGINES, study_visits=0, public_corpus_credit=0))
+            self.assertEqual([call.args[0] for call in invoke.call_args_list], list(r.ENGINES))
+            self.assertTrue(all(call.args[-1] is None for call in invoke.call_args_list))
+            self.assertEqual(set(Path(tmp).iterdir()), set(paths.values()))
+            for extra in ([str(TASK)], ["--live"], ["--output", "report.json"], ["--revision", REV]):
+                with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                    probe.main(args + extra)
+            live.assert_not_called()
+            self.assertEqual(invoke.call_count, 4)
+            invoke.return_value = {"result": "unavailable"}
+            with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                probe.main(args)
+            self.assertEqual(invoke.call_count, 5)
+
     def test_separate_report_first_attempt_pacing_and_privacy(self):
         report = self.run_trial()
         self.assertEqual(self.calls, [(name, row) for row in (None, self.row) for name in r.ENGINES])
@@ -75,6 +104,32 @@ class RehearsalTests(unittest.TestCase):
         self.assertNotEqual(report["format"], r.RESULT)
         self.assertEqual(report["public_corpus_credit"], 0)
         self.assertTrue(probe.inspect(self.row, report)["ready_for_review"])
+
+    def test_success_requires_time_for_serial_gets_and_quiet_within_deadline(self):
+        report = self.run_trial()
+        last = report["attempts"][-1]
+        start = datetime.fromisoformat(last["started"])
+        for micros in (4_300_000, 80_000_000):
+            last["finished"] = (start + timedelta(microseconds=micros)).isoformat()
+            self.assertTrue(probe.inspect(self.row, report)["ready_for_review"])
+        for micros in (0, 4_299_999, 80_000_001):
+            last["finished"] = (start + timedelta(microseconds=micros)).isoformat()
+            with self.subTest(micros=micros), self.assertRaisesRegex(ValueError, "duration"):
+                probe.inspect(self.row, report)
+        last["observation"] = {"result": "timeout"}
+        self.assertEqual(probe.inspect(self.row, report)["outcomes"][last["engine"]], "timeout")
+        last.update(finished=last["started"], observation={"result": "denied"})
+        self.assertFalse(probe.inspect(self.row, report)["ready_for_review"])
+
+    def test_rehearsal_cannot_finish_in_the_future(self):
+        report = self.run_trial()
+        end = datetime.fromisoformat(report["attempts"][-1]["finished"])
+        with patch.object(probe, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = end - timedelta(microseconds=1)
+            with self.assertRaisesRegex(ValueError, "timing"):
+                probe.inspect(self.row, report)
+            clock.now.return_value = end
+            self.assertTrue(probe.inspect(self.row, report)["ready_for_review"])
 
     def test_all_workers_must_preflight_before_any_visit(self):
         attempt = Mock(side_effect=[{"ready": True}] * 3 + [{"result": "failed"}])

@@ -2,7 +2,7 @@
 // for this browser session and origin. Transactions work on a copy.
 (platform, builtins) => {
     "use strict";
-    const {invoke, enqueue, Event, EventTarget, DOMException, turn, copyRecord, dispatch} = platform;
+    const {invoke, enqueue, Event, EventTarget, DOMException, turn, copyRecord, dispatch, recordCallbackFailure} = platform;
     const {parse, stringify, Map, Set, WeakMap, define, entries, tag} = builtins;
     const secret = {}, slots = new WeakMap();
     const problem = name => new DOMException(name, name);
@@ -70,7 +70,10 @@
     class IDBOpenDBRequest extends IDBRequest {}
     function send(target, event) {
         try { return dispatch.call(target, event); }
-        catch { return null; } // Uncaught request handler errors abort the transaction.
+        catch {
+            recordCallbackFailure?.();
+            return null; // Uncaught request handler errors abort the transaction.
+        }
     }
     function settle(request, result, error = null, event = null) {
         Object.assign(slots.get(request), {done:true, result, error});

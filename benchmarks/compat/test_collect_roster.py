@@ -149,6 +149,50 @@ class Collector(unittest.TestCase):
                                       ([SECRET] * 100, answer, "partial"), ([], ["x" * 1000], "partial")):
             self.assertEqual(c.observation(row, before, after, 200, 1, 2), {"result": reason})
 
+    def test_all_frozen_legacy_limits_stay_unchanged(self):
+        for row in self.cohorts["legacy"]:
+            with self.subTest(site=row["id"]):
+                self.assertEqual(c.native_options(row), c.live.OPTIONS)
+                self.assertEqual(ref.request_limit(row), 8)
+
+    def test_scripted_request_caps_apply_before_each_browser_read(self):
+        original = list(c.live.OPTIONS)
+        for limit in (0, 1, 6, 8):
+            row = dict(self.scripted, documents=1, subrequests=limit)
+            with self.subTest(limit=limit), patch.object(c.live, "command", return_value=Mock(returncode=1)) as run, \
+                    patch.object(ref.collect, "resolve", return_value="192.0.2.1"), \
+                    patch.object(ref.collect, "get", return_value=(404, "", b"")), \
+                    patch.object(ref, "request", return_value={"headers": {"content-type": "text/html"}}) as get, \
+                    patch.object(ref.time, "sleep") as wait:
+                c.native("browser", "1.5.0", row)
+                args = run.call_args.args[1]
+                for option, value in (("--max-pages", "1"), ("--max-subrequests", str(limit))):
+                    self.assertEqual(args.count(option), 1)
+                    self.assertEqual(args[args.index(option) + 1], value)
+                broker = ref.Transport(row)
+                item = dict(url="https://" + row["id"] + "/app.js", method="GET", resource="script")
+                for _ in range(limit):
+                    broker.resource(item)
+                with self.assertRaisesRegex(ValueError, "budget"):
+                    broker.resource(item)
+                self.assertEqual(get.call_count, 1 + limit)
+                self.assertEqual(wait.call_count, 1 + limit)
+        self.assertEqual(c.live.OPTIONS, original)
+
+    def test_invalid_scripted_budget_stops_before_worker_or_dns(self):
+        with patch.object(c.live, "command") as run, patch.object(ref.collect, "resolve") as resolve:
+            for change in (dict(documents=0), dict(documents=True), dict(subrequests=-1),
+                           dict(subrequests=9), dict(subrequests=False), dict(subrequests=1.0),
+                           dict(contains="legacy")):
+                row = dict(self.scripted, **change)
+                with self.subTest(change=change):
+                    with self.assertRaises(ValueError):
+                        c.native("browser", "1.5.0", row)
+                    with self.assertRaises(ValueError):
+                        ref.Transport(row)
+            run.assert_not_called()
+            resolve.assert_not_called()
+
     def test_scripted_class_target_requires_real_scripts_and_exact_result(self):
         row = dict(self.scripted, target_css="div.quote:nth-child(4) small.author")
         del row["target_id"]
@@ -314,6 +358,68 @@ class Collector(unittest.TestCase):
             with self.assertRaises(ValueError):
                 broker.resource(item)
             self.assertEqual(get.call_count, 2)
+
+    def test_offline_policy_paces_document_and_each_allowed_kind_before_delivery(self):
+        events = []
+        row = dict(id="fixture.invalid", language="en", url="https://fixture.invalid/page",
+                   documents=1, subrequests=3)
+        rules = b"User-agent: *\nCrawl-delay: 2.5\nDisallow: /blocked\n"
+
+        class Fixture(ref.RequestPolicy):
+            def load(self, path, kind):
+                events.append((path, kind))
+                return {"headers": {"content-type": "text/html"}, "body": "cGFnZQ=="}
+
+        with patch.object(ref.time, "sleep", side_effect=lambda delay: events.append(delay)), \
+                patch.object(ref, "request", side_effect=AssertionError("Unexpected transport")):
+            broker = Fixture(row, 200, "text/plain; charset=utf-8", rules, limit=3)
+            self.assertEqual(base64.b64decode(broker.html["body"]), b"page")
+            for kind in ("script", "fetch", "xhr"):
+                broker.resource(dict(url="https://fixture.invalid/" + kind, method="GET", resource=kind))
+            with self.assertRaises(ValueError):
+                broker.resource(dict(url=row["url"], method="GET", resource="fetch"))
+            self.assertEqual(events, [2.5, ("/page", "document"), 2.5, ("/script", "script"),
+                                      2.5, ("/fetch", "fetch"), 2.5, ("/xhr", "xhr")])
+            events.clear()
+            broker = Fixture(row, 200, "text/plain", rules)
+            with self.assertRaises(ref.collect.Unavailable):
+                broker.resource(dict(url="https://fixture.invalid/blocked", method="GET", resource="script"))
+            with self.assertRaises(ref.collect.Unavailable):
+                Fixture(dict(row, url="https://fixture.invalid/blocked"), 200, "text/plain", rules)
+            for code, mime in ((200, "text/html"), (503, "text/plain")):
+                with self.assertRaises(ref.collect.Unavailable):
+                    Fixture(row, code, mime, rules)
+            self.assertEqual(events, [2.5, ("/page", "document")])
+
+    def test_policy_limit_can_only_narrow_existing_budget(self):
+        action = dict(self.scripted, button="Show", documents=1, subrequests=2)
+        with patch.object(ref.RequestPolicy, "load", return_value={"headers": {"content-type": "text/html"}}) as load, \
+                patch.object(ref.time, "sleep") as wait:
+            for row, maximum in ((self.scripted, 2), (action, 2), (self.row, 8)):
+                for invalid in (maximum + 1, True, 1.0, -1):
+                    with self.subTest(limit=invalid), self.assertRaises(ValueError):
+                        ref.RequestPolicy(row, 404, "", b"", limit=invalid)
+            load.assert_not_called()
+            wait.assert_not_called()
+            for limit, expected in ((None, 2), (2, 2), (1, 1), (0, 0)):
+                broker = ref.RequestPolicy(action, 410, "", b"", limit=limit)
+                self.assertEqual(broker.limit, expected)
+            with self.assertRaises(ValueError):
+                broker.resource(dict(url=action["url"], method="GET", resource="script"))
+            self.assertEqual(wait.call_count, 4)
+            wait.assert_called_with(2)
+
+    def test_only_script_routes_can_admit_an_inline_filename(self):
+        with patch.object(ref.collect, "resolve", return_value="192.0.2.1"), \
+                patch.object(ref.collect, "get", return_value=(404, "", b"")), \
+                patch.object(ref, "request", return_value={"headers": {"content-type": "text/html"}}) as get, \
+                patch.object(ref.time, "sleep"):
+            broker = ref.Transport(self.row)
+            self.assertEqual(get.call_args.kwargs, {"script": False})
+            for kind in ("script", "fetch", "xhr"):
+                broker.resource(dict(url="https://" + self.row["id"] + "/app.js", method="GET", resource=kind))
+                get.assert_called_with(self.row["id"], "192.0.2.1", "/app.js", self.row["language"],
+                                       script=kind == "script")
 
     def test_version_mismatch_never_creates_transport(self):
         proc = Mock(stdout=io.BytesIO(b'{"version":"1.2.3"}\n'))

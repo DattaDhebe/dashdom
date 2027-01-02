@@ -1,13 +1,13 @@
 ---
 name: dashdom
-description: Use DashDOM for local headless browsing when the user wants to extract structured web content, interact with DOM controls or read JavaScript-updated results. Requires DashDOM tools or the local CLI. Screenshots and visual layout checks need a graphical browser.
+description: Use DashDOM to check whether a value needs JavaScript, extract structured content or work with DOM controls. Requires local DashDOM tools or the CLI. Screenshots and layout checks need a graphical browser.
 license: MIT
 ---
 
 # Browse with DashDOM
 
 Use the host's connected DashDOM tools for stateful tasks. The full
-v1.3.0 server provides 22 MCP tools. Check the live tool schemas for
+v2.1.1 server provides 22 MCP tools. Check the live tool schemas for
 available operations and exact arguments. If only a shell is available, a
 single public page can be read as JSON with the installed CLI.
 
@@ -19,6 +19,28 @@ Omit `--no-js` when the result needs supported scripts. Each invocation
 starts fresh. If neither interface is available, point the user to the
 [install page](https://dattadhebe.github.io/dashdom/install.html) and
 [agent setup](https://dattadhebe.github.io/dashdom/agents.html).
+
+## Does this page need JavaScript?
+
+Use this read-only workflow when an approved public HTTPS URL, a unique
+CSS selector and exact expected text are known. Confirm the scope includes
+running scripts and their anonymous same-origin GETs. Never submit forms,
+click, enter text or trigger a workflow action to find the value.
+
+1. Follow the [comparison guide](../../README.md). With Python 3.11+ and
+   DashDOM available, run `needs_javascript.py` from this plugin's root
+   with `--approved-url`, `--selector` and `--expected` as separate arguments.
+   If the operator configured `dashdom_needs_javascript` for the approved
+   URL, use it with just `selector` and `expected`. The optional tool is
+   separate from the full server. Leave the static Reader script-free.
+2. Report the two match flags, outcome, simplest mode and reproduction
+   command. Prefer static extraction for an initial match. Recommend
+   scripts only when the expected text appeared after scripts.
+3. No match in either DOM is a bounded miss. A Markdown preview can
+   omit a matching node. Use DOM extraction for evidence. Treat a blocked
+   request, script failure, timeout, changed or unverifiable source as
+   inconclusive. Two independent navigations alone cannot establish that
+   JavaScript caused a difference.
 
 ## Keep a stateful task in one session
 
@@ -118,4 +140,4 @@ Check MCP `isError` and use `structuredContent` for successful calls.
 Report the source URL and flag incomplete results. Close the task's own
 session with `dashdom_close_session` when finished.
 
-[Tool reference and browser limits](https://github.com/DattaDhebe/dashdom/blob/v1.3.0/docs/SPEC.md)
+[Tool reference and browser limits](https://github.com/DattaDhebe/dashdom/blob/v2.1.1/docs/SPEC.md)

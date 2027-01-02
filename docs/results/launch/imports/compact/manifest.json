@@ -1,0 +1,12 @@
+{
+  "raw.jsonl": "67489c508689bca2d6726e6f418fd3ebfd9046ec9340301761c62b6e075829e4",
+  "report.json": "b63462357a1eb1df7adafdd3209bf11c4acdc5bc285dc93a0f6d5b2147437fd3",
+  "1-baseline.jsonl.gz": "a5e188489fde4ee1459d8e41b1548f1761c27705e6347ef0084d3a8d4e5d8b83",
+  "1-baseline.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "1-candidate.jsonl.gz": "d251146d86a4806479b84534cbe8590a32cf1a3f4c4660e6315b76edc2dcfe19",
+  "1-candidate.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "2-baseline.jsonl.gz": "71fd020da79513ba1898b347720e71b95dfce2cd6d23d9e3a582b4dda259b350",
+  "2-baseline.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "2-candidate.jsonl.gz": "0131dd74acf5b68195d9e1358fea25ca6ec7ab4dd6eaa85bff68b25ebd6cdfe9",
+  "2-candidate.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

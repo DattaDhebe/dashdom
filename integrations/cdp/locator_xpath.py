@@ -202,11 +202,20 @@ class Tree:
         self.work = work
         self.nodes = {row["reference"]: row for row in rows}
         self.children = defaultdict(list)
+        # XPath axes use physical DOM parents. Use a separate virtual
+        # root per open tree, reachable only from a scope in that tree.
+        self.parents = {}
         self.slot = {}
         self.order = {None: -1}
         for i, (ref, row) in enumerate(self.nodes.items()):
-            parent = next(iter(row["ancestors"]), None)
-            require(parent is None or parent in self.nodes, "Incomplete locator tree")
+            parents = row["ancestors"]
+            host = row.get("shadow_host")
+            if host is not None:
+                require(host in parents, "Incomplete shadow tree")
+                parents = parents[:parents.index(host)]
+            self.parents[ref] = parents
+            parent = next(iter(parents), None if host is None else ("shadow", host))
+            require(not parents or parent in self.nodes, "Incomplete locator tree")
             self.order[ref] = i
             self.slot[ref] = len(self.children[parent])
             self.children[parent].append(ref)
@@ -228,13 +237,14 @@ class Tree:
                 yield child
                 pending.extend(reversed(self.children[child]))
         elif ref is not None:
-            parents = self.nodes[ref]["ancestors"]
+            parents = self.parents[ref]
             if name == "parent" and parents:
                 yield parents[0]
             elif name in ("ancestor", "ancestor-or-self"):
                 yield from parents
             elif name.endswith("-sibling"):
-                siblings = self.children[next(iter(parents), None)]
+                host = self.nodes[ref].get("shadow_host")
+                siblings = self.children[next(iter(parents), None if host is None else ("shadow", host))]
                 if name == "preceding-sibling":
                     yield from reversed(siblings[:self.slot[ref]])
                 else:

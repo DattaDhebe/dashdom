@@ -7,6 +7,10 @@ passed 115. Inspect the
 [searchable matrix](https://dattadhebe.github.io/dashdom/playwright.html)
 and [build details and failures](../../../docs/results/playwright/).
 
+The [launch run](../../../docs/results/launch/playwright/) retests the same
+117 operations and tracks 20 distinct [component checks](../test_shadow.py)
+separately. Python and Node both use the unmodified public clients.
+
 ## Scope and evidence
 
 Both clients use Playwright 1.66.1 and the [experimental bridge](../PLAYWRIGHT.md).

@@ -1,0 +1,39 @@
+{
+  "checked_utc": "2027-01-01T21:47:54.436539+00:00",
+  "checks": {
+    "npm": {
+      "url": "https://registry.npmjs.org/dashdom",
+      "status": 404,
+      "error": {
+        "error": "Not found"
+      }
+    },
+    "pypi": {
+      "url": "https://pypi.org/pypi/dashdom/json",
+      "status": 404,
+      "error": {
+        "message": "Not Found"
+      }
+    },
+    "crates.io": {
+      "url": "https://crates.io/api/v1/crates/dashdom",
+      "status": 404,
+      "error": {
+        "errors": [
+          {
+            "detail": "crate `dashdom` does not exist"
+          }
+        ]
+      }
+    },
+    "winget-manifests": {
+      "url": "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/d/DattaDhebe/DashDOM",
+      "status": 404,
+      "error": {
+        "message": "Not Found",
+        "status": "404",
+        "documentation_url": "https://docs.github.com/rest/repos/contents#get-repository-content"
+      }
+    }
+  }
+}

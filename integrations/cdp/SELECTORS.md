@@ -174,8 +174,15 @@ with `page.frame_locator("#departures")` on the [window fixture](matrix/windows.
 Call `frame_locator("#details")` on that scope to enter the nested child.
 The [frame guide](matrix/FRAMES.md) covers origin checks, lifecycle and
 budgets. Popups have their own page and locator scope. Use the page
-returned by [the popup event](PLAYWRIGHT.md#frames-and-popups). Neither
-CSS nor XPath traverses shadow trees exposed to page scripts.
+returned by [the popup event](PLAYWRIGHT.md#frames-and-popups). With the matching development worker, CSS,
+text, role and label queries can enter connected open shadow roots.
+`page.locator("#ticket #actions button")` crosses two hosts in the
+[example](matrix/shadow.html). Labels, ID references and sibling
+relationships remain local. XPath stays in the tree where it starts.
+Use `host.filter(has_text="Weekend board")` to include open-root text.
+`host.text_content()` still reads only the host's own DOM. A union visits
+each host's light children and open shadow children before the next sibling.
+Closed roots and detached components remain unavailable.
 
 `get_by_label` requires an associated native label, `aria-label` or
 resolved `aria-labelledby`. The source bridge resolves labels across

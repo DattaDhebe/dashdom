@@ -9,12 +9,32 @@ of the read cohorts operates controls.
 
 ## Try one scripted task before registering the study
 
+Before any approved visit, a collector operator can check the four
+trusted executables and their normal isolation settings with **no study
+task**. Run as an unprivileged Linux user. The command checks hashes and
+versions before and after worker startup. It supplies no URL, does no
+robots check and refuses a task, output file or live run flag. Keep its
+output private. A successful host check supplies no permission or study
+credit and does not validate the separate three-engine pilot transport.
+
+```sh
+python -B benchmarks/compat/preflight_scripted.py --check-host \
+  --dashdom "$DASHDOM" --chrome "$CHROME" --edge "$EDGE" --firefox "$FIREFOX"
+```
+
 The [single-task preflight](preflight_scripted.py) uses the same
 collector and controls on one candidate page. It accepts the
 [scripted task fields](ROSTER.md) without a review digest. It rejects
 clicks, requests for multiple documents and arbitrary CSS. The example
 uses a [practice page](practice/quotes.json) from the public read tests.
 The question asks for the first author in a list inserted by JavaScript.
+
+The declared document and secondary GET counts are limits from the
+start of each attempt. With `subrequests: 0`, only the robots check
+and the document may reach the site. The native crawl uses the task
+limits. Both the reference browser and its broker reject extra requests
+before forwarding them. A pass also requires the observed counts to
+match exactly. The frozen legacy plan keeps its original ceilings.
 
 By default the tool validates the task and prints only its digest.
 Use Python 3.11 or later. For a live run, follow the Linux setup below
@@ -59,6 +79,21 @@ The default command validates inputs without loading Playwright, launching
 workers or making requests. Add `--output ../dashdom-study/legacy.json` to
 check an existing report offline. Include `--cohort scripted` when checking
 the second report or `--cohort interaction` for the third.
+
+## Check scripted request limits offline
+
+These three cases cover a script with no allowance, one allowed script,
+and a second script beyond the allowance. The native test records every
+method and path on loopback. The optional Playwright tests fulfill the
+page in memory and check which requests reach the simulated broker.
+Add `--executable PATH` to select an installed browser by path.
+
+```sh
+python -B benchmarks/compat/test_scripted_budget.py --dashdom target/release/dashdom
+python -B benchmarks/compat/test_scripted_budget.py --engine chrome
+python -B benchmarks/compat/test_scripted_budget.py --engine edge
+python -B benchmarks/compat/test_scripted_budget.py --engine firefox
+```
 
 ## Check one button without contacting a public site
 

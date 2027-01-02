@@ -3,6 +3,8 @@
 (host, locationJSON, language, javascript, observing, recordConsole, recordException) => {
     "use strict";
     const parse = JSON.parse, stringify = JSON.stringify, hasOwn = Object.hasOwn;
+    // Preserve validated host arguments such as the shadow mode if page code replaces String.
+    const asString = String;
     // Keep host refusals and quota errors fatal when they propagate through
     // a module's top-level await. A page can still catch its own rejection.
     const refusals = recordException && new WeakSet();
@@ -14,12 +16,12 @@
     }
     let address = parse(locationJSON);
     const mutationTargets = new Map(), customDefinitions = new Map();
-    let frameSeen = false, rangeAPI, channelAPI;
+    let frameSeen = false, rangeAPI, channelAPI, syncWindowIds;
     const mutationOps = new Set(["set", "unset", "setFieldValue", "setData", "setText", "setHtml",
         "remove", "adjacent", "append", "before", "replaceChild", "editChildren"]);
     function invoke(op, index = -1, key = "", value = "", splice) {
-        key = String(key);
-        value = String(value);
+        key = asString(key);
+        value = asString(value);
         const commit = mutationTargets.size && (mutationOps.has(op) || op === "frameWrite" && value !== "close")
             && observers().planMutation(op, index, key, value);
         const react = customDefinitions.size && mutationOps.has(op) && custom().planReactions(op, index, key, value);
@@ -32,6 +34,7 @@
             value += "Observed";
         const reply = parse(host(op, index, key, value));
         if ("error" in reply) throw refusal(new Error(reply.error));
+        if (hasOwn(reply, "windowIds")) syncWindowIds?.(reply.windowIds);
         if (adjust) adjust();
         if (op === "frameWrite" && reply.result?.[2]) observers.peek()?.frameRecords(reply.result[2]);
         if (commit) commit();
@@ -679,9 +682,9 @@
         get previousElementSibling() { return node(invoke("previousElementSibling", this[nodeId])); }
         get nextElementSibling() { return node(invoke("nextElementSibling", this[nodeId])); }
         attachShadow(options) {
-            const mode = String(options?.mode);
+            const mode = asString(options?.mode);
             if (mode !== "open" && mode !== "closed") throw new TypeError("Expected open or closed mode");
-            const assignment = options.slotAssignment === undefined ? "named" : String(options.slotAssignment);
+            const assignment = options.slotAssignment === undefined ? "named" : asString(options.slotAssignment);
             if (assignment !== "named" && assignment !== "manual") throw new TypeError("Invalid slot assignment");
             if (assignment !== "named" || options.delegatesFocus || options.clonable || options.serializable)
                 throw new DOMException("Unsupported shadow options", "NotSupportedError");
@@ -697,7 +700,7 @@
                 catch (error) { data.declarative = true; throw error; }
                 return existing;
             }
-            const id = invoke("attachShadow", childHandle(this));
+            const id = invoke("attachShadow", childHandle(this), mode);
             if (id == null) throw new DOMException("Cannot attach shadow root", "NotSupportedError");
             return new ShadowRoot(shadowData, id, this, mode);
         }
@@ -2040,14 +2043,16 @@
         });
     }
     const dispatchEvent = EventTarget.prototype.dispatchEvent;
+    const recordCallbackFailure = host.recordCallbackFailure;
     const observers = deferred(host.loadObservers, {
         mutationTargets, invoke, queueDelivery, node, nodes, nodeId, positionHandle, document,
-        codeUnits, DocumentFragment, HTMLTemplateElement
+        codeUnits, DocumentFragment, HTMLTemplateElement, recordCallbackFailure
     });
     expose(globalThis, ["MutationObserver", "MutationRecord"], observers);
     const custom = deferred(host.loadCustomElements, {
         customDefinitions, reservedNames, foreignNamespaces, localNames, nodeId, invoke, node, nodes,
-        document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement
+        document, childHandle, onActivePage, windowEvents, Event, DOMException, HTMLTemplateElement,
+        recordCallbackFailure
     });
     expose(globalThis, ["CustomElementRegistry", "customElements"], custom);
     const selects = deferred(host.loadSelect, {HTMLElement, Element, document, node, invoke, nodeId});
@@ -2083,7 +2088,8 @@
     });
     expose(globalThis, ["XMLHttpRequest", "EventSource", "Worker"], clients);
     const database = deferred(host.loadIndexedDB, {
-        invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn, copyRecord, dispatch:dispatchEvent
+        invoke, enqueue, Event, EventTarget, DOMException, turn:() => turn, copyRecord, dispatch:dispatchEvent,
+        recordCallbackFailure
     });
     expose(globalThis, ["IDBFactory", "IDBRequest", "IDBOpenDBRequest", "IDBVersionChangeEvent",
         "IDBDatabase", "IDBTransaction", "IDBObjectStore"], database);
@@ -2172,6 +2178,39 @@
             debug() { recordConsole(4, arguments.length); }
         }
     });
+    // Ordinary inherited accessors preserve lexical bindings, assignments
+    // and ReferenceError on unresolved identifiers in QuickJS. A Proxy in
+    // the global prototype chain would swallow missing-name errors.
+    if (host.windowIds) {
+        const base = prototypeOf(pageWindow), names = Object.create(base);
+        const reserved = new Set(Object.getOwnPropertyNames(pageWindow));
+        const protectedName = Set.prototype.has.bind(reserved);
+        const add = Reflect.defineProperty, remove = Reflect.deleteProperty;
+        let current = {__proto__:null};
+        Object.setPrototypeOf(pageWindow, names);
+        syncWindowIds = pairs => {
+            const next = {__proto__:null};
+            for (let i = 0; i < pairs.length; ++i) {
+                const key = pairs[i][0];
+                if (protectedName(key) || key in base) continue;
+                next[key] = pairs[i][1];
+                if (hasOwn(names, key)) continue;
+                add(names, key, {__proto__:null, configurable:true,
+                    get() { return current[key] === undefined ? undefined : node(current[key]); },
+                    set(value) {
+                        defineProperty(this, key, {__proto__:null, value,
+                            writable:true, enumerable:true, configurable:true});
+                    }
+                });
+            }
+            const keys = keysOf(current);
+            for (let i = 0; i < keys.length; ++i)
+                if (!hasOwn(next, keys[i])) remove(names, keys[i]);
+            current = next;
+        };
+        syncWindowIds(parse(host.windowIds));
+        delete host.windowIds;
+    }
     const dispatch = (message, bytes) => {
         const event = parse(message);
         if (event.type === "ready") {
@@ -2224,7 +2263,7 @@
             }
             if (invoke("focusable", el[nodeId])) {
                 el.focus();
-                if (document.activeElement !== el) return "control lost focus before dispatch";
+                if (node(invoke("active")) !== el) return "control lost focus before dispatch";
             } else if (event.type === "press") return "control cannot be focused";
             if (event.type === "click" && event.capturePopup) {
                 activation = {control:el, used:false, url:null};

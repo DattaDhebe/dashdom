@@ -1,0 +1,33 @@
+{
+  "source_sha256": "97179c187a27e230036f15ee8615213366ebd1ec8cc93ac70ef8afb8737331f3",
+  "task_sha256": "c1f9c76af372abec4f5d18df0946aa59980b241aa587f7b96449de86724a97a5",
+  "public_corpus_credit": 0,
+  "started": "2027-01-01T18:22:26.398165+00:00",
+  "host": "Windows-11-10.0.26300-SP0",
+  "workers": {
+    "dashdom": {
+      "sha256": "2389e70c300d28bbd7b3378728e44a914dc40e85f3e74f346f1478c843b1f739",
+      "texts": [
+        [
+          ""
+        ],
+        [
+          "with document.write and with document.write again"
+        ]
+      ],
+      "version": "dashdom 2.1.1"
+    },
+    "chrome": {
+      "sha256": "4b1329067f1aff5e187ddee67383f26281951f6435569cd5129659b7b429d521",
+      "texts": [
+        [
+          ""
+        ],
+        [
+          "with document.write and with document.write again"
+        ]
+      ],
+      "version": "159.0.8154.112"
+    }
+  }
+}

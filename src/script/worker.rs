@@ -3,7 +3,7 @@
 //! stays on the loader side and is never exposed to the worker context.
 use super::{
     json, mpsc, oneshot, CancellationToken, Cell, Context, Deserialize, Duration, EvalOptions,
-    Function, Handle, Instant, Network, Rc, Runtime, Url, Value,
+    Function, Handle, Instant, Network, Rc, Runtime, SourceIssue, Url, Value,
 };
 use rquickjs::{Ctx, TypedArray};
 use std::sync::Arc;
@@ -49,8 +49,8 @@ impl Staging {
                         true
                     }
                     Err(error) => {
-                        super::SourceIssue::classify(&error)
-                            .unwrap_or(super::SourceIssue::Failed)
+                        SourceIssue::classify(&error)
+                            .unwrap_or(SourceIssue::Failed)
                             .record(&network);
                         false
                     }
@@ -104,34 +104,35 @@ impl Port {
 
     pub(super) async fn run(
         mut self,
-        network: Arc<Network>,
+        network: &Network,
         origin: Url,
         target: String,
         name: String,
-    ) -> Result<(), ()> {
+    ) -> Result<(), SourceIssue> {
         if name.len() > 256 {
-            return Err(());
+            return Err(SourceIssue::Failed);
         }
         tokio::time::timeout(LIFETIME, async {
             let (url, code) = if target.starts_with("blob:") {
-                (target, self.local.take().ok_or(())?)
+                (target, self.local.take().ok_or(SourceIssue::Failed)?)
             } else {
                 network
                     .worker_script(&target, &origin)
                     .await
-                    .map_err(|_| ())?
+                    .map_err(|error| SourceIssue::classify(&error).unwrap_or(SourceIssue::Failed))?
             };
-            let url = Url::parse(&url).map_err(|_| ())?;
+            let url = Url::parse(&url).map_err(|_| SourceIssue::Failed)?;
             let stop = CancellationToken::new();
             // Dropping the job on terminate(), document replacement or timeout
             // interrupts both an executing JS turn and an idle inbox wait.
             let _cancel = stop.clone().drop_guard();
             tokio::task::spawn_blocking(move || self.execute(stop, url, name, code))
                 .await
-                .map_err(|_| ())?
+                .map_err(|_| SourceIssue::Failed)?
+                .map_err(|_| SourceIssue::Failed)
         })
         .await
-        .map_err(|_| ())?
+        .map_err(|_| SourceIssue::Failed)?
     }
 
     fn execute(

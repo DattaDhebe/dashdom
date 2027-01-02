@@ -81,7 +81,7 @@ impl SourceIssue {
 // errors also include hard limits and must never opt into source recovery.
 pub(super) struct LoadFailure {
     message: String,
-    issue: Option<SourceIssue>,
+    pub(super) issue: Option<SourceIssue>,
 }
 
 impl From<BrowserError> for LoadFailure {
@@ -422,6 +422,13 @@ impl Modules {
             return false;
         }
         true
+    }
+
+    pub(super) fn dynamic_issue(&self, name: &str) -> SourceIssue {
+        match self.0.entries.borrow().get(name) {
+            Some(Entry::Failed(Some(issue))) => *issue,
+            _ => SourceIssue::Failed,
+        }
     }
 
     fn declare<'js>(&self, ctx: &Ctx<'js>, name: &str) -> Result<Module<'js>> {

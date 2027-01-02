@@ -369,11 +369,38 @@ partial read. The extracted text can be stale or incomplete.
 | `failed_sources` | Missing or failed script loads, including a dynamically inserted classic script that reports a load error |
 | `exceptions` | Recovered classic script exceptions, module evaluation rejections, startup listener errors and eligible timer, frame or idle callback errors |
 
+In development, when combining `--recover-scripts` and `--compare-static`,
+these counters also cover Fetch and XHR data sources. A refused request
+increments `blocked_sources`. A transport failure or HTTP status of 400
+or higher increments `failed_sources`, even if page code handles the error.
+The same comparison counts a denied dynamic `import()` as blocked and a
+failed load, link or module evaluation as failed. An import that rejects
+after top-level `await` counts when it settles. Catching the rejection
+can still display a fallback, so a matching result alone is inconclusive.
+Excluding one or more initial scripts by document policy adds one blocked
+source. The page's unhandled promise rejections still pending at the
+comparison read contribute to the exception count, up to 64 total.
+A catch registered before the read removes that rejection from the count.
+Exceptions in MutationObserver callbacks, custom element reactions and
+IndexedDB event handlers also count, even if the callback has already
+written the expected text. These isolated exceptions and pending promise
+rejections contribute only to the reported total. They consume none of
+the recovery budget and the comparison retains no thrown values.
+Worker realms remain separate. The comparison records a denied worker
+script or EventSource request as blocked. A failed worker load, execution
+failure or failed event stream counts as a failed source when delivered
+to the page, even if its error handler displays the expected value.
+A clean end of stream also fires `onerror` but contributes no failure.
+Closing a stream or terminating a worker before error delivery cancels
+the read. Any recorded issue is inconclusive for deciding whether the
+selected result needs JavaScript. v2.1.1 predates these changes.
+
 For a missing or denied static import, DashDOM skips the entire dependent
 module script. Three module tags sharing one missing file can count as
 three failures with one GET. A failed dependency never supplies empty
-exports. Tags excluded by document policy before loading are outside
-these counters. Source counts saturate at 64 per category.
+exports. Outside comparison mode, tags excluded by document policy
+before loading are outside these counters. Source counts saturate at
+64 per category.
 
 With recovery enabled, a module that loads and links successfully can
 still throw during evaluation. DashDOM counts an eligible rejection once

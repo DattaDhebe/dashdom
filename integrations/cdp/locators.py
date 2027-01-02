@@ -181,9 +181,25 @@ class LocatorRuntime:
             await self.act(handle, "click")
         return {}
 
+    async def focused_target(self):
+        if getattr(self.page, "read_focus", False):
+            focus = await self.page.call("dashdom_extract", selector="*", locator=True,
+                                         locator_focus=True, locator_shadow=self.page.read_shadow)
+            require(isinstance(focus.get("focused_ref"), str) and type(focus.get("revision")) is int,
+                    "No focused control")
+            return dict(element_ref=focus["focused_ref"], revision=focus["revision"])
+        query = Query(self.page)
+        active = [row for row in await query.css("*") if row["focused"]]
+        require(len(active) == 1, "No focused control")
+        return dict(element_ref=active[0]["reference"], revision=query.revision)
+
     async def edit(self, action, **options):
         # Keyboard events do not carry an element handle. The engine applies
         # each edit to the current focus, which scripts or Tab may change.
+        # Targetless MCP actions stay in the light tree. On pages with
+        # open roots, bind the current focus to an explicit reference.
+        if getattr(self.page, "read_focus", False):
+            options.update(await self.focused_target())
         data = await self.page.call("dashdom_interact", action=action, view="text", **options)
         await self.page.update_url(data["url"])
         return {}
@@ -216,12 +232,9 @@ class LocatorRuntime:
             return await self.edit(key.lower())
         require(key in ("Enter", " ", "Tab", "Shift+Tab", "Escape",
                         "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"), "Unsupported key")
-        query = Query(self.page)
-        active = [row for row in await query.css("*") if row["focused"]]
-        require(len(active) == 1, "No focused control")
-        row = active[0]
+        target = await self.focused_target()
         data = await self.page.call("dashdom_press", key="Space" if key == " " else key,
-                                    element_ref=row["reference"], revision=query.revision, view="text")
+                                    view="text", **target)
         await self.page.update_url(data["url"])
         return {}
 
@@ -337,6 +350,11 @@ class LocatorRuntime:
             require(all(row["tag"] == "iframe" for row in rows), "Expected an iframe")
             require(len(rows) <= 100)
             return self.store("list", rows, query.revision)
+        # Collection projections need an actual array handle even with
+        # zero matches. Only single-element waits use the retry sentinel.
+        if expression == "({ elements }) => elements":
+            require(len(rows) <= 1000)
+            return self.store("list", rows, query.revision)
         if not rows and params.get("callWithoutMatches") is not True:
             return answer(NO_RESULT)
         row = rows[0] if rows else None
@@ -344,9 +362,6 @@ class LocatorRuntime:
             return answer(len(rows))
         if expression == "({ elements }) => elements[0]":
             return self.store("node", row, query.revision) if row else answer(UNDEFINED)
-        if expression == "({ elements }) => elements":
-            require(len(rows) <= 1000)
-            return self.store("list", rows, query.revision)
         if "injected.expect(elements[0]" in expression:
             if args["expression"] == "to.match.aria" and row is not None:
                 return answer(await expect_snapshot(query, row, args))

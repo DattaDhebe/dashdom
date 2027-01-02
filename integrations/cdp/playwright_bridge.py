@@ -99,6 +99,8 @@ class Document:
         self.trace_redirects = "redirects" in properties.get("dashdom_history", {})
         self.observe_routes = "document_url" in properties.get("dashdom_network", {})
         self.read_markup = "locator_markup" in properties.get("dashdom_extract", {})
+        self.read_shadow = "locator_shadow" in properties.get("dashdom_extract", {})
+        self.read_focus = "locator_focus" in properties.get("dashdom_extract", {})
         self.popup_supported = ("capture_popup" in properties.get("dashdom_click", {})
                                 and "frame_origin" in properties.get("dashdom_navigate", {})
                                 and self.history_supported)
@@ -225,6 +227,13 @@ class Document:
 
     async def emit(self, method, **params):
         await self.browser.send(sessionId=self.session, method=method, params=params)
+        # A client can attach to the page explicitly instead of using the
+        # auto-attached Playwright session. Only fan out Page events to
+        # explicitly enabled sessions on this same target.
+        if method.startswith("Page."):
+            for sid in tuple(self.browser.page_events):
+                if sid != self.session and self.browser.sessions.get(sid) is self.tree.root:
+                    await self.browser.send(sessionId=sid, method=method, params=params)
 
     async def execution_context(self, main):
         number = self.epoch if main else self.epoch + 1
@@ -308,6 +317,8 @@ class Document:
         self.document_id = data.get("document_id")
         self.cursor = 0
         self.url, self.loader = data["url"], identifier()
+        if not self.parent:
+            await self.browser.target_event("targetInfoChanged", self)
         self.epoch = self.tree.epoch()
         self.locators = LocatorRuntime(self)
         # Playwright associates goto() with the document via matching loader
@@ -355,6 +366,8 @@ class Document:
         for name in ("DOMContentLoaded", "load"):
             await self.emit("Page.lifecycleEvent", name=name, frameId=self.target,
                             loaderId=self.loader, timestamp=time.monotonic())
+        if not self.parent:
+            await self.emit("Page.loadEventFired", timestamp=time.monotonic())
 
     async def history(self, method, params):
         if not self.history_supported:
@@ -414,6 +427,8 @@ class Document:
             return
         if force or url != self.url:
             self.url = url
+            if not self.parent:
+                await self.browser.target_event("targetInfoChanged", self)
             await self.emit("Page.navigatedWithinDocument", frameId=self.target, url=url)
 
     async def handle(self, method, params):
@@ -489,11 +504,18 @@ class Browser:
         self.pages = {}
         self.sessions = {}
         self.parents = {}
+        self.discover = False
+        self.page_events = set()
         self.pending = 0
         self.opening = 0
 
     async def send(self, **fields):
         await self.ws.send(json.dumps(fields))
+
+    async def target_event(self, event, page):
+        if self.discover:
+            params = dict(targetId=page.target) if event == "targetDestroyed" else dict(targetInfo=page.info())
+            await self.send(method="Target." + event, params=params)
 
     async def popup(self, opener, url):
         if (not bridge.valid_url(url) or len(url) > 2048 or urlsplit(url).query
@@ -540,6 +562,7 @@ class Browser:
             self.pages[page.target] = page
             self.sessions[page.session] = page
             try:
+                await self.target_event("targetCreated", page)
                 await self.send(method="Target.attachedToTarget",
                                 params=dict(sessionId=page.session, targetInfo=page.info(), waitingForDebugger=False))
             except BaseException:
@@ -560,17 +583,29 @@ class Browser:
         for session, owner in list(self.sessions.items()):
             if owner is page:
                 del self.sessions[session]
+                self.page_events.discard(session)
                 parent = self.parents.pop(session, None)
                 await self.send(method="Target.detachedFromTarget",
                                 params=dict(sessionId=session, targetId=page.target),
                                 **({"sessionId": parent} if parent else {}))
+        await self.target_event("targetDestroyed", page)
 
     async def handle(self, method, params, session):
         if session is not None:
             require(session in self.sessions)
             page = self.sessions[session]
             if page is not None:
+                if method == "Page.enable" and session != page.session:
+                    self.page_events.add(session)
                 return await page.handle(method, params)
+        if method == "Target.setDiscoverTargets":
+            require(session is None and params.keys() == {"discover"} and type(params["discover"]) is bool)
+            if params["discover"] != self.discover:
+                self.discover = params["discover"]
+                if self.discover:
+                    for page in list(self.pages.values()):
+                        await self.target_event("targetCreated", page)
+            return {}
         if method == "Browser.getVersion":
             return dict(protocolVersion="1.3", product=self.product, userAgent="Headless " + self.product,
                         revision="unknown", jsVersion="QuickJS")
@@ -613,6 +648,7 @@ class Browser:
             sid = params["sessionId"]
             require(sid in self.parents and self.parents[sid] == session)
             del self.sessions[sid], self.parents[sid]
+            self.page_events.discard(sid)
             return {}
         raise ProtocolError("Unsupported browser method")
 

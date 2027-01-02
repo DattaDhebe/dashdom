@@ -234,6 +234,8 @@ pub(crate) struct Network {
     crawl: Option<Arc<crate::crawl::Access>>,
     /// Per-page diagnostics enabled only for opt-in, read-only crawls.
     pub(crate) script_issues: Option<Arc<std::sync::Mutex<crate::crawl::ScriptIssues>>>,
+    /// Unhandled rejections and isolated callback failures outside the recovery budget.
+    pub(crate) comparison_exceptions: Option<Arc<std::sync::atomic::AtomicUsize>>,
     clients: Arc<OriginClients>,
     pub(crate) cookie_jar: Arc<Cookies>,
     pub language: String,
@@ -305,6 +307,7 @@ impl Network {
             content: ContentPolicy::default(),
             crawl: None,
             script_issues: None,
+            comparison_exceptions: None,
             clients: Arc::default(),
             cookie_jar: Arc::default(),
             language: "en".to_owned(),
@@ -339,6 +342,10 @@ impl Network {
 
     pub(crate) fn observing(&self) -> bool {
         self.crawl.as_ref().is_some_and(|access| access.observing())
+    }
+
+    pub(crate) fn comparison_diagnostics(&self) -> bool {
+        self.script_issues.is_some() && self.crawl.as_ref().is_some_and(|a| a.compares_static())
     }
 
     pub(crate) fn script_limit(&self) -> usize {
@@ -405,6 +412,23 @@ impl Network {
         .unwrap_or(Err(BrowserError::Timeout));
         if let Some(event) = &mut event {
             event.finish(response.as_ref().ok().map(|reply| reply.status));
+        }
+        // A comparison must not treat a caught fetch/XHR failure as proof
+        // that the result is static or absent. This is only diagnostic for
+        // opt-in comparisons with script recovery, never a retry.
+        if self.comparison_diagnostics() {
+            use crate::script::SourceIssue;
+            match &response {
+                Err(error) => {
+                    SourceIssue::classify(error)
+                        .unwrap_or(SourceIssue::Failed)
+                        .record(self);
+                }
+                Ok(reply) if reply.status >= 400 => {
+                    SourceIssue::Failed.record(self);
+                }
+                _ => {}
+            }
         }
         response.map(|reply| (reply, info))
     }

@@ -17,6 +17,41 @@ BINARY = None
 
 
 class CommandQueueTests(unittest.IsolatedAsyncioTestCase):
+    async def test_discover_pages_and_send_load_only_to_the_attached_target(self):
+        worker = SimpleNamespace(tools=[], tab=lambda name: None, close=lambda: None)
+        browser = bridge.Browser(lambda: worker, "test", None)
+        events = []
+
+        async def record(**message):
+            events.append(message)
+
+        browser.send = record
+        first = await browser.new_target("default")
+        self.assertEqual([row["method"] for row in events], ["Target.attachedToTarget"])
+        await browser.handle("Target.setDiscoverTargets", {"discover": True}, None)
+        second = await browser.new_target("default")
+        created = [row["params"]["targetInfo"]["targetId"] for row in events
+                   if row["method"] == "Target.targetCreated"]
+        self.assertEqual(created, [first["targetId"], second["targetId"]])
+        with self.assertRaises(bridge.ProtocolError):
+            await browser.handle("Target.setDiscoverTargets", {"discover": True, "filter": []}, None)
+        attached = await browser.handle("Target.attachToTarget", first, None)
+        await browser.handle("Page.enable", {}, attached["sessionId"])
+        page, other = browser.pages[first["targetId"]], browser.pages[second["targetId"]]
+        await page.update_url("https://example.org/")
+        self.assertIn(dict(method="Target.targetInfoChanged", params=dict(targetInfo=page.info())), events)
+        await page.emit("Page.loadEventFired")
+        await other.emit("Page.loadEventFired")
+        self.assertEqual([row["sessionId"] for row in events if row["method"] == "Page.loadEventFired"],
+                         [page.session, attached["sessionId"], other.session])
+        await browser.handle("Target.detachFromTarget", attached, None)
+        self.assertFalse(browser.page_events)
+        await browser.close_page(page)
+        self.assertEqual(events[-1], dict(method="Target.targetDestroyed", params=first))
+        await browser.handle("Target.setDiscoverTargets", {"discover": False}, None)
+        await browser.close_page(other)
+        self.assertEqual(events[-1]["method"], "Target.detachedFromTarget")
+
     async def test_bounded_page_queues_discard_unstarted_commands_on_close(self):
         browser = bridge.Browser(None, "test", None)
         started, both_started = [], asyncio.Event()

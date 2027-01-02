@@ -1,6 +1,35 @@
 # DashDOM progress
 
-Updated 2027-01-01. DashDOM is distributed under the [MIT license](LICENSE).
+Updated 2027-01-02. DashDOM is distributed under the [MIT license](LICENSE).
+
+## Launch verification on `work/launch-evidence`
+
+Review [the implementation and release checklist](docs/LAUNCH.md).
+The starting revision [86a9d63](https://github.com/DattaDhebe/dashdom/commit/86a9d63afb7a7bdb8a311c83e1be743de7230d8d)
+had [green main CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886)
+and in-progress open-root changes. Stable [v2.1.1](docs/results/v2.1.1/)
+is `48b2e65`. The [public CI branch](https://github.com/DattaDhebe/dashdom/tree/codex/launch-native-check)
+ran [five hosted install checks](https://github.com/DattaDhebe/dashdom/actions/runs/53204738666) without tagging,
+deploying or releasing. [Six platform jobs passed](https://github.com/DattaDhebe/dashdom/actions/runs/53205371477)
+after the clipboard fixture fix.
+Use the [tool inventory and build commands](docs/LAUNCH.md#build-and-replay)
+and a fresh output directory. The following commands assume Windows x64,
+a release build and the optional dependencies for the named tests.
+
+| # | Checkpoint and evidence | Recheck or resume |
+| --- | --- | --- |
+| 1 | Verified [README first run](README.md#try-a-javascript-page) and release figures | `python -B scripts/compare_windows_releases.py --readme README.md` |
+| 2 | Verified [both CLI and MCP modes](docs/results/launch/train/windows-x64.json), narrow screens, sharing and video | `python -B scripts/check_home.py --dashdom target/release/dashdom.exe` |
+| 3 | [Five hosted installs](docs/results/launch/installs/#github-actions) passed on Windows x64 and both Linux and macOS architectures | `python -B scripts/check_install_reports.py` |
+| 4 | [Read-only comparison](integrations/dashdom/) passed [16 development tests](docs/results/launch/background-reads/) including handled worker and EventSource failures | `python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom.exe --development` |
+| 5 | [Ten sources reviewed](docs/results/launch/pilot/REVIEW.md), [request limits tested locally](benchmarks/compat/COLLECT_ROSTER.md#check-scripted-request-limits-offline), [6/6 offline examples](docs/results/launch/pilot-control/#two-candidate-documents) and [0/3 on the counter](docs/results/launch/pilot-control/#counter-source-separate-first-attempts). All 30 public attempts await a reviewer, approved isolated host and matched request controls | `python -B benchmarks/compat/launch_pilot.py --check docs/results/launch/pilot/v2` |
+| 6 | [Issue form, guides](CONTRIBUTING.md) and [train preview](docs/TRAIN_RESULT.md) verified | `python -B scripts/check_contributing.py --form` |
+| 7 | [24 npm archives reproduced](docs/results/launch/packages/#npm-archive-replay) and [fresh install, upgrade and uninstall verified on five targets](docs/results/launch/packages/#hosted-package-checks). No first publisher designated. Verify ownership and obtain approval before any upload | `python -B scripts/test_registry_consumer.py -v` |
+| 8 | [Bridge ZIP](docs/results/launch/playwright/) passed 20/20 additional checks. `read.all` remains protected, 116/117 | `python -B integrations/cdp/test_shadow.py --replay` |
+| 9 | [Hermes and LangChain](integrations/frameworks/SCRIPTED.md) reject failed background reads. [agent-browser](integrations/frameworks/AGENT_BROWSER.md) supports 7/10 tested operations | `python -B integrations/frameworks/test_scripted.py --dashdom target/release/dashdom.exe --hermes --langchain --development` |
+| 10 | [Three evidence pages](docs/EVIDENCE.md), 68 validated rows with date sources and per-request waits | `python -B scripts/test_evidence_dashboard.py` |
+| 11 | [Pinned consumer](examples/action-consumer/) and hosted Action passed. Four failure paths verified on all five targets | `python -B scripts/test_launch_install.py -v` |
+| 12 | [Linux smoke](docs/results/launch/protocol-three/), [12 offline decisions with measured waits](docs/results/launch/pilot-control/#replaying-request-delays), [paired time](docs/results/launch/paired-linux/) and [both byte trials](docs/results/launch/background-reads/) passed. Public timings await #5 | `python -B benchmarks/compat/test_pilot_paced.py -v` |
 
 ## Development after v2.1.1
 

@@ -66,22 +66,22 @@ def request(host, address, path, language, *, script=False):
 
 
 def request_limit(row):
-    if "button" not in row:
-        return 8
-    r.require(r.number(row["documents"], 3) == 1, "Interaction requires one document")
-    return r.number(row["subrequests"], 8)
+    documents, subrequests = r.request_budget(row)
+    if "button" in row:
+        r.require(documents == 1, "Interaction requires one document")
+    return subrequests
 
 
-class Transport:
-    def __init__(self, row):
+class RequestPolicy:
+    """Apply the same read rules to a supplied robots response and a serial loader."""
+
+    def __init__(self, row, code, mime, body, *, limit=None):
         from collect_roster import wire_url
-        self.limit = request_limit(row)
+        maximum = request_limit(row)
+        self.limit = maximum if limit is None else r.number(limit, maximum)
         self.action = "button" in row
         self.sealed = False
         self.host, self.language = row["id"], row["language"]
-        self.address = collect.resolve(self.host)
-        code, mime, body = collect.get(self.host, self.address, "/robots.txt",
-                                       self.language, collect.ROBOTS_LIMIT)
         if code in (404, 410):
             self.rules = b""
         elif code == 200 and mime.split(";")[0] == "text/plain":
@@ -93,7 +93,10 @@ class Transport:
         mime = self.html["headers"]["content-type"].partition(";")[0].strip().lower()
         r.require(mime == "text/html", "Expected HTML")
 
-    def read(self, url, *, script=False):
+    def load(self, path, kind):
+        raise NotImplementedError
+
+    def read(self, url, *, kind="document"):
         r.require(isinstance(url, str) and url.isascii() and 0 < len(url) <= 4096
                   and url.startswith("https://" + self.host + "/")
                   and not any(ord(ch) <= 32 or ch in "\\#\x7f" for ch in url),
@@ -103,7 +106,7 @@ class Transport:
         path = url[len("https://" + self.host):]
         delay = collect.robots_delay(self.rules, path)
         time.sleep(delay)
-        return request(self.host, self.address, path, self.language, script=script)
+        return self.load(path, kind)
 
     def resource(self, item):
         r.fields(item, ["url", "method", "resource"])
@@ -111,12 +114,24 @@ class Transport:
                   and item["resource"] in ("script", "fetch", "xhr")
                   and self.count < self.limit, "Disallowed resource or budget")
         self.count += 1
-        return self.read(item["url"], script=item["resource"] == "script")
+        return self.read(item["url"], kind=item["resource"])
 
     def seal(self):
         r.require(self.action and not self.sealed and self.count == self.limit,
                   "Unexpected activation or incomplete requests")
         self.sealed = True
+
+
+class Transport(RequestPolicy):
+    def __init__(self, row):
+        request_limit(row)  # Reject invalid request counts before DNS or robots.
+        host, language = row["id"], row["language"]
+        self.address = collect.resolve(host)
+        robots = collect.get(host, self.address, "/robots.txt", language, collect.ROBOTS_LIMIT)
+        super().__init__(row, *robots)
+
+    def load(self, path, kind):
+        return request(self.host, self.address, path, self.language, script=kind == "script")
 
 
 def send(pipe, item):

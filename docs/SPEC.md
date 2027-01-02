@@ -193,6 +193,26 @@ When present, `text_runs` lists direct text runs for exact matching or
 is null if there are more than 64 runs. Simple fragment links can carry
 both a literal `attributes.href` and a `resolved_href`.
 
+#### Open shadow locators in development
+
+On a worker advertising `locator_shadow`, use
+`{"selector":"button","locator":true,"locator_shadow":true}` with
+`dashdom_extract`. Each CSS selector runs separately in the document
+and its connected open roots. Offset, revision and budgets apply to the
+whole scan. Closed roots, detached hosts and template contents stay out.
+The response adds `has_open_roots`. A shadow row names its nearest
+`shadow_host` and includes host ancestry. Optional `match_text` includes
+open-root descendants for text matching. Check `match_truncated` and
+`text_truncated` before drawing a conclusion. Ordinary `text` stays local
+to the element's own tree.
+
+Use `{"selector":"*","locator":true,"locator_focus":true,"locator_shadow":true}`
+to read only the URL, revision and `focused_ref` (null if unavailable).
+Omit `locator_shadow` to restrict focus to the document. Focus lookup
+rejects pagination, frame discovery, markup and attribute options. Pass
+both the opaque reference and revision when acting. Ordinary reads and
+targetless MCP edits retain their existing scope.
+
 #### Frame discovery and popup capture
 
 Enable `frame_sources` and `locator` on `dashdom_extract` with the exact
@@ -1130,6 +1150,24 @@ Both documents draw from the same page mutation budget. XML, XHTML and
 SVG parser modes throw `NotSupportedError`. Unknown MIME types throw
 `TypeError`. Full document editing and independent browsing contexts
 are outside this API.
+
+### Element IDs on the window
+
+In development builds a script can read a unique HTML element ID in the
+main document as `window.counter` or, when the ID is a valid identifier,
+as `counter`. For example, a page with `<output id="counter"></output>`
+can assign `counter.textContent = 0` in a microtask. Ordinary browser
+globals and script declarations take precedence. Assigning a value on
+the window shadows the element. Deleting that value exposes it again
+if the ID is still unique.
+
+The lookup follows DOM edits and ignores detached nodes, templates'
+contents, shadow trees and foreign elements. Duplicate IDs do not
+produce collections. Access by `name` and named frame lookup are outside
+this implementation. If the document exceeds 4,096 distinct HTML IDs or
+256 KiB of distinct ID text, this lookup is disabled until the document
+fits again. Use `document.getElementById` for explicit selection and
+for v2.1.1. See the [offline counter case](results/launch/pilot-control/#counter-source-separate-first-attempts).
 
 ### DOM ranges and selections
 

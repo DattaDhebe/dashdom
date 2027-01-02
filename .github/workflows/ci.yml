@@ -46,6 +46,22 @@ jobs:
         run: |
           python -B benchmarks/compat/test_compat.py -v
           python -B benchmarks/compat/test_mcp_reads.py -v
+          python -B benchmarks/compat/test_launch_pilot.py -v
+          python -B benchmarks/compat/test_pilot_journal.py -v
+          python -B benchmarks/compat/test_lightpanda_control.py -v
+          python -B benchmarks/compat/test_pilot_lp_source.py -v
+          python -B benchmarks/compat/test_pilot_examples.py -v
+          python -B benchmarks/compat/test_pilot_worker.py -v
+          python -B benchmarks/compat/test_pilot_paced.py -v
+          python -B benchmarks/compat/pilot_lp_source.py --check docs/results/launch/pilot-control/selenium.jsonl
+          python -B benchmarks/compat/pilot_source.py --check docs/results/launch/pilot/v2/source.json
+          python -B benchmarks/compat/test_protocol_smoke.py -v
+          python -B benchmarks/compat/test_launch_pair.py -v
+          python -B scripts/test_prepare_registry.py -v
+          python -B scripts/test_registry_consumer.py -v
+          python -B scripts/test_registry_listings.py -v
+          python -B scripts/test_install_reports.py -v
+          python -B scripts/test_evidence_dashboard.py
           python -B benchmarks/compat/test_mdbook.py -v
           python -B benchmarks/compat/test_live_workflows.py -v
           python -B benchmarks/compat/test_recovery_fixture.py -v
@@ -217,13 +233,24 @@ jobs:
       - name: Check agent installation manifests and the published MCP catalog
         run: python -B scripts/check_integrations.py
       - name: Replay the Windows browser comparison and verify README charts
+        shell: bash
         run: |
           python -B scripts/render_browsers.py --check
           python -B scripts/render_evidence.py --check
       - name: Check compact reply accounting and replay saved MCP conversations
+        shell: bash
         run: |
           python -B scripts/test_measure_replies.py -v
           python -B scripts/measure_replies.py --replay docs/results/replies-windows-gnu
+          python -B scripts/measure_replies.py --replay docs/results/launch/compact
+          python -B scripts/measure_replies.py --replay docs/results/launch/verification/compact
+          python -B scripts/measure_replies.py --replay docs/results/launch/imports/compact
+      - name: Download and verify pinned GitHub SDK assets for this host
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/launch-native-check'
+        run: python -B scripts/check_registry_consumer.py --download target/review-inputs
+      - name: Install, upgrade and remove the reviewed wheel and npm package offline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/launch-native-check'
+        run: python -B scripts/check_registry_consumer.py --verify target/review-inputs
       - run: cargo fmt --all -- --check
       - name: Avoid overlapping JavaScript worker deadlines on shared Windows and Intel Mac runners
         if: runner.os == 'Windows' || matrix.os == 'macos-15-intel'
@@ -249,6 +276,13 @@ jobs:
         run: cargo package --locked --offline
       - run: cargo build --locked --release
         if: matrix.os != 'macos-15-intel'
+      - name: Check both train replies and the recorded v2.1.1 homepage
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python -B scripts/check_home.py --dashdom target/release/dashdom
+          python -B scripts/check_contributing.py
+          python -B integrations/frameworks/test_scripted.py --dashdom target/release/dashdom --development
+          python -B integrations/dashdom/test_needs_javascript.py --dashdom target/release/dashdom --development
       - name: Verify scripted navigation and theme selection in the installed Rust Book
         if: matrix.os == 'ubuntu-24.04'
         run: |
@@ -286,6 +320,7 @@ jobs:
           python -B integrations/cdp/matrix/results.py docs/results/scheduled-callbacks/playwright.json --require-target
           python -B benchmarks/compat/test_seven_day.py --dashdom target/release/dashdom --version "$(target/release/dashdom --version | cut -d' ' -f2)" -v
           python -B benchmarks/compat/test_button_observation.py --dashdom target/release/dashdom
+          python -B benchmarks/compat/test_scripted_budget.py --dashdom target/release/dashdom
           python -B benchmarks/compat/connections.py --dashdom target/release/dashdom
           python -B benchmarks/compat/interactions.py --dashdom target/release/dashdom
           python -B benchmarks/compat/web_api.py --dashdom target/release/dashdom
@@ -320,6 +355,8 @@ jobs:
           npm install --prefix target/playwright-matrix --ignore-scripts --no-audit --no-fund --no-save --no-package-lock @playwright/test@1.66.1
           export DASHDOM_PLAYWRIGHT_TEST="$PWD/target/playwright-matrix/node_modules/@playwright/test"
           python -B integrations/cdp/matrix/run.py target/release/dashdom --baseline docs/results/playwright/dashdom.json
+          python -B integrations/cdp/test_shadow.py --replay
+          python -B integrations/cdp/test_shadow.py --dashdom target/release/dashdom
       - name: Verify Linux sandbox restrictions and isolated session state
         if: runner.os == 'Linux'
         run: |

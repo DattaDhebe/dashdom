@@ -60,9 +60,18 @@ async fn read_until(
                 "/late.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\ndocument.querySelector('main').textContent='Inserted'"
                 }
+                "/worker.js" => {
+                    "200 OK\r\nContent-Type: text/javascript\r\n\r\npostMessage('Ready'); close()"
+                }
+                "/throw.js" => "200 OK\r\nContent-Type: text/javascript\r\n\r\nthrow Error('sensitive')",
+                "/events" => "200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: Ready\n\n",
                 "/redirect" => "302 Found\r\nLocation: /private/asset.js\r\n\r\n",
                 "/shared.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\nexport const label='Ready'"
+                }
+                "/reject.js" => {
+                    "200 OK\r\nContent-Type: text/javascript\r\n\r\n\
+                     await new Promise(resolve => setTimeout(resolve, 1)); throw Error('sensitive')"
                 }
                 "/entry.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\n\
@@ -145,6 +154,60 @@ async fn blob_worker_fallbacks_stay_visible_in_script_issue_counts() {
         recovered(&report, blocked, failed);
         assert_eq!(paths, ["/robots.txt", "/"]);
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_counts_worker_and_event_stream_failures_once_after_fallback() {
+    for (client, path, blocked) in [
+        ("Worker", "/missing.js", false),
+        ("Worker", "/throw.js", false),
+        ("Worker", "/private/worker.js", true),
+        ("EventSource", "/missing", false),
+        ("EventSource", "/wrong-mime", false),
+        ("EventSource", "/private/events", true),
+    ] {
+        let script = format!(
+            r#"<script>
+                new {client}('{path}').onerror = () => {{
+                    const main = document.querySelector('main');
+                    main.textContent = 'Ready';
+                    main.id = 'fallback';
+                }};
+            </script>"#
+        );
+        let (report, paths) = read_until(&script, true, 8, false, None, Some("#fallback")).await;
+        recovered(&report, usize::from(blocked), usize::from(!blocked));
+        if blocked {
+            assert_eq!(paths, ["/robots.txt", "/"]);
+        } else {
+            assert_eq!(paths, ["/robots.txt", "/", path]);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_keeps_clean_worker_close_stream_eof_and_explicit_cancellation() {
+    for client in ["Worker('/worker.js')", "EventSource('/events')"] {
+        let script = format!(
+            r#"<script>
+                new {client}.onmessage = e => {{
+                    const main = document.querySelector('main');
+                    main.textContent = e.data;
+                    main.id = 'delivered';
+                }};
+            </script>"#
+        );
+        let (report, _) = read_until(&script, true, 8, false, None, Some("#delivered")).await;
+        recovered(&report, 0, 0);
+    }
+    let script = r#"<script>
+        new Worker('/missing.js').terminate();
+        new EventSource('/missing').close();
+        document.querySelector('main').textContent = 'Ready';
+    </script>"#;
+    let (report, paths) = read(script, true, 8, false).await;
+    recovered(&report, 0, 0);
+    assert_eq!(paths, ["/robots.txt", "/"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -257,6 +320,124 @@ async fn rejected_module_evaluations_recover_only_on_request_without_reading_get
     assert_eq!(issues.exceptions, 2);
     assert_eq!((issues.blocked_sources, issues.failed_sources), (0, 0));
     assert_eq!(paths, ["/robots.txt", "/", "/shared.js"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_counts_only_rejections_still_unhandled_at_the_read() {
+    let scripts = r#"<script>
+        Promise.reject(Error("sensitive")).catch(() => {});
+        const later = Promise.reject("sensitive");
+        Promise.resolve().then(() => later.catch(() => {}));
+        const timer = Promise.reject("sensitive");
+        setTimeout(() => {
+            timer.catch(() => {});
+            document.querySelector("main").textContent = "Ready";
+            document.querySelector("main").id = "settled";
+        }, 1);
+    </script>"#;
+    let (handled, _) = read_until(scripts, true, 8, false, None, Some("#settled")).await;
+    recovered(&handled, 0, 0);
+
+    let unhandled = format!(
+        r#"{scripts}<script>
+            Promise.reject(Error("sensitive"));
+            Promise.resolve().then(() => {{ throw Error("sensitive"); }});
+        </script>"#
+    );
+    let (report, _) = read_until(&unhandled, true, 8, false, None, Some("#settled")).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None);
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 2);
+    let (normal, _) = read_until(&unhandled, false, 8, false, None, Some("#settled")).await;
+    assert_eq!(normal.pages[0].error, None);
+    assert!(normal.pages[0].script_issues.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_counts_isolated_callback_failures_without_interrupting_delivery() {
+    let scripts = r#"<script>
+        const main = document.querySelector("main");
+        const later = Promise.reject("sensitive");
+        new MutationObserver(() => { throw "sensitive"; }).observe(main, {attributes:true});
+        new MutationObserver(() => {
+            later.catch(() => {});
+            main.textContent = "Ready";
+        }).observe(main, {attributes:true});
+        main.id = "changed";
+    </script>"#;
+    for recover in [true, false] {
+        let (report, _) = read(scripts, recover, 8, false).await;
+        let page = &report.pages[0];
+        assert_eq!(page.error, None, "{page:?}");
+        assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+        assert_eq!(
+            page.script_issues.as_ref().map(|i| i.exceptions),
+            recover.then_some(1)
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_callback_failures_do_not_consume_the_recovery_budget() {
+    let scripts = r#"<script>
+        customElements.define("x-test", class extends HTMLElement {
+            connectedCallback() { throw Error("sensitive"); }
+        });
+        for (let i = 0; i < 64; i++) document.body.appendChild(document.createElement("x-test"));
+        throw Error("sensitive");
+    </script><script>document.querySelector("main").textContent = "Ready"</script>"#;
+    let (report, _) = read(scripts, true, 8, false).await;
+    let page = &report.pages[0];
+    assert_eq!(page.error, None, "{page:?}");
+    assert_eq!(page.texts.as_ref().unwrap(), &["Ready"]);
+    assert_eq!(page.script_issues.as_ref().unwrap().exceptions, 64);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_records_caught_import_failures_without_changing_page_fallbacks() {
+    for (source, blocked, failed) in [
+        ("http://OTHER_HOST/module.js", 1, 0),
+        ("/private/asset.js", 1, 0),
+        ("/missing.js", 0, 1),
+        ("/wrong-mime", 0, 1),
+        ("/entry.js", 0, 1),
+        ("/reject.js", 0, 1),
+        ("/shared.js", 0, 0),
+    ] {
+        let script = format!(
+            r#"<script>
+                import("{source}").then(module => module.label, () => "Ready")
+                    .then(value => setTimeout(() => {{
+                        const main = document.querySelector("main");
+                        main.textContent = value;
+                        main.id = "settled";
+                    }}, 1));
+            </script>"#
+        );
+        let (report, paths) = read_until(&script, true, 8, false, None, Some("#settled")).await;
+        recovered(&report, blocked, failed);
+        if blocked > 0 {
+            assert_eq!(paths, ["/robots.txt", "/"]);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_bounds_rejection_counts_without_spending_the_callback_budget() {
+    let scripts = r#"<script>
+        for (let i = 0; i < 70; i++) Promise.reject("sensitive");
+        setTimeout(() => {
+            document.querySelector("main").id = "ready";
+            throw Error("sensitive");
+        }, 1);
+    </script>"#;
+    let (report, _) = read_until(scripts, true, 8, false, None, Some("#ready")).await;
+    assert_eq!(report.pages[0].error, None);
+    assert_eq!(
+        report.pages[0].script_issues.as_ref().unwrap().exceptions,
+        64
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

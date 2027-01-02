@@ -1,6 +1,6 @@
 //! Bridge QuickJS's native import() job to the page task loop. Only URL
 //! strings and HTTP responses cross threads. The opaque JS tokens stay here.
-use super::{modules::Modules, Ctx, HashMap};
+use super::{modules::Modules, Ctx, HashMap, Network, SourceIssue};
 use rquickjs::{promise::PromiseState, qjs, Value};
 use std::{
     cell::{Cell, RefCell},
@@ -14,19 +14,19 @@ use std::{
 // No handlers are attached to the promise and no page properties are read.
 struct ImportFailures<'js> {
     ctx: Ctx<'js>,
-    entries: RefCell<Vec<Value<'js>>>,
+    entries: RefCell<Vec<(Value<'js>, Option<SourceIssue>)>>,
     overflow: Cell<bool>,
 }
 
 impl<'js> ImportFailures<'js> {
     // SAFETY: value must belong to this live import callback's context.
-    unsafe fn remember(&self, value: qjs::JSValue) {
+    unsafe fn remember(&self, value: qjs::JSValue, issue: SourceIssue) {
         let Ok(mut entries) = self.entries.try_borrow_mut() else {
             self.overflow.set(true);
             return;
         };
         if entries.len() == 64 {
-            entries.retain(|v| {
+            entries.retain(|(v, _)| {
                 !v.as_promise()
                     .is_some_and(|p| p.state() == PromiseState::Resolved)
             });
@@ -41,13 +41,13 @@ impl<'js> ImportFailures<'js> {
         // The duplicate is scoped to Imports and released with this page.
         unsafe {
             let copy = qjs::JS_DupValue(self.ctx.as_raw().as_ptr(), value);
-            entries.push(Value::from_raw(self.ctx.clone(), copy));
+            entries.push((Value::from_raw(self.ctx.clone(), copy), Some(issue)));
         }
     }
 
     fn contains(&self, reason: &Value<'js>) -> bool {
         self.overflow.get()
-            || self.entries.borrow().iter().any(|entry| {
+            || self.entries.borrow().iter().any(|(entry, _)| {
                 if entry == reason {
                     return true;
                 }
@@ -72,6 +72,7 @@ struct Token<'js> {
     ctx: *mut qjs::JSContext,
     value: Option<qjs::JSValue>,
     failures: Option<Rc<ImportFailures<'js>>>,
+    issue: SourceIssue,
 }
 
 impl Token<'_> {
@@ -93,11 +94,12 @@ impl Token<'_> {
             };
             if let Some(token) = self.value.take() {
                 if let Some(failures) = &self.failures {
-                    failures.remember(if qjs::JS_IsException(promise) {
+                    let value = if qjs::JS_IsException(promise) {
                         error
                     } else {
                         promise
-                    });
+                    };
+                    failures.remember(value, self.issue);
                 }
                 qjs::JS_FinishDynamicImport(self.ctx, token, promise, error);
             }
@@ -114,7 +116,7 @@ impl Drop for Token<'_> {
                 qjs::JS_ThrowTypeError(self.ctx, c"JavaScript module unavailable".as_ptr());
                 let error = qjs::JS_GetException(self.ctx);
                 if let Some(failures) = &self.failures {
-                    failures.remember(error);
+                    failures.remember(error, self.issue);
                 }
                 qjs::JS_FinishDynamicImport(self.ctx, token, qjs::JS_EXCEPTION, error);
             }
@@ -146,10 +148,11 @@ unsafe extern "C" fn enqueue(
     // SAFETY: QuickJS supplies non-null strings valid during this call.
     // Imports keeps the callback data alive until it removes the hook.
     let queue = unsafe { &*opaque.cast::<Queue<'_>>() };
-    let token = Token {
+    let mut token = Token {
         ctx,
         value: Some(token),
         failures: queue.failures.clone(),
+        issue: SourceIssue::Failed,
     };
     if !unsafe { qjs::JS_IsUndefined(attributes) } {
         return;
@@ -166,8 +169,12 @@ unsafe extern "C" fn enqueue(
     if pending.count >= 32 {
         return;
     }
-    let Ok(url) = queue.modules.target(base, name) else {
-        return;
+    let url = match queue.modules.target(base, name) {
+        Ok(url) => url,
+        Err(error) => {
+            token.issue = error.issue.unwrap_or(SourceIssue::Failed);
+            return;
+        }
     };
     if !pending.jobs.contains_key(&url) {
         pending.new.push(url.clone());
@@ -227,6 +234,26 @@ impl<'js> Imports<'js> {
         std::mem::take(&mut self.queue.pending.borrow_mut().new)
     }
 
+    // A catch can hide a failed import from the unhandled promise tracker.
+    // Count the refusal or rejected evaluation once, after the turn that
+    // settled it. Never attach a new JS handler or read the error object.
+    pub(super) fn report_failures(&self, network: &Network) {
+        let Some(failures) = &self.queue.failures else {
+            return;
+        };
+        for (entry, issue) in failures.entries.borrow_mut().iter_mut() {
+            if entry
+                .as_promise()
+                .is_some_and(|p| p.state() != PromiseState::Rejected)
+            {
+                continue;
+            }
+            if let Some(issue) = issue.take() {
+                issue.record(network);
+            }
+        }
+    }
+
     pub(super) fn settle(&self, name: &str, linked: bool) {
         let tokens = {
             let mut pending = self.queue.pending.borrow_mut();
@@ -234,11 +261,15 @@ impl<'js> Imports<'js> {
             pending.count -= tokens.len();
             tokens
         };
-        if linked {
-            if let Ok(url) = CString::new(name) {
-                for token in tokens {
-                    token.finish(&url);
-                }
+        if !linked {
+            let issue = self.queue.modules.dynamic_issue(name);
+            for mut token in tokens {
+                token.issue = issue;
+                drop(token);
+            }
+        } else if let Ok(url) = CString::new(name) {
+            for token in tokens {
+                token.finish(&url);
             }
         }
     }

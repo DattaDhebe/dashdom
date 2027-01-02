@@ -1,0 +1,40 @@
+name: DashDOM extraction check
+description: Install a verified DashDOM release and assert one CSS text value in a trusted local HTML fixture.
+inputs:
+  file:
+    description: Workspace-relative HTML file, at most 256 KiB. Only inline scripts are served.
+    required: true
+  selector:
+    description: CSS selector for exactly one element, up to 256 characters.
+    required: true
+  expected:
+    description: Exact extracted text, 1 to 512 characters. Keep secrets out of inputs.
+    required: true
+  timeout-seconds:
+    description: Extraction deadline in whole seconds from 1 through 30.
+    default: '10'
+  sha256:
+    description: Optional additional native archive digest. Cannot replace the built-in release pin.
+    default: ''
+outputs:
+  version:
+    description: Verified native version.
+    value: ${{ steps.extract.outputs.version }}
+  matches:
+    description: Number of matching elements, always 1 on success.
+    value: ${{ steps.extract.outputs.matches }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: '3.13'
+    - id: extract
+      shell: bash
+      env:
+        DASHDOM_FILE: ${{ inputs.file }}
+        DASHDOM_SELECTOR: ${{ inputs.selector }}
+        DASHDOM_EXPECTED: ${{ inputs.expected }}
+        DASHDOM_SECONDS: ${{ inputs.timeout-seconds }}
+        DASHDOM_SHA256: ${{ inputs.sha256 }}
+      run: python -I -B "$GITHUB_ACTION_PATH/scripts/launch_install.py"

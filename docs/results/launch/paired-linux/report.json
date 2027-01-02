@@ -1,0 +1,147 @@
+{
+  "accepted": true,
+  "smoke_correct": true,
+  "correct": true,
+  "clean": true,
+  "failures": [],
+  "missing_usage": false,
+  "trials": [
+    {
+      "trial": 1,
+      "engines": {
+        "dashdom": {
+          "samples": 800,
+          "successes": 800,
+          "success_rate": 1.0,
+          "timeouts": 0,
+          "retries": 0,
+          "median_ms": 1.74895,
+          "p95_ms": 7.515,
+          "success_per_second": 351.9350975370526,
+          "response_bytes": 1899178,
+          "cpu_s": 1.46,
+          "peak_kib": 16012,
+          "mcp_calls": 1800,
+          "group_p95_ms": {
+            "documents": 1.7223,
+            "extraction": 2.1077,
+            "dynamic": 5.6427,
+            "forms": 9.4486,
+            "navigation": 2.8024
+          }
+        },
+        "lightpanda": {
+          "samples": 800,
+          "successes": 800,
+          "success_rate": 1.0,
+          "timeouts": 0,
+          "retries": 0,
+          "median_ms": 6.17915,
+          "p95_ms": 11.1778,
+          "success_per_second": 153.2350495218329,
+          "response_bytes": 236684,
+          "cpu_s": 5.340000000000001,
+          "peak_kib": 31620,
+          "mcp_calls": 800,
+          "group_p95_ms": {
+            "documents": 5.6889,
+            "extraction": 6.7334,
+            "dynamic": 8.4681,
+            "forms": 10.6286,
+            "navigation": 13.315
+          }
+        }
+      },
+      "p95_checks": {
+        "documents": true,
+        "extraction": true,
+        "dynamic": true,
+        "forms": true,
+        "navigation": true
+      },
+      "median_ratio": 0.4361446461294751,
+      "ci95": [
+        0.4193231830910481,
+        0.44043695027299745
+      ],
+      "passed": true
+    },
+    {
+      "trial": 2,
+      "engines": {
+        "dashdom": {
+          "samples": 800,
+          "successes": 800,
+          "success_rate": 1.0,
+          "timeouts": 0,
+          "retries": 0,
+          "median_ms": 1.79345,
+          "p95_ms": 7.5827,
+          "success_per_second": 350.0661449980974,
+          "response_bytes": 1900468,
+          "cpu_s": 1.54,
+          "peak_kib": 16948,
+          "mcp_calls": 1800,
+          "group_p95_ms": {
+            "documents": 2.0653,
+            "extraction": 2.5917,
+            "dynamic": 5.7251,
+            "forms": 9.7842,
+            "navigation": 2.773
+          }
+        },
+        "lightpanda": {
+          "samples": 800,
+          "successes": 800,
+          "success_rate": 1.0,
+          "timeouts": 0,
+          "retries": 0,
+          "median_ms": 6.4091,
+          "p95_ms": 11.33,
+          "success_per_second": 151.40138255200506,
+          "response_bytes": 236717,
+          "cpu_s": 5.48,
+          "peak_kib": 31336,
+          "mcp_calls": 800,
+          "group_p95_ms": {
+            "documents": 6.0599,
+            "extraction": 6.5265,
+            "dynamic": 8.8828,
+            "forms": 11.3529,
+            "navigation": 14.0482
+          }
+        }
+      },
+      "p95_checks": {
+        "documents": true,
+        "extraction": true,
+        "dynamic": true,
+        "forms": true,
+        "navigation": true
+      },
+      "median_ratio": 0.43184564090893085,
+      "ci95": [
+        0.41749625670289897,
+        0.44268317786047484
+      ],
+      "passed": true
+    }
+  ],
+  "parallel_success_per_second": {
+    "dashdom": 442.9173638001424,
+    "lightpanda": 205.31014149974953
+  },
+  "binaries": {
+    "dashdom": {
+      "file": "/work/target/release/dashdom",
+      "sha256": "d288ebb123374815073d494e9d25d8dc87d7cdc2bc98bc7003c9c3a4fc07a1f8",
+      "version": "dashdom 2.1.1"
+    },
+    "lightpanda": {
+      "file": "/usr/bin/lightpanda",
+      "sha256": "8734662871929c56651670a4ce382d5a08e8aa701db5cff333fff8296a1ec120",
+      "version": "1.0.11"
+    }
+  },
+  "workload": "3e6f9fe366b62c26139c2066141f63904d777189d7d05eb28d5d83345c00d7ca"
+}

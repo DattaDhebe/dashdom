@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Station planner</title>
+<label for="city">Origin</label><input id="city" value="Kyoto">
+<p class="route">Local</p>
+<section id="board">
+  <template shadowrootmode="open">
+    <h2 data-testid="heading" data-note="sample">Weekend board</h2>
+    <p class="route">Rapid</p>
+    <ul><li title="First">Kyoto</li><li title="Second">Osaka</li></ul>
+  </template>
+</section>
+<section id="ticket"></section>
+<div id="private"><template shadowrootmode="closed"><p class="sealed">Staff</p></template></div>
+<div id="closed"></div>
+<div id="hidden" hidden></div>
+<button id="remove">Remove ticket</button>
+<output id="status">Loading</output>
+<script>
+  const ticket = document.querySelector("#ticket");
+  const root = ticket.attachShadow({mode:"open"});
+  root.innerHTML = '<label for="city">Destination</label><input id="city">' +
+    '<div id="actions"></div><output data-testid="receipt">Pending</output>' +
+    '<output data-testid="edits"></output>';
+  const actions = root.querySelector("#actions").attachShadow({mode:"open"});
+  actions.innerHTML = '<button disabled>Reserve</button>';
+  const field = root.querySelector("#city"), reserve = actions.querySelector("button");
+  const edits = root.querySelector('[data-testid="edits"]');
+  field.oninput = () => {
+    reserve.disabled = !field.value;
+    const focused = root.activeElement === field && document.activeElement === ticket;
+    edits.textContent += (focused ? field.value : "unfocused") + "|";
+  };
+  reserve.onclick = () => { root.querySelector("output").textContent = "To " + field.value; };
+  const closed = document.querySelector("#closed").attachShadow({mode:"closed"});
+  closed.innerHTML = '<p class="sealed">Private</p><div></div>';
+  closed.querySelector("div").attachShadow({mode:"open"}).innerHTML = '<p class="sealed">Inner</p>';
+  document.querySelector("#hidden").attachShadow({mode:"open"}).innerHTML = '<button>Hidden</button>';
+  document.querySelector("#remove").onclick = () => {
+    ticket.remove();
+    const filler = document.createElement("div");
+    filler.innerHTML = "<i></i>".repeat(1005);
+    document.body.appendChild(filler);
+  };
+  document.querySelector("#status").textContent = "Ready";
+</script>
