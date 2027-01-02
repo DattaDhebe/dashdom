@@ -36,7 +36,10 @@ def trial():
         trace = dict(static_sha256=responses[0], responses=responses,
                      gaps=[p.request_gap("script" if i else "document", b"", "/", 0, 2_000_000_000)
                            for i in range(len(responses))])
-        sample = dict(wall_ns=400_000_000 + key["case"] * 10**8,
+        if task["subrequests"]:
+            # The first subrequest follows static processing and the scripted handshake.
+            trace["gaps"][1]["waited_ns"] += 10_000_000
+        sample = dict(wall_ns=1_000_000_000 + 2_000_000_000 * task["subrequests"] + key["case"] * 10**7,
                       startup_ns=5_000_000, quiet_ns=300_000_000, handshake_bytes=1000,
                       calls=list(p.COMMANDS[key["engine"]][1]),
                       peak_tree_rss_bytes=1048576, memory_samples=10, response_bytes=100,
@@ -115,8 +118,8 @@ class Pilot(unittest.TestCase):
         registration, records = trial()
         report = p.classify(records, registration)
         self.assertEqual(report["misses"], [])
-        self.assertEqual(report["cold"]["dashdom"], dict(n=10, median_ms=950, p95_ms=1400,
-                         tasks_per_active_s=10000 / 9500, mcp_calls=20, response_bytes=1000,
+        self.assertEqual(report["cold"]["dashdom"], dict(n=10, median_ms=5065, p95_ms=13080,
+                         tasks_per_active_s=10000 / 60550, mcp_calls=20, response_bytes=1000,
                          peak_tree_rss_bytes=1048576))
         self.assertIsNone(report["cold"]["chromium"]["mcp_calls"])
         records[1]["inputs"]["responses"][1] = p.r.digest("updated script")
@@ -178,12 +181,12 @@ class Pilot(unittest.TestCase):
 
     def test_rss_sample_count_bounded_by_measured_wall_time(self):
         marker, rows = trial()
-        metrics = rows[0]["metrics"]
+        metrics = rows[3]["metrics"]  # No external resources in case 4.
         metrics.update(wall_ns=310_000_000, memory_samples=63)
         self.assertIn("cold", p.classify(rows, marker))
         metrics["wall_ns"] -= 1
         with self.assertRaisesRegex(ValueError, "Too many memory samples"):
-            p.validate_prefix(rows[:1], marker)
+            p.validate_prefix(rows[:4], marker)
         with self.assertRaisesRegex(ValueError, "Too many memory samples"):
             p.classify(rows, marker)
         metrics["memory_samples"] = 62
@@ -193,13 +196,13 @@ class Pilot(unittest.TestCase):
 
     def test_quiet_window_must_follow_startup_even_when_settled_is_true(self):
         marker, rows = trial()
-        for row in rows[::10]:
+        for row in rows[3::10]:
             row["metrics"].update(startup_ns=5_000_000, wall_ns=305_000_000)
         self.assertIn("cold", p.classify(rows, marker))
-        for row in rows[::10]:
+        for row in rows[3::10]:
             row["metrics"]["quiet_ns"] -= 1
         result = p.classify(rows, marker)
-        self.assertEqual(result["misses"], [dict(engine=e, case=1, reason="unsettled") for e in p.PINS])
+        self.assertEqual(result["misses"], [dict(engine=e, case=4, reason="unsettled") for e in p.PINS])
         self.assertNotIn("cold", result)
         rows[0]["metrics"].update(wall_ns=5_000_000, startup_ns=1_000_000, quiet_ns=4_000_000, memory_samples=2)
         self.assertEqual(p.classify(rows, marker)["misses"][0]["reason"], "unsettled")
@@ -257,16 +260,41 @@ class Pilot(unittest.TestCase):
         self.assertEqual(gap, dict(kind="script", minimum_ns=2_500_000_000, waited_ns=2_500_000_000))
         marker, rows = trial()
         for i, row in enumerate(rows[::10]):
-            row["inputs"]["gaps"][1] = dict(gap, waited_ns=gap["waited_ns"] + i)
+            row["inputs"]["gaps"][1] = dict(gap, waited_ns=gap["waited_ns"] + 10_000_000 + i)
         self.assertIn("cold", p.classify(rows, marker))
         for key, value in (("kind", "xhr"), ("minimum_ns", 2_000_000_000)):
-            rows[0]["inputs"]["gaps"][1] = dict(gap, **{key: value})
+            rows[0]["inputs"]["gaps"][1] = dict(gap, waited_ns=2_510_000_000, **{key: value})
             report = p.classify(rows, marker)
             self.assertEqual(report["timing_withheld"], ["different_inputs"])
             self.assertEqual(report["misses"], [])
         rows[0]["inputs"]["gaps"][1] = dict(gap, waited_ns=2_499_999_999)
         report = p.classify(rows, marker)
         self.assertEqual(report["misses"], [dict(engine="dashdom", case=1, reason="request_pacing")])
+        self.assertNotIn("cold", report)
+
+    def test_serial_waits_must_fit_the_scripted_read(self):
+        marker, rows = trial()
+        row = rows[7]
+        sample, gaps = row["metrics"], row["inputs"]["gaps"]
+        # The first gap includes work before the scripted process starts.
+        # The remaining five waits occur entirely inside that process.
+        gaps[1]["waited_ns"] += 500_000_000
+        gaps[-1]["waited_ns"] += 10_000_000
+        sample["wall_ns"] = 12_010_000_000 + sample["startup_ns"] + sample["quiet_ns"]
+        self.assertIn("cold", p.classify(rows, marker))
+        for cost in (1_200_000_000, sample["wall_ns"] - 1):
+            with self.subTest(wall_ns=cost), patch.dict(sample, wall_ns=cost):
+                report = p.classify(rows, marker)
+                self.assertEqual(report["misses"], [dict(engine="dashdom", case=8, reason="request_pacing")])
+                self.assertNotIn("cold", report)
+
+    def test_document_precedes_worker_and_first_resource_follows_startup(self):
+        marker, rows = trial()
+        rows[0]["inputs"]["gaps"][1]["waited_ns"] = 2_004_999_999
+        rows[3]["metrics"]["wall_ns"] = 14_000_002_000
+        report = p.classify(rows, marker)
+        self.assertEqual(report["misses"], [dict(engine="dashdom", case=i, reason="request_pacing")
+                                            for i in (1, 4)])
         self.assertNotIn("cold", report)
 
     def test_missing_impossible_and_malformed_request_gaps(self):

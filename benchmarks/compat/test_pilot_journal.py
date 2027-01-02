@@ -107,6 +107,17 @@ class Journal(unittest.TestCase):
         self.assertEqual(report["misses"], [dict(engine="dashdom", case=1, reason="unsettled")])
         self.assertNotIn("cold", report)
 
+    def test_retain_impossible_script_wait_without_timing_credit(self):
+        row = self.rows[0]
+        row["metrics"]["wall_ns"] = 500_000_000
+        self.submit(row, self.begin(row)["ticket"])
+        marker, stored, pending = journal.checkpoint(self.folder)
+        self.assertEqual(stored, [row])
+        self.assertIsNone(pending)
+        report = p.classify(stored + self.rows[1:], marker)
+        self.assertEqual(report["misses"], [dict(engine="dashdom", case=1, reason="request_pacing")])
+        self.assertNotIn("cold", report)
+
     def test_offline_probe_matches_all_three_pins(self):
         host = p.r.read(p.RESULTS / "launch/pilot-control/offline-host.json")
         self.assertEqual(p.host_digest(host), "c482d540e181883ade68110cd66bfd4f50e6df475a8a78a02a5939f96c36a242")
