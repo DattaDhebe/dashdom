@@ -10,11 +10,40 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_install_reports as installs
 import check_registry_consumer as consumer
 
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+class HostedConsumers(unittest.TestCase):
+    def test_report_matches_all_native_candidates(self):
+        """Check the recorded job outputs against the reviewed bytes without fetching assets."""
+        report = installs.read(consumer.REVIEW.with_name("hosted-consumers.json"))
+        review = installs.read(consumer.REVIEW)
+        self.assertEqual(report["commit"], "03061dfeaab05702842272b350851f05c78492b5")
+        self.assertEqual(report["run"], "https://github.com/DattaDhebe/dashdom/actions/runs/53247512114")
+        self.assertEqual(report["failed_attempts"], [dict(runner="macos-15-intel", stage="download",
+                                                        job=report["run"] + "/job/164896908198",
+                                                        reason="Could not resolve host: github.com")])
+        self.assertCountEqual([job["runner"] for job in report["jobs"]], installs.RUNNERS.keys())
+        self.assertEqual(len({job["job"] for job in report["jobs"]}), len(installs.RUNNERS))
+        for job in report["jobs"]:
+            host = installs.RUNNERS[job["runner"]]
+            with self.subTest(platform=host):
+                link, number = job["job"].rsplit("/", 1)
+                self.assertEqual(link, report["run"] + "/job")
+                self.assertTrue(number.isdecimal())
+                self.assertNotIn(job["job"], [failed["job"] for failed in report["failed_attempts"]])
+                wheel = f"dashdom-{consumer.NEW}-py3-none-{consumer.TAGS[host]}.whl"
+                expected = dict(platform=host, previous=consumer.OLD, version=consumer.NEW,
+                                native_sha256=review["executables"][host], wheel_sha256=review["assets"][wheel],
+                                npm_sha256=review["assets"][f"dashdom-{consumer.NEW}.tgz"],
+                                fresh=True, upgrade=True, uninstall=True, clients=["Python", "Node"],
+                                profiles=["Reader", "browser"])
+                self.assertEqual(json.dumps(job["result"], sort_keys=True), json.dumps(expected, sort_keys=True))
 
 
 class Consumer(unittest.TestCase):
