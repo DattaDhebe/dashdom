@@ -1,6 +1,7 @@
 """Exercise the reference worker against in-memory HTML only. No public credit."""
 import argparse
 import base64
+from contextlib import contextmanager
 from pathlib import Path
 import sys
 from unittest.mock import patch
@@ -90,29 +91,35 @@ def check(browser):
         return passed
 
 
+@contextmanager
+def offline_browser(engine, executable):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        # Keep an unreachable local proxy as a backstop to the worker's
+        # catch-all interception. There is no HTTP server or DNS lookup.
+        options = dict(headless=True, timeout=30000, proxy={"server": "http://127.0.0.1:1"})
+        if executable:
+            options["executable_path"] = str(executable.resolve(strict=True))
+        if engine == "firefox":
+            browser = pw.firefox.launch(**options)
+        else:
+            if not executable:
+                options["channel"] = "msedge" if engine == "edge" else "chrome"
+            browser = pw.chromium.launch(chromium_sandbox=True, **options)
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", required=True, choices=("chrome", "edge", "firefox"))
     parser.add_argument("--executable", type=Path)
     args = parser.parse_args()
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as pw:
-        # Keep an unreachable local proxy as a backstop to the worker's
-        # catch-all interception. There is no HTTP server or DNS lookup.
-        options = dict(headless=True, proxy={"server": "http://127.0.0.1:1"})
-        if args.executable:
-            options["executable_path"] = str(args.executable.resolve(strict=True))
-        if args.engine == "firefox":
-            browser = pw.firefox.launch(**options)
-        else:
-            if not args.executable:
-                options["channel"] = "msedge" if args.engine == "edge" else "chrome"
-            browser = pw.chromium.launch(chromium_sandbox=True, **options)
-        try:
-            count = check(browser)
-            print(args.engine, browser.version, count, "offline reference interaction checks passed")
-        finally:
-            browser.close()
+    with offline_browser(args.engine, args.executable) as browser:
+        count = check(browser)
+        print(args.engine, browser.version, count, "offline reference interaction checks passed")
 
 
 if __name__ == "__main__":

@@ -129,22 +129,27 @@ def native_record(row, report):
     return observation(row, control["texts"], page["texts"], status, len(pages), subrequests, **extra)
 
 
+def native_options(row):
+    options = list(live.OPTIONS)
+    documents, subrequests = r.request_budget(row)
+    options[options.index("--max-pages") + 1] = str(documents)
+    options[options.index("--max-subrequests") + 1] = str(subrequests)
+    if "button" in row:
+        require(documents == 1, "Interaction requires a direct document")
+        options.extend(["--observe-button=" + row["button"],
+                        "--expect-absent" if row["before"] is None else "--expect-before=" + row["before"]])
+    return options
+
+
 def native(path, version, row):
     if row is None:
         proc = live.command(path, ["--version"])
         require(proc.returncode == 0 and proc.stdout.decode().strip() == "dashdom " + version,
                 "Confined binary preflight failed")
         return {"ready": True}
-    options = list(live.OPTIONS)
-    if "button" in row:
-        require(row["documents"] == 1, "Interaction requires a direct document")
-        options[options.index("--max-pages") + 1] = "1"
-        options[options.index("--max-subrequests") + 1] = str(row["subrequests"])
-        options.extend(["--observe-button=" + row["button"],
-                        "--expect-absent" if row["before"] is None else "--expect-before=" + row["before"]])
     proc = live.command(path, ["--allow-origin", "https://" + row["id"], "--json-errors",
                                "crawl", row["url"], "--language", row["language"],
-                               "--extract", selector(row), *options])
+                               "--extract", selector(row), *native_options(row)])
     if proc.returncode:
         return {"result": "unavailable"}
     return native_record(row, json.loads(proc.stdout, object_pairs_hook=r.unique))

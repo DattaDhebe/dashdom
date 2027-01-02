@@ -29,6 +29,13 @@ clicks, requests for multiple documents and arbitrary CSS. The example
 uses a [practice page](practice/quotes.json) from the public read tests.
 The question asks for the first author in a list inserted by JavaScript.
 
+The declared document and secondary GET counts are limits from the
+start of each attempt. With `subrequests: 0`, only the robots check
+and the document may reach the site. The native crawl uses the task
+limits. Both the reference browser and its broker reject extra requests
+before forwarding them. A pass also requires the observed counts to
+match exactly. The frozen legacy plan keeps its original ceilings.
+
 By default the tool validates the task and prints only its digest.
 Use Python 3.11 or later. For a live run, follow the Linux setup below
 and supply the four trusted executables and a new private output path.
@@ -72,6 +79,21 @@ The default command validates inputs without loading Playwright, launching
 workers or making requests. Add `--output ../dashdom-study/legacy.json` to
 check an existing report offline. Include `--cohort scripted` when checking
 the second report or `--cohort interaction` for the third.
+
+## Check scripted request limits offline
+
+These three cases cover a script with no allowance, one allowed script,
+and a second script beyond the allowance. The native test records every
+method and path on loopback. The optional Playwright tests fulfill the
+page in memory and check which requests reach the simulated broker.
+Add `--executable PATH` to select an installed browser by path.
+
+```sh
+python -B benchmarks/compat/test_scripted_budget.py --dashdom target/release/dashdom
+python -B benchmarks/compat/test_scripted_budget.py --engine chrome
+python -B benchmarks/compat/test_scripted_budget.py --engine edge
+python -B benchmarks/compat/test_scripted_budget.py --engine firefox
+```
 
 ## Check one button without contacting a public site
 
