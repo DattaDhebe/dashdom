@@ -239,6 +239,17 @@ def scripted_issue(engine, sample):
     return None
 
 
+def check_attempt(task, item, duration):
+    """Score one worker reply. Registration and schedule checks remain separate."""
+    outcome = r.outcome("scripted", task, item["observation"])
+    r.require(duration <= 80 or outcome == "timeout", "Deadline exceeded")
+    complete = metrics(item, duration)
+    fingerprint, outcome = input_identity(item, outcome, attempt_ns=round(duration * 1e9))
+    if outcome == "pass":
+        outcome = scripted_issue(item["engine"], item["metrics"]) or outcome
+    return outcome, fingerprint, complete
+
+
 def classify(attempts, registration=None, *, archived=False):
     return _inspect(attempts, registration, archived=archived, prefix=False)
 
@@ -302,13 +313,7 @@ def _inspect(attempts, registration, *, archived, prefix):
                   (begin - visit[case]).total_seconds() >= 60), "Invalid order or pacing")
         visit[case] = last = end
         first_dates.setdefault(e, begin.date().isoformat())
-        outcome = r.outcome("scripted", tasks[case - 1], item["observation"])
-        r.require((end - begin).total_seconds() <= 80 or outcome == "timeout", "Deadline exceeded")
-        duration = (end - begin).total_seconds()
-        complete = metrics(item, duration)
-        fingerprint, outcome = input_identity(item, outcome, attempt_ns=round(duration * 1e9))
-        if outcome == "pass":
-            outcome = scripted_issue(e, item["metrics"]) or outcome
+        outcome, fingerprint, complete = check_attempt(tasks[case - 1], item, (end - begin).total_seconds())
         if fingerprint and inputs.setdefault(case, fingerprint) != fingerprint:
             withheld.add("different_inputs")
         state = {"pass": "correct", "denied": "unavailable", "unavailable": "unavailable",

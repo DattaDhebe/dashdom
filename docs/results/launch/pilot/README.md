@@ -270,7 +270,9 @@ The live pilot still needs task reviews, networked isolation and a verified
 Lightpanda adapter for the same public network, static-control and quiet-window
 rules. The [three-engine rehearsal](../pilot-control/#measuring-the-worker-separately)
 validated separate processes, control and script hashes, a denied request,
-script failures and metric boundaries on loopback. The [offline adapter](../pilot-control/)
+script failures and metric boundaries on loopback. A [paced rehearsal](../pilot-control/#replaying-request-delays)
+used the reference request policy with a fixed in-memory loader and
+verified 15 measured waits. The [offline adapter](../pilot-control/)
 classified eight local
 controls correctly, including two failures the MCP console did not expose.
 It requires loopback-only isolation and cannot broker public visits.

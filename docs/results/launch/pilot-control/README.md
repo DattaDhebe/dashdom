@@ -183,6 +183,58 @@ accepts no URLs, credentials, study tickets or external page sources.
 A disconnected fixture cannot enforce public-site permissions, DNS,
 robots rules, redirect handling or pacing for an authorized collector.
 
+## Replaying request delays
+
+On 2 January 2027 UTC the [recording](paced.jsonl) from the same
+disconnected Debian guest captured 12 decisions. The three browsers
+each completed one scripted read and correctly excluded three cases.
+All 15 permitted resource reads waited at least 2.5 seconds. The three
+attempts to load a disallowed path stopped before reading that resource.
+Select **Paced offline checks** in [history](../../../history.html#evidence)
+to inspect the waits for each case.
+
+| Browser | Before document | Before external script | Quiet at answer | Decisions |
+| --- | ---: | ---: | ---: | ---: |
+| DashDOM v2.1.1 | 2.501 s | 2.561 s | 315 ms | 4/4 |
+| Lightpanda 1.0.11 | 2.500 s | 2.572 s | 312 ms | 4/4 |
+| Chromium 156.0.8078.79 | 2.500 s | 2.922 s | 316 ms | 4/4 |
+
+The intervals above come from the single successful case per browser.
+The first wait begins when the fixture supplies its robots rules. The
+second begins when the document is ready and includes the separate
+static control and scripted worker startup. Quiet time begins when the
+loopback server finishes delivering the script. The numbers check the
+request policy. They cannot support a browser speed comparison.
+
+The [fixture](../../../../benchmarks/compat/pilot_paced.py) uses the
+[reference collector's request policy](../../../../benchmarks/compat/roster_reference.py)
+with a fixed in-memory loader. One document supplies both phases.
+The rules require a 2.5-second delay and forbid `/denied`. The three
+engines received matching body hashes, resource kinds and minimum waits.
+Replay passes the evidence through the [same single-attempt checks](../../../../benchmarks/compat/launch_pilot.py)
+as the public pilot. An initial match fails the control. A refused
+request is denied, even when the page shows G24. A script error is
+recorded as partial and the worker diagnostic is retained separately.
+
+The VM had no external network adapter. The command accepts only pinned
+workers and fixed local cases. It issues no tickets and cannot verify
+live HTTPS interception, DNS, redirect handling or site permissions.
+No public attempts were made.
+
+Replay on any development machine with Python 3.11 or newer.
+
+```sh
+python -B benchmarks/compat/test_pilot_paced.py -v
+python -B benchmarks/compat/pilot_paced.py --check docs/results/launch/pilot-control/paced.jsonl
+```
+
+To record a fresh run, use the [Linux x64 guest setup](../protocol-three/),
+only loopback, an unprivileged account and a new output path.
+
+```sh
+python3 -B benchmarks/compat/pilot_paced.py --host "$HOST_DESCRIPTION" --dashdom "$DASHDOM" --lightpanda "$LIGHTPANDA" --chromium "$CHROME" --out paced-new.jsonl
+```
+
 ## Replay offline
 
 ```sh
