@@ -315,6 +315,67 @@ class Collector(unittest.TestCase):
                 broker.resource(item)
             self.assertEqual(get.call_count, 2)
 
+    def test_offline_policy_paces_document_and_each_allowed_kind_before_delivery(self):
+        events = []
+        row = dict(id="fixture.invalid", language="en", url="https://fixture.invalid/page")
+        rules = b"User-agent: *\nCrawl-delay: 2.5\nDisallow: /blocked\n"
+
+        class Fixture(ref.RequestPolicy):
+            def load(self, path, kind):
+                events.append((path, kind))
+                return {"headers": {"content-type": "text/html"}, "body": "cGFnZQ=="}
+
+        with patch.object(ref.time, "sleep", side_effect=lambda delay: events.append(delay)), \
+                patch.object(ref, "request", side_effect=AssertionError("Unexpected transport")):
+            broker = Fixture(row, 200, "text/plain; charset=utf-8", rules, limit=3)
+            self.assertEqual(base64.b64decode(broker.html["body"]), b"page")
+            for kind in ("script", "fetch", "xhr"):
+                broker.resource(dict(url="https://fixture.invalid/" + kind, method="GET", resource=kind))
+            with self.assertRaises(ValueError):
+                broker.resource(dict(url=row["url"], method="GET", resource="fetch"))
+            self.assertEqual(events, [2.5, ("/page", "document"), 2.5, ("/script", "script"),
+                                      2.5, ("/fetch", "fetch"), 2.5, ("/xhr", "xhr")])
+            events.clear()
+            broker = Fixture(row, 200, "text/plain", rules)
+            with self.assertRaises(ref.collect.Unavailable):
+                broker.resource(dict(url="https://fixture.invalid/blocked", method="GET", resource="script"))
+            with self.assertRaises(ref.collect.Unavailable):
+                Fixture(dict(row, url="https://fixture.invalid/blocked"), 200, "text/plain", rules)
+            for code, mime in ((200, "text/html"), (503, "text/plain")):
+                with self.assertRaises(ref.collect.Unavailable):
+                    Fixture(row, code, mime, rules)
+            self.assertEqual(events, [2.5, ("/page", "document")])
+
+    def test_policy_limit_can_only_narrow_existing_budget(self):
+        action = dict(self.scripted, button="Show", documents=1, subrequests=2)
+        with patch.object(ref.RequestPolicy, "load", return_value={"headers": {"content-type": "text/html"}}) as load, \
+                patch.object(ref.time, "sleep") as wait:
+            for row, maximum in ((self.scripted, 8), (action, 2)):
+                for invalid in (maximum + 1, True, 1.0, -1):
+                    with self.subTest(limit=invalid), self.assertRaises(ValueError):
+                        ref.RequestPolicy(row, 404, "", b"", limit=invalid)
+            load.assert_not_called()
+            wait.assert_not_called()
+            for limit, expected in ((None, 2), (2, 2), (1, 1), (0, 0)):
+                broker = ref.RequestPolicy(action, 410, "", b"", limit=limit)
+                self.assertEqual(broker.limit, expected)
+            with self.assertRaises(ValueError):
+                broker.resource(dict(url=action["url"], method="GET", resource="script"))
+            self.assertEqual(wait.call_count, 4)
+            wait.assert_called_with(2)
+
+    def test_only_script_routes_can_admit_an_inline_filename(self):
+        with patch.object(ref.collect, "resolve", return_value="192.0.2.1"), \
+                patch.object(ref.collect, "get", return_value=(404, "", b"")), \
+                patch.object(ref, "request", return_value={"headers": {"content-type": "text/html"}}) as get, \
+                patch.object(ref.time, "sleep"):
+            broker = ref.Transport(self.row)
+            self.assertEqual(get.call_args.kwargs, {"script": False})
+            for kind in ("script", "fetch", "xhr"):
+                broker.resource(dict(url="https://" + self.row["id"] + "/app.js", method="GET", resource=kind))
+                get.assert_called_with(self.row["id"], "192.0.2.1", "/app.js", self.row["language"],
+                                       script=kind == "script")
+
     def test_version_mismatch_never_creates_transport(self):
         proc = Mock(stdout=io.BytesIO(b'{"version":"1.2.3"}\n'))
         with patch.object(ref, "Transport") as broker, self.assertRaises(ValueError):

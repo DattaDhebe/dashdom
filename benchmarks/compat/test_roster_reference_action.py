@@ -82,12 +82,12 @@ class Broker(unittest.TestCase):
             transport.resource(RESOURCE)
         self.assertEqual(self.read.call_count, 2)
 
-    def test_only_script_routes_can_admit_an_inline_filename(self):
+    def test_resource_kind_reaches_policy(self):
         transport = ref.Transport(dict(ROW, subrequests=3))
         self.read.assert_called_once_with(ROW["url"])
         for kind in ("script", "fetch", "xhr"):
             transport.resource(dict(RESOURCE, resource=kind))
-            self.read.assert_called_with(RESOURCE["url"], script=kind == "script")
+            self.read.assert_called_with(RESOURCE["url"], kind=kind)
 
     def test_worker_cannot_report_success_before_seal_or_reopen_transport(self):
         record = dict(result="observed", documents=1, subrequests=0, http=200, clicks=1)
