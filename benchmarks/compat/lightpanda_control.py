@@ -10,7 +10,7 @@ import platform
 import socket
 import sys
 import tempfile
-from threading import Thread
+from threading import Lock, Thread
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -56,29 +56,50 @@ def source(name):
 
 
 @contextmanager
-def fixture(body):
+def fixture(body, *, resource=None):
     log = []
+    dispatch = Lock()
 
     class Local(BaseHTTPRequestHandler):
+        timeout = 3
+
         def do_GET(self):
+            # Admit a request before waiting for the broker. Even an aborted
+            # delivery must invalidate the read. Serialize resource dispatch.
+            with dispatch:
+                log.append((time.monotonic_ns(), "denied", digest(b"")))
+                try:
+                    self.deliver()
+                except OSError:
+                    pass
+                finally:
+                    _, kind, sha = log[-1]
+                    log[-1] = time.monotonic_ns(), kind, sha
+
+        def deliver(self):
             payload, mime, code = {
                 "/control": (b"<!doctype html><body></body>", "text/html", 200),
                 "/page": (body, "text/html", 200),
                 "/task.js": (SET.encode(), "text/javascript", 200),
             }.get(self.path, (b"", "text/plain", 403))
+            if resource and self.path not in ("/control", "/page"):
+                payload, mime, code = resource(self.path)
             self.send_response(code)
             self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
-            kind = self.path if self.path in ("/control", "/page", "/task.js") else "denied"
-            log.append((time.monotonic_ns(), kind, digest(payload)))
+            kind = self.path if code == 200 and self.path in ("/control", "/page", "/task.js") else "denied"
+            log[-1] = time.monotonic_ns(), kind, digest(payload)
 
         def log_message(self, *_):
             pass
 
     with smoke.LoopbackServer(Local) as server:
+        # server_close must join active handlers before a quiet window can
+        # be established. A response completed after the answer yields zero.
+        server.daemon_threads = False
         thread = Thread(target=server.serve_forever, args=(.05,), daemon=True)
         thread.start()
         try:

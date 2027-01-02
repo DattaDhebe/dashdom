@@ -95,24 +95,27 @@ def read(worker, engine, base, body, scripted):
     return result
 
 
-def run_phase(binary, engine, body, scripted):
+def run_phase(binary, engine, body, scripted, *, deadline_ns=None, resource=None):
     # The static worker always exits before the timed worker starts. Even
     # a browser's disk profile and the local server are fresh each time.
     evidence = dict(status="failed", texts=[], calls=[], startup_ns=0, handshake_bytes=0,
                     response_bytes=0, clean=False, script_error=False, memory_samples=0,
                     peak_tree_rss_bytes=0)
     with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryFile() as errors, \
-            lp.fixture(body) as (base, log):
+            lp.fixture(body, resource=resource) as (base, log):
         worker = sampler = None
         start = time.perf_counter_ns()
+        deadline = start + 80_000_000_000 if deadline_ns is None else deadline_ns
         try:
+            if start >= deadline:
+                raise TimeoutError
             if engine == "chromium":
                 worker = Chromium(binary, folder)
             else:
                 client = DashDOM if engine == "dashdom" else smoke.Worker
                 worker = client(engine, binary, errors)
             sampler = smoke.Memory(worker.proc.pid)
-            worker.deadline = start + 80_000_000_000
+            worker.deadline = deadline
             worker.handshake()
             if engine == "chromium":
                 worker.send("Runtime.enable")
@@ -129,14 +132,19 @@ def run_phase(binary, engine, body, scripted):
         finally:
             end = time.monotonic_ns()
             elapsed = time.perf_counter_ns() - start
-            if elapsed > 80_000_000_000:
+            if start + elapsed > deadline:
                 evidence["status"] = "timeout"
             if sampler:
                 peak, count = sampler.finish()
                 evidence.update(peak_tree_rss_bytes=peak, memory_samples=count)
             if worker:
                 # Browser.close has its own CDP response. Keep it outside this read.
-                evidence.update(calls=list(worker.calls), response_bytes=worker.bytes)
+                if evidence["startup_ns"]:
+                    evidence.update(calls=list(worker.calls), response_bytes=worker.bytes)
+                else:
+                    # A failed CDP initialization still contains commands.
+                    # They are handshake traffic, never task replies.
+                    evidence.update(startup_ns=elapsed, handshake_bytes=worker.bytes)
                 try:
                     evidence["clean"] = worker.close()
                 except (OSError, RuntimeError, LookupError, ValueError):
