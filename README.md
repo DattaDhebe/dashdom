@@ -1,5 +1,7 @@
 # DashDOM
 
+![DashDOM. An orange paper swift flies over a mountain range at sunrise.](assets/dashdom.svg)
+
 Get the value a page computes with JavaScript from one local executable.
 DashDOM runs scripts in QuickJS and returns the updated DOM as JSON or
 Markdown. Use the CLI for a crawler, connect an agent over MCP or embed
@@ -35,8 +37,6 @@ Add `--no-js` and the result stays at `Loading timetable…`. [Compare both CLI 
 Choose a graphical browser for screenshots, layout, canvas or interactions that depend on pixel positions.
 
 [Connect an agent](#connect-your-agent) · [Compatibility](#website-compatibility) · [Benchmarks](#benchmarks) · [Install guide](docs/INSTALL.md) · [Source](src/) · [Interactive demo](https://dattadhebe.github.io/dashdom/)
-
-![DashDOM. An orange paper swift flies over a mountain range at sunrise.](assets/dashdom.svg)
 
 ## Connect your agent
 
