@@ -27,6 +27,10 @@ DEVELOPMENT = False
 COUNTER_SOURCE = None
 TRAIN, INSTALL = page.EXAMPLES["train"], page.EXAMPLES["install"]
 CUSTOM = ("https://example.com/sample?private=CANARY", "#result", "answer")
+HANDLED_CLIENT_FAILURES = (
+    b"new Worker('/missing').onerror=()=>{}",
+    b"new EventSource('/missing').onerror=()=>{}",
+)
 PREVIEW = (b"<article>Intro</article>"
            + b"".join(f"<output>Row {i}</output>".encode() for i in range(8))
            + b'<output id="result">Loading</output>'
@@ -251,6 +255,10 @@ class Workflow(unittest.TestCase):
     def test_caught_request_failures(self):
         if not DEVELOPMENT:
             self.skipTest("Requires development comparison diagnostics")
+        for code in HANDLED_CLIENT_FAILURES:
+            with self.subTest(code=code):
+                self.verify(CUSTOM, b"<p id=result>answer</p><script>" + code + b"</script>",
+                            "inconclusive", None)
         for code in (b"Promise.reject(Error('CANARY'))",
                      b"fetch('https://other.invalid/no').catch(()=>{})",
                      b"fetch('/missing').catch(()=>{})",
@@ -262,14 +270,16 @@ class Workflow(unittest.TestCase):
                 result = page.read_crawl(self.command, url, *CUSTOM[1:])
                 self.assertEqual(result["outcome"], "inconclusive", result)
 
-    def test_import_diagnostics_are_opt_in(self):
-        url = self.install(b"<p id=result>answer</p><script>import('/missing').catch(()=>{})</script>")
-        args = [*self.command, "crawl", url, "--max-pages", "1", "--max-depth", "0",
-                "--javascript", "--recover-scripts", "--idle-ms", "300", "--extract=#result"]
-        report = json.loads(subprocess.check_output(args, timeout=30))
-        self.assertEqual(report["pages"][0]["texts"], ["answer"])
-        self.assertEqual(report["pages"][0]["script_issues"],
-                         {"exceptions": 0, "failed_sources": 0, "blocked_sources": 0})
+    def test_source_diagnostics_are_opt_in(self):
+        for code in (b"import('/missing').catch(()=>{})", *HANDLED_CLIENT_FAILURES):
+            with self.subTest(code=code):
+                url = self.install(b"<p id=result>answer</p><script>" + code + b"</script>")
+                args = [*self.command, "crawl", url, "--max-pages", "1", "--max-depth", "0",
+                        "--javascript", "--recover-scripts", "--idle-ms", "300", "--extract=#result"]
+                report = json.loads(subprocess.check_output(args, timeout=30))
+                self.assertEqual(report["pages"][0]["texts"], ["answer"])
+                self.assertEqual(report["pages"][0]["script_issues"],
+                                 {"exceptions": 0, "failed_sources": 0, "blocked_sources": 0})
 
     def test_callback_diagnostics_are_opt_in(self):
         callbacks = (

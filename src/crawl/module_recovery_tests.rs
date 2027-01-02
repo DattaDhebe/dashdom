@@ -60,6 +60,11 @@ async fn read_until(
                 "/late.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\ndocument.querySelector('main').textContent='Inserted'"
                 }
+                "/worker.js" => {
+                    "200 OK\r\nContent-Type: text/javascript\r\n\r\npostMessage('Ready'); close()"
+                }
+                "/throw.js" => "200 OK\r\nContent-Type: text/javascript\r\n\r\nthrow Error('sensitive')",
+                "/events" => "200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: Ready\n\n",
                 "/redirect" => "302 Found\r\nLocation: /private/asset.js\r\n\r\n",
                 "/shared.js" => {
                     "200 OK\r\nContent-Type: text/javascript\r\n\r\nexport const label='Ready'"
@@ -149,6 +154,60 @@ async fn blob_worker_fallbacks_stay_visible_in_script_issue_counts() {
         recovered(&report, blocked, failed);
         assert_eq!(paths, ["/robots.txt", "/"]);
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_counts_worker_and_event_stream_failures_once_after_fallback() {
+    for (client, path, blocked) in [
+        ("Worker", "/missing.js", false),
+        ("Worker", "/throw.js", false),
+        ("Worker", "/private/worker.js", true),
+        ("EventSource", "/missing", false),
+        ("EventSource", "/wrong-mime", false),
+        ("EventSource", "/private/events", true),
+    ] {
+        let script = format!(
+            r#"<script>
+                new {client}('{path}').onerror = () => {{
+                    const main = document.querySelector('main');
+                    main.textContent = 'Ready';
+                    main.id = 'fallback';
+                }};
+            </script>"#
+        );
+        let (report, paths) = read_until(&script, true, 8, false, None, Some("#fallback")).await;
+        recovered(&report, usize::from(blocked), usize::from(!blocked));
+        if blocked {
+            assert_eq!(paths, ["/robots.txt", "/"]);
+        } else {
+            assert_eq!(paths, ["/robots.txt", "/", path]);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn comparison_keeps_clean_worker_close_stream_eof_and_explicit_cancellation() {
+    for client in ["Worker('/worker.js')", "EventSource('/events')"] {
+        let script = format!(
+            r#"<script>
+                new {client}.onmessage = e => {{
+                    const main = document.querySelector('main');
+                    main.textContent = e.data;
+                    main.id = 'delivered';
+                }};
+            </script>"#
+        );
+        let (report, _) = read_until(&script, true, 8, false, None, Some("#delivered")).await;
+        recovered(&report, 0, 0);
+    }
+    let script = r#"<script>
+        new Worker('/missing.js').terminate();
+        new EventSource('/missing').close();
+        document.querySelector('main').textContent = 'Ready';
+    </script>"#;
+    let (report, paths) = read(script, true, 8, false).await;
+    recovered(&report, 0, 0);
+    assert_eq!(paths, ["/robots.txt", "/"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

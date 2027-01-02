@@ -386,8 +386,14 @@ IndexedDB event handlers also count, even if the callback has already
 written the expected text. These isolated exceptions and pending promise
 rejections contribute only to the reported total. They consume none of
 the recovery budget and the comparison retains no thrown values.
-Worker realms remain separate. Any such issue is inconclusive for deciding
-whether the selected result needs JavaScript. v2.1.1 predates this change.
+Worker realms remain separate. The comparison records a denied worker
+script or EventSource request as blocked. A failed worker load, execution
+failure or failed event stream counts as a failed source when delivered
+to the page, even if its error handler displays the expected value.
+A clean end of stream also fires `onerror` but contributes no failure.
+Closing a stream or terminating a worker before error delivery cancels
+the read. Any recorded issue is inconclusive for deciding whether the
+selected result needs JavaScript. v2.1.1 predates these changes.
 
 For a missing or denied static import, DashDOM skips the entire dependent
 module script. Three module tags sharing one missing file can count as

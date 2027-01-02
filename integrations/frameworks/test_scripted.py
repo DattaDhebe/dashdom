@@ -19,10 +19,10 @@ HERE = Path(__file__).resolve().parent
 PLUGIN = HERE / "hermes-dashdom"
 sys.path[:0] = [str(HERE), str(PLUGIN), str(HERE.parent / "dashdom")]
 import scripted
-from test_needs_javascript import Handler, TRAIN, ROOT
+from test_needs_javascript import HANDLED_CLIENT_FAILURES, Handler, TRAIN, ROOT
 
 BINARY = None
-HERMES = LANGCHAIN = False
+HERMES = LANGCHAIN = DEVELOPMENT = False
 
 
 class Scripted(unittest.TestCase):
@@ -64,6 +64,12 @@ class Scripted(unittest.TestCase):
         self.site.document = b'<p id=result>CANARY</p><script>throw Error("CANARY")</script>'
         self.assertEqual(request(selector=TRAIN[1]), {"error": "script_failed"})
         self.assertEqual(len(self.site.captures), 2)
+        if DEVELOPMENT:
+            for code in HANDLED_CLIENT_FAILURES:
+                with self.subTest(code=code):
+                    self.site.document = b"<p id=result>CANARY</p><script>" + code + b"</script>"
+                    self.assertEqual(request(selector=TRAIN[1]), {"error": "script_failed"})
+            self.assertEqual(len(self.site.captures), 2 + len(HANDLED_CLIENT_FAILURES))
 
     def test_scripted(self):
         with self.replay(scripted):
@@ -137,9 +143,11 @@ if __name__ == "__main__":
     parser.add_argument("--dashdom", type=Path, required=True)
     parser.add_argument("--hermes", action="store_true")
     parser.add_argument("--langchain", action="store_true")
+    parser.add_argument("--development", action="store_true",
+                        help="Require development diagnostics for failed Worker and EventSource reads")
     args = parser.parse_args()
     BINARY = str(args.dashdom.resolve(strict=True))
-    HERMES, LANGCHAIN = args.hermes, args.langchain
+    HERMES, LANGCHAIN, DEVELOPMENT = args.hermes, args.langchain, args.development
     with TemporaryDirectory() as profile:
         os.environ.update(HERMES_HOME=profile, DASHDOM_BINARY=BINARY, DASHDOM_PAGE=TRAIN[0],
                           LANGCHAIN_TRACING_V2="false", LANGSMITH_TRACING="false",
