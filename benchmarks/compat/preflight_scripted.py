@@ -3,7 +3,7 @@
 Offline by default. Live trials require the full collector's Linux isolation.
 """
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -20,6 +20,7 @@ from roster import require
 
 
 FORMAT = "dashdom-scripted-preflight-v1"
+REVISIT_SECONDS = 60
 
 
 def candidate(task):
@@ -72,14 +73,23 @@ def inspect(row, report):
     require(isinstance(attempts, list) and len(attempts) == len(r.ENGINES), "Incomplete trial")
     outcomes = {}
     prior = None
+    now = datetime.now(timezone.utc)
+    # Every GET after robots is paced. A settled result must also include
+    # the final quiet interval. Site rules may increase the required wait.
+    options = r.live.OPTIONS
+    delay_ms = int(options[options.index("--delay-ms") + 1])
+    quiet_ms = int(options[options.index("--idle-ms") + 1])
+    minimum = timedelta(milliseconds=delay_ms * (row["documents"] + row["subrequests"]) + quiet_ms)
     for name, attempt in zip(r.ENGINES, attempts, strict=True):
         r.fields(attempt, {"engine", "started", "finished", "observation"})
         require(attempt["engine"] == name, "Unexpected order")
         begin, end = (datetime.fromisoformat(attempt[key]) for key in ("started", "finished"))
-        require(begin.tzinfo == end.tzinfo == timezone.utc and begin <= end and
-                (prior is None or (begin - prior).total_seconds() >= 60), "Invalid trial timing")
+        require(begin.tzinfo == end.tzinfo == timezone.utc and begin <= end <= now and
+                (prior is None or (begin - prior).total_seconds() >= REVISIT_SECONDS), "Invalid trial timing")
         prior = end
         outcomes[name] = r.outcome("scripted", row, attempt["observation"])
+        if outcomes[name] == "pass":
+            require(minimum <= end - begin <= timedelta(seconds=r.live.TIMEOUT), "Invalid successful trial duration")
     return dict(outcomes=outcomes, ready_for_review=all(v == "pass" for v in outcomes.values()),
                 public_corpus_credit=0)
 
@@ -96,7 +106,7 @@ def rehearse(row, revision, engines, attempt, save):
     check_workers(attempt)
     for engine in r.ENGINES:
         if report["attempts"]:
-            time.sleep(60)
+            time.sleep(REVISIT_SECONDS)
         entry = dict(engine=engine, started=clock(), finished=None, observation={"result": "failed"})
         report["attempts"].append(entry)
         save(report)

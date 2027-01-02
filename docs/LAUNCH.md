@@ -210,6 +210,15 @@ were skipped.
    The [paced offline replay](results/launch/pilot-control/#replaying-request-delays)
    used the reference broker policy for all three engines and preserved
    all 15 permitted waits and three refusals. The source was in memory.
+   The [scripted request checks](../benchmarks/compat/COLLECT_ROSTER.md#check-scripted-request-limits-offline)
+   passed three cases each on Windows x64 with the published v2.1.1
+   and development DashDOM executables, Chrome 159.0.8154.112,
+   Edge 159.0.4402.78 and Firefox 162.0.1. The two DashDOM runs used
+   loopback. The other three used in-memory responses. The tests cover
+   zero and one allowed script and the refusal of an extra script.
+   These limits apply before a rehearsal request can reach the site.
+   The pilot journal counts the required 60-second interval from each
+   site's last completed rehearsal to its first scored visit.
    Run the [worker check](../benchmarks/compat/COLLECT_ROSTER.md#try-one-scripted-task-before-registering-the-study)
    before attempting an approved rehearsal.
    Use the [first-attempt journal](results/launch/pilot/#recording-a-first-attempt)

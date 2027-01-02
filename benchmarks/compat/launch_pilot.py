@@ -106,7 +106,8 @@ def qualify(reviews, rehearsals):
                   "Review does not bind this task")
         file = r.read(rehearsals / f"{i:02}.json")
         r.require(probe.inspect(row, file)["ready_for_review"], "Unverified script requirement")
-        approved.append(dict(task_sha256=r.digest(row), review_sha256=review, rehearsal_sha256=r.digest(file)))
+        approved.append(dict(task_sha256=r.digest(row), review_sha256=review, rehearsal_sha256=r.digest(file),
+                             rehearsal_finished=file["attempts"][-1]["finished"]))
     return approved
 
 
@@ -304,16 +305,20 @@ def _inspect(attempts, registration, *, archived, prefix):
         last = timepoint(registration["registered_at"])
         now = datetime.now(timezone.utc)
         r.require(last <= now, "Registration is in the future")
-        for task, check in zip(tasks, registration["reviews"], strict=True):
-            r.fields(check, ["task_sha256", "review_sha256", "rehearsal_sha256"])
+        for case, (task, check) in enumerate(zip(tasks, registration["reviews"], strict=True), 1):
+            r.fields(check, ["task_sha256", "review_sha256", "rehearsal_sha256", "rehearsal_finished"])
             r.require(check["task_sha256"] == r.digest(task), "Mismatched review")
             r.pin(check["review_sha256"])
             r.pin(check["rehearsal_sha256"])
+            # Preflight also visited this origin. Remember its last completion
+            # when checking the first dispatch and each subsequent replay.
+            visit[case] = timepoint(check["rehearsal_finished"])
+            r.require(visit[case] <= last, "Rehearsal finished after registration")
         # Each file has a distinct schema or task. A task or host cannot
         # stand in for a review, or a review for a separate rehearsal.
         digests = [registration["plan_sha256"], registration["host_sha256"]]
         for check in registration["reviews"]:
-            digests.extend(check.values())
+            digests.extend(check[k] for k in ("task_sha256", "review_sha256", "rehearsal_sha256"))
         r.require(len(set(digests)) == len(digests), "Repeated evidence")
     for expected, item in zip(scheduled, attempts, strict=True):
         r.require(isinstance(item, dict) and type(item.get("case")) is int
@@ -330,8 +335,8 @@ def _inspect(attempts, registration, *, archived, prefix):
         begin, end = timepoint(item["start"]), timepoint(item["finish"])
         r.require(end <= now, "Attempt is in the future")
         case = expected["case"]
-        r.require(last <= begin <= end and (case not in visit or
-                  (begin - visit[case]).total_seconds() >= 60), "Invalid order or pacing")
+        r.require(last <= begin <= end and (begin - visit[case]).total_seconds() >= probe.REVISIT_SECONDS,
+                  "Invalid order or pacing")
         visit[case] = last = end
         first_dates.setdefault(e, begin.date().isoformat())
         outcome, fingerprint, complete = check_attempt(tasks[case - 1], item, (end - begin).total_seconds())
@@ -424,6 +429,7 @@ if __name__ == "__main__":
             cli.error("Keep host.json with the new registration for independent replay")
         registration = dict(plan_sha256=PIN, reviews=qualify(args.reviews, args.rehearsals),
                             host_sha256=host_digest(r.read(args.host_record)), registered_at=probe.clock())
+        validate_prefix([], registration)
         write(args.register, registration)
         print(r.digest(registration))
     elif args.summarize:

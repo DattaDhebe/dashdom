@@ -68,6 +68,20 @@ class Journal(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs"):
             self.command("status")
 
+    def test_first_ticket_waits_for_the_last_rehearsal_on_that_origin(self):
+        first = self.rows[0]
+        # Register immediately after the rehearsal. No slot may be reserved
+        # until the full interval has elapsed, even across process restarts.
+        self.marker["reviews"][0]["rehearsal_finished"] = first["start"]
+        (self.folder / "registration.json").write_bytes(journal.encode(self.marker))
+        begin = p.timepoint(first["start"])
+        early = begin + timedelta(seconds=60, microseconds=-1)
+        with self.assertRaisesRegex(ValueError, "pacing"):
+            self.begin(dict(first, start=early.isoformat()))
+        self.assertFalse(list(self.folder.glob("slot-*")))
+        ticket = self.begin(dict(first, start=(begin + timedelta(seconds=60)).isoformat()))
+        self.assertEqual(self.command("status")["pending"], ticket["ticket"])
+
     def test_fast_denials_cannot_bypass_origin_pacing(self):
         first = p.timepoint(self.rows[0]["start"])
         for i, row in enumerate(self.rows[:10]):
