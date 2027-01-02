@@ -7,11 +7,13 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import json
+from math import ceil
 from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import collect
 import preflight_scripted as probe
 import protocol_smoke as smoke
 import review_tasks
@@ -133,13 +135,48 @@ def host_digest(host):
     return r.digest(host)
 
 
-def input_identity(item, outcome):
+def request_gap(kind, rules, path, previous_finish_ns, request_start_ns):
+    """Reduce a collector's local timestamps and robots rules to an anonymous entry."""
+    r.require(kind in ("document", "script", "fetch", "xhr")
+              and smoke.integer(previous_finish_ns) and smoke.integer(request_start_ns)
+              and previous_finish_ns <= request_start_ns, "Unexpected resource or request order")
+    return dict(kind=kind, minimum_ns=ceil(collect.robots_delay(rules, path) * 1e9),
+                waited_ns=request_start_ns - previous_finish_ns)
+
+
+def check_gaps(gaps, count, attempt_ns):
+    # The first gap starts when robots.txt completes. Each following gap
+    # starts after the preceding response. No URL or robots text is exported.
+    if gaps is None:
+        return None, "missing_pacing"
+    r.require(type(gaps) is list and len(gaps) <= 9, "Invalid request gaps")
+    policy = []
+    total = 0
+    short = False
+    for index, gap in enumerate(gaps):
+        r.fields(gap, ["kind", "minimum_ns", "waited_ns"])
+        kind, minimum, waited = gap["kind"], gap["minimum_ns"], gap["waited_ns"]
+        r.require(kind in (("script", "fetch", "xhr") if index else ("document",))
+                  and smoke.integer(minimum, 2_000_000_000) and minimum <= 30_000_000_000
+                  and smoke.integer(waited), "Invalid request policy")
+        policy.append([kind, minimum])
+        short |= waited < minimum
+        total += waited
+    if len(gaps) != count:
+        return None, "missing_pacing"
+    if short or total > attempt_ns + 1000:
+        return None, "request_pacing"
+    return policy, None
+
+
+def input_identity(item, outcome, *, attempt_ns=None):
     # A static-control match flag is insufficient unless both modes saw
     # the same document. Recompute the fingerprint from ordered body hashes.
     trace = item["inputs"]
     if trace is None:
         return None, "missing_inputs" if outcome == "pass" else outcome
-    r.fields(trace, ["static_sha256", "responses"])
+    public = attempt_ns is not None
+    r.fields(trace, ["static_sha256", "responses"] + (["gaps"] if public else []))
     r.pin(trace["static_sha256"])
     bodies = trace["responses"]
     r.require(isinstance(bodies, list) and 1 <= len(bodies) <= 9, "Invalid response trace")
@@ -150,6 +187,14 @@ def input_identity(item, outcome):
             outcome = "changed_control"
         elif len(bodies) != 1 + item["observation"]["subrequests"]:
             outcome = "incomplete_inputs"
+    if public:
+        # The worker's final quiet window cannot overlap an earlier request.
+        quiet = item["metrics"]["quiet_ns"] if item["metrics"] is not None else 0
+        policy, issue = check_gaps(trace["gaps"], len(bodies), attempt_ns - quiet)
+        if issue:
+            return None, issue if outcome == "pass" else outcome
+        # Actual waits naturally vary. Only the limits and order must match.
+        return r.digest([bodies, policy]), outcome
     return r.digest(bodies), outcome
 
 
@@ -259,8 +304,9 @@ def _inspect(attempts, registration, *, archived, prefix):
         first_dates.setdefault(e, begin.date().isoformat())
         outcome = r.outcome("scripted", tasks[case - 1], item["observation"])
         r.require((end - begin).total_seconds() <= 80 or outcome == "timeout", "Deadline exceeded")
-        fingerprint, outcome = input_identity(item, outcome)
-        complete = metrics(item, (end - begin).total_seconds())
+        duration = (end - begin).total_seconds()
+        complete = metrics(item, duration)
+        fingerprint, outcome = input_identity(item, outcome, attempt_ns=round(duration * 1e9))
         if outcome == "pass":
             outcome = scripted_issue(e, item["metrics"]) or outcome
         if fingerprint and inputs.setdefault(case, fingerprint) != fingerprint:

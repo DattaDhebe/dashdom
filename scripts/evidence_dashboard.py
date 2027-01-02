@@ -393,7 +393,7 @@ def timing(row):
         if row["timing_withheld"]:
             reasons = {"incomplete_measurements": "missing measurements or unclean shutdown",
                        "incorrect_or_unavailable": "incorrect or unavailable answers",
-                       "different_inputs": "response bytes differed between engines"}
+                       "different_inputs": "response bytes or request policies differed between engines"}
             note = ", ".join(reasons[reason] for reason in row["timing_withheld"])
             details = "".join(f'<li>Case {miss["case"]} · {escape(miss["reason"].replace("_", " "))}</li>'
                               for miss in row["misses"])

@@ -212,7 +212,7 @@ class Evidence(unittest.TestCase):
         for row in rows:
             self.assertEqual(len(row["timing_withheld"]), 3)
             self.assertNotIn("reads/s", dashboard.render_row(row))
-            self.assertIn("response bytes differed", dashboard.timing(row))
+            self.assertIn("response bytes or request policies differed", dashboard.timing(row))
 
     def test_index_rejects_overwritten_runs_and_private_files(self):
         folder, entry = self.stage_pilot()
