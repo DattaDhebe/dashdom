@@ -3,7 +3,7 @@
 Use [public reads](compatibility.html#evidence) for website tasks,
 [Playwright](playwright.html#evidence) for API operations or
 [history](history.html#evidence) for all recorded workloads. Filter by
-workload, build and platform. The **Raw** links download individual
+workload, build, platform and date source. The **Raw** links download individual
 records. **Rerun** opens the relevant procedure. The
 [combined JSON](results/launch/dashboard.json) includes the individual
 counts, source paths, build digests where available and comparison keys.
@@ -12,6 +12,22 @@ A *release* identifies a published DashDOM artifact. A *development* row
 identifies a source build. Two workers can print the same version and
 still contain different code. A *reference* identifies another engine
 running a specific check.
+
+## Which day does a row show?
+
+The table displays the calendar day in the source. Dates from different
+time zones can overlap. Use **Date source** to compare like records. The
+download includes the same label as a `date_basis` code.
+
+| Date source | JSON code | Evidence |
+| --- | --- | --- |
+| Run start (UTC) | `start_utc` | The recording includes a UTC start timestamp. A registered pilot uses the first start per engine. |
+| Archive date (UTC) | `archive_utc` | The original Playwright record has no timestamp. This is the day the file entered the repository. |
+| Study date | `study` | The study notes give a day without a time zone. |
+| Study date (UTC+05:30) | `study_ist` | The [callback](results/launch/callbacks/) and [window ID](results/launch/window-ids/) notes give the date in India Standard Time. |
+| Plan date | `plan` | The proposed tasks have no attempts. |
+
+Archive and study dates cannot establish when a particular task ran.
 
 ## Interpret a row
 
@@ -57,8 +73,8 @@ conditions.
   of 20 paired checks. Each pair requires two passes. A mismatch or
   client error in either client fails that operation. The tagged v2.1.1
   bridge and release ZIP passed four of the 20. Development ZIPs passed
-  all 20. The earlier Chrome matrix uses the UTC archive date because
-  its JSON omits a timestamp. Dates for the additional cases refer to
+  all 20. The Chrome, v2.1.1 and `86a9d63` locked matrices use UTC archive
+  dates because their JSON omits timestamps. Dates for the additional cases refer to
   the fixture study.
 - **Local replies.** The [import](results/launch/imports/),
   [callback](results/launch/callbacks/) and [window ID](results/launch/window-ids/)

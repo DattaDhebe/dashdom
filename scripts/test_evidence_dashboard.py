@@ -30,6 +30,31 @@ class Evidence(unittest.TestCase):
             self.assertTrue(row["reproduce"].startswith(dashboard.GITHUB))
             self.assertEqual(row["total"], sum(row[key] for key in dashboard.COUNTS))
 
+    def test_dates_follow_their_source(self):
+        self.assertEqual(dashboard.start_day("2027-01-01T23:59:00Z"), "2027-01-01")
+        for stamp in ("2027-01-02", "2027-01-02T04:00:00", "2027-01-02T04:00:00+05:30"):
+            with self.assertRaisesRegex(ValueError, "UTC run start"):
+                dashboard.start_day(stamp)
+        local = [r for r in self.rows if r["date_basis"] == "study_ist"]
+        self.assertEqual(len(local), 12)
+        for row in local:
+            self.assertIn(row["raw"].split("/")[2], ("callbacks", "window-ids"))
+            self.assertIn("2027-01-02 · Study date (UTC+05:30)", dashboard.render_row(row))
+        for row in self.rows:
+            if row["study"] in ("compatibility", "protocol", "worker"):
+                self.assertEqual(row["date_basis"], "start_utc")
+            elif row["study"] == "pilot":
+                self.assertEqual(row["date_basis"], "plan")
+            elif row["study"] == "paired":
+                self.assertEqual(row["date_basis"], "study")
+        archives = [r["raw"] for r in self.rows if r["date_basis"] == "archive_utc"]
+        self.assertCountEqual(archives, ["results/release-windows/v2.1.1/playwright.json",
+                                         "results/mixed-tabs/playwright.json", "results/playwright/chromium.json"])
+        for page in dashboard.PAGES:
+            rendered = dashboard.panel(page, self.rows)
+            self.assertNotIn("dates in UTC", rendered)
+            self.assertIn("Date source", rendered)
+
     def test_worker_diagnostics_are_separate_from_public_answers(self):
         rows = [r for r in self.rows if r["study"] == "worker"]
         self.assertEqual([r["correct"] for r in rows], [3, 4, 4, 4, 4, 4])
@@ -58,7 +83,7 @@ class Evidence(unittest.TestCase):
         changed, = [r for r in roots if r["change"] and r["change"]["correct"]]
         self.assertEqual((changed["correct"], changed["change"]["correct"]), (20, 16))
         self.assertEqual(len(roots), 9)
-        for _, version, _, digest in dashboard.RECHECKS:
+        for _, version, _, digest, _ in dashboard.RECHECKS:
             item, = [row for row in roots if row["version"] == version + " · ZIP"]
             self.assertEqual((item["correct"], item["binary_sha256"]), (20, digest))
             candidates = [r for r in self.rows if r["study"] == "history" and r["version"] == version]
@@ -163,6 +188,7 @@ class Evidence(unittest.TestCase):
         rows = dashboard.comparisons(list(dashboard.pilot_rows()))
         self.assertEqual(len(rows), 3)
         for row in rows:
+            self.assertEqual(row["date_basis"], "start_utc")
             self.assertEqual(row["measurements"]["n"], 10)
             self.assertEqual(row["raw_sha256"], entry["raw_sha256"])
             self.assertEqual(dashboard.DATA / row["raw"].removeprefix("results/"), folder / "raw.jsonl")
@@ -284,6 +310,15 @@ def check_ui(executable):
                 assert visible.evaluate_all("rows => rows.every(r => r.dataset.channel === 'release')")
                 panel.locator("#evidence-reset").press("Enter")
                 assert visible.count() == total
+                by_date = panel.get_by_label("Date source")
+                basis = "plan" if name == "compatibility" else "study_ist"
+                by_date.select_option(basis)
+                assert 0 < visible.count() < total
+                assert all(dashboard.DATE_BASES[basis] in label for label in visible.locator("th").all_text_contents())
+                if width <= 768:
+                    assert panel.locator(".window").evaluate("el => el.scrollWidth <= el.clientWidth")
+                panel.locator("#evidence-reset").press("Enter")
+                assert by_date.input_value() == "" and visible.count() == total
             with page.expect_download() as save:
                 panel.locator('a[download]').first.click()
             assert save.value.path().read_bytes() == dashboard.OUTPUT.read_bytes()
