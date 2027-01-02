@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_npm import NOTICES, TARGETS, read_archives
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "2.1.1"
-MANIFEST_SHA256 = "9e853262a9811639cdf14c42b150cd721a9edcab2d90fe1e9e4f8edc19445954"
+VERSION = "2.2.0"
+MANIFEST_SHA256 = "103333efc381ea8299194a7a44985e9b12947cca7b1ffbbb9f2e265e2ed81a8b"
 # Linux's highest required glibc symbol and macOS deployment targets in the release.
 TAGS = {
     "linux-x64": "manylinux_2_35_x86_64",
