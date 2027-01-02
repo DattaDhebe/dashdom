@@ -12,6 +12,8 @@ The [v2.2.0 installer workflow](https://github.com/DattaDhebe/dashdom/actions/ru
 built and checked native Python wheels on Windows x64 and both x64 and ARM64
 runners for Linux and macOS. The [example GitHub Action](../examples/action-consumer/)
 still pins its verified v2.1.1 binary; upgrading that action has separate checks.
+The saved native runner results are in the
+[historical install verification record](results/launch/installs/README.md).
 
 **Package availability, 2 January 2027.** The npm, PyPI and crates.io
 lookups for `dashdom` returned HTTP 404. WinGet found no exact catalog
