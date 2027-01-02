@@ -97,6 +97,7 @@ python -B scripts/check_install_reports.py
 python -B scripts/test_install_reports.py -v
 DASHDOM_TSC=target/spa-builds/node_modules/typescript/bin/tsc python -B scripts/test_package_npm.py -v
 python -B scripts/test_prepare_registry.py -v
+python -B scripts/test_registry_consumer.py -v
 python -B scripts/test_registry_listings.py -v
 python -B scripts/check_registry_listings.py --check docs/results/launch/packages/listings-2027-01-01-utc.json
 python -B benchmarks/compat/test_launch_pilot.py -v
@@ -105,6 +106,8 @@ python -B benchmarks/compat/test_lightpanda_control.py -v
 python -B benchmarks/compat/test_pilot_lp_source.py -v
 python -B benchmarks/compat/test_pilot_examples.py -v
 python -B benchmarks/compat/test_pilot_worker.py -v
+python -B benchmarks/compat/test_pilot_paced.py -v
+python -B benchmarks/compat/pilot_paced.py --check docs/results/launch/pilot-control/paced.jsonl
 python -B benchmarks/compat/pilot_worker.py --check docs/results/launch/pilot-control/workers-diagnostics.jsonl
 python -B benchmarks/compat/pilot_examples.py --check docs/results/launch/pilot-control/counter.jsonl
 python -B benchmarks/compat/test_preflight_scripted.py -v
@@ -178,6 +181,10 @@ regression. The [window ID fix](results/launch/window-ids/) passed
 on `013cda7`. The public read, signing, release and registry jobs were skipped.
 The [offline worker and npm replay](https://github.com/DattaDhebe/dashdom/actions/runs/53214640395)
 also passed all six platform checks and the package build on `4fc1d1f`.
+For the [background read fix](results/launch/background-reads/),
+[all six platforms and the bundle passed](https://github.com/DattaDhebe/dashdom/actions/runs/53243786763)
+on `4c63935`. The five runtime jobs each returned 20/20 correct
+smoke results. Windows ARM64 remained a build check.
 
 ## Evidence still needed
 
@@ -190,6 +197,9 @@ also passed all six platform checks and the package build on `4fc1d1f`.
    Lightpanda worker with equivalent request policy are still needed.
    The [offline worker tests](results/launch/pilot-control/#measuring-the-worker-separately)
    verified 12 decisions including nine intentional exclusions.
+   The [paced offline replay](results/launch/pilot-control/#replaying-request-delays)
+   used the reference broker policy for all three engines and preserved
+   all 15 permitted waits and three refusals. The source was in memory.
    Run the [worker check](../benchmarks/compat/COLLECT_ROSTER.md#try-one-scripted-task-before-registering-the-study)
    before attempting an approved rehearsal.
    Use the [first-attempt journal](results/launch/pilot/#recording-a-first-attempt)

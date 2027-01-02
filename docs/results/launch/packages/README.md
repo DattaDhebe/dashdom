@@ -76,8 +76,9 @@ or submissions were performed.
   for missing description content type. The [preparation script](../../../../scripts/prepare_registry.py)
   creates separate, unsigned [PyPI candidates](candidates.json) with
   `Description-Content-Type: text/plain` and recomputed `RECORD` entries.
-  All five passed `twine check --strict`. The Windows candidate passed a
-  fresh SDK install. The other four passed archive validation only.
+  All five passed `twine check --strict`. During the initial review the
+  Windows candidate passed a fresh SDK install and the four others
+  passed archive validation. See the separate [native consumer checks](#install-the-reviewed-candidates-in-a-disposable-project).
   Native bytes, clients, MIT license and notices were checked against
   the release. Never apply the original wheel attestations to the candidates.
 * WinGet 1.30.320 validated the project's three YAML files. They matched

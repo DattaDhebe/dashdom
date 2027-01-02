@@ -57,12 +57,20 @@ class Evidence(unittest.TestCase):
 
     def test_worker_diagnostics_are_separate_from_public_answers(self):
         rows = [r for r in self.rows if r["study"] == "worker"]
-        self.assertEqual([r["correct"] for r in rows], [3, 4, 4, 4, 4, 4])
+        self.assertEqual([r["correct"] for r in rows], [3, 4, 4, 4, 4, 4, 4, 4, 4])
         self.assertTrue(all(r["total"] == 4 and r["change"] is None and not r["public_corpus_credit"]
                             and r["timing_withheld"] for r in rows))
         self.assertIn("failed (expected script error)", dashboard.timing(rows[0]))
         self.assertNotIn("reads/s", dashboard.timing(rows[-1]))
         self.assertNotIn("Offline decision checks", dashboard.panel("compatibility", self.rows))
+        self.assertNotIn("Paced offline checks", dashboard.panel("compatibility", self.rows))
+        paced = [r for r in rows if r["workload"] == "Paced offline checks"]
+        self.assertEqual(len(paced), 3)
+        self.assertEqual(len({row["decisions"][0]["input_sha256"] for row in paced}), 1)
+        for row in paced:
+            self.assertIn("Waits · document", dashboard.timing(row))
+            self.assertIn("partial · script error", dashboard.timing(row))
+            self.assertEqual([case["actual"] for case in row["decisions"]], ["pass", "control", "denied", "partial"])
 
     def test_comparable_only(self):
         public = [r for r in self.rows if r["workload"] == "100 public sites"]
@@ -334,12 +342,17 @@ def check_ui(executable):
                 assert page.locator("#sites tr").count() == 100
             else:
                 panel.locator("select[name=workload]").select_option("Local scripted reads")
-                panel.locator("summary").first.press("Enter")
-                assert "ms p95" in panel.locator("details[open]").inner_text()
+                visible.first.locator("summary").press("Enter")
+                assert "ms p95" in visible.first.locator("details[open]").inner_text()
                 panel.locator("select[name=workload]").select_option("Offline decision checks")
                 assert visible.count() == 6
                 visible.first.locator("summary").press("Enter")
                 assert "failed (expected script error)" in visible.first.locator("details[open]").inner_text()
+                panel.locator("select[name=workload]").select_option("Paced offline checks")
+                assert visible.count() == 3
+                visible.first.locator("summary").press("Enter")
+                assert "Waits · document" in visible.first.locator("details[open]").inner_text()
+                assert panel.locator(".window").evaluate("el => el.scrollWidth <= el.clientWidth")
                 panel.locator("select[name=workload]").select_option("Local paired time · trial 1")
                 assert visible.count() == 2
                 visible.first.locator("summary").press("Enter")

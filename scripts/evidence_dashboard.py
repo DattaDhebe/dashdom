@@ -239,21 +239,32 @@ def protocol_rows(*, earlier=False):
 
 
 def worker_rows():
-    from compat import pilot_worker as worker
+    from compat import pilot_paced as paced, pilot_worker as worker
 
     folder = "launch/pilot-control/"
-    for name, label in (("workers", "First run"), ("workers-diagnostics", "Typed diagnostics")):
+    for name, label in (("workers", "First run"), ("workers-diagnostics", "Typed diagnostics"),
+                        ("paced", "2.5 s minimum delay")):
         raw = folder + name + ".jsonl"
-        report = worker.replay(DATA / raw)
+        timed = name == "paced"
+        report = (paced if timed else worker).replay(DATA / raw)
+        workload = "Paced offline checks" if timed else "Offline decision checks"
+        section = "#replaying-request-delays" if timed else "#measuring-the-worker-separately"
         require(report["public_corpus_credit"] == 0 and report["timing_withheld"], "Expected offline controls")
         for key, (engine, version, digest) in worker.pilot.PINS.items():
-            cases = [dict(case=item["case"], expected=worker.CASES[item["case"]], actual=item["outcome"])
-                     for item in report["checks"] if item["engine"] == key]
-            matched = sum(c["actual"] == c["expected"] for c in cases)
-            row = record("worker", "Offline decision checks", version,
+            checks = [item for item in report["checks"] if item["engine"] == key]
+            cases = []
+            for item in checks:
+                expected = paced.EXPECTED if timed else worker.CASES
+                case = dict(case=item["case"], expected=expected[item["case"]], actual=item["outcome"])
+                if timed:
+                    case.update(matched=item["matched"], decision=item["decision"],
+                                gaps=item["inputs"]["gaps"], input_sha256=item["input_sha256"])
+                cases.append(case)
+            matched = sum(c.get("matched", c["actual"] == c["expected"]) for c in cases)
+            row = record("worker", workload, version,
                          "release" if key == "dashdom" else "reference", start_day(report["started"]), "Linux x64",
                          len(cases), matched, len(cases) - matched, raw,
-                         GITHUB + "tree/main/docs/results/" + folder + "#measuring-the-worker-separately",
+                         GITHUB + "tree/main/docs/results/" + folder + section,
                          date_basis="start_utc", engine=engine, binary=digest,
                          note=label + " · 1 positive and 3 negative controls")
             yield dict(row, decisions=cases, public_corpus_credit=0, timing_withheld=True,
@@ -378,6 +389,13 @@ def timing(row):
             status = escape(case["actual"].replace("_", " "))
             if case["actual"] != case["expected"]:
                 status += " (expected " + escape(case["expected"].replace("_", " ")) + ")"
+            if "gaps" in case:
+                if not case["matched"]:
+                    status += " · check failed"
+                if case["decision"] != case["actual"]:
+                    status += " · " + escape(case["decision"].replace("_", " "))
+                waits = (f'{gap["kind"]} {gap["waited_ns"] / 1e9:.3f} s' for gap in case["gaps"])
+                status += "<br>Waits · " + escape(", ".join(waits))
             items.append(f'<li>{labels[case["case"]]} · {status}</li>')
         return ('<details><summary>Expected decisions</summary><ul>' + "".join(items)
                 + '</ul><p>Offline test only. No public score or speed comparison.</p></details>')
