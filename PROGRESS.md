@@ -2,9 +2,12 @@
 
 Updated 2027-01-02. DashDOM is distributed under the [MIT license](LICENSE).
 
-## Launch verification on `work/launch-evidence`
+## Launch verification merged into `main`
 
-Review [the implementation and release checklist](docs/LAUNCH.md).
+The launch evidence branch was merged into `main` at
+[`331603e`](https://github.com/DattaDhebe/dashdom/commit/331603e6d688611acfcad2148c0529baf2ca978f).
+This was a development merge, not a release. Review [the implementation,
+evidence and remaining gates](docs/LAUNCH.md).
 The starting revision [86a9d63](https://github.com/DattaDhebe/dashdom/commit/86a9d63afb7a7bdb8a311c83e1be743de7230d8d)
 had [green main CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886)
 and in-progress open-root changes. Stable [v2.1.1](docs/results/v2.1.1/)

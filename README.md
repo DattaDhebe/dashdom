@@ -91,6 +91,14 @@ use `--approved-example install`. Treat a blocked or failed read as inconclusive
 
 [Compare release and development evidence](docs/EVIDENCE.md) · [Public pilot status](docs/results/launch/pilot/)
 
+The public pilot remains offline. The latest checks enforce request limits
+before browser reads, replay matched requests and pacing across three engines,
+reject reused review and rehearsal evidence, and require a 60-second site
+cooldown after rehearsal. All 30 public pilot slots remain untested pending an
+independent reviewer, an approved isolated Linux collector and matching
+Lightpanda request controls. See the [launch review](docs/LAUNCH.md#evidence-still-needed)
+for the recorded checks and remaining gates.
+
 ## Stable CLI and MCP
 
 The [2.x contract](docs/STABILITY.md) covers the core CLI and MCP interfaces.

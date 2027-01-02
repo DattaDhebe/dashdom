@@ -1,11 +1,13 @@
 # DashDOM launch review
 
-**Launch review, 2 January 2027.** See the [twelve checkpoints and
-next commands](../PROGRESS.md#launch-verification-on-worklaunch-evidence).
-The default branch at `86a9d63` had [passing CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886).
-The first commit here includes the open shadow tree work that was in progress
-at checkout. The [public test branch](https://github.com/DattaDhebe/dashdom/tree/codex/launch-native-check)
-has a separate workflow trigger. No release, tag or deployment was requested.
+**Launch review, 2 January 2027.** This development work was merged into
+`main` at [`331603e`](https://github.com/DattaDhebe/dashdom/commit/331603e6d688611acfcad2148c0529baf2ca978f).
+The earlier default-branch revision `86a9d63` had
+[passing CI](https://github.com/DattaDhebe/dashdom/actions/runs/53165852886).
+The [public test branch](https://github.com/DattaDhebe/dashdom/tree/codex/launch-native-check)
+provided separate hosted checks; these results do not certify every later
+commit in the merged branch. No release, tag or deployment was made.
+See the [twelve checkpoints and next commands](../PROGRESS.md#launch-verification-merged-into-main).
 
 **Proposed GitHub About text** (pending maintainer review)
 
@@ -235,13 +237,12 @@ were skipped.
 
 ## Maintainer release procedure
 
-1. Review `git diff 86a9d63...work/launch-evidence`, the unresolved
+1. For work after this merge, review the exact `main` diff, the unresolved
    checks above and the [security policy](../SECURITY.md). The [installer
    workflow](../.github/workflows/installers.yml) watches changes to
-   `scripts/package_wheel.py` on `main`. Before merging, review its release
-   trigger and keep installer publication disabled until approved. With maintainer
-   approval, run branch CI, verify each native job and repeat the sample
-   consumer on the approved revision. Record failures as well as passes.
+   `scripts/package_wheel.py` on `main`. Keep installer publication disabled
+   until approved. Run CI and the sample consumer on the exact candidate
+   revision; record failures as well as passes.
 2. For a new release, select an unused version. Synchronize Cargo metadata
    and lockfile, SDK and package versions, MCP and plugin manifests,
    installers, workflows and install examples. Add measured results and
