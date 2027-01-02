@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks"))
 from fixture_http import LoopbackServer
 
-VERSION = "2.1.1"
+VERSION = "2.2.0"
 RELEASE = f"https://github.com/DattaDhebe/dashdom/releases/download/v{VERSION}"
 PINS = json.loads((ROOT / f"docs/results/v{VERSION}/packages.json").read_bytes())
 TARGETS = {
@@ -47,7 +47,7 @@ def require(ok, message):
 def host():
     arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
     target = f"{sys.platform}-{arch.get(platform.machine().lower())}"
-    require(target in TARGETS, "No native v2.1.1 archive for this runner architecture.")
+    require(target in TARGETS, "No native v2.2.0 archive for this runner architecture.")
     return target
 
 

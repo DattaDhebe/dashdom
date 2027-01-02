@@ -14,7 +14,7 @@ on:
       - scripts/v1_contract.json
       - benchmarks/fixture_http/**
       - examples/action-consumer/**
-      - docs/results/v2.1.1/packages.json
+      - docs/results/v2.2.0/packages.json
       - docs/INSTALL.md
       - docs/DISTRIBUTION.md
       - docs/install.html
@@ -60,7 +60,7 @@ jobs:
           VERSION: ${{ steps.board.outputs.version }}
           MATCHES: ${{ steps.board.outputs.matches }}
         run: |
-          test "$VERSION" = 2.1.1
+          test "$VERSION" = 2.2.0
           test "$MATCHES" = 1
           test "$(dashdom --version)" = "dashdom $VERSION"
       - name: Retain the native report
