@@ -221,10 +221,14 @@ gap = request_gap("script", rules, "/task.js", 500_000_000, 3_000_000_000)
 assert gap == {"kind": "script", "minimum_ns": 2_500_000_000, "waited_ns": 2_500_000_000}
 ```
 
-The scorer excludes a short wait or a sequence that cannot fit in the
-attempt together with its final quiet interval. It compares resource
-kinds and required delays between engines. Small differences in actual
-waits are expected. These records help detect inconsistent measurements.
+The scorer keeps short or impossible waits as `request_pacing` misses
+and withholds timings. The document wait must precede the scripted worker.
+The first subrequest gap can include the static check and startup, but
+the broker still has to sleep for the required delay after initialization.
+That delay and every subsequent measured gap must fit before the final
+quiet interval. For example, six serial scripts requiring two seconds
+each need at least 12 seconds between startup and quiet. The scorer compares
+resource kinds and required delays between engines. Actual waits can vary.
 The approved collector still has to enforce site permission, isolation,
 robots rules and request limits at runtime.
 

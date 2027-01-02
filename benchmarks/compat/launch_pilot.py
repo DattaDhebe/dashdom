@@ -239,14 +239,35 @@ def scripted_issue(engine, sample):
     return None
 
 
+def waits_fit_read(gaps, sample, attempt_ns):
+    """Check the serial broker's waits against the scripted worker clock."""
+    # The document is cached before either worker starts. UTC attempt
+    # timestamps have microsecond precision. Worker counters use nanoseconds.
+    if gaps[0]["waited_ns"] + sample["wall_ns"] > attempt_ns + 1000:
+        return False
+    if len(gaps) == 1:
+        return True
+    # Only the first subrequest gap spans the static control and startup.
+    # Its mandatory sleep begins after initialization. All later gaps are
+    # between two scripted requests and must fit in full before quiet.
+    first = gaps[1]
+    if first["waited_ns"] < sample["startup_ns"] + first["minimum_ns"]:
+        return False
+    active = sample["wall_ns"] - sample["startup_ns"] - sample["quiet_ns"]
+    return first["minimum_ns"] + sum(g["waited_ns"] for g in gaps[2:]) <= active
+
+
 def check_attempt(task, item, duration):
     """Score one worker reply. Registration and schedule checks remain separate."""
     outcome = r.outcome("scripted", task, item["observation"])
     r.require(duration <= 80 or outcome == "timeout", "Deadline exceeded")
     complete = metrics(item, duration)
-    fingerprint, outcome = input_identity(item, outcome, attempt_ns=round(duration * 1e9))
+    attempt_ns = round(duration * 1e9)
+    fingerprint, outcome = input_identity(item, outcome, attempt_ns=attempt_ns)
     if outcome == "pass":
         outcome = scripted_issue(item["engine"], item["metrics"]) or outcome
+    if outcome == "pass" and not waits_fit_read(item["inputs"]["gaps"], item["metrics"], attempt_ns):
+        outcome = "request_pacing"
     return outcome, fingerprint, complete
 
 
